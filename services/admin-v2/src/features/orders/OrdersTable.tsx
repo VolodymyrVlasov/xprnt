@@ -1,5 +1,5 @@
 import { useTable } from '@tanstack/react-table'
-import { ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleAlert, LifeBuoy, Plus, RefreshCw, SearchX, WifiOff } from 'lucide-react'
+import { ArrowUpDown, ChevronDown, ChevronUp, CircleAlert, LifeBuoy, Plus, RefreshCw, SearchX, WifiOff } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,8 @@ import { formatInt, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 import type { Order, OrderColumnId } from '@/types'
+
+import { Pagination } from '@/components/shared/Pagination'
 
 import { DeadlineCell } from './cells'
 import { deadlineInfo } from './deadline'
@@ -317,44 +319,6 @@ export function OrdersTable(p: OrdersTableProps) {
         </nav>
       )}
     </section>
-  )
-}
-
-function Pagination({ page, last, onPage, disabled }: { page: number; last: number; onPage: (p: number) => void; disabled?: boolean }) {
-  const pages: Array<number | '…'> = []
-  const push = (x: number | '…') => pages[pages.length - 1] !== x && pages.push(x)
-  for (let i = 1; i <= last; i++) {
-    if (i === 1 || i === last || Math.abs(i - page) <= 1 || (page <= 3 && i <= 3)) push(i)
-    else push('…')
-  }
-  return (
-    <div className="flex items-center gap-1">
-      <Button variant="outline" size="icon-sm" aria-label="Попередня сторінка" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>
-        <ChevronLeft />
-      </Button>
-      {!disabled &&
-        pages.map((x, i) =>
-          x === '…' ? (
-            <span key={`e${i}`} className="px-1 text-muted-foreground">
-              …
-            </span>
-          ) : (
-            <Button
-              key={x}
-              variant="ghost"
-              size="sm"
-              aria-current={x === page ? 'page' : undefined}
-              onClick={() => onPage(x)}
-              className={cn('num min-w-8 px-2', x === page && 'bg-secondary text-secondary-foreground')}
-            >
-              {x}
-            </Button>
-          ),
-        )}
-      <Button variant="outline" size="icon-sm" aria-label="Наступна сторінка" disabled={disabled || page >= last} onClick={() => onPage(page + 1)}>
-        <ChevronRight />
-      </Button>
-    </div>
   )
 }
 

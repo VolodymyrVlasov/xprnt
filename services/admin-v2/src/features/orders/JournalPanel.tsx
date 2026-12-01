@@ -1,17 +1,16 @@
 import { Globe, GripVertical, Lock, Mail, MessageCircle, Search, Send, Store, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
+import { FilterPanel, FilterSection } from '@/components/shared/FilterPanel'
 import { Segmented } from '@/components/shared/Segmented'
 import { StatusBadge } from '@/components/shared/StatusBadge'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { api } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
 import { ORDER_STATUSES } from '@/lib/status'
+import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 import type { OrderColumnId, ParticipantHit, SalesChannel, TableSettings } from '@/types'
 
@@ -36,22 +35,7 @@ const CHANNELS: Array<{ id: SalesChannel; label: string; icon: typeof Globe }> =
   { id: 'offline', label: 'Офлайн', icon: Store },
 ]
 
-function SectionHead({ title, summary, changed }: { title: string; summary: string; changed: boolean }) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col">
-      <span className="flex items-center gap-1.5">
-        <span className="text-sm leading-5 font-medium">{title}</span>
-        {changed && <span className="size-1.5 flex-none rounded-full bg-primary" aria-label="змінено" />}
-      </span>
-      <span className="num truncate text-xs leading-4 font-normal text-muted-foreground group-data-[state=open]:hidden">{summary}</span>
-    </span>
-  )
-}
-
-const triggerClass = 'group min-h-14 items-center rounded-none px-5 py-2.5 hover:bg-accent hover:no-underline'
-const contentClass = 'flex flex-col gap-3 px-5 pb-[18px]'
-
-/** Right panel «Фільтри й інструменти» of the orders journal (Orders-Panel, OPanel-1…5). */
+/** Right panel «Фільтри й налаштування» of the orders journal (Orders-Panel, OPanel-1…5). */
 export function JournalPanel({
   open,
   onOpenChange,
@@ -73,42 +57,23 @@ export function JournalPanel({
   const sameArr = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" showCloseButton={false} className="w-[380px] gap-0 p-0 sm:max-w-[380px]">
-        <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <SheetDescription className="text-xs leading-[14px]">Журнал замовлень</SheetDescription>
-            <SheetTitle className="text-[15px] leading-5">Фільтри й інструменти</SheetTitle>
-          </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Закрити панель" onClick={() => onOpenChange(false)}>
-            <X />
-          </Button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-auto">
-          <Accordion type="single" collapsible defaultValue="period">
-            <AccordionItem value="period" className="border-b">
-              <AccordionTrigger className={triggerClass}>
-                <SectionHead
-                  title="Період"
+    <FilterPanel
+      context="Журнал замовлень"
+      open={open}
+      onOpenChange={onOpenChange}
+      defaultSection="period"
+      onReset={() => resetFilters(defaults)}
+      showLabel={`Показати ${total === undefined ? '…' : `${formatInt(total)} ${plural(total, ['замовлення', 'замовлення', 'замовлень'])}`}`}
+    >
+            <FilterSection value="period" title="Період"
                   summary={periodLabel(filters)}
-                  changed={filters.from !== defaults.from || filters.to !== defaults.to}
-                />
-              </AccordionTrigger>
-              <AccordionContent className={contentClass}>
+                  changed={filters.from !== defaults.from || filters.to !== defaults.to}>
                 <PeriodSection filters={filters} setFilters={setFilters} />
-              </AccordionContent>
-            </AccordionItem>
+              </FilterSection>
 
-            <AccordionItem value="status" className="border-b">
-              <AccordionTrigger className={triggerClass}>
-                <SectionHead
-                  title="Статус"
+            <FilterSection value="status" title="Статус"
                   summary={filters.statuses.length ? `${filters.statuses.length} вибрано` : 'Усі'}
-                  changed={!sameArr(filters.statuses, defaults.statuses)}
-                />
-              </AccordionTrigger>
-              <AccordionContent className={contentClass}>
+                  changed={!sameArr(filters.statuses, defaults.statuses)}>
                 <div className="flex items-center gap-3">
                   <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary hover:underline" onClick={() => setFilters({ statuses: [...ORDER_STATUSES] })}>
                     Вибрати всі
@@ -135,27 +100,15 @@ export function JournalPanel({
                     )
                   })}
                 </div>
-              </AccordionContent>
-            </AccordionItem>
+              </FilterSection>
 
-            <AccordionItem value="people" className="border-b">
-              <AccordionTrigger className={triggerClass}>
-                <SectionHead
-                  title="Учасники"
+            <FilterSection value="people" title="Учасники"
                   summary={participantsSummary(filters)}
-                  changed={JSON.stringify(filters.participants) !== JSON.stringify(defaults.participants) || filters.noExecutor}
-                />
-              </AccordionTrigger>
-              <AccordionContent className={contentClass}>
+                  changed={JSON.stringify(filters.participants) !== JSON.stringify(defaults.participants) || filters.noExecutor}>
                 <PeopleSection filters={filters} setFilters={setFilters} />
-              </AccordionContent>
-            </AccordionItem>
+              </FilterSection>
 
-            <AccordionItem value="sale" className="border-b">
-              <AccordionTrigger className={triggerClass}>
-                <SectionHead title="Продаж" summary={saleSummary(filters)} changed={filters.channels.length > 0 || filters.payment !== 'all'} />
-              </AccordionTrigger>
-              <AccordionContent className={contentClass}>
+            <FilterSection value="sale" title="Продаж" summary={saleSummary(filters)} changed={filters.channels.length > 0 || filters.payment !== 'all'}>
                 <div className="flex flex-col gap-2">
                   <span className="anno">Канал звернення</span>
                   <div className="grid grid-cols-5 gap-1.5">
@@ -196,28 +149,10 @@ export function JournalPanel({
                     ]}
                   />
                 </div>
-              </AccordionContent>
-            </AccordionItem>
+              </FilterSection>
 
-            <AccordionItem value="settings" className="border-b">
-              <AccordionTrigger className={triggerClass}>
-                <SectionHead title="Налаштування" summary={`Колонки: ${visibleCols} з ${settings?.columns.length ?? 10}`} changed={false} />
-              </AccordionTrigger>
-              <AccordionContent className={contentClass}>{settings && <ColumnsSection settings={settings} />}</AccordionContent>
-            </AccordionItem>
-          </Accordion>
-        </div>
-
-        <div className="flex flex-none items-center justify-end gap-2 border-t px-6 py-4">
-          <Button variant="ghost" onClick={() => resetFilters(defaults)}>
-            Скинути всі
-          </Button>
-          <Button onClick={() => onOpenChange(false)}>
-            Показати {total === undefined ? '…' : `${formatInt(total)} ${plural(total, ['замовлення', 'замовлення', 'замовлень'])}`}
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+            <FilterSection value="settings" title="Налаштування" summary={`Колонки: ${visibleCols} з ${settings?.columns.length ?? 10}`} changed={false}>{settings && <ColumnsSection settings={settings} />}</FilterSection>
+    </FilterPanel>
   )
 }
 
@@ -373,19 +308,12 @@ function PeopleSection({ filters, setFilters }: { filters: JournalFilters; setFi
 function ColumnsSection({ settings }: { settings: TableSettings }) {
   const save = useSaveTableSettings()
   const cols = [...settings.columns].sort((a, b) => a.order - b.order)
-  const [dragId, setDragId] = useState<OrderColumnId | null>(null)
-  const [overId, setOverId] = useState<OrderColumnId | null>(null)
-  const [grabbed, setGrabbed] = useState<OrderColumnId | null>(null)
-  const [announce, setAnnounce] = useState('')
-  const original = useRef<typeof cols | null>(null)
-
   const commit = (list: typeof cols) => save.mutate({ columns: list.map((c, order) => ({ ...c, order })) })
-  const move = (id: OrderColumnId, to: number) => {
-    const list = cols.filter((c) => c.id !== id)
-    list.splice(Math.max(0, Math.min(list.length, to)), 0, cols.find((c) => c.id === id)!)
-    commit(list)
-    setAnnounce(`«${COLUMN_META[id].label}» — позиція ${to + 1} з ${cols.length}`)
-  }
+  const sortable = useSortableList<OrderColumnId>({
+    ids: cols.map((c) => c.id),
+    label: (id) => COLUMN_META[id].label,
+    onMove: (id, to) => commit(moveItem(cols, (c) => c.id === id, to)),
+  })
 
   return (
     <div className="flex flex-col gap-1">
@@ -403,57 +331,22 @@ function ColumnsSection({ settings }: { settings: TableSettings }) {
         </button>
       </div>
       <div className="flex flex-col">
-        {cols.map((c, idx) => {
+        {cols.map((c) => {
           const meta = COLUMN_META[c.id]
           return (
             <div key={c.id}>
-              {overId === c.id && dragId && dragId !== c.id && <div className="my-px ml-7 h-0.5 rounded-[1px] bg-primary" />}
+              {sortable.isOver(c.id) && <div className="my-px ml-7 h-0.5 rounded-[1px] bg-primary" />}
               <div
-                draggable
-                onDragStart={() => setDragId(c.id)}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setOverId(c.id)
-                }}
-                onDrop={() => {
-                  if (dragId && dragId !== c.id) move(dragId, cols.findIndex((x) => x.id === c.id))
-                  setDragId(null)
-                  setOverId(null)
-                }}
-                onDragEnd={() => {
-                  setDragId(null)
-                  setOverId(null)
-                }}
-                className={cn('flex min-h-8 items-center gap-1 pr-1', dragId === c.id && 'rounded-md bg-background opacity-80 shadow-md', grabbed === c.id && 'rounded-md ring-2 ring-primary')}
+                {...sortable.itemProps(c.id)}
+                className={cn(
+                  'flex min-h-8 items-center gap-1 pr-1',
+                  sortable.isDragging(c.id) && 'rounded-md bg-background opacity-80 shadow-md',
+                  sortable.isGrabbed(c.id) && 'rounded-md ring-2 ring-primary',
+                )}
               >
                 <button
                   type="button"
-                  aria-label={`Перемістити «${meta.label}»`}
-                  aria-roledescription="перетягуваний елемент"
-                  aria-pressed={grabbed === c.id}
-                  onKeyDown={(e) => {
-                    if (e.key === ' ') {
-                      e.preventDefault()
-                      if (grabbed) {
-                        setGrabbed(null)
-                        setAnnounce(`«${meta.label}» покладено на позицію ${idx + 1}`)
-                      } else {
-                        original.current = cols
-                        setGrabbed(c.id)
-                        setAnnounce(`«${meta.label}» взято. ↑ / ↓ — перемістити, Пробіл — покласти, Esc — скасувати`)
-                      }
-                    } else if (grabbed === c.id && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-                      e.preventDefault()
-                      move(c.id, idx + (e.key === 'ArrowUp' ? -1 : 1))
-                      requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.focus())
-                    } else if (e.key === 'Escape' && grabbed) {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      if (original.current) commit(original.current)
-                      setGrabbed(null)
-                      setAnnounce('Переміщення скасовано')
-                    }
-                  }}
+                  {...sortable.handleProps(c.id)}
                   className="grid h-7 w-6 flex-none cursor-grab place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <GripVertical className="size-4" />
@@ -477,7 +370,7 @@ function ColumnsSection({ settings }: { settings: TableSettings }) {
         })}
       </div>
       <span className="sr-only" aria-live="polite">
-        {announce}
+        {sortable.announce}
       </span>
       <span className="text-[13px] leading-[18px] text-muted-foreground">
         Перетягніть за ⋮⋮, щоб змінити порядок. З клавіатури: Пробіл — взяти, ↑ / ↓ — перемістити, Пробіл — покласти.

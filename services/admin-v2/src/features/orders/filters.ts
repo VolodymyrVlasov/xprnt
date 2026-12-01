@@ -37,9 +37,12 @@ export function presetRange(p: Exclude<PeriodPreset, null>) {
   return { from: ymd(from), to: ymd(n) }
 }
 
-/** Default: current month (logic/05, «Період»). */
+/** Active pipeline ticked by default (OPanel-2-status; confirmed by the product manager). */
+export const DEFAULT_STATUSES: OrderStatus[] = ['calculation', 'remind', 'pending', 'paid', 'execution', 'printing', 'printed']
+
+/** Default: current month (logic/05, «Період») + the 7 pipeline states. «Скинути» returns here. */
 export function defaultFilters(): JournalFilters {
-  return { preset: 'month', ...presetRange('month'), statuses: [], participants: [], noExecutor: false, channels: [], payment: 'all' }
+  return { preset: 'month', ...presetRange('month'), statuses: [...DEFAULT_STATUSES], participants: [], noExecutor: false, channels: [], payment: 'all' }
 }
 
 interface JournalState {
@@ -69,7 +72,7 @@ export const useJournalStore = create<JournalState>()(
       setNewExpanded: (newExpanded) => set({ newExpanded }),
       setOffset: (offset) => set({ offset }),
     }),
-    { name: 'xprnt-orders-journal', storage: createJSONStorage(() => sessionStorage) },
+    { name: 'xprnt-orders-journal-v2', storage: createJSONStorage(() => sessionStorage) },
   ),
 )
 

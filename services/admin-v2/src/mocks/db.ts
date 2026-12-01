@@ -25,10 +25,13 @@ import type {
 } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
+import type { CatalogProduct } from '@/types/catalog'
+
+import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 4
+const VERSION = 5
 const SEED = 20261125
 
 export interface MockCategory {
@@ -59,6 +62,8 @@ export interface MockDb {
   dashboards: Record<string, DashboardLayout>
   /** user id → journal table settings */
   tableSettings: Record<string, TableSettings>
+  /** product constructor (catalog) */
+  catalog: CatalogProduct[]
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -462,6 +467,7 @@ function seed(): MockDb {
     comments: [],
     dashboards: {},
     tableSettings: {},
+    catalog: seedProducts(),
   }
 }
 

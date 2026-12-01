@@ -13,7 +13,8 @@ import { HelpSheet } from './HelpSheet'
 import { pageTitle } from './pageTitle'
 import { Sidebar } from './Sidebar'
 
-const FIT_ROUTES = ['/orders', '/orders/new']
+const FIT_ROUTES = ['/orders', '/orders/new', '/catalog/constructor']
+const isFit = (path: string) => FIT_ROUTES.includes(path) || /^\/catalog\/constructor\/[^/]+$/.test(path)
 
 function PageFallback() {
   return (
@@ -39,7 +40,7 @@ export function AppLayout() {
   }, [redirectTo, navigate])
 
   // Journal and form pages never scroll: 100dvh, only the table body / item list scrolls (logic/05, logic/08).
-  const fit = FIT_ROUTES.includes(pathname)
+  const fit = isFit(pathname)
 
   return (
     <div className={cn('flex', fit ? 'h-dvh overflow-hidden' : 'min-h-screen')}>

@@ -4,6 +4,19 @@
 
 Дизайн-еталон: [`docs/admin-design/`](../../docs/admin-design/README.md) (артборди, логіка, токени). v1 (`services/admin`) заморожена і не змінюється.
 
+## Що покриває прототип
+
+| Розділ | Стан |
+|---|---|
+| Вхід (email / SMS / Google), сесія, бездіяльність, ролі | ✅ |
+| Оболонка: сайдбар, шапка, пошук ⌘K, довідка, тема | ✅ |
+| Дашборд: віджети, налаштування розкладки, період | ✅ |
+| Журнал замовлень `/orders`: групи, фільтри, групові дії, колонки | ✅ |
+| Нове замовлення `/orders/new`: реквізити, вироби, оформлення / розрахунок | ✅ |
+| Конструктор виробів `/catalog/constructor` (адмін) | ✅ |
+| Калькулятор у «+ Додати» | ✅ |
+| Документ замовлення `/orders/:id`, решта розділів | заглушки |
+
 ## Запуск
 
 ### npm
@@ -44,8 +57,8 @@ docker compose -f docker-compose.dev.yml up admin-v2     # з кореня ре�
 | Tailwind CSS 4 + shadcn/ui (new-york, zinc) | компоненти на Radix з токенами дизайну через CSS-змінні |
 | react-router 8 | маршрути, guard-и авторизації та ролей |
 | TanStack Query | кеш серверних даних, стани завантаження/помилки; усі запити через нього |
-| TanStack Table | журнали (етап 2) |
-| react-hook-form + zod | форми й валідація (етапи 2–3) |
+| TanStack Table v9 | журнал замовлень, список конструктора |
+| react-hook-form + zod | форма нового замовлення |
 | zustand | клієнтський стан: сесія, тема, згорнутий сайдбар, період дашборду |
 | Recharts (через shadcn chart) | графіки дашборду, кольори з `--chart-*` |
 | date-fns | дати, `uk`-локаль |
@@ -68,9 +81,14 @@ src/
   features/
     auth/         вхід (email / SMS / Google), сесія, таймер бездії, guard-и
     dashboard/    віджети, режим налаштування, період
-    orders/ order-new/ constructor/ calculator/   заглушки під етапи 2–3
-  lib/            api.ts (fetch + ApiError), queryClient, format, permissions, notImplemented, clock…
-  mocks/          browser.ts, db.ts (in-memory БД + localStorage), handlers/, data/ (рядки з артбордів)
+    orders/       журнал замовлень, права панель, групові дії
+    order-new/    форма нового замовлення
+    constructor/  список виробів, редактор, панелі параметрів, валідація
+    calculator/   калькулятор у «+ Додати»: ① виріб → ② параметри → ③ макети
+  lib/            api.ts (fetch + ApiError), queryClient, format, permissions, clock, catalog (залежні опції),
+                  useSortableList (нативний DnD + клавіатура для всіх списків із перетягуванням)…
+  mocks/          browser.ts, db.ts (in-memory БД + localStorage), handlers/, data/ (рядки з артбордів, каталог),
+                  calc/ (фейкове ціноутворення та валідація виробу)
   styles/         globals.css — токени, дослівно скопійовані з xprnt.css, + @theme для Tailwind
   types/          типи сутностей у формі відповідей order-service (snake_case)
 ```
@@ -94,7 +112,11 @@ src/
 
 Щоб вимкнути всі моки одразу, задайте `VITE_USE_MOCKS=false`.
 
-### Створені мок-ендпоінти
+### Мок-ендпоінти за майбутніми сервісами
+
+> ⚠️ **Мок-контракт — потрібно погодити з бекендом.** Шляхи й форми відповідей придумані під екрани прототипу. Там, де сервіс уже існує, взято його схему (order-service — snake_case; calculator-service — `cartItemDraft` з `PROJECT_MAP_calculator-service.md`). Усе інше — пропозиція. Префікс скрізь `/api/v1`, авторизація `Authorization: Bearer`.
+
+**auth / users** (зараз у order-service)
 
 | Метод | Шлях | Для чого |
 |---|---|---|
@@ -102,36 +124,95 @@ src/
 | GET | `/auth/google` | вхід через Google (мок одразу повертає токен) |
 | GET | `/users/me` | поточний користувач |
 | GET / PUT / DELETE | `/users/me/dashboard` | розкладка дашборду `{widgets:[{id,w,order,hidden,settings}]}`; DELETE повертає розкладку ролі за замовчуванням |
-| GET | `/analytics/finance?from&to&compare=prev` | віджет «Фінанси» |
-| GET | `/analytics/revenue/daily?from&to&group=hour\|day\|month`, `/analytics/plan?month` | «Дохід по днях» |
-| GET | `/analytics/categories/top?from&to&metric&limit`, `/analytics/categories/{id}/products/top` | «Топ-5 категорій» + drill-down |
-| GET | `/analytics/channels?from&to` | «Канали продажу» |
-| GET | `/production/schedule?date&scope=day\|week` | «Графік виробництва» |
-| GET | `/dashboard/attention` | «Потребують уваги» |
-| GET | `/orders/ready-for-pickup`, `/orders/` | віджет «Замовлення» (повний журнал буде на етапі 2) |
-| GET | `/nav/counters` | лічильники сайдбару й дзвіночка |
-| GET | `/orders/?group=new` · `/orders/?page&page_size&sort&from&to&status&participants&no_executor&channel&payment` | журнал: «Нові замовлення» і «Замовлення» (фільтри, сортування, сторінки) |
+| GET / PUT / DELETE | `/users/me/table-settings/orders` | колонки журналу (видимість, порядок) |
+
+**order-service** — замовлення, клієнти, довідники
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| GET | `/orders/?group=new` · `/orders/?page&page_size&sort&from&to&status&participants&no_executor&channel&payment` | журнал: «Нові замовлення» і «Замовлення» |
 | GET | `/orders/facets` | кількість за станами під іншими фільтрами + разом («Показати N») |
 | GET | `/orders/transitions?ids=` | дозволені переходи стану для вибраних (з урахуванням ролі) |
 | PUT · POST | `/orders/{ref}/status` · `/orders/bulk-status` | зміна стану одного / кількох (довга дія, 1,5–3 с) |
 | POST | `/orders/comments` | один коментар у стрічку кількох замовлень |
 | GET | `/orders/participants/search?q&scope` | «Учасники»: клієнти, менеджери, виконавці |
 | GET · POST | `/orders/{ref}` · `/orders/{ref}/accept` | замовлення за номером (W-2481) або id; «Прийняти» нове |
-| POST | `/orders` | оформлення / розрахунок із форми → новий номер O- |
-| GET · PUT · DELETE | `/users/me/table-settings/orders` | колонки журналу (видимість, порядок) |
+| POST | `/orders` | оформлення / розрахунок із форми → новий номер O-; позиції містять `productId`, `config` (параметри + `cartItemDraft`) |
+| GET | `/orders/ready-for-pickup` | віджет «Замовлення» на дашборді |
 | GET · POST | `/companies?q` · `/companies/{id}` · `/companies` | пошук і створення клієнтів |
 | GET | `/references/{delivery-types, payment-types, organizations, branches, np-cities, np-warehouses?city}` | довідники форми |
-| POST | `/__demo/role`, `/__demo/reset`, `/__demo/new-order` | лише прототип: зміна ролі, скидання даних, нове замовлення з сайту |
+| GET | `/nav/counters` | лічильники сайдбару й дзвіночка |
+| GET | `/dashboard/attention` | «Потребують уваги» |
+
+**catalog** — конструктор виробів (order-service або окремий catalog-service; лише `admin`)
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| GET | `/catalog/templates` · `/catalog/categories` | 7 шаблонів (параметри, обовʼязкові) · категорії |
+| GET | `/catalog/nomenclature` · `/catalog/nomenclature/{kind}` | матеріали (з сумісністю технологій/кольоровості/покриттів, залишками), технології, кольоровість, покриття, порізка, післядрук, штампи |
+| GET | `/catalog/products?template&category&status&calculator&from&to&page&page_size` · `/catalog/products/facets` | список виробів `ProductListItem` (+ `paramsCount`, `fromPrice`) · лічильники фільтрів |
+| GET · POST · PUT | `/catalog/products/{id}` · `/catalog/products` · `/catalog/products/{id}` | читання / створення (409 — така назва вже є в категорії) / збереження (увімкнений виріб, що перестав проходити валідацію, вимикається) |
+| POST | `/catalog/products/{id}/validate` | `{ok, errors:[{code,param?,tab,message}], warnings:[…]}` |
+| PUT | `/catalog/products/{id}/calculator` `{enabled, product?}` | увімкнути в калькуляторі (422 + errors/warnings, якщо не проходить) / вимкнути |
+| POST | `/catalog/products/{id}/duplicate` · `/catalog/products/{id}/archive` | дублювати · в архів |
+
+**calculator-service** — калькулятор (`admin`, `manager`)
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| GET | `/calculator/products` · `/calculator/products/{id}` | увімкнені вироби за категоріями з «від N ₴» · повний виріб із параметрами |
+| POST | `/calculator/calculate` | ціна. Запит: `{productId, size{diameter,radius,width,height}, materialProductId, printTechnologyId, chromaticityId, coatingProductId, cutTypeId, postOperations[{id,qty}], quantity, sets, pages, vdp, manualImposeQty, discount, discountReason, product?}`. Відповідь: `{cartItemDraft{…, products[]}, subtotal, autoDiscount, discount, totalPrice, unitPrice, breakdown[], minutes, bleedSize, params, materials}`; 422 — неможливо розрахувати |
+| POST | `/calculator/preflight` `{fileName, sizeBytes, productId, bleedSize}` | перевірка макета `{ok, dpi, colorModel, contour, pages, sizeMb, dims, warnings[]}` (детермінований фейк за назвою файлу) |
+
+Відмінності від `PROJECT_MAP_calculator-service.md`: там лише `POST /calculate` з `{size, materialProductId, coatingProductId, cutTypeId, quantity}` і заглушкою `totalPrice: "0.00"`. Мок додає префікс `/calculator`, `productId`, технологію/кольоровість/післядрук/комплекти/сторінки/VDP/знижку, розшифровку `products[]` у `cartItemDraft` і поля для UI поруч із ним. Ендпоінтів списку виробів і preflight у сервісі ще немає.
+
+**analytics** — дашборд
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| GET | `/analytics/finance?from&to&compare=prev` | «Фінанси» |
+| GET | `/analytics/revenue/daily?from&to&group=hour\|day\|month`, `/analytics/plan?month` | «Дохід по днях» |
+| GET | `/analytics/categories/top?from&to&metric&limit`, `/analytics/categories/{id}/products/top` | «Топ-5 категорій» + drill-down |
+| GET | `/analytics/channels?from&to` | «Канали продажу» |
+
+**production** — виробництво
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| GET | `/production/schedule?date&scope=day\|week` | «Графік виробництва» |
+
+**лише прототип**
+
+| Метод | Шлях | Для чого |
+|---|---|---|
+| POST | `/__demo/role`, `/__demo/reset`, `/__demo/new-order` | зміна ролі, скидання даних (включно з конструктором), нове замовлення з сайту |
 
 **Імітація нових замовлень:** кожні ~45 с (лише коли вкладка видима) у мок-БД зʼявляється нове замовлення W- без менеджера. Журнал опитує `GET /orders/?group=new` кожні 5 с (замість WebSocket `orders.created`) і підсвічує нове з toast.
 
 ## Журнал і нове замовлення
 
-- `/orders` — журнал: дві групи в одній таблиці (TanStack Table v9), рядки рахуються під висоту екрана (ResizeObserver), вибір кліком / Ctrl / Shift, групові дії, контекстне меню, права панель «Фільтри й інструменти», гарячі клавіші (`?`).
+- `/orders` — журнал: дві групи в одній таблиці (TanStack Table v9), рядки рахуються під висоту екрана (ResizeObserver), вибір кліком / Ctrl / Shift, групові дії, контекстне меню, права панель «Фільтри й налаштування» (за замовчуванням 7 активних станів: Розрахунок, Нагадати, Очікує, Оплачено, В роботі, Друк, Надруковано; «Скинути» повертає до них), гарячі клавіші (`?`).
 - `/orders/:id` — `:id` це **номер** (W-2481); поки сторінка-заглушка з «Прийняти» для нових.
 - `/orders/new` — форма (RHF + Zod): реквізити з мегаменю (`components/order/requisites/*`, спільні з майбутнім документом замовлення), картка виробів `components/order/ItemsCard.tsx`, чекліст, підсумок, діалог «Заповніть, щоб оформити».
 
-**Слот калькулятора (етап 3).** `ItemsCard` приймає `renderAddPanel({ onSubmit, onClose, editing })`: тіло панелі поверх списку виробів, яку відкриває «+ Додати» або «Редагувати». Калькулятор має викликати `onSubmit(item: OrderItem)` (тип у `components/order/types.ts`); `editing` — позиція, яку редагують (або `null`). Зараз там заглушка з «Додати тестовий виріб» (`features/order-new/testItems.ts`).
+## Конструктор виробів і калькулятор
+
+- `/catalog/constructor` (лише адміністратор; іншим ролям — «Немає доступу»): список виробів (TanStack Table v9), фільтри «Шаблон / Категорія / Стан / Калькулятор / Змінено» у правій панелі «Фільтри й налаштування», контекстне меню (дублювати, архів), перемикач «Калькулятор» прямо в рядку. «Новий виріб» — діалог: назва, шаблон, категорія, «створити з копії».
+- `/catalog/constructor/:id` — редактор із вкладками **Основне · Параметри · Кастомізація · Тех. вимоги**. Параметри (розмір, матеріал, друк + кольоровість, покриття, порізка + післядрук, тираж, комплекти, сторінки) налаштовуються в бічних панелях; порядок змінюється перетягуванням або клавіатурою (`Space`, `↑↓`, `Esc`). Праворуч — живий попередній перегляд калькулятора на незбереженій чернетці. Увімкнення в калькуляторі запускає валідацію: помилки з посиланнями «перейти» блокують, попередження — ні. Незбережені зміни захищено (`useBlocker` + `beforeunload`).
+- **Калькулятор** живе в «+ Додати» на `/orders/new` (`features/calculator/Calculator.tsx` через `ItemsCard.renderAddPanel`): ① вибір виробу за категоріями → ② параметри із залежними опціями (матеріал → технологія → кольоровість, матеріал → покриття) і живою ціною (debounce 150 мс, знижка з причиною) → ③ макети (завантаження, фейковий preflight, файл VDP). «Редагувати» відкриває одразу ②; заміна виробу — через підтвердження. Результат стає `OrderItem`: знімок ціни, знижка, матеріали, хвилини, `files.layout`, `layoutOk/preflightOk`, `imposeOk=false`, `productId`, `config` = усі параметри + `cartItemDraft`. Ролі без доступу до цін не бачать сум.
+- Ціни фейкові, але детерміновані (`mocks/calc/pricing.ts`): площа / аркуш / багатосторінковий / поштучно, знижки за тиражем, мінімальна сума. Валідація — `mocks/calc/validate.ts`.
+
+## Демо-сценарій (етапи 2–3)
+
+1. Увійдіть (будь-які дані) — адміністратор Олег Литвин.
+2. **Каталог → Конструктор виробів** → «Новий виріб»: «Наліпки преміум», шаблон «Наліпки», категорія «Наліпки».
+3. **Параметри**: розмір (Ø 50/60, прямокутник), матеріал (вініл глянцевий/матовий), друк, порізка, тираж. Попередній перегляд праворуч рахує ціну.
+4. Увімкніть **Калькулятор** → зʼявиться список помилок (тех. вимоги: виліт, DPI, формати, контур…). Натисніть «перейти», заповніть **Тех. вимоги** → **Увімкнено**.
+5. **Замовлення → Нове замовлення** → «+ Додати» → «Наліпки» → «Наліпки преміум» → змініть тираж і розмір, стежте за ціною → «Далі: макети» → завантажте будь-який PDF → «Додати до замовлення».
+6. «Редагувати» позицію → відкривається крок ② → змініть тираж → зберегти.
+7. Заповніть клієнта, оплату, доставку, дедлайн → «Оформити замовлення» → журнал із підсвіченим O-.
+8. Демо → роль «Менеджер»: конструктор недоступний, калькулятор у новому замовленні працює.
+9. Демо → «Скинути демо-дані» повертає все до початку.
 
 ## Демо-меню
 
@@ -141,6 +222,6 @@ src/
 - **Імітувати помилку сервера**: усі мок-ендпоінти відповідають 500; видно стани помилок віджетів і входу.
 - **Показати «Ви ще тут?»**: відкриває вікно бездії одразу, без 15 хвилин очікування.
 - **Нове замовлення з сайту**: одразу додає нове замовлення W- (не чекаючи імітації).
-- **Скинути демо-дані**: повертає БД до початкового засіву.
+- **Скинути демо-дані**: повертає БД до початкового засіву (замовлення, клієнти, вироби конструктора).
 
 Також: ⌘K / Ctrl+K — пошук; F1 або «?» — довідка; перемикач теми в шапці (зберігається).

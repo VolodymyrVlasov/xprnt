@@ -140,14 +140,9 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
         </div>
 
         {panel && (
-          <div className="absolute inset-0 z-10 flex flex-col bg-card shadow-lg" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
-            <div className="flex h-12 flex-none items-center gap-2 border-b pr-3 pl-5">
-              <span className="font-semibold">{panel.editing ? `Редагування: ${panel.editing.name}` : 'Додати виріб'}</span>
-              <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Закрити" onClick={() => setPanel(null)}>
-                <X />
-              </Button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-auto">{renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing })}</div>
+          <div className="absolute inset-0 z-10 flex flex-col overflow-hidden bg-card shadow-lg" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
+            {/* the panel body draws its own header (calculator step scale with ✕) */}
+            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing })}
           </div>
         )}
       </section>

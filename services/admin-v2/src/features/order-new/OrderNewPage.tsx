@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Calculator, Check, Flag, LoaderCircle, Pencil, Plus, X } from 'lucide-react'
+import { Calculator as CalculatorIcon, Check, Flag, LoaderCircle, Pencil, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { type PathValue, useForm, useWatch } from 'react-hook-form'
 import { useNavigate } from 'react-router'
@@ -33,8 +33,9 @@ import { CAPABILITIES } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import type { ClientCompany, Order, SalesChannel } from '@/types'
 
+import { Calculator } from '@/features/calculator/Calculator'
+
 import { MissingDialog } from './MissingDialog'
-import { makeTestItem } from './testItems'
 
 interface Discount {
   kind: 'pct' | 'uah'
@@ -249,7 +250,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           {busy === 'place' ? 'Оформлюємо…' : 'Оформити замовлення'}
         </Button>
         <Button variant="outline" onClick={saveQuote} disabled={busy !== null}>
-          {busy === 'quote' ? <LoaderCircle className="animate-spin" /> : <Calculator />}
+          {busy === 'quote' ? <LoaderCircle className="animate-spin" /> : <CalculatorIcon />}
           {busy === 'quote' ? 'Зберігаємо…' : 'Зберегти як розрахунок'}
         </Button>
         <Button variant="ghost" onClick={cancel} disabled={busy !== null}>
@@ -292,28 +293,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           onChange={(xs) => set('items', xs)}
           showPrices={canSeePrices}
           focusId={focusItem}
-          renderAddPanel={({ onSubmit, onClose, editing }) => (
-            // Temporary stub — prompt 3 renders the product showcase → calculator here.
-            <div className="flex h-full flex-col items-center justify-center gap-3 p-10 text-center">
-              <div className="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground">
-                <Calculator className="size-6" />
-              </div>
-              <h2 className="m-0 text-base font-semibold">Калькулятор — наступний етап</h2>
-              <p className="m-0 max-w-[420px] text-muted-foreground">
-                {editing ? `Тут відкриється калькулятор виробу «${editing.name}» з поточними параметрами.` : 'Тут буде вітрина виробів і калькулятор. Поки що можна додати тестовий виріб, щоб пройти форму до кінця.'}
-              </p>
-              <div className="flex gap-2">
-                <Button variant="ghost" onClick={onClose}>
-                  <X />
-                  Закрити
-                </Button>
-                <Button onClick={() => onSubmit(editing ? { ...editing, layoutOk: true, preflightOk: true } : makeTestItem())}>
-                  {editing ? <Check /> : <Plus />}
-                  {editing ? 'Позначити макет завантаженим' : 'Додати тестовий виріб'}
-                </Button>
-              </div>
-            </div>
-          )}
+          renderAddPanel={(ctx) => <Calculator ctx={ctx} showPrices={canSeePrices} canDiscount />}
         />
 
         {/* bottom: checklist + summary, glued to the bottom of the screen */}

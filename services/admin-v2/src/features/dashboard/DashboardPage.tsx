@@ -73,7 +73,7 @@ export function DashboardPage() {
   const move = (id: WidgetId, beforeId: WidgetId) => {
     const list = widgets.filter((w) => w.id !== id)
     const idx = list.findIndex((w) => w.id === beforeId)
-    list.splice(idx, 0, widgets.find((w) => w.id === id)!)
+    list.splice(idx < 0 ? list.length : idx, 0, widgets.find((w) => w.id === id)!)
     setDraft(list.map((w, order) => ({ ...w, order })))
   }
 

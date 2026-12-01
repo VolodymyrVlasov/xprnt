@@ -255,7 +255,7 @@ export function OrdersPage() {
           </span>
         ))}
         {chips.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-[26px] px-1.5 text-muted-foreground" onClick={() => store.resetFilters({ ...defaults, from: null, to: null, preset: null, participants: [] })}>
+          <Button variant="ghost" size="sm" className="h-[26px] px-1.5 text-muted-foreground" onClick={() => store.resetFilters(defaults)}>
             Скинути
           </Button>
         )}
@@ -322,7 +322,7 @@ export function OrdersPage() {
                 void fresh.refetch()
               }}
               emptyText={emptyText}
-              onResetFilters={() => store.resetFilters({ ...defaults, from: null, to: null, preset: null, participants: [] })}
+              onResetFilters={() => store.resetFilters(defaults)}
               onNewOrder={caps.canCreateOrder ? () => navigate('/orders/new') : null}
               selected={sel.selected}
               highlight={highlight}
@@ -337,7 +337,7 @@ export function OrdersPage() {
 
       <RailStack
         tabs={[
-          { label: 'Фільтри й інструменти', badge: chips.length || undefined, onClick: () => setPanelOpen(true) },
+          { label: 'Фільтри й налаштування', badge: chips.length || undefined, onClick: () => setPanelOpen(true) },
           {
             label: 'Коментарі',
             icon: MessageSquare,

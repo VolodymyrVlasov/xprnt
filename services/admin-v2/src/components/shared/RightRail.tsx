@@ -50,7 +50,7 @@ export function RailStack({ tabs }: { tabs: RailTab[] }) {
   )
 }
 
-/** Single «Фільтри й інструменти» tab (pages whose panel is a later stage). */
-export function RightRail({ label = 'Фільтри й інструменти', onClick }: { label?: string; onClick?: () => void }) {
-  return <RailStack tabs={[{ label, onClick: onClick ?? (() => notImplemented('Права панель «Фільтри й інструменти»')) }]} />
+/** Single «Фільтри й налаштування» tab (pages whose panel is a later stage). */
+export function RightRail({ label = 'Фільтри й налаштування', onClick }: { label?: string; onClick?: () => void }) {
+  return <RailStack tabs={[{ label, onClick: onClick ?? (() => notImplemented('Права панель «Фільтри й налаштування»')) }]} />
 }

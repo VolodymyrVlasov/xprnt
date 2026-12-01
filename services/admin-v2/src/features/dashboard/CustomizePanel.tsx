@@ -1,5 +1,4 @@
 import { GripVertical, X } from 'lucide-react'
-import { useState } from 'react'
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -7,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
+import { useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 import type { DashboardWidget, Role, WidgetId, WidgetWidth } from '@/types'
 
@@ -34,7 +34,15 @@ export function CustomizePanel({
   saving: boolean
 }) {
   const isAdmin = CAPABILITIES[role].canSetRoleLayouts
-  const [dragId, setDragId] = useState<WidgetId | null>(null)
+  const sortable = useSortableList<WidgetId>({
+    ids: widgets.map((w) => w.id),
+    label: (id) => WIDGETS[id].panelTitle,
+    onMove: (id, to) => {
+      const target = widgets.filter((w) => w.id !== id)[to]
+      if (target) onMove(id, target.id)
+      else onMove(id, '__end__' as WidgetId)
+    },
+  })
   const groups: Array<{ id: WidgetCategory; title: string }> = [
     ...(CAPABILITIES[role].canSeeFinance ? [{ id: 'analytics' as const, title: 'Аналітика · лише admin' }] : []),
     { id: 'aux', title: 'Допоміжні' },
@@ -82,23 +90,17 @@ export function CustomizePanel({
                   {items.map((w) => (
                     <div
                       key={w.id}
-                      draggable
-                      onDragStart={(e) => {
-                        setDragId(w.id)
-                        e.dataTransfer.effectAllowed = 'move'
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault()
-                        if (dragId && dragId !== w.id) onMove(dragId, w.id)
-                        setDragId(null)
-                      }}
-                      onDragEnd={() => setDragId(null)}
-                      className={cn('flex min-h-9 items-center gap-2.5 rounded-md', dragId === w.id && 'opacity-50')}
+                      {...sortable.itemProps(w.id)}
+                      className={cn(
+                        'flex min-h-9 items-center gap-2.5 rounded-md',
+                        sortable.isDragging(w.id) && 'opacity-50',
+                        sortable.isOver(w.id) && 'shadow-[inset_0_2px_0_var(--primary)]',
+                        sortable.isGrabbed(w.id) && 'ring-2 ring-primary',
+                      )}
                     >
-                      <span className="grid cursor-grab place-items-center text-muted-foreground" title="Перетягнути">
+                      <button type="button" {...sortable.handleProps(w.id)} className="grid cursor-grab place-items-center border-none bg-transparent p-0 text-muted-foreground" title="Перетягнути">
                         <GripVertical className="size-4" />
-                      </span>
+                      </button>
                       <span className="flex-1">{WIDGETS[w.id].panelTitle}</span>
                       <Select value={String(w.w)} onValueChange={(v) => onChange(w.id, { w: Number(v) as WidgetWidth })}>
                         <SelectTrigger size="sm" className="min-w-16 bg-background" aria-label={`Ширина: ${WIDGETS[w.id].panelTitle}`}>
@@ -140,6 +142,9 @@ export function CustomizePanel({
             </AccordionItem>
           )}
         </Accordion>
+        <span className="sr-only" aria-live="polite">
+          {sortable.announce}
+        </span>
       </div>
 
       <div className="flex flex-none items-center justify-end gap-2 border-t px-6 py-4">
