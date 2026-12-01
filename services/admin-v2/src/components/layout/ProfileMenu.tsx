@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, FlaskConical, LogOut, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
+import { ChevronDown, FlaskConical, Globe, LogOut, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -106,6 +106,15 @@ export function ProfileMenu() {
               <ServerCrash />
               Імітувати помилку сервера
             </DropdownMenuCheckboxItem>
+            <DropdownMenuItem
+              onSelect={async () => {
+                await api.post('/__demo/new-order')
+                await queryClient.invalidateQueries({ queryKey: ['orders'] })
+              }}
+            >
+              <Globe />
+              Нове замовлення з сайту
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => useSessionStore.getState().setIdle()}>
               <Timer />
               Показати «Ви ще тут?»

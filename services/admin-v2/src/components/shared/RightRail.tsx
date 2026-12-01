@@ -1,21 +1,56 @@
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, type LucideIcon } from 'lucide-react'
 
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { notImplemented } from '@/lib/notImplemented'
+import { cn } from '@/lib/utils'
 
-/** Vertical «<» button at the right edge that opens the page's right panel (later stages). */
-export function RightRail({ label = 'Фільтри й інструменти', onClick }: { label?: string; onClick?: () => void }) {
+export interface RailTab {
+  label: string
+  icon?: LucideIcon
+  badge?: number
+  disabled?: boolean
+  /** tooltip shown on a disabled tab */
+  disabledHint?: string
+  onClick: () => void
+}
+
+/** Vertical tabs at the right edge that open the page's right panels (logic/02 «Права панель»). */
+export function RailStack({ tabs }: { tabs: RailTab[] }) {
   return (
     <div className="absolute top-[140px] right-0 z-[3] flex flex-col gap-2">
-      <button
-        type="button"
-        title="Відкрити панель"
-        aria-expanded="false"
-        onClick={onClick ?? (() => notImplemented('Права панель «Фільтри й інструменти»'))}
-        className="flex w-[30px] cursor-pointer flex-col items-center gap-2 rounded-l-lg border border-r-0 bg-card py-2.5 text-xs font-medium text-foreground shadow-xs hover:bg-accent"
-      >
-        <ChevronLeft className="size-4" />
-        <span className="rotate-180 whitespace-nowrap [writing-mode:vertical-rl]">{label}</span>
-      </button>
+      {tabs.map((t) => {
+        const Icon = t.icon ?? ChevronLeft
+        const btn = (
+          <button
+            key={t.label}
+            type="button"
+            title={t.disabled ? undefined : t.label}
+            aria-disabled={t.disabled || undefined}
+            onClick={t.disabled ? undefined : t.onClick}
+            className={cn(
+              'flex w-[30px] flex-col items-center gap-2 rounded-l-lg border border-r-0 bg-card py-2.5 text-xs font-medium text-foreground shadow-xs',
+              t.disabled ? 'cursor-default text-muted-foreground opacity-55' : 'cursor-pointer hover:bg-accent',
+            )}
+          >
+            <Icon className="size-4" />
+            <span className="rotate-180 whitespace-nowrap [writing-mode:vertical-rl]">{t.label}</span>
+            {t.badge ? <span className="num inline-flex h-[18px] items-center rounded-sm bg-primary px-[5px] text-primary-foreground">{t.badge}</span> : null}
+          </button>
+        )
+        return t.disabled && t.disabledHint ? (
+          <Tooltip key={t.label}>
+            <TooltipTrigger asChild>{btn}</TooltipTrigger>
+            <TooltipContent side="left">{t.disabledHint}</TooltipContent>
+          </Tooltip>
+        ) : (
+          btn
+        )
+      })}
     </div>
   )
+}
+
+/** Single «Фільтри й інструменти» tab (pages whose panel is a later stage). */
+export function RightRail({ label = 'Фільтри й інструменти', onClick }: { label?: string; onClick?: () => void }) {
+  return <RailStack tabs={[{ label, onClick: onClick ?? (() => notImplemented('Права панель «Фільтри й інструменти»')) }]} />
 }

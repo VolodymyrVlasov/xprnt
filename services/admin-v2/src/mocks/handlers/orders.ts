@@ -1,13 +1,198 @@
-import { http, HttpResponse } from 'msw'
+import { addMinutes } from 'date-fns'
+import { delay, http, HttpResponse } from 'msw'
 
-import { ATTENTION, READY_ORDERS } from '../data/artboard'
-import { db } from '../db'
+import { now } from '@/lib/clock'
+import { canTransition, ORDER_STATUSES } from '@/lib/status'
+import type {
+  ClientCompany,
+  Order,
+  OrderColumnId,
+  OrderStatus,
+  ParticipantHit,
+  PaymentMethod,
+  SalesChannel,
+  TableSettings,
+  User,
+} from '@/types'
+
+import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
+import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
+import { db, makeClient, type MockItem, saveDb } from '../db'
 import { API, error, handle } from './utils'
 
-/**
- * Minimal order endpoints for the dashboard widgets.
- * The full journal (filters, paging, groups) comes with prompt 2.
- */
+// ---------------------------------------------------------------- filters
+
+interface Filters {
+  from: string | null
+  to: string | null
+  statuses: OrderStatus[]
+  participants: Array<{ role: string; id: string }>
+  noExecutor: boolean
+  channels: SalesChannel[]
+  payment: 'all' | 'paid' | 'unpaid' | 'refunded'
+}
+
+const list = (url: URL, key: string) => (url.searchParams.get(key) ?? '').split(',').filter(Boolean)
+
+function parseFilters(url: URL): Filters {
+  return {
+    from: url.searchParams.get('from'),
+    to: url.searchParams.get('to'),
+    statuses: list(url, 'status') as OrderStatus[],
+    participants: list(url, 'participants').map((p) => {
+      const [role, id] = p.split(':')
+      return { role, id }
+    }),
+    noExecutor: url.searchParams.get('no_executor') === 'true',
+    channels: list(url, 'channel') as SalesChannel[],
+    payment: (url.searchParams.get('payment') ?? 'all') as Filters['payment'],
+  }
+}
+
+const localYmd = (iso: string) => {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function matches(o: Order, f: Filters, skip?: 'status'): boolean {
+  const day = localYmd(o.created_at)
+  if (f.from && day < f.from) return false
+  if (f.to && day > f.to) return false
+  if (skip !== 'status' && f.statuses.length && !f.statuses.includes(o.status)) return false
+  if (f.channels.length && !f.channels.includes(o.channel)) return false
+  if (f.payment === 'paid' && o.payment_status !== 'paid') return false
+  if (f.payment === 'unpaid' && !['pending', 'failed'].includes(o.payment_status)) return false
+  if (f.payment === 'refunded' && o.payment_status !== 'refunded') return false
+  // participants: OR inside one role, AND between roles
+  const byRole = new Map<string, string[]>()
+  for (const p of f.participants) byRole.set(p.role, [...(byRole.get(p.role) ?? []), p.id])
+  for (const [role, ids] of byRole) {
+    if (role === 'client' && !ids.includes(o.customer_id)) return false
+    if (role === 'manager' && !ids.includes(o.manager_id ?? '')) return false
+    if (role === 'exec' && !o.executor_ids.some((e) => ids.includes(e))) return false
+  }
+  if (f.noExecutor && o.executor_ids.length) return false
+  return true
+}
+
+const isNew = (o: Order) => !o.manager_id
+const received = () => db.orders.filter((o) => !isNew(o))
+
+function sortOrders(items: Order[], sort: string): Order[] {
+  const by = {
+    created_desc: (a: Order, b: Order) => b.created_at.localeCompare(a.created_at),
+    created_asc: (a: Order, b: Order) => a.created_at.localeCompare(b.created_at),
+    deadline_asc: (a: Order, b: Order) => (a.finish_at ?? '').localeCompare(b.finish_at ?? ''),
+    deadline_desc: (a: Order, b: Order) => (b.finish_at ?? '').localeCompare(a.finish_at ?? ''),
+  }[sort] ?? ((a: Order, b: Order) => b.created_at.localeCompare(a.created_at))
+  return [...items].sort(by)
+}
+
+function findOrder(ref: string): Order | undefined {
+  return db.orders.find((o) => o.id === ref || o.number === ref)
+}
+
+// ---------------------------------------------------------------- table settings
+
+const DEFAULT_COLUMNS: OrderColumnId[] = ['payment', 'number', 'client', 'sum', 'status', 'delivery', 'deadline', 'manager', 'executor', 'channel']
+const HIDDEN_BY_DEFAULT: OrderColumnId[] = ['manager', 'executor', 'channel']
+
+export function defaultTableSettings(): TableSettings {
+  return { columns: DEFAULT_COLUMNS.map((id, order) => ({ id, order, visible: !HIDDEN_BY_DEFAULT.includes(id) })) }
+}
+
+// ---------------------------------------------------------------- order factory
+
+const nextW = () => Math.max(...db.orders.filter((o) => o.source === 'W').map((o) => o.order_number_id)) + 1
+const nextO = () => Math.max(...db.orders.filter((o) => o.source === 'O').map((o) => o.order_number_id)) + 1
+
+const SITE_PRODUCTS = ['Наліпки круглі Ø 50 мм · 500 шт', 'Візитки 90 × 50 мм · 200 шт', 'Листівки А6 · 300 шт', 'Постер А2 · 3 шт', 'Наліпки на аркушах А4 · 40 арк.', 'Буклет А4 → А5 · 500 шт']
+
+/** New site order without a manager (simulation of `orders.created`). */
+export function createSiteOrder(): Order {
+  const n = now()
+  const client = db.clients[Math.floor(Math.random() * db.clients.length)]
+  const num = nextW()
+  const deadline = addMinutes(n, (2 + Math.floor(Math.random() * 4)) * 24 * 60)
+  deadline.setHours(18, 0, 0, 0)
+  const o: Order = {
+    ...db.orders[0],
+    id: crypto.randomUUID(),
+    order_number_id: num,
+    source: 'W',
+    number: `W-${String(num).padStart(4, '0')}`,
+    customer_id: client.id,
+    customer_name: client.name,
+    contact_name: client.contacts[0]?.name ?? '',
+    status: 'pending',
+    payment_status: 'pending',
+    payment_method: 'liqpay',
+    total_price: (Math.round((300 + Math.random() * 6000) / 10) * 10).toFixed(2),
+    manager_id: null,
+    manager_name: null,
+    executor_ids: [],
+    executor_names: [],
+    channel: Math.random() > 0.4 ? 'site' : 'telegram',
+    summary: SITE_PRODUCTS[Math.floor(Math.random() * SITE_PRODUCTS.length)],
+    delivery: { type: 'np', ttn: null, city: NP_CITIES[Math.floor(Math.random() * 4)], point: `відд. №${1 + Math.floor(Math.random() * 40)}` },
+    finish_at: deadline.toISOString(),
+    deadline_has_time: false,
+    created_at: n.toISOString(),
+    done_at: null,
+    is_reprint: false,
+    is_urgent: false,
+    preflight_warning: null,
+    vchasno: false,
+  }
+  db.orders.unshift(o)
+  saveDb()
+  return o
+}
+
+// ---------------------------------------------------------------- handlers
+
+function participantsSearch(q: string, scope: string): ParticipantHit[] {
+  const s = q.toLowerCase()
+  const hits: ParticipantHit[] = []
+  if (scope === 'all' || scope === 'client') {
+    hits.push(
+      ...db.clients
+        .filter((c) => [c.name, c.edrpou ?? '', ...c.contacts.flatMap((x) => [x.name, x.phone ?? '', x.email ?? ''])].some((v) => v.toLowerCase().includes(s)))
+        .slice(0, 8)
+        .map((c) => ({ id: c.id, role: 'client' as const, name: c.name, sub: `${c.contacts[0]?.name ?? ''} · ${c.orders_count} замовлень` })),
+    )
+  }
+  for (const role of ['manager', 'exec'] as const) {
+    if (scope !== 'all' && scope !== role) continue
+    hits.push(
+      ...db.staff
+        .filter((x) => x.role === role && x.name.toLowerCase().includes(s))
+        .slice(0, 8)
+        .map((x) => ({ id: x.id, role, name: x.name, sub: x.title })),
+    )
+  }
+  return hits
+}
+
+function staffForUser(u: User) {
+  return db.staff.find((s) => s.id === u.id) ?? { id: u.id, name: `${u.name} ${u.lastname ?? ''}`.trim(), role: 'manager' as const, title: 'Адміністратор' }
+}
+
+interface CreateOrderBody {
+  client_id: string
+  contact_id?: string | null
+  payment_method: PaymentMethod
+  organization_id?: string
+  delivery: Order['delivery']
+  deadline: string
+  deadline_has_time?: boolean
+  channel: SalesChannel
+  urgent: boolean
+  as_quote?: boolean
+  discount?: number
+  items: Array<Omit<MockItem, 'id'>>
+}
+
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
   http.get(`${API}/dashboard/attention`, handle(() => HttpResponse.json({ total: ATTENTION.length, items: ATTENTION }))),
@@ -22,12 +207,276 @@ export const orderHandlers = [
     ),
   ),
 
+  // Faceted counts: status counts under all OTHER filters + total under all filters
   http.get(
-    `${API}/orders/`,
+    `${API}/orders/facets`,
     handle(({ url }) => {
-      const limit = Number(url.searchParams.get('limit') ?? 50)
-      const offset = Number(url.searchParams.get('offset') ?? 0)
-      return HttpResponse.json({ total: db.orders.length, items: db.orders.slice(offset, offset + limit) })
+      const f = parseFilters(url)
+      const base = received().filter((o) => matches(o, f, 'status'))
+      const status = Object.fromEntries(ORDER_STATUSES.map((s) => [s, base.filter((o) => o.status === s).length]))
+      return HttpResponse.json({ status, total: base.filter((o) => !f.statuses.length || f.statuses.includes(o.status)).length })
+    }),
+  ),
+
+  http.get(
+    `${API}/orders/transitions`,
+    handle(({ url, user }) => {
+      const ids = list(url, 'ids')
+      const sel = db.orders.filter((o) => ids.includes(o.id))
+      return HttpResponse.json(
+        ORDER_STATUSES.map((status) => ({ status, allowed: sel.filter((o) => canTransition(user.role.role, o.status, status)).map((o) => o.id) })),
+      )
+    }),
+  ),
+
+  http.get(
+    `${API}/orders/participants/search`,
+    handle(({ url }) => {
+      const q = (url.searchParams.get('q') ?? '').trim()
+      if (q.length < 2) return HttpResponse.json([])
+      return HttpResponse.json(participantsSearch(q, url.searchParams.get('scope') ?? 'all'))
+    }),
+  ),
+
+  http.post(
+    `${API}/orders/bulk-status`,
+    handle(async ({ request, user }) => {
+      const { ids, status } = (await request.json()) as { ids: string[]; status: OrderStatus }
+      await delay(1500 + Math.random() * 1500) // long action → busy plate
+      const changed: string[] = []
+      const skipped: string[] = []
+      for (const o of db.orders.filter((x) => ids.includes(x.id))) {
+        if (canTransition(user.role.role, o.status, status)) {
+          o.status = status
+          if (status === 'paid') o.payment_status = 'paid'
+          changed.push(o.number)
+        } else skipped.push(o.number)
+      }
+      saveDb()
+      return HttpResponse.json({ changed, skipped })
+    }),
+  ),
+
+  http.post(
+    `${API}/orders/comments`,
+    handle(async ({ request, user }) => {
+      const { order_ids, text } = (await request.json()) as { order_ids: string[]; text: string; notify: boolean }
+      if (!text?.trim()) return error(422, 'Коментар порожній')
+      if (text.length > 2000) return error(422, 'До 2 000 символів')
+      await delay(500)
+      const at = now().toISOString()
+      for (const id of order_ids) db.comments.push({ id: crypto.randomUUID(), order_id: id, author: `${user.name} ${user.lastname ?? ''}`.trim(), text, created_at: at })
+      saveDb()
+      return HttpResponse.json({ added: order_ids.length })
+    }),
+  ),
+
+  // Journal. group=new → all unaccepted site orders; otherwise accepted ones with filters, sort, paging.
+  ...[`${API}/orders/`, `${API}/orders`].map((path) => http.get(
+    path,
+    handle(({ url }) => {
+      if (url.searchParams.get('group') === 'new') {
+        const items = sortOrders(db.orders.filter(isNew), 'created_desc')
+        return HttpResponse.json({ total: items.length, items })
+      }
+      const f = parseFilters(url)
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
+      const size = Math.max(1, Number(url.searchParams.get('page_size') ?? url.searchParams.get('limit') ?? 20))
+      const items = sortOrders(received().filter((o) => matches(o, f)), url.searchParams.get('sort') ?? 'created_desc')
+      return HttpResponse.json({ total: items.length, all_total: received().length, page, page_size: size, items: items.slice((page - 1) * size, page * size) })
+    }),
+  )),
+
+  http.post(
+    `${API}/orders/:ref/accept`,
+    handle(({ params, user }) => {
+      const o = findOrder(String(params.ref))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const me = staffForUser(user)
+      o.manager_id = me.id
+      o.manager_name = me.name
+      saveDb()
+      return HttpResponse.json(o)
+    }),
+  ),
+
+  http.put(
+    `${API}/orders/:ref/status`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(String(params.ref))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const { status } = (await request.json()) as { status: OrderStatus }
+      if (!canTransition(user.role.role, o.status, status)) return error(409, 'Перехід недоступний')
+      o.status = status
+      saveDb()
+      return HttpResponse.json(o)
+    }),
+  ),
+
+  http.get(
+    `${API}/orders/:ref`,
+    handle(({ params }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      return HttpResponse.json({ ...o, items: db.items[o.id] ?? [], comments: db.comments.filter((c) => c.order_id === o.id) })
+    }),
+  ),
+
+  http.post(
+    `${API}/orders`,
+    handle(async ({ request, user }) => {
+      const b = (await request.json()) as CreateOrderBody
+      const client = db.clients.find((c) => c.id === b.client_id)
+      if (!client) return error(422, 'Клієнта не знайдено')
+      if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
+      await delay(400)
+      const me = staffForUser(user)
+      const num = nextO()
+      const sum = b.items.reduce((s, i) => s + i.price, 0)
+      const total = Math.max(0, sum - (b.discount ?? 0))
+      const contact = client.contacts.find((c) => c.id === b.contact_id) ?? client.contacts[0]
+      const o: Order = {
+        ...db.orders[0],
+        id: crypto.randomUUID(),
+        order_number_id: num,
+        source: 'O',
+        number: `O-${String(num).padStart(4, '0')}`,
+        customer_id: client.id,
+        customer_name: client.name,
+        contact_name: client.kind === 'person' ? 'приватна особа' : (contact?.name ?? ''),
+        status: b.as_quote ? 'calculation' : 'pending',
+        payment_status: 'pending',
+        payment_method: b.payment_method,
+        total_price: total.toFixed(2),
+        manager_id: me.id,
+        manager_name: me.name,
+        executor_ids: [],
+        executor_names: [],
+        channel: b.channel,
+        summary: b.items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
+        delivery: b.delivery,
+        finish_at: b.deadline,
+        deadline_has_time: b.deadline_has_time ?? true,
+        created_at: now().toISOString(),
+        done_at: null,
+        is_reprint: false,
+        is_urgent: b.urgent,
+        preflight_warning: null,
+        vchasno: false,
+      }
+      db.orders.unshift(o)
+      db.items[o.id] = b.items.map((i) => ({ ...i, id: crypto.randomUUID() }))
+      client.orders_count++
+      saveDb()
+      return HttpResponse.json(o, { status: 201 })
+    }),
+  ),
+
+  // ---- table settings ----
+  http.get(`${API}/users/me/table-settings/orders`, handle(({ user }) => HttpResponse.json(db.tableSettings[user.id] ?? defaultTableSettings()))),
+  http.put(
+    `${API}/users/me/table-settings/orders`,
+    handle(async ({ request, user }) => {
+      const body = (await request.json()) as TableSettings
+      db.tableSettings[user.id] = body
+      saveDb()
+      return HttpResponse.json(body)
+    }),
+  ),
+  http.delete(
+    `${API}/users/me/table-settings/orders`,
+    handle(({ user }) => {
+      delete db.tableSettings[user.id]
+      saveDb()
+      return HttpResponse.json(defaultTableSettings())
+    }),
+  ),
+
+  // ---- companies (clients) ----
+  http.get(
+    `${API}/companies`,
+    handle(({ url }) => {
+      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+      const digits = q.replace(/\D/g, '')
+      const items = q
+        ? db.clients.filter(
+            (c) =>
+              c.name.toLowerCase().includes(q) ||
+              (digits.length >= 3 && (c.edrpou ?? '').includes(digits)) ||
+              c.contacts.some((x) => x.name.toLowerCase().includes(q) || (digits.length >= 3 && (x.phone ?? '').replace(/\D/g, '').includes(digits))),
+          )
+        : // «останні»: clients of the most recent orders
+          [...new Set(db.orders.slice(0, 40).map((o) => o.customer_id))].map((id) => db.clients.find((c) => c.id === id)!).filter(Boolean)
+      return HttpResponse.json(items.slice(0, 10))
+    }),
+  ),
+  http.get(
+    `${API}/companies/:id`,
+    handle(({ params }) => {
+      const c = db.clients.find((x) => x.id === params.id)
+      return c ? HttpResponse.json(c) : error(404, 'Клієнта не знайдено')
+    }),
+  ),
+  http.post(
+    `${API}/companies`,
+    handle(async ({ request }) => {
+      const b = (await request.json()) as {
+        kind: 'company' | 'person'
+        name: string
+        edrpou?: string
+        contact: { name: string; phone: string; email?: string; channel?: string }
+        contract?: { number: string; terms: string; limit: number } | null
+      }
+      if (b.kind === 'company' && b.edrpou && db.clients.some((c) => c.edrpou === b.edrpou)) {
+        return HttpResponse.json({ detail: 'Такий клієнт уже є', existing_id: db.clients.find((c) => c.edrpou === b.edrpou)!.id }, { status: 409 })
+      }
+      const c: ClientCompany = makeClient({
+        kind: b.kind,
+        name: b.kind === 'person' ? b.contact.name : b.name,
+        contact: b.kind === 'person' ? 'приватна особа' : b.contact.name,
+        phone: b.contact.phone,
+        email: b.contact.email,
+        messengers: b.contact.channel ? [b.contact.channel] : [],
+        edrpou: b.edrpou,
+        contract: b.contract ? { number: b.contract.number, terms: b.contract.terms, until: '31.12.2026', debt: 0, limit: b.contract.limit } : undefined,
+        since: '11.2026',
+      })
+      if (b.kind === 'person') c.contacts[0].name = b.contact.name
+      db.clients.unshift(c)
+      saveDb()
+      return HttpResponse.json(c, { status: 201 })
+    }),
+  ),
+
+  // ---- references ----
+  http.get(`${API}/references/delivery-types`, handle(() => HttpResponse.json([
+    { id: 'pickup', name: 'Самовивіз' },
+    { id: 'np', name: 'Нова Пошта' },
+    { id: 'taxi', name: 'Таксі' },
+  ]))),
+  http.get(`${API}/references/payment-types`, handle(() => HttpResponse.json([
+    { id: 'cash', name: 'Готівка', sub: 'каса філії' },
+    { id: 'liqpay', name: 'LiqPay', sub: 'посилання / картка' },
+    { id: 'monopay', name: 'Monopay', sub: 'посилання / QR' },
+    { id: 'bank', name: 'Безготівка', sub: 'рахунок-фактура' },
+  ]))),
+  http.get(`${API}/references/organizations`, handle(() => HttpResponse.json(
+    SELLER_COMPANIES.map((c, i) => ({ id: c.id, name: c.name, sub: `ЄДРПОУ ${c.edrpou_code} · ${i === 0 ? 'платник ПДВ' : '3 група · без ПДВ'}` })),
+  ))),
+  http.get(`${API}/references/branches`, handle(() => HttpResponse.json(PICKUP_BRANCHES))),
+  http.get(
+    `${API}/references/np-cities`,
+    handle(({ url }) => {
+      const q = (url.searchParams.get('q') ?? '').toLowerCase()
+      return HttpResponse.json(NP_CITIES.filter((c) => c.toLowerCase().includes(q)).map((c) => ({ id: c, name: c })))
+    }),
+  ),
+  http.get(
+    `${API}/references/np-warehouses`,
+    handle(({ url }) => {
+      const city = url.searchParams.get('city') ?? ''
+      const items = NP_WAREHOUSES[city] ?? [1, 2, 3, 4].map((n) => `Відділення №${n} · центр`)
+      return HttpResponse.json(items.map((w) => ({ id: w, name: w })))
     }),
   ),
 ]

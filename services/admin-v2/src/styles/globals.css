@@ -293,3 +293,56 @@
     }
   }
 }
+
+/* ---- Journal animations (xprnt.css: xp-urgent, xp-live) ---- */
+@keyframes xp-urgent {
+  0%,
+  100% {
+    background-color: var(--destructive-soft);
+  }
+  50% {
+    background-color: color-mix(in srgb, var(--destructive-soft) 25%, var(--card));
+  }
+}
+@keyframes xp-live {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+/* short highlight of a freshly arrived / created row */
+@keyframes xp-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--primary) 22%, var(--card));
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@utility row-urgent {
+  & > td {
+    animation: xp-urgent 2.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > td {
+      animation: none;
+      background: var(--destructive-soft);
+    }
+  }
+}
+@utility row-flash {
+  & > td {
+    animation: xp-flash 2.4s ease-out 1;
+  }
+}
+@utility dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info);
+  animation: xp-live 2s ease-out infinite;
+  flex: none;
+}

@@ -1,0 +1,323 @@
+import {
+  Banknote,
+  ClipboardList,
+  Eye,
+  FilePlus2,
+  FileText,
+  Link2,
+  Merge,
+  MessageSquarePlus,
+  Printer,
+  Receipt,
+  RefreshCw,
+  Repeat,
+  RotateCcw,
+  Settings,
+  SquareArrowOutUpRight,
+  Tag,
+  TriangleAlert,
+  Truck,
+  Undo2,
+} from 'lucide-react'
+import type { ComponentType, ReactNode } from 'react'
+
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import {
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from '@/components/ui/context-menu'
+import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from '@/components/ui/dropdown-menu'
+import { plural } from '@/lib/format'
+import { notImplemented } from '@/lib/notImplemented'
+import { ORDER_STATUSES } from '@/lib/status'
+import type { Order, OrderStatus, TransitionInfo } from '@/types'
+
+// One set of menu items rendered through either DropdownMenu or ContextMenu primitives.
+type ItemProps = { onSelect?: (e: Event) => void; disabled?: boolean; className?: string; children?: ReactNode; variant?: 'default' | 'destructive' }
+type Prims = {
+  Item: ComponentType<ItemProps>
+  Label: ComponentType<{ className?: string; children?: ReactNode }>
+  Separator: ComponentType<object>
+  Shortcut: ComponentType<{ children?: ReactNode }>
+  Sub: ComponentType<{ children?: ReactNode }>
+  SubTrigger: ComponentType<{ children?: ReactNode; disabled?: boolean }>
+  SubContent: ComponentType<{ className?: string; children?: ReactNode }>
+}
+
+export type MenuKind = 'dropdown' | 'context'
+
+const PRIMS: Record<MenuKind, Prims> = {
+  dropdown: {
+    Item: DropdownMenuItem as ComponentType<ItemProps>,
+    Label: DropdownMenuLabel,
+    Separator: DropdownMenuSeparator,
+    Shortcut: DropdownMenuShortcut,
+    Sub: DropdownMenuSub,
+    SubTrigger: DropdownMenuSubTrigger as Prims['SubTrigger'],
+    SubContent: DropdownMenuSubContent,
+  },
+  context: {
+    Item: ContextMenuItem as ComponentType<ItemProps>,
+    Label: ContextMenuLabel,
+    Separator: ContextMenuSeparator,
+    Shortcut: ContextMenuShortcut,
+    Sub: ContextMenuSub,
+    SubTrigger: ContextMenuSubTrigger as Prims['SubTrigger'],
+    SubContent: ContextMenuSubContent,
+  },
+}
+
+export interface MenuActions {
+  selected: Order[]
+  transitions: TransitionInfo[] | undefined
+  onStatus: (status: OrderStatus) => void
+  onComment: () => void
+  onOpen: (o: Order, newTab?: boolean) => void
+}
+
+const kbdClass = 'ml-auto inline-flex h-5 items-center rounded-sm border bg-muted px-1.5 font-mono text-[11px] tracking-normal text-muted-foreground'
+
+function Two({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <span className="flex flex-col">
+      <span>{title}</span>
+      {sub && <span className="text-xs leading-4 text-muted-foreground">{sub}</span>}
+    </span>
+  )
+}
+
+/** «Змінити стан ▸» — states from the StatusBadge map with «N з M» (GET /orders/transitions). */
+export function StatusSubmenu({ kind, a }: { kind: MenuKind; a: MenuActions }) {
+  const P = PRIMS[kind]
+  const m = a.selected.length
+  const loading = !a.transitions
+  return (
+    <P.Sub>
+      <P.SubTrigger disabled={!m}>
+        <RefreshCw />
+        Змінити стан
+      </P.SubTrigger>
+      <P.SubContent className="max-h-[70vh] w-64 overflow-y-auto">
+        <P.Label className="text-xs font-medium text-muted-foreground">Дозволено для вибраних</P.Label>
+        {loading && <P.Label className="text-xs font-normal text-muted-foreground">Завантаження…</P.Label>}
+        {!loading &&
+          ORDER_STATUSES.map((s) => {
+            const n = a.transitions!.find((t) => t.status === s)?.allowed.length ?? 0
+            return (
+              <P.Item key={s} disabled={n === 0} onSelect={() => a.onStatus(s)}>
+                <StatusBadge status={s} />
+                <span className="num ml-auto text-xs text-muted-foreground">
+                  {n} з {m}
+                </span>
+              </P.Item>
+            )
+          })}
+      </P.SubContent>
+    </P.Sub>
+  )
+}
+
+/** Групові дії: Змінити стан ▸ · Обʼєднати у зведене… · Додати коментар… */
+export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions }) {
+  const P = PRIMS[kind]
+  const m = a.selected.length
+  return (
+    <>
+      <P.Label className="text-xs font-medium text-muted-foreground">
+        {m} {plural(m, ['замовлення', 'замовлення', 'замовлень'])} вибрано
+      </P.Label>
+      <StatusSubmenu kind={kind} a={a} />
+      {m >= 2 ? (
+        <P.Item onSelect={() => notImplemented('Обʼєднати у зведене замовлення')}>
+          <Merge />
+          Обʼєднати у зведене замовлення…
+        </P.Item>
+      ) : (
+        <P.Item onSelect={() => notImplemented('Додати до зведеного замовлення')}>
+          <Link2 />
+          Додати до зведеного замовлення…
+        </P.Item>
+      )}
+      <P.Item onSelect={a.onComment}>
+        <MessageSquarePlus />
+        Додати коментар…
+      </P.Item>
+    </>
+  )
+}
+
+const REPRINT_FROM: OrderStatus[] = ['printed', 'postprint', 'done', 'waiting_delivery', 'shipped', 'successful']
+
+/** Створити на підставі (F9) — Orders-Basis. Items not available for the order are disabled with a reason. */
+export function BasisItems({ kind, order, withLabel = true }: { kind: MenuKind; order: Order; withLabel?: boolean }) {
+  const P = PRIMS[kind]
+  const paid = order.payment_status === 'paid'
+  const fiscal = paid && order.payment_method !== 'bank'
+  const np = order.delivery.type === 'np'
+  const ni = (what: string) => () => notImplemented(`${what} · на підставі ${order.number}`)
+  return (
+    <>
+      {withLabel && <P.Label className="text-xs font-medium text-muted-foreground">На підставі {order.number} · F9</P.Label>}
+      <P.Item onSelect={ni('Повтор замовлення без змін')}>
+        <Repeat />
+        Повтор замовлення без змін
+      </P.Item>
+      <P.Item onSelect={ni('Повтор зі змінами')}>
+        <Repeat />
+        Повтор зі змінами…
+      </P.Item>
+      <P.Item disabled={!REPRINT_FROM.includes(order.status)} onSelect={ni('Передрук (брак)')}>
+        <TriangleAlert />
+        <Two title="Передрук (брак)…" sub={REPRINT_FROM.includes(order.status) ? 'Нове замовлення на 0 ₴ з позначкою' : 'Лише для станів Надруковано … Успішно'} />
+      </P.Item>
+      <P.Separator />
+      <P.Item disabled={paid} onSelect={ni('Надходження на рахунок')}>
+        <Banknote />
+        <Two title="Надходження на рахунок…" sub={paid ? 'Документ банку · замовлення вже оплачене' : 'Документ банку'} />
+      </P.Item>
+      <P.Item disabled={!paid} onSelect={ni('Фіскалізувати')}>
+        <Receipt />
+        <Two title="Фіскалізувати…" sub={paid ? 'Документ каси' : 'Документ каси · немає оплати'} />
+      </P.Item>
+      <P.Separator />
+      <P.Item disabled={!paid} onSelect={ni('Повернення платежу')}>
+        <Undo2 />
+        Повернення платежу…
+      </P.Item>
+      <P.Item disabled={!fiscal} onSelect={ni('Чек на повернення')}>
+        <Undo2 />
+        Чек на повернення…
+      </P.Item>
+      <P.Separator />
+      <P.Item disabled={!np || Boolean(order.delivery.ttn)} onSelect={ni('ТТН')}>
+        <Truck />
+        <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : order.delivery.ttn ? `Вже створено ${order.delivery.ttn}` : undefined} />
+      </P.Item>
+    </>
+  )
+}
+
+/** Друковані форми — Orders-Print. «3» / «1 з 3»; none → disabled with a reason. */
+export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order[] }) {
+  const P = PRIMS[kind]
+  const m = selected.length
+  const ttn = selected.filter((o) => o.delivery.ttn).length
+  const fiscal = selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank').length
+  const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
+  const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string }> = [
+    { icon: FileText, title: 'Видаткова накладна', n: m },
+    { icon: Receipt, title: 'Рахунок-фактура', n: m },
+    { icon: Tag, title: 'Етикетка замовлення', n: m },
+    { icon: Truck, title: 'Маркування ТТН', n: ttn, reason: 'немає ТТН' },
+    { icon: Receipt, title: 'Фіскальний чек', n: fiscal, reason: 'немає фіскалізованої оплати' },
+    { icon: ClipboardList, title: 'Перелік замовлення', n: m },
+    { icon: RotateCcw, title: 'Хронологія змін', n: m },
+  ]
+  return (
+    <>
+      <P.Label className="text-xs font-medium text-muted-foreground">{m > 1 ? `Друк пакетом · для ${m} замовлень` : `Для ${selected[0]?.number ?? ''}`}</P.Label>
+      {forms.map((f) => {
+        const Icon = f.icon
+        return (
+          <P.Item key={f.title} disabled={f.n === 0} onSelect={() => notImplemented(`Друк «${f.title}»`)}>
+            <Icon />
+            {f.n === 0 ? <Two title={f.title} sub={f.reason} /> : f.title}
+            {f.n > 0 && <span className="num ml-auto text-xs text-muted-foreground">{count(f.n)}</span>}
+          </P.Item>
+        )
+      })}
+      <P.Separator />
+      <P.Item onSelect={() => notImplemented('Налаштування друку')}>
+        <Settings />
+        Налаштування друку
+      </P.Item>
+    </>
+  )
+}
+
+/** Контекстне меню рядка (Orders-Context). Single-order items are disabled for multiple selection. */
+export function ContextItems({ a }: { a: MenuActions }) {
+  const P = PRIMS.context
+  const one = a.selected.length === 1 ? a.selected[0] : null
+  return (
+    <>
+      <P.Label className="text-xs font-medium text-muted-foreground">
+        {one ? (
+          <>
+            <span className="mono">{one.number}</span> · {one.customer_name}
+          </>
+        ) : (
+          `${a.selected.length} ${plural(a.selected.length, ['замовлення', 'замовлення', 'замовлень'])} вибрано`
+        )}
+      </P.Label>
+      <P.Item disabled={!one} onSelect={() => one && a.onOpen(one)}>
+        <Eye />
+        Відкрити
+        <span className={kbdClass}>Enter</span>
+      </P.Item>
+      <P.Item disabled={!one} onSelect={() => one && a.onOpen(one, true)}>
+        <SquareArrowOutUpRight />
+        Відкрити в новій вкладці
+        <span className={kbdClass}>Ctrl ↵</span>
+      </P.Item>
+      <P.Separator />
+      <StatusSubmenu kind="context" a={a} />
+      {one ? (
+        <P.Item onSelect={() => notImplemented('Додати до зведеного замовлення')}>
+          <Link2 />
+          Додати до зведеного замовлення…
+        </P.Item>
+      ) : (
+        <P.Item onSelect={() => notImplemented('Обʼєднати у зведене замовлення')}>
+          <Merge />
+          Обʼєднати у зведене…
+        </P.Item>
+      )}
+      <P.Item onSelect={a.onComment}>
+        <MessageSquarePlus />
+        Додати коментар…
+      </P.Item>
+      <P.Separator />
+      <P.Sub>
+        <P.SubTrigger disabled={!one}>
+          <FilePlus2 />
+          Створити на підставі
+          <span className={kbdClass}>F9</span>
+        </P.SubTrigger>
+        <P.SubContent className="w-72">{one && <BasisItems kind="context" order={one} withLabel={false} />}</P.SubContent>
+      </P.Sub>
+      <P.Sub>
+        <P.SubTrigger>
+          <Printer />
+          Друковані форми
+        </P.SubTrigger>
+        <P.SubContent className="w-72">
+          <PrintItems kind="context" selected={a.selected} />
+        </P.SubContent>
+      </P.Sub>
+      <P.Separator />
+      <P.Item disabled={!one} onSelect={() => notImplemented('Повʼязані документи')}>
+        <Link2 />
+        Повʼязані документи
+      </P.Item>
+      <P.Item disabled={!one} onSelect={() => notImplemented('Хронологія змін')}>
+        <RotateCcw />
+        Хронологія змін
+      </P.Item>
+    </>
+  )
+}
+

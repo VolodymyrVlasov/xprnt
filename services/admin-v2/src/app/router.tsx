@@ -5,10 +5,8 @@ import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ConstructorEditPage, ConstructorListPage } from '@/features/constructor/ConstructorPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { OrderNewPage } from '@/features/order-new/OrderNewPage'
-import { OrderDetailPage, OrdersPage } from '@/features/orders/OrdersPage'
+
+import { ConstructorEditPage, ConstructorListPage, DashboardPage, OrderDetailPage, OrderNewPage, OrdersPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -27,6 +25,7 @@ export const router = createBrowserRouter([
               { path: '/dashboard', element: <DashboardPage /> },
               { path: '/orders', element: <OrdersPage /> },
               { path: '/orders/new', element: <OrderNewPage /> },
+              // :id is the order number (W-2481), resolved by the API
               { path: '/orders/:id', element: <OrderDetailPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },

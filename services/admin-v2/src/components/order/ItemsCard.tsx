@@ -1,0 +1,226 @@
+import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, Wrench, X } from 'lucide-react'
+import { Fragment, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { formatInt, formatMoney, plural } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+import type { OrderItem } from './types'
+
+/** Context handed to the «+ Додати» panel body (prompt 3 renders the calculator here). */
+export interface AddPanelContext {
+  /** add a new item (or replace the edited one when `editing` is set) */
+  onSubmit: (item: OrderItem) => void
+  onClose: () => void
+  /** item being edited («Редагувати» → calculator with current params), null when adding */
+  editing: OrderItem | null
+}
+
+export interface ItemsCardProps {
+  items: OrderItem[]
+  onChange: (items: OrderItem[]) => void
+  /** body of the full-width panel over the items list opened by «+ Додати» / «Редагувати» */
+  renderAddPanel: (ctx: AddPanelContext) => React.ReactNode
+  /** «Вартість у замовленнях» — prices hidden for executors */
+  showPrices?: boolean
+  /** Редагувати / Дублювати / Видалити — manager and admin before «В роботі» */
+  editable?: boolean
+  /** order already in production: actions replaced by a lock with a tooltip */
+  locked?: boolean
+  /** item whose layout is missing — highlighted (checklist click) */
+  focusId?: string | null
+}
+
+/**
+ * Items card of an order (Order-New, Order-New-Layout): rows with chevron · № · preview · name, params,
+ * ✓/✗ state line · price and run · actions; an expanded row shows «Матеріали й операції» and «Файли».
+ */
+export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId }: ItemsCardProps) {
+  const [open, setOpen] = useState<string[]>([])
+  const [panel, setPanel] = useState<{ editing: OrderItem | null } | null>(null)
+
+  const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
+  const submit = (item: OrderItem) => {
+    onChange(panel?.editing ? items.map((i) => (i.id === panel.editing!.id ? item : i)) : [...items, item])
+    setPanel(null)
+  }
+
+  return (
+    <>
+      <div className={cn('flex flex-none items-center gap-3', panel && 'relative z-[15]')}>
+        {editable && !locked && (
+          <Button variant="outline" onClick={() => setPanel({ editing: null })} aria-expanded={Boolean(panel)}>
+            <Plus />
+            Додати
+          </Button>
+        )}
+        <span className="num ml-auto text-[13px] text-muted-foreground">
+          Вироби · {items.length} {plural(items.length, ['позиція', 'позиції', 'позицій'])}
+        </span>
+      </div>
+
+      <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        <div className="min-h-0 flex-1 overflow-auto">
+          {items.length === 0 && (
+            <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+              <Image className="size-6" />
+              <span>Додайте виріб — кнопка «Додати» над списком</span>
+            </div>
+          )}
+          {items.map((it, idx) => {
+            const isOpen = open.includes(it.id)
+            const row = (
+              <div className={cn('flex items-center gap-3 py-3 pr-5 pl-3', !isOpen && 'border-b', focusId === it.id && 'bg-destructive-soft')}>
+                <Button variant="ghost" size="icon-sm" aria-label={isOpen ? 'Згорнути' : 'Розгорнути виріб'} aria-expanded={isOpen} onClick={() => toggle(it.id)}>
+                  {isOpen ? <ChevronDown /> : <ChevronRight />}
+                </Button>
+                <span className="num w-4 text-muted-foreground">{idx + 1}</span>
+                <div className="grid size-14 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
+                  <Image className="size-5" />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate font-medium">{it.name}</span>
+                  <span className="truncate text-xs leading-4 text-muted-foreground">{it.params}</span>
+                  <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
+                    <StateLink ok={it.layoutOk} label="Макет" title="Відкрити файл макета" />
+                    <span className="text-muted-foreground">·</span>
+                    <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" />
+                    <span className="text-muted-foreground">·</span>
+                    <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити документ спуску" />
+                  </span>
+                </div>
+                <div className="flex flex-col items-end gap-0.5">
+                  {showPrices && <span className="num font-semibold">{formatMoney(it.price - it.discount)}</span>}
+                  <span className="num text-xs leading-4 text-muted-foreground">
+                    {formatInt(it.qty)} {it.unit}
+                  </span>
+                </div>
+                {locked ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-muted-foreground" aria-label="Замовлення в роботі — зміни недоступні">
+                        <Lock className="size-4" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent>Замовлення в роботі</TooltipContent>
+                  </Tooltip>
+                ) : (
+                  editable && (
+                    <div className="flex items-center gap-0.5">
+                      <Button variant="ghost" size="icon-sm" aria-label="Редагувати виріб (калькулятор)" title="Редагувати" onClick={() => setPanel({ editing: it })}>
+                        <Pencil />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Дублювати"
+                        title="Дублювати"
+                        onClick={() => onChange([...items.slice(0, idx + 1), { ...it, id: crypto.randomUUID() }, ...items.slice(idx + 1)])}
+                      >
+                        <Copy />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" aria-label="Видалити" title="Видалити" onClick={() => onChange(items.filter((x) => x.id !== it.id))}>
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  )
+                )}
+              </div>
+            )
+            return isOpen ? (
+              <div key={it.id} className="border-b bg-muted/70">
+                {row}
+                <ItemTree item={it} />
+              </div>
+            ) : (
+              <Fragment key={it.id}>{row}</Fragment>
+            )
+          })}
+        </div>
+
+        {panel && (
+          <div className="absolute inset-0 z-10 flex flex-col bg-card shadow-lg" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
+            <div className="flex h-12 flex-none items-center gap-2 border-b pr-3 pl-5">
+              <span className="font-semibold">{panel.editing ? `Редагування: ${panel.editing.name}` : 'Додати виріб'}</span>
+              <Button variant="ghost" size="icon-sm" className="ml-auto" aria-label="Закрити" onClick={() => setPanel(null)}>
+                <X />
+              </Button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto">{renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing })}</div>
+          </div>
+        )}
+      </section>
+    </>
+  )
+}
+
+function StateLink({ ok, label, title }: { ok: boolean; label: string; title: string }) {
+  if (!ok)
+    return (
+      <span className="inline-flex items-center gap-[3px] text-destructive">
+        <X className="size-3.5" />
+        {label}
+      </span>
+    )
+  return (
+    <a href="#" title={title} onClick={(e) => e.preventDefault()} className="inline-flex items-center gap-[3px] text-success no-underline hover:underline">
+      <Check className="size-3.5" />
+      {label}
+    </a>
+  )
+}
+
+function FileRow({ icon: Icon, label, file }: { icon: typeof FileText; label: string; file: string | null }) {
+  return (
+    <li className="relative pl-5 before:absolute before:top-0 before:left-0 before:h-[17px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l before:border-input after:absolute after:top-[17px] after:bottom-0 after:left-0 after:border-l after:border-input last:after:hidden">
+      <div className="flex min-h-[34px] items-center gap-2.5 border-b border-border/70 pr-1">
+        <Icon className="size-4 flex-none text-muted-foreground" />
+        <span className="w-[110px] flex-none text-muted-foreground">{label}</span>
+        {file ? (
+          <a href="#" onClick={(e) => e.preventDefault()} className="truncate" title={`Відкрити ${file}`}>
+            {file}
+          </a>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </div>
+    </li>
+  )
+}
+
+/** Expanded item: two tree columns «Матеріали й операції» and «Файли» (one line per entry). */
+function ItemTree({ item }: { item: OrderItem }) {
+  return (
+    <div className="grid grid-cols-2 gap-8 pr-5 pb-3 pl-[52px] text-[13px]">
+      <div>
+        <div className="flex min-h-[34px] items-center gap-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+          <Wrench className="size-4" />
+          Матеріали й операції
+        </div>
+        <ul className="m-0 list-none pl-1.5">
+          {item.materials.map((m) => (
+            <li key={m.name} className="relative pl-5 before:absolute before:top-0 before:left-0 before:h-[17px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l before:border-input after:absolute after:top-[17px] after:bottom-0 after:left-0 after:border-l after:border-input last:after:hidden">
+              <div className="flex min-h-[34px] items-center justify-between gap-3 border-b border-border/70 pr-1">
+                <span className="truncate">{m.name}</span>
+                <span className="num whitespace-nowrap text-muted-foreground">{m.qty}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <div className="flex min-h-[34px] items-center gap-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+          <Folder className="size-4" />
+          Файли
+        </div>
+        <ul className="m-0 list-none pl-1.5">
+          <FileRow icon={FileText} label="Макет клієнта" file={item.files.layout} />
+          <FileRow icon={LayoutGrid} label="Спуск" file={item.files.imposition} />
+          {item.files.cutting !== undefined && <FileRow icon={Scissors} label="Порізка" file={item.files.cutting} />}
+          {item.files.map !== undefined && <FileRow icon={MapIcon} label="Карта" file={item.files.map} />}
+        </ul>
+      </div>
+    </div>
+  )
+}

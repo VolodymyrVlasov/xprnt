@@ -4,6 +4,7 @@ import type { Role } from '@/types'
 
 import { NAV_COUNTERS } from '../data/artboard'
 import { db, resetDb, saveDb, userByRole } from '../db'
+import { createSiteOrder } from './orders'
 import { API, error, handle, makeToken } from './utils'
 
 export const systemHandlers = [
@@ -25,6 +26,9 @@ export const systemHandlers = [
       { failable: false },
     ),
   ),
+
+  // Demo: a new site order right now (otherwise the simulation adds one every ~45 s)
+  http.post(`${API}/__demo/new-order`, handle(() => HttpResponse.json(createSiteOrder()), { failable: false })),
 
   http.post(
     `${API}/__demo/reset`,

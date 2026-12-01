@@ -36,6 +36,8 @@ export interface Company {
 }
 
 export type OrderStatus =
+  | 'calculation'
+  | 'remind'
   | 'pending'
   | 'paid'
   | 'execution'
@@ -56,6 +58,18 @@ export type OrderSource = 'W' | 'O'
 
 export type SalesChannel = 'site' | 'telegram' | 'viber' | 'email' | 'offline'
 
+export type PaymentMethod = 'cash' | 'liqpay' | 'monopay' | 'bank'
+export type DeliveryType = 'np' | 'pickup' | 'taxi'
+
+export interface OrderDelivery {
+  type: DeliveryType
+  /** НП: ТТН (null → «ТТН не створено») */
+  ttn: string | null
+  city: string | null
+  /** НП: «відд. №12» / «адресна»; самовивіз: філія; таксі: адреса */
+  point: string | null
+}
+
 export interface Order {
   id: string
   order_number_id: number
@@ -71,13 +85,90 @@ export interface Order {
   payment_id: string | null
   delivery_id: string | null
   manager_id: string | null
+  /** Deadline (order-service finish_at) */
   finish_at: string | null
   done_at: string | null
   created_at: string
-  // display joins (mock-only until the journal endpoint exists)
+  // ---- joins / prototype fields (mock-only until the journal endpoint exists) ----
+  /** "W-2481" */
+  number: string
   customer_name: string
+  contact_name: string
   channel: SalesChannel
   summary: string
+  payment_status: PaymentStatus
+  payment_method: PaymentMethod | null
+  delivery: OrderDelivery
+  /** finish_at carries a meaningful time (otherwise date only) */
+  deadline_has_time: boolean
+  manager_name: string | null
+  executor_ids: string[]
+  executor_names: string[]
+  /** client has documents in Вчасно.ЕДО */
+  vchasno: boolean
+  is_reprint: boolean
+  is_urgent: boolean
+  /** has a layout with preflight errors */
+  preflight_warning: string | null
+}
+
+export interface OrderListResponse {
+  total: number
+  items: Order[]
+}
+
+export type OrderColumnId = 'payment' | 'number' | 'client' | 'sum' | 'status' | 'delivery' | 'deadline' | 'manager' | 'executor' | 'channel'
+
+export interface TableColumnSetting {
+  id: OrderColumnId
+  visible: boolean
+  order: number
+}
+
+export interface TableSettings {
+  columns: TableColumnSetting[]
+}
+
+export interface TransitionInfo {
+  status: OrderStatus
+  /** order ids allowed to move to this status */
+  allowed: string[]
+}
+
+export interface ParticipantHit {
+  id: string
+  role: 'client' | 'manager' | 'exec'
+  name: string
+  sub: string
+}
+
+export interface ClientContact {
+  id: string
+  name: string
+  phone: string | null
+  email: string | null
+  messengers: string[]
+}
+
+export interface ClientCompany {
+  id: string
+  kind: 'company' | 'person'
+  name: string
+  edrpou: string | null
+  iban: string | null
+  address: string | null
+  vat: string
+  contract: { number: string; terms: string; until: string; debt: number; limit: number } | null
+  since: string
+  orders_count: number
+  orders_sum: number
+  contacts: ClientContact[]
+}
+
+export interface ReferenceItem {
+  id: string
+  name: string
+  sub?: string
 }
 
 // ---- Auth ----
