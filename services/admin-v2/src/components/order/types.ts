@@ -1,0 +1,45 @@
+/**
+ * Order line item shared by the new-order form, the future order document and the calculator
+ * (prompt 3 produces OrderItem values from the product constructor).
+ */
+export interface OrderItemMaterial {
+  name: string
+  /** «3,42 м²», «42 арк. SRA3», «1 000 шт» */
+  qty: string
+}
+
+export interface OrderItemFiles {
+  /** customer layout file name, null = not uploaded */
+  layout: string | null
+  imposition: string | null
+  /** only when the product needs it (plotter / die cutting); undefined = not applicable */
+  cutting?: string | null
+  map?: string | null
+}
+
+export interface OrderItem {
+  id: string
+  /** «Наліпка кругла, плівка біла глянцева» */
+  name: string
+  /** short params line: «Ø 50 мм · 4+0 · ламінація матова · плотерна порізка» */
+  params: string
+  qty: number
+  /** «шт», «арк.» */
+  unit: string
+  /** line total, UAH (price snapshot at calculation time) */
+  price: number
+  /** manual discount of the line, UAH (set in the calculator) */
+  discount: number
+  /** state line: only ✓ / ✗ (logic/08) */
+  layoutOk: boolean
+  preflightOk: boolean
+  imposeOk: boolean
+  materials: OrderItemMaterial[]
+  files: OrderItemFiles
+  /** normative production time, minutes (deadline mega-menu «Орієнтовний час виготовлення») */
+  minutes: number
+  /** product / calculator reference for «Редагувати» (prompt 3) */
+  productId?: string
+  /** raw calculator parameters to reopen the calculator with (prompt 3) */
+  config?: Record<string, unknown>
+}
