@@ -174,3 +174,23 @@ services:
     networks:
       - xprnt-network
     restart: unless-stopped
+
+  admin-v2:
+    build:
+      context: ./services/admin-v2
+      dockerfile: Dockerfile.dev
+    container_name: xprnt-admin-v2
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./services/admin-v2/src:/app/src
+      - ./services/admin-v2/public:/app/public
+    environment:
+      # Clickable prototype: every /api/v1/* call is answered by MSW in the browser.
+      - VITE_USE_MOCKS=true
+      - VITE_IDLE_MINUTES=15
+      # Used only when mocks are switched off (Vite proxy /api → order-service).
+      - VITE_API_TARGET=http://order-service:8000
+    networks:
+      - xprnt-network
+    restart: unless-stopped

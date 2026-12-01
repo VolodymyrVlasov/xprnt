@@ -1,0 +1,339 @@
+import { Clock4, LoaderCircle, Mail, Smartphone } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import { Label } from '@/components/ui/label'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { ApiError } from '@/lib/api'
+import { notImplemented } from '@/lib/notImplemented'
+import { cn } from '@/lib/utils'
+import type { User } from '@/types'
+
+import { useEmailLogin, useGoogleLogin, useSmsSendCode, useSmsVerify } from './api'
+
+const RESEND_SECONDS = 60
+
+/** Login errors: red field border + toast top-center, 6 s (Login-States artboard). */
+function loginError(title: string, description?: string) {
+  toast.error(title, { id: 'login-error', description, position: 'top-center', duration: 6000 })
+}
+
+function maskPhone(phone: string): string {
+  const d = phone.replace(/\D/g, '')
+  if (d.length < 9) return phone
+  const local = d.slice(-9)
+  return `+380 ${local.slice(0, 2)} ••• •• ${local.slice(-2)}`
+}
+
+/**
+ * The 380 × 520 login card. Tabs, fields and both buttons keep their positions in every state;
+ * only the card body changes. Used by the login page and the «Сесія завершилась» overlay.
+ */
+export function LoginCard({
+  title,
+  subtitle,
+  defaultEmail = '',
+  onSuccess,
+  titleAs: Title = 'h1',
+}: {
+  title: string
+  subtitle: string
+  defaultEmail?: string
+  /** Only called while the card is still mounted; session side effects live in finishLogin. */
+  onSuccess?: (user: User) => void
+  titleAs?: 'h1' | 'h2'
+}) {
+  const [tab, setTab] = useState<'email' | 'sms'>('email')
+  const [email, setEmail] = useState(defaultEmail)
+  const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState('')
+  const [code, setCode] = useState('')
+  const [smsStep, setSmsStep] = useState<'phone' | 'code'>('phone')
+  const [invalid, setInvalid] = useState<Set<string>>(new Set())
+  const [resendLeft, setResendLeft] = useState(0)
+
+  const emailLogin = useEmailLogin()
+  const sendCode = useSmsSendCode()
+  const verify = useSmsVerify()
+  const google = useGoogleLogin()
+  const busy = emailLogin.isPending || sendCode.isPending || verify.isPending || google.isPending
+
+  useEffect(() => {
+    if (resendLeft <= 0) return
+    const t = window.setTimeout(() => setResendLeft((s) => s - 1), 1000)
+    return () => window.clearTimeout(t)
+  }, [resendLeft])
+
+  const mark = (...fields: string[]) => setInvalid(new Set(fields))
+  const clearMark = (field: string) =>
+    setInvalid((prev) => {
+      if (!prev.has(field)) return prev
+      const next = new Set(prev)
+      next.delete(field)
+      return next
+    })
+
+  const submitEmail = () => {
+    const empty = [!email.trim() && 'email', !password && 'password'].filter(Boolean) as string[]
+    if (empty.length) {
+      mark(...empty)
+      return loginError('Заповніть email і пароль', 'Обидва поля обовʼязкові.')
+    }
+    emailLogin.mutate(
+      { email: email.trim(), password },
+      {
+        onSuccess,
+        onError: () => {
+          mark('password')
+          loginError('Неправильний email або пароль', 'Залишилось 3 спроби, потім вхід заблокується на 15 хв.')
+        },
+      },
+    )
+  }
+
+  const submitPhone = () => {
+    if (phone.replace(/\D/g, '').length < 9) {
+      mark('phone')
+      return loginError('Вкажіть номер телефону', 'Наприклад, +380 67 214 55 90.')
+    }
+    sendCode.mutate(phone, {
+      onSuccess: () => {
+        setSmsStep('code')
+        setCode('')
+        setInvalid(new Set())
+        setResendLeft(RESEND_SECONDS)
+      },
+      onError: () => {
+        mark('phone')
+        loginError('Не вдалося надіслати код', 'Спробуйте ще раз за хвилину.')
+      },
+    })
+  }
+
+  const submitCode = (value = code) => {
+    if (value.length !== 6) {
+      mark('code')
+      return loginError('Введіть 6 цифр коду', 'Код прийшов в SMS.')
+    }
+    verify.mutate(
+      { phone, code: value },
+      {
+        onSuccess,
+        onError: () => {
+          mark('code')
+          loginError('Неправильний код', 'Перевірте SMS і введіть код ще раз. Залишилось 2 спроби.')
+        },
+      },
+    )
+  }
+
+  const submitGoogle = () =>
+    google.mutate(undefined, {
+      onSuccess,
+      onError: (e) => loginError('Не вдалося увійти через Google', e instanceof ApiError ? e.detail : undefined),
+    })
+
+  const primary =
+    tab === 'email'
+      ? { label: 'Увійти', busyLabel: 'Входимо…', run: submitEmail, pending: emailLogin.isPending }
+      : smsStep === 'phone'
+        ? { label: 'Отримати код', busyLabel: 'Надсилаємо…', run: submitPhone, pending: sendCode.isPending }
+        : { label: 'Підтвердити', busyLabel: 'Перевіряємо…', run: () => submitCode(), pending: verify.isPending }
+
+  return (
+    <section
+      aria-label={title}
+      className="flex h-[520px] w-[380px] flex-none flex-col gap-5 rounded-lg border bg-card p-6 text-card-foreground shadow-xs"
+    >
+      <div className="flex flex-none flex-col gap-1">
+        <Title className="m-0 text-xl leading-7 font-semibold tracking-[-0.01em]">{title}</Title>
+        <p className="m-0 text-muted-foreground">{subtitle}</p>
+      </div>
+
+      <Tabs value={tab} onValueChange={(v) => { setTab(v as 'email' | 'sms'); setInvalid(new Set()) }} className="flex-none">
+        <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg p-[3px]">
+          <TabsTrigger value="email" disabled={busy} className="h-[30px]">
+            <Mail />
+            Email
+          </TabsTrigger>
+          <TabsTrigger value="sms" disabled={busy} className="h-[30px]">
+            <Smartphone />
+            SMS
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      <form
+        className="flex h-[168px] flex-none flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          primary.run()
+        }}
+      >
+        {tab === 'email' && (
+          <>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="login-email">Email</Label>
+              <Input
+                id="login-email"
+                type="email"
+                autoComplete="username"
+                placeholder="name@xprnt.ua"
+                value={email}
+                disabled={busy}
+                aria-invalid={invalid.has('email') || undefined}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  clearMark('email')
+                }}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="login-password">Пароль</Label>
+                <a
+                  href="#"
+                  className="text-[13px] leading-[18px] no-underline hover:underline"
+                  onClick={(e) => {
+                    e.preventDefault()
+                    notImplemented('Відновлення пароля')
+                  }}
+                >
+                  Забули пароль?
+                </a>
+              </div>
+              <Input
+                id="login-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={busy}
+                aria-invalid={invalid.has('password') || undefined}
+                onChange={(e) => {
+                  setPassword(e.target.value)
+                  clearMark('password')
+                }}
+              />
+            </div>
+          </>
+        )}
+
+        {tab === 'sms' && smsStep === 'phone' && (
+          <>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="login-phone">Номер телефону</Label>
+              <Input
+                id="login-phone"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                className="num"
+                placeholder="+380 67 214 55 90"
+                value={phone}
+                disabled={busy}
+                aria-invalid={invalid.has('phone') || undefined}
+                onChange={(e) => {
+                  setPhone(e.target.value)
+                  clearMark('phone')
+                }}
+              />
+            </div>
+            <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">Надішлемо 6-значний код в SMS. Код діє 5 хвилин.</p>
+          </>
+        )}
+
+        {tab === 'sms' && smsStep === 'code' && (
+          <>
+            <div className="flex flex-col gap-2">
+              <span className="text-sm leading-5 font-medium">Код з SMS</span>
+              <InputOTP
+                maxLength={6}
+                value={code}
+                disabled={busy}
+                autoFocus
+                aria-label="Код з SMS"
+                onChange={(v) => {
+                  setCode(v.replace(/\D/g, ''))
+                  clearMark('code')
+                }}
+                onComplete={(v: string) => submitCode(v)}
+                containerClassName="w-full"
+              >
+                <InputOTPGroup className="w-full justify-between">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <InputOTPSlot
+                      key={i}
+                      index={i}
+                      aria-invalid={invalid.has('code') || undefined}
+                      className="h-12 w-11 rounded-md border bg-background font-mono text-xl font-semibold first:rounded-md last:rounded-md"
+                    />
+                  ))}
+                </InputOTPGroup>
+              </InputOTP>
+            </div>
+            <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">
+              Надіслали на <span className="num">{maskPhone(phone)}</span> ·{' '}
+              <a
+                href="#"
+                className="no-underline hover:underline"
+                onClick={(e) => {
+                  e.preventDefault()
+                  setSmsStep('phone')
+                  setInvalid(new Set())
+                }}
+              >
+                Змінити номер
+              </a>
+            </p>
+          </>
+        )}
+        <button type="submit" hidden />
+      </form>
+
+      <div className="mt-auto flex flex-none flex-col gap-3">
+        <Button className="w-full" disabled={busy} aria-busy={primary.pending || undefined} onClick={primary.run}>
+          {primary.pending && <LoaderCircle className="animate-spin" />}
+          {primary.pending ? primary.busyLabel : primary.label}
+        </Button>
+        <div className="flex items-center gap-3">
+          <div className="h-px flex-1 bg-border" />
+          <span className="text-xs leading-4 text-muted-foreground">або</span>
+          <div className="h-px flex-1 bg-border" />
+        </div>
+        {tab === 'sms' && smsStep === 'code' ? (
+          <Button variant="outline" className="w-full" disabled={busy || resendLeft > 0} onClick={submitPhone}>
+            <Clock4 />
+            <span>
+              Надіслати код ще раз
+              {resendLeft > 0 && (
+                <>
+                  {' · '}
+                  <span className="num">
+                    {Math.floor(resendLeft / 60)}:{String(resendLeft % 60).padStart(2, '0')}
+                  </span>
+                </>
+              )}
+            </span>
+          </Button>
+        ) : (
+          <Button variant="outline" className="w-full" disabled={busy} onClick={submitGoogle}>
+            {google.isPending ? (
+              <LoaderCircle className="animate-spin" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className={cn('grid size-[18px] place-items-center rounded-full border-[1.5px] border-input text-[11px] leading-none font-bold')}
+              >
+                G
+              </span>
+            )}
+            Увійти через Google
+          </Button>
+        )}
+      </div>
+    </section>
+  )
+}

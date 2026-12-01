@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Довідка · Аналітика</title>
+<link rel="stylesheet" href="../../xprnt.css">
+<!-- SPEC (для реалізації)
+Довідка
+- Кнопка «Довідка» (іконка ?) — у шапці застосунку між перемикачем теми й профілем; клавіша F1 теж відкриває.
+- Відкриває Sheet праворуч 480 px з довідкою ПОТОЧНОЇ сторінки (контент за маршрутом: GET /help/{route} → markdown). Поверх контенту, затемнення з blur; закриття — хрестик, клік поза панеллю, Esc.
+- Угорі — пошук по всій довідці (від 3 символів, результати замінюють вміст панелі, «×» повертає до довідки сторінки). Внизу — «Уся довідка» (окрема сторінка зі змістом усіх розділів) і «Написати в підтримку».
+- Тексти — для співробітника, на «ви», дієсловами, з клавішами в <kbd>. Кожен розділ довідки оновлюється разом зі змінами сторінки (джерело — артборди «Довідка · …» на канвасі).
+-->
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="xp" style="width:480px;min-height:860px;background:var(--background);display:flex;flex-direction:column;border-left:1px solid var(--border)"><div class="rp-head"><div class="stack" style="flex:1;min-width:0"><span class="sub">Довідка</span><h2 class="h3" style="font-size:15px">Аналітика</h2></div><button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Закрити довідку"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div style="padding:12px 20px;border-bottom:1px solid var(--border)"><div class="input-wrap"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input class="input" placeholder="Пошук у довідці" aria-label="Пошук у довідці"></div></div><div class="stack" style="gap:20px;padding:20px 20px 24px;flex:1"><p style="margin:0" class="muted">Звіти для адміністратора: фінанси, дохід, категорії й канали продажу. Кожен звіт відкривається з віджета дашборду або з меню «Аналітика».</p><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Фінанси</h3><ul class="help-list"><li>Виручка, кількість замовлень, середній чек і запити на розрахунок за період — разом і по кожній компанії друкарні.</li><li>Фільтр «Усі компанії» звужує звіт до однієї юрособи.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Дохід по днях</h3><ul class="help-list"><li>Стовпчик індиго — денний план виконано, бурштиновий — 80–99 %, сірий — менше 80 %. Пунктир — план на день.</li><li>Смуга вгорі показує виконання плану місяця; позначка — де ви мали б бути на сьогодні. «Змінити план» — задати суму на місяць.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Категорії й товари</h3><ul class="help-list"><li>Натисніть категорію, щоб побачити її найпопулярніші товари. «Усі категорії» повертає до списку.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Канали продажу</h3><ul class="help-list"><li>Частка замовлень і виручка з Viber, Telegram, e-mail і сайту; графік по тижнях і порівняння каналів.</li></ul></section></div><div class="sheet-foot" style="justify-content:space-between"><a href="#" class="t13 row" style="gap:4px"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>Уся довідка</a><a href="#" class="t13 row" style="gap:4px"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Написати в підтримку</a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":480,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

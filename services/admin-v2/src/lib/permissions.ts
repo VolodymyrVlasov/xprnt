@@ -1,0 +1,224 @@
+/**
+ * Role → menu items and capabilities.
+ * Sources: docs/admin-design/screens/02-layout/Sidebars.html (menu per role)
+ * and screens/13-system/Permissions.html (saved state of the matrix).
+ */
+import {
+  Banknote,
+  Bell,
+  Building2,
+  CalendarClock,
+  ClipboardList,
+  ContactRound,
+  FileCheck2,
+  Landmark,
+  Layers,
+  LayoutDashboard,
+  LayoutGrid,
+  List,
+  type LucideIcon,
+  MapPin,
+  Package,
+  Send,
+  Settings,
+  SlidersHorizontal,
+  Tag,
+  Trash2,
+  TrendingUp,
+  UserRound,
+  Users,
+  Wallet,
+} from 'lucide-react'
+
+import type { Role } from '@/types'
+
+export const ROLES: Role[] = ['admin', 'manager', 'prepress', 'postpress']
+
+export const ROLE_LABEL: Record<Role, string> = {
+  admin: 'Адміністратор',
+  manager: 'Менеджер',
+  prepress: 'Допечатка',
+  postpress: 'Післядрук',
+}
+
+export type NavKey =
+  | 'dashboard'
+  | 'notifications'
+  | 'orders'
+  | 'super_orders'
+  | 'cash'
+  | 'bank'
+  | 'an_finance'
+  | 'an_revenue'
+  | 'an_categories'
+  | 'an_channels'
+  | 'products'
+  | 'constructor'
+  | 'nomenclature'
+  | 'clients'
+  | 'preflight'
+  | 'imposition'
+  | 'schedule'
+  | 'profile'
+  | 'companies'
+  | 'branches'
+  | 'employees'
+  | 'settings'
+  | 'purge'
+
+export type CounterKey = 'notifications' | 'orders' | 'preflight'
+
+export interface NavItem {
+  key: NavKey
+  label: string
+  path: string
+  icon: LucideIcon
+  counter?: CounterKey
+}
+
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Робота',
+    items: [
+      { key: 'dashboard', label: 'Дашборд', path: '/dashboard', icon: LayoutDashboard },
+      { key: 'notifications', label: 'Сповіщення', path: '/notifications', icon: Bell, counter: 'notifications' },
+      { key: 'orders', label: 'Замовлення', path: '/orders', icon: ClipboardList, counter: 'orders' },
+      { key: 'super_orders', label: 'Зведені замовлення', path: '/super-orders', icon: Layers },
+      { key: 'cash', label: 'Каса', path: '/cash', icon: Banknote },
+      { key: 'bank', label: 'Банк', path: '/bank', icon: Landmark },
+    ],
+  },
+  {
+    label: 'Аналітика',
+    items: [
+      { key: 'an_finance', label: 'Фінанси', path: '/analytics/finance', icon: Wallet },
+      { key: 'an_revenue', label: 'Дохід по днях', path: '/analytics/revenue', icon: TrendingUp },
+      { key: 'an_categories', label: 'Категорії й товари', path: '/analytics/categories', icon: Tag },
+      { key: 'an_channels', label: 'Канали продажу', path: '/analytics/channels', icon: Send },
+    ],
+  },
+  {
+    label: 'Каталоги',
+    items: [
+      { key: 'products', label: 'Вироби', path: '/catalog/products', icon: Package },
+      { key: 'constructor', label: 'Конструктор виробів', path: '/catalog/constructor', icon: SlidersHorizontal },
+      { key: 'nomenclature', label: 'Номенклатура', path: '/catalog/nomenclature', icon: List },
+      { key: 'clients', label: 'Клієнти', path: '/catalog/clients', icon: Users },
+    ],
+  },
+  {
+    label: 'Цех',
+    items: [
+      { key: 'preflight', label: 'Префлайт', path: '/production/preflight', icon: FileCheck2, counter: 'preflight' },
+      { key: 'imposition', label: 'Імпозинг', path: '/production/imposition', icon: LayoutGrid },
+      { key: 'schedule', label: 'Графік робіт', path: '/production/schedule', icon: CalendarClock },
+    ],
+  },
+  {
+    label: 'Система',
+    items: [
+      { key: 'profile', label: 'Профіль', path: '/profile', icon: UserRound },
+      { key: 'companies', label: 'Компанії', path: '/system/companies', icon: Building2 },
+      { key: 'branches', label: 'Філії', path: '/system/branches', icon: MapPin },
+      { key: 'employees', label: 'Працівники', path: '/system/employees', icon: ContactRound },
+      { key: 'settings', label: 'Налаштування', path: '/system/settings', icon: Settings },
+      { key: 'purge', label: 'Видалення обʼєктів', path: '/system/purge', icon: Trash2 },
+    ],
+  },
+]
+
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((g) => g.items)
+
+const ALL = NAV_ITEMS.map((i) => i.key)
+
+/** Menu access per role — exactly the Sidebars artboard. */
+export const NAV_ACCESS: Record<Role, NavKey[]> = {
+  admin: ALL,
+  manager: ['dashboard', 'notifications', 'orders', 'super_orders', 'cash', 'products', 'clients', 'profile'],
+  prepress: ['dashboard', 'notifications', 'orders', 'preflight', 'imposition', 'schedule', 'profile'],
+  postpress: ['dashboard', 'notifications', 'orders', 'schedule', 'profile'],
+}
+
+export function navGroupsFor(role: Role): NavGroup[] {
+  const allowed = new Set(NAV_ACCESS[role])
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed.has(i.key)) })).filter(
+    (g) => g.items.length > 0,
+  )
+}
+
+/** Nav item whose path is the longest prefix of the given pathname. */
+export function navItemForPath(pathname: string): NavItem | undefined {
+  return NAV_ITEMS.filter((i) => pathname === i.path || pathname.startsWith(i.path + '/')).sort(
+    (a, b) => b.path.length - a.path.length,
+  )[0]
+}
+
+export function canAccessPath(role: Role, pathname: string): boolean {
+  const item = navItemForPath(pathname)
+  if (!item) return true
+  return NAV_ACCESS[role].includes(item.key)
+}
+
+export interface Capabilities {
+  /** Фінансові дані: собівартість, виручка, множники; analytics widgets */
+  canSeeFinance: boolean
+  /** Вартість у замовленнях: prices, sums and totals in an order */
+  canSeePrices: boolean
+  canCreateOrder: boolean
+  canEditOrder: boolean
+  /** Конструктор виробів — admin only */
+  canUseConstructor: boolean
+  /** Revenue plan, default dashboard layouts per role */
+  canEditPlan: boolean
+  canSetRoleLayouts: boolean
+  /** Worker dashboard (production queue) instead of the office one */
+  isWorker: boolean
+}
+
+export const CAPABILITIES: Record<Role, Capabilities> = {
+  admin: {
+    canSeeFinance: true,
+    canSeePrices: true,
+    canCreateOrder: true,
+    canEditOrder: true,
+    canUseConstructor: true,
+    canEditPlan: true,
+    canSetRoleLayouts: true,
+    isWorker: false,
+  },
+  manager: {
+    canSeeFinance: false,
+    canSeePrices: true,
+    canCreateOrder: true,
+    canEditOrder: true,
+    canUseConstructor: false,
+    canEditPlan: false,
+    canSetRoleLayouts: false,
+    isWorker: false,
+  },
+  prepress: {
+    canSeeFinance: false,
+    canSeePrices: false,
+    canCreateOrder: false,
+    canEditOrder: false,
+    canUseConstructor: false,
+    canEditPlan: false,
+    canSetRoleLayouts: false,
+    isWorker: true,
+  },
+  postpress: {
+    canSeeFinance: false,
+    canSeePrices: false,
+    canCreateOrder: false,
+    canEditOrder: false,
+    canUseConstructor: false,
+    canEditPlan: false,
+    canSetRoleLayouts: false,
+    isWorker: true,
+  },
+}

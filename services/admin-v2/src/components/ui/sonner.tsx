@@ -1,0 +1,35 @@
+import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Toaster as Sonner, type ToasterProps } from 'sonner'
+
+import { useUiStore } from '@/lib/uiStore'
+
+/** shadcn Sonner wired to the app theme store (instead of next-themes). */
+const Toaster = (props: ToasterProps) => {
+  const theme = useUiStore((s) => s.theme)
+
+  return (
+    <Sonner
+      theme={theme}
+      className="toaster group"
+      icons={{
+        success: <CircleCheck className="size-4 text-success" />,
+        info: <Info className="size-4 text-info" />,
+        warning: <TriangleAlert className="size-4 text-warning" />,
+        error: <CircleAlert className="size-4 text-destructive" />,
+        loading: <LoaderCircle className="size-4 animate-spin" />,
+      }}
+      style={
+        {
+          '--normal-bg': 'var(--popover)',
+          '--normal-text': 'var(--popover-foreground)',
+          '--normal-border': 'var(--border)',
+          '--border-radius': 'var(--radius)',
+        } as React.CSSProperties
+      }
+      toastOptions={{ classNames: { description: '!text-muted-foreground' } }}
+      {...props}
+    />
+  )
+}
+
+export { Toaster }
