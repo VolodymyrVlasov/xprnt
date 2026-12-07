@@ -1,0 +1,69 @@
+import { delay, HttpResponse } from 'msw'
+
+import { DEMO_STORAGE_KEY } from '@/lib/demo'
+import type { User } from '@/types'
+
+import { findUser } from '../db'
+
+export const API = '/api/v1'
+
+/** Prototype "simulate server error" flag (Profile → Демо), written by lib/demo.ts */
+export function isFailing(): boolean {
+  try {
+    const raw = localStorage.getItem(DEMO_STORAGE_KEY)
+    return Boolean(raw && (JSON.parse(raw) as { state?: { failServer?: boolean } }).state?.failServer)
+  } catch {
+    return false
+  }
+}
+
+export function makeToken(userId: string): string {
+  return `mock.${userId}.${Date.now()}`
+}
+
+export function userFromRequest(request: Request): User | undefined {
+  const auth = request.headers.get('Authorization')
+  const m = auth?.match(/^Bearer mock\.([^.]+)\.\d+$/)
+  return m ? findUser(m[1]) : undefined
+}
+
+export function error(status: number, detail: string) {
+  return HttpResponse.json({ detail }, { status })
+}
+
+interface Ctx {
+  request: Request
+  params: Record<string, string | readonly string[] | undefined>
+  url: URL
+  user: User
+}
+
+interface Options {
+  /** default true: request needs `Authorization: Bearer <token>` */
+  auth?: boolean
+  /** default true: affected by the "simulate server error" flag */
+  failable?: boolean
+}
+
+/**
+ * Wraps every mock resolver: random latency 300–700 ms, demo 500 flag, bearer auth.
+ */
+export function handle(
+  resolver: (ctx: Ctx) => Response | Promise<Response>,
+  { auth = true, failable = true }: Options = {},
+) {
+  return async ({ request, params }: { request: Request; params: Ctx['params'] }) => {
+    await delay(300 + Math.floor(Math.random() * 400))
+    if (failable && isFailing()) return error(500, 'Сервер тимчасово недоступний (демо: імітація помилки)')
+    const user = userFromRequest(request)
+    if (auth && !user) return error(401, 'Not authenticated')
+    return resolver({ request, params, url: new URL(request.url), user: user as User })
+  }
+}
+
+export function dateParam(url: URL, name: string, fallback: Date): Date {
+  const v = url.searchParams.get(name)
+  if (!v) return fallback
+  const [y, m, d] = v.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}

@@ -1,0 +1,95 @@
+import { useMutation } from '@tanstack/react-query'
+import { toast } from 'sonner'
+
+import { api } from '@/lib/api'
+import { queryClient } from '@/lib/queryClient'
+import type { Role, SmsVerifyResponse, TokenResponse, User } from '@/types'
+
+import { useAuthStore } from './authStore'
+import { useSessionStore } from './sessionStore'
+
+/**
+ * Shared tail of every login method. Side effects live here, not in mutate() callbacks:
+ * a successful login unmounts the login card (redirect / overlay closes) and per-call
+ * callbacks of an unmounted component never fire.
+ */
+async function finishLogin(token: string): Promise<User> {
+  // Store the token first so GET /users/me is authorised.
+  useAuthStore.setState({ token })
+  const user = await api.get<User>('/users/me')
+  const prev = useAuthStore.getState().user
+  useAuthStore.getState().setSession(token, user)
+  toast.dismiss('login-error')
+  const wasExpired = useSessionStore.getState().phase === 'expired'
+  useSessionStore.getState().setActive()
+  if (prev && prev.id !== user.id) {
+    queryClient.clear()
+    // Another user signed in over an expired session → their own dashboard.
+    if (wasExpired) useSessionStore.getState().requestRedirect('/dashboard')
+  } else void queryClient.invalidateQueries()
+  return user
+}
+
+export function useEmailLogin() {
+  return useMutation({
+    mutationFn: async (body: { email: string; password: string }) => {
+      const res = await api.post<TokenResponse>('/auth/login', body)
+      return finishLogin(res.access_token)
+    },
+  })
+}
+
+export function useSmsSendCode() {
+  return useMutation({
+    mutationFn: (phone: string) => api.post<{ detail: string }>('/auth/sms/send-code', { phone }),
+  })
+}
+
+export function useSmsVerify() {
+  return useMutation({
+    mutationFn: async (body: { phone: string; code: string }) => {
+      const res = await api.post<SmsVerifyResponse>('/auth/sms/verify', body)
+      return finishLogin(res.access_token)
+    },
+  })
+}
+
+export function useGoogleLogin() {
+  return useMutation({
+    mutationFn: async () => {
+      // Real flow: GET /auth/google → redirect to auth_url → /auth/google/callback.
+      // The mock returns a token straight away so the prototype stays on the page.
+      const res = await api.get<{ auth_url: string; access_token?: string }>('/auth/google')
+      if (!res.access_token) {
+        window.location.href = res.auth_url
+        return new Promise<User>(() => {})
+      }
+      return finishLogin(res.access_token)
+    },
+  })
+}
+
+export async function refreshSession() {
+  const res = await api.post<TokenResponse>('/auth/refresh')
+  useAuthStore.setState({ token: res.access_token })
+  useSessionStore.getState().setActive()
+}
+
+export async function logout() {
+  try {
+    await api.post('/auth/logout')
+  } catch {
+    // logging out locally is enough
+  }
+  useAuthStore.getState().clear()
+  useSessionStore.getState().setActive()
+  queryClient.clear()
+  toast.dismiss()
+}
+
+/** Demo menu: switch the signed-in demo user to another role. */
+export async function switchDemoRole(role: Role) {
+  const res = await api.post<{ access_token: string; user: User }>('/__demo/role', { role })
+  useAuthStore.getState().setSession(res.access_token, res.user)
+  queryClient.clear()
+}

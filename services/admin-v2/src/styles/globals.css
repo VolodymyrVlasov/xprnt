@@ -1,0 +1,348 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+ * Design tokens — copied VERBATIM from docs/admin-design/xprnt.css
+ * (`:root, .xp` → `:root`, `.xp.dark` → `.dark`). Do not edit by hand:
+ * re-copy when the design package is re-exported.
+ * ------------------------------------------------------------------ */
+:root {
+  --background: oklch(1.000 0 0);
+  --foreground: oklch(0.141 0.004 285.8);
+  --card: oklch(1.000 0 0);
+  --card-foreground: oklch(0.141 0.004 285.8);
+  --popover: oklch(1.000 0 0);
+  --popover-foreground: oklch(0.141 0.004 285.8);
+  --primary: oklch(0.511 0.230 277.0);
+  --primary-foreground: oklch(1.000 0 0);
+  --secondary: oklch(0.967 0.001 286.4);
+  --secondary-foreground: oklch(0.210 0.006 285.9);
+  --muted: oklch(0.967 0.001 286.4);
+  --muted-foreground: oklch(0.503 0.014 285.9);
+  --accent: oklch(0.967 0.001 286.4);
+  --accent-foreground: oklch(0.210 0.006 285.9);
+  --destructive: oklch(0.535 0.203 27.6);
+  --destructive-foreground: oklch(1.000 0 0);
+  --border: oklch(0.920 0.004 286.3);
+  --input: oklch(0.650 0.013 286.0);
+  --ring: oklch(0.511 0.230 277.0);
+  --chart-1: oklch(0.511 0.230 277.0);
+  --chart-2: oklch(0.600 0.104 184.7);
+  --chart-3: oklch(0.666 0.157 58.3);
+  --chart-4: oklch(0.592 0.218 0.6);
+  --chart-5: oklch(0.554 0.041 257.4);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.370 0.012 285.8);
+  --sidebar-primary: oklch(0.511 0.230 277.0);
+  --sidebar-primary-foreground: oklch(1.000 0 0);
+  --sidebar-accent: oklch(0.944 0.004 286.3);
+  --sidebar-accent-foreground: oklch(0.141 0.004 285.8);
+  --sidebar-border: oklch(0.920 0.004 286.3);
+  --success: oklch(0.527 0.137 150.1);
+  --warning: oklch(0.555 0.146 49.0);
+  --info: oklch(0.500 0.119 242.7);
+  --success-soft: oklch(0.962 0.043 156.7);
+  --warning-soft: oklch(0.962 0.058 95.6);
+  --info-soft: oklch(0.951 0.025 236.8);
+  --destructive-soft: oklch(0.936 0.031 17.7);
+  --status-pending: oklch(0.962 0.058 95.6); --status-pending-foreground: oklch(0.473 0.125 46.2);
+  --status-paid: oklch(0.967 0.066 122.3); --status-paid-foreground: oklch(0.453 0.113 130.9);
+  --status-execution: oklch(0.932 0.032 255.6); --status-execution-foreground: oklch(0.424 0.181 265.6);
+  --status-printing: oklch(0.511 0.230 277.0); --status-printing-foreground: oklch(1.000 0 0);
+  --status-printed: oklch(0.943 0.028 294.6); --status-printed-foreground: oklch(0.432 0.211 292.8);
+  --status-postprint: oklch(0.952 0.036 318.9); --status-postprint-foreground: oklch(0.452 0.192 324.6);
+  --status-done: oklch(0.508 0.105 165.6); --status-done-foreground: oklch(1.000 0 0);
+  --status-waiting-delivery: oklch(0.956 0.044 203.4); --status-waiting-delivery-foreground: oklch(0.450 0.077 224.3);
+  --status-shipped: oklch(0.500 0.119 242.7); --status-shipped-foreground: oklch(1.000 0 0);
+  --status-successful: oklch(0.967 0.001 286.4); --status-successful-foreground: oklch(0.527 0.137 150.1);
+  --status-canceled: oklch(0.936 0.031 17.7); --status-canceled-foreground: oklch(0.444 0.161 26.9);
+  --status-returned: oklch(0.967 0.001 286.4); --status-returned-foreground: oklch(0.505 0.190 27.5);
+  --payment-pending: oklch(0.962 0.058 95.6); --payment-pending-foreground: oklch(0.473 0.125 46.2);
+  --payment-paid: oklch(0.962 0.043 156.7); --payment-paid-foreground: oklch(0.448 0.108 151.3);
+  --payment-failed: oklch(0.577 0.215 27.3); --payment-failed-foreground: oklch(1.000 0 0);
+  --payment-refunded: oklch(0.967 0.001 286.4); --payment-refunded-foreground: oklch(0.442 0.015 285.8);
+  --shadow-xs: 0 1px 2px 0 rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 12px -2px rgba(0,0,0,0.10), 0 2px 4px -2px rgba(0,0,0,0.06);
+  --shadow-lg: 0 16px 40px -8px rgba(0,0,0,0.20);
+  --overlay: rgba(9, 9, 11, 0.5);
+  --font-sans: Inter, "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.141 0.004 285.8);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.179 0.006 285.8);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.210 0.006 285.9);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.680 0.158 276.9);
+  --primary-foreground: oklch(0.257 0.086 281.3);
+  --secondary: oklch(0.274 0.005 286.0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.274 0.005 286.0);
+  --muted-foreground: oklch(0.712 0.013 286.1);
+  --accent: oklch(0.274 0.005 286.0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.711 0.166 22.2);
+  --destructive-foreground: oklch(0.258 0.089 26.0);
+  --border: oklch(0.274 0.005 286.0);
+  --input: oklch(0.531 0.014 285.9);
+  --ring: oklch(0.680 0.158 276.9);
+  --chart-1: oklch(0.680 0.158 276.9);
+  --chart-2: oklch(0.785 0.133 181.9);
+  --chart-3: oklch(0.837 0.164 84.4);
+  --chart-4: oklch(0.725 0.175 349.8);
+  --chart-5: oklch(0.711 0.035 256.8);
+  --sidebar: oklch(0.156 0.006 285.6);
+  --sidebar-foreground: oklch(0.871 0.005 286.3);
+  --sidebar-primary: oklch(0.680 0.158 276.9);
+  --sidebar-primary-foreground: oklch(0.257 0.086 281.3);
+  --sidebar-accent: oklch(0.241 0.009 285.7);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.274 0.005 286.0);
+  --success: oklch(0.800 0.182 151.7);
+  --warning: oklch(0.837 0.164 84.4);
+  --info: oklch(0.754 0.139 232.7);
+  --success-soft: oklch(0.258 0.045 155.4);
+  --warning-soft: oklch(0.250 0.043 73.4);
+  --info-soft: oklch(0.243 0.044 243.4);
+  --destructive-soft: oklch(0.223 0.054 20.7);
+  --status-pending: oklch(0.289 0.052 75.1); --status-pending-foreground: oklch(0.879 0.153 91.6);
+  --status-paid: oklch(0.287 0.060 127.8); --status-paid-foreground: oklch(0.897 0.179 126.7);
+  --status-execution: oklch(0.282 0.087 267.9); --status-execution-foreground: oklch(0.809 0.096 251.8);
+  --status-printed: oklch(0.283 0.135 291.1); --status-printed-foreground: oklch(0.811 0.101 293.6);
+  --status-postprint: oklch(0.261 0.104 323.9); --status-postprint-foreground: oklch(0.833 0.132 321.4);
+  --status-waiting-delivery: oklch(0.292 0.050 230.9); --status-waiting-delivery-foreground: oklch(0.865 0.115 207.1);
+  --status-successful: oklch(0.274 0.005 286.0); --status-successful-foreground: oklch(0.800 0.182 151.7);
+  --status-canceled: oklch(0.257 0.070 20.9); --status-canceled-foreground: oklch(0.808 0.103 19.6);
+  --status-returned: oklch(0.274 0.005 286.0); --status-returned-foreground: oklch(0.711 0.166 22.2);
+  --payment-pending: oklch(0.289 0.052 75.1); --payment-pending-foreground: oklch(0.879 0.153 91.6);
+  --payment-paid: oklch(0.258 0.045 155.4); --payment-paid-foreground: oklch(0.871 0.136 154.4);
+  --payment-failed: oklch(0.505 0.190 27.5);
+  --payment-refunded: oklch(0.274 0.005 286.0); --payment-refunded-foreground: oklch(0.871 0.005 286.3);
+  --shadow-md: 0 4px 12px -2px rgba(0,0,0,0.60), 0 0 0 1px rgba(255,255,255,0.04);
+  --shadow-lg: 0 16px 40px -8px rgba(0,0,0,0.75), 0 0 0 1px rgba(255,255,255,0.05);
+  --overlay: rgba(0, 0, 0, 0.6);
+}
+
+/* Extra tokens from xprnt.css outside the main blocks (scrim) + shadcn radius (tokens.json) */
+:root {
+  --scrim: rgba(9, 9, 11, 0.24);
+  --radius: 0.5rem;
+}
+.dark {
+  --scrim: rgba(0, 0, 0, 0.45);
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-xs: var(--shadow-xs);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --color-scrim: var(--scrim);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-info-soft: var(--info-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-foreground: var(--status-paid-foreground);
+  --color-status-execution: var(--status-execution);
+  --color-status-execution-foreground: var(--status-execution-foreground);
+  --color-status-printing: var(--status-printing);
+  --color-status-printing-foreground: var(--status-printing-foreground);
+  --color-status-printed: var(--status-printed);
+  --color-status-printed-foreground: var(--status-printed-foreground);
+  --color-status-postprint: var(--status-postprint);
+  --color-status-postprint-foreground: var(--status-postprint-foreground);
+  --color-status-done: var(--status-done);
+  --color-status-done-foreground: var(--status-done-foreground);
+  --color-status-waiting-delivery: var(--status-waiting-delivery);
+  --color-status-waiting-delivery-foreground: var(--status-waiting-delivery-foreground);
+  --color-status-shipped: var(--status-shipped);
+  --color-status-shipped-foreground: var(--status-shipped-foreground);
+  --color-status-successful: var(--status-successful);
+  --color-status-successful-foreground: var(--status-successful-foreground);
+  --color-status-canceled: var(--status-canceled);
+  --color-status-canceled-foreground: var(--status-canceled-foreground);
+  --color-status-returned: var(--status-returned);
+  --color-status-returned-foreground: var(--status-returned-foreground);
+  --color-payment-pending: var(--payment-pending);
+  --color-payment-pending-foreground: var(--payment-pending-foreground);
+  --color-payment-paid: var(--payment-paid);
+  --color-payment-paid-foreground: var(--payment-paid-foreground);
+  --color-payment-failed: var(--payment-failed);
+  --color-payment-failed-foreground: var(--payment-failed-foreground);
+  --color-payment-refunded: var(--payment-refunded);
+  --color-payment-refunded-foreground: var(--payment-refunded-foreground);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /* Keep the root at 16px so Tailwind rem spacing (h-8 = 32px …) matches the design; text is 14px on body. */
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 14px;
+    line-height: 20px;
+    min-width: 1280px;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  a {
+    color: var(--primary);
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+@utility mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+/* Small-caps section caption (xprnt "anno") */
+@utility anno {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+/* Diagonal hatch used for lunch break in production schedule */
+@utility hatch {
+  background: repeating-linear-gradient(45deg, var(--muted), var(--muted) 3px, var(--border) 3px, var(--border) 6px);
+}
+
+@theme {
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---- Journal animations (xprnt.css: xp-urgent, xp-live) ---- */
+@keyframes xp-urgent {
+  0%,
+  100% {
+    background-color: var(--destructive-soft);
+  }
+  50% {
+    background-color: color-mix(in srgb, var(--destructive-soft) 25%, var(--card));
+  }
+}
+@keyframes xp-live {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--info) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+/* short highlight of a freshly arrived / created row */
+@keyframes xp-flash {
+  0% {
+    background-color: color-mix(in srgb, var(--primary) 22%, var(--card));
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@utility row-urgent {
+  & > td {
+    animation: xp-urgent 2.4s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > td {
+      animation: none;
+      background: var(--destructive-soft);
+    }
+  }
+}
+@utility row-flash {
+  & > td {
+    animation: xp-flash 2.4s ease-out 1;
+  }
+}
+@utility dot-live {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--info);
+  animation: xp-live 2s ease-out infinite;
+  flex: none;
+}

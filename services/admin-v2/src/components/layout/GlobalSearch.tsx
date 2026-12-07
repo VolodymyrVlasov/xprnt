@@ -1,0 +1,192 @@
+import { History, Search, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { Kbd } from '@/components/shared/Kbd'
+import { Button } from '@/components/ui/button'
+import { useCurrentUser } from '@/features/auth/authStore'
+import { plural } from '@/lib/format'
+import { notImplemented } from '@/lib/notImplemented'
+import { cn } from '@/lib/utils'
+
+const MIN_CHARS = 4
+const RECENT_LIMIT = 5
+const DEFAULT_RECENT = ['W-2477', '20450876543210', 'Сінергія Мед']
+const MONO = /^[A-ZА-Я]-\d+$|^\d{6,}$/
+
+function recentKey(userId: string) {
+  return `xprnt-recent-search:${userId}`
+}
+
+function loadRecent(userId: string): string[] {
+  try {
+    const raw = localStorage.getItem(recentKey(userId))
+    return raw ? (JSON.parse(raw) as string[]) : DEFAULT_RECENT
+  } catch {
+    return DEFAULT_RECENT
+  }
+}
+
+/**
+ * Global search (logic/02-layout.md): the header icon expands into a 420 px field (150 ms),
+ * ⌘K / Ctrl+K opens it, Esc collapses. Under 4 characters — hint + recent searches.
+ * The results page (/search?q=) is a later stage → notImplemented.
+ * Mounted with key={user.id}, so recent searches reload when the user changes.
+ */
+export function GlobalSearch() {
+  const user = useCurrentUser()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [recent, setRecent] = useState(() => loadRecent(user.id))
+  const inputRef = useRef<HTMLInputElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+
+  // The field mounts with autoFocus (focus in the same commit, no frame gap for fast typists);
+  // if it is already open, just refocus it with the caret at the end.
+  const openSearch = useCallback(() => {
+    setOpen(true)
+    const el = inputRef.current
+    if (el) {
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+    }
+  }, [])
+
+  const close = useCallback(() => {
+    setOpen(false)
+    setQuery('')
+  }, [])
+
+  // ⌘K / Ctrl+K
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        openSearch()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openSearch])
+
+  // From the 4th character (debounce 250 ms) results would replace the page → not in the prototype yet.
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < MIN_CHARS) return
+    const t = window.setTimeout(() => {
+      notImplemented(`Сторінка результатів пошуку «${q}»`)
+      setRecent((prev) => {
+        const next = [q, ...prev.filter((r) => r !== q)].slice(0, RECENT_LIMIT)
+        localStorage.setItem(recentKey(user.id), JSON.stringify(next))
+        return next
+      })
+    }, 250)
+    return () => window.clearTimeout(t)
+  }, [query, user.id])
+
+  const left = Math.max(0, MIN_CHARS - query.trim().length)
+
+  return (
+    <div
+      ref={boxRef}
+      className="relative h-9 flex-none transition-[width] duration-150 ease-out"
+      style={{ width: open ? 420 : 36 }}
+      onBlur={(e) => {
+        if (!boxRef.current?.contains(e.relatedTarget as Node | null)) close()
+      }}
+    >
+      {!open ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Глобальний пошук"
+          title="Пошук · ⌘K"
+          aria-keyshortcuts="Meta+K Control+K"
+          onClick={openSearch}
+        >
+          <Search />
+        </Button>
+      ) : (
+        <>
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                close()
+              }
+            }}
+            aria-label="Глобальний пошук"
+            className="h-9 w-full rounded-md border border-ring bg-background pr-[72px] pl-8 text-sm shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--ring)] outline-none placeholder:text-muted-foreground"
+            placeholder="Пошук"
+          />
+          <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
+            {query && (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Очистити пошук"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setQuery('')}
+              >
+                <X />
+              </Button>
+            )}
+            <Kbd>Esc</Kbd>
+          </span>
+
+          <div
+            aria-label="Підказки пошуку"
+            className="absolute top-[calc(100%+4px)] right-0 z-50 w-[420px] rounded-lg border bg-popover text-popover-foreground shadow-md"
+          >
+            <div className="flex items-center gap-2 border-b px-3 py-2.5">
+              <Search className="size-4 flex-none text-muted-foreground" />
+              <span className="text-[13px] leading-[18px] text-muted-foreground">
+                {left > 0 ? (
+                  <>
+                    Введіть ще{' '}
+                    <b className="text-foreground">
+                      {left} {plural(left, ['символ', 'символи', 'символів'])}
+                    </b>{' '}
+                    — результати відкриються замість поточного екрана
+                  </>
+                ) : (
+                  <>Результати пошуку — наступний етап</>
+                )}
+              </span>
+            </div>
+            {recent.length > 0 && (
+              <div className="p-1">
+                <div className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Недавні пошуки</div>
+                {recent.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setQuery(r)
+                      inputRef.current?.focus()
+                    }}
+                    className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                  >
+                    <History className="size-4 flex-none text-muted-foreground" />
+                    <span className={cn(MONO.test(r) && 'mono')}>{r}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+              <span>Шукаємо за номером замовлення, клієнтом, телефоном, ТТН</span>
+              <span className="ml-auto whitespace-nowrap">
+                <Kbd>Esc</Kbd> закрити
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
