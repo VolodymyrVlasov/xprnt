@@ -49,13 +49,25 @@ const loadRecent = (): string[] => {
  * Calculator of the «+ Додати» mega panel (screens/11-calculator, logic/11-calculator.md).
  * Renders inside ItemsCard.renderAddPanel and returns an OrderItem with a price snapshot (cartItemDraft).
  */
-export function Calculator({ ctx, showPrices, canDiscount }: { ctx: AddPanelContext; showPrices: boolean; canDiscount: boolean }) {
+export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx: AddPanelContext; showPrices: boolean; canDiscount: boolean; onDowngrade?: () => void }) {
   const editingCfg = (ctx.editing?.config as ItemCalcConfig | undefined) ?? null
-  const editing = Boolean(ctx.editing && editingCfg)
-  const [step, setStep] = useState<Step>(editing ? 2 : 1)
-  const [productId, setProductId] = useState<string | null>(ctx.editing?.productId ?? null)
+  const locked = Boolean(ctx.locked)
+  const editing = Boolean(ctx.editing && (editingCfg || locked))
+  const [step, setStep] = useState<Step>(locked ? 3 : editing ? 2 : 1)
+  const [pickedId, setProductId] = useState<string | null>(ctx.editing?.productId ?? null)
+  // locked order line without a stored config: the product is matched by name (Calc-Locked)
+  const all = useCalcProducts()
+  const guessId = useMemo(() => {
+    if (!locked || pickedId || !ctx.editing || !all.data) return null
+    const stem = (x: string) => x.toLowerCase().split(/[\s,]+/).slice(0, 2).map((w) => w.slice(0, 5)).join(' ')
+    return all.data.items.find((p) => stem(p.name) === stem(ctx.editing!.name))?.id ?? all.data.items.find((p) => p.name.slice(0, 5).toLowerCase() === ctx.editing!.name.slice(0, 5).toLowerCase())?.id ?? null
+  }, [locked, pickedId, ctx.editing, all.data])
+  const productId = pickedId ?? guessId
   const [cfgState, setCfg] = useState<CalcConfig | null>(editingCfg?.cfg ?? null)
-  const [files, setFiles] = useState<LayoutFile[]>(editingCfg?.files ?? [])
+  const [files, setFiles] = useState<LayoutFile[]>(
+    editingCfg?.files ??
+      (locked && ctx.editing?.files.layout ? [{ name: ctx.editing.files.layout, size: 1_800_000, preflight: { ok: true, dpi: 300, colorModel: 'CMYK', contour: ctx.editing.files.cutting !== undefined ? true : null, pages: 1, sizeMb: 1.8, dims: '', warnings: [] } }] : []),
+  )
   const [vdpFile, setVdpFile] = useState<ItemCalcConfig['vdpFile']>(editingCfg?.vdpFile ?? null)
   const [replaceAsk, setReplaceAsk] = useState(false)
   const [replacing, setReplacing] = useState(false)
@@ -128,7 +140,7 @@ export function Calculator({ ctx, showPrices, canDiscount }: { ctx: AddPanelCont
     : 'не завантажено'
 
   return (
-    <div className="flex h-full min-h-0 flex-col" aria-label="Калькулятор виробу">
+    <div className={cn('pointer-events-auto flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card shadow-[0_16px_40px_rgb(0_0_0/0.14),0_2px_8px_rgb(0_0_0/0.06)]', step === 1 ? 'max-h-full' : 'h-full')} aria-label="Калькулятор виробу">
       {/* step scale */}
       <div className="flex flex-none items-center gap-2 border-b py-3 pr-3 pl-4">
         <StepBtn n={1} label="Виріб" sub={s1} state={step === 1 ? 'cur' : productId ? 'done' : 'next'} locked={editing && !replacing} onClick={() => (editing && !replacing ? setReplaceAsk(true) : setStep(1))} />
@@ -156,14 +168,14 @@ export function Calculator({ ctx, showPrices, canDiscount }: { ctx: AddPanelCont
                 </div>
               ) : (
                 <div className="grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-6">
-                  <ParamsForm product={product.data} nom={nom.data} cfg={cfg} onChange={setCfg} showPrices={showPrices} />
-                  <Result calc={calc} cfg={cfg} onDiscount={(discount, discountReason) => setCfg({ ...cfg, discount, discountReason })} showPrices={showPrices} canDiscount={canDiscount} />
+                  <ParamsForm product={product.data} nom={nom.data} cfg={cfg} onChange={setCfg} showPrices={showPrices} readOnly={locked} />
+                  <Result calc={calc} cfg={cfg} onDiscount={(discount, discountReason) => setCfg({ ...cfg, discount, discountReason })} showPrices={showPrices} canDiscount={canDiscount && !locked} />
                 </div>
               ))}
           </div>
           <div className="h-full w-1/3 overflow-auto px-5 py-4" aria-hidden={step !== 3}>
             {step === 3 && product.data && calc.data && (
-              <StepLayouts product={product.data} nom={nom.data} calc={calc.data} cfg={cfg!} expected={expected} files={files} setFiles={setFiles} vdpFile={vdpFile} setVdpFile={setVdpFile} />
+              <StepLayouts product={product.data} nom={nom.data} calc={calc.data} cfg={cfg!} expected={expected} files={files} setFiles={setFiles} vdpFile={vdpFile} setVdpFile={setVdpFile} locked={locked} onDowngrade={onDowngrade && (() => (ctx.onClose(), onDowngrade()))} />
             )}
           </div>
         </div>
@@ -172,7 +184,19 @@ export function Calculator({ ctx, showPrices, canDiscount }: { ctx: AddPanelCont
       {/* footer */}
       {step !== 1 && (
         <div className="flex flex-none items-center justify-end gap-2 border-t px-5 py-3">
-          {step === 2 ? (
+          {locked ? (
+            step === 3 ? (
+              <Button variant="ghost" className="mr-auto" onClick={() => setStep(2)}>
+                <ChevronLeft />
+                Параметри
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => setStep(3)} disabled={!calc.data}>
+                Макети
+                <ChevronRight />
+              </Button>
+            )
+          ) : step === 2 ? (
             editing ? (
               <>
                 <Button variant="outline" onClick={() => setStep(3)} disabled={!calc.data}>
@@ -281,7 +305,8 @@ function StepPick({ onPick, current, showPrices }: { onPick: (id: string) => voi
   const active = cat ?? cats[0]?.id ?? null
   const s = search.trim().toLowerCase()
   const items = q.data.items.filter((p) => (s ? p.name.toLowerCase().includes(s) : p.categoryId === active))
-  const recentItems = recent.map((id) => q.data.items.find((p) => p.id === id)).filter(Boolean)
+  // «Недавні»: recently picked, or the first products until there is a history (Calc-Pick)
+  const recentItems = (recent.length ? recent.map((id) => q.data.items.find((p) => p.id === id)) : q.data.items.slice(0, 4)).filter(Boolean)
 
   if (!q.data.items.length)
     return <p className="text-muted-foreground">Немає виробів з увімкненим калькулятором. Увімкніть калькулятор у «Конструкторі виробів».</p>
@@ -469,6 +494,8 @@ function StepLayouts({
   setFiles,
   vdpFile,
   setVdpFile,
+  locked,
+  onDowngrade,
 }: {
   product: CatalogProduct
   nom: Nomenclature | undefined
@@ -479,6 +506,8 @@ function StepLayouts({
   setFiles: (f: LayoutFile[] | ((prev: LayoutFile[]) => LayoutFile[])) => void
   vdpFile: ItemCalcConfig['vdpFile']
   setVdpFile: (f: ItemCalcConfig['vdpFile']) => void
+  locked?: boolean
+  onDowngrade?: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const vdpInput = useRef<HTMLInputElement>(null)
@@ -514,6 +543,18 @@ function StepLayouts({
   return (
     <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] gap-6">
       <div className="flex flex-col gap-2.5">
+        {locked && (
+          <div className="flex items-start gap-3 rounded-lg bg-warning-soft px-4 py-3 text-[13px] text-warning">
+            <Lock className="mt-0.5 size-4 flex-none" />
+            <span className="flex-1">Замовлення в роботі — заміна файлів недоступна. Заміна макета можлива після пониження стану замовлення.</span>
+            {onDowngrade && (
+              <Button variant="outline" size="sm" className="bg-background text-foreground" onClick={onDowngrade}>
+                <ChevronLeft />
+                Понизити стан…
+              </Button>
+            )}
+          </div>
+        )}
         <span className="anno">
           Макет · {expected} {plural(expected, ['комплект', 'комплекти', 'комплектів'])}
           {expected > 1 && ` · очікуємо ${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}`}
@@ -533,7 +574,8 @@ function StepLayouts({
             setOver(false)
             add(e.dataTransfer.files)
           }}
-          className={cn('flex min-h-[84px] cursor-pointer items-center justify-center gap-3 rounded-lg border-[1.5px] border-dashed border-input bg-background px-4 py-3', over && 'border-primary bg-primary/6')}
+          aria-disabled={locked || undefined}
+          className={cn('flex min-h-[84px] cursor-pointer items-center justify-center gap-3 rounded-lg border-[1.5px] border-dashed border-input bg-background px-4 py-3', over && 'border-primary bg-primary/6', locked && 'pointer-events-none opacity-50')}
         >
           <Upload className="size-5 text-muted-foreground" />
           <span className="flex flex-col">
@@ -587,9 +629,11 @@ function StepLayouts({
                 </span>
               )}
             </div>
-            <Button variant="ghost" size="icon-sm" aria-label="Видалити файл" onClick={() => setFiles((prev) => prev.filter((x) => x !== f))}>
-              <Trash2 />
-            </Button>
+            {!locked && (
+              <Button variant="ghost" size="icon-sm" aria-label="Видалити файл" onClick={() => setFiles((prev) => prev.filter((x) => x !== f))}>
+                <Trash2 />
+              </Button>
+            )}
           </div>
         ))}
         {cfg.vdp && product.custom.vdp.on && (
@@ -606,9 +650,11 @@ function StepLayouts({
                   </a>
                   <span className="num text-xs text-muted-foreground">Змінні дані · {formatInt(vdpFile.records)} записів · колонки: Імʼя, Номер</span>
                 </div>
-                <Button variant="ghost" size="icon-sm" aria-label="Видалити файл" onClick={() => setVdpFile(null)}>
-                  <Trash2 />
-                </Button>
+                {!locked && (
+                  <Button variant="ghost" size="icon-sm" aria-label="Видалити файл" onClick={() => setVdpFile(null)}>
+                    <Trash2 />
+                  </Button>
+                )}
               </div>
             ) : (
               <button type="button" onClick={() => vdpInput.current?.click()} className="flex cursor-pointer items-center gap-2 rounded-lg border-[1.5px] border-dashed border-input bg-background px-4 py-2.5 text-left text-[13px]">

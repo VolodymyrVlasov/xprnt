@@ -432,7 +432,15 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               </span>
             ) : null
           }
-          renderAddPanel={(ctx) => <Calculator ctx={ctx} showPrices={caps.canSeePrices} canDiscount />}
+          renderAddPanel={(ctx) => (
+            <Calculator
+              ctx={ctx}
+              showPrices={caps.canSeePrices}
+              canDiscount
+              // «Понизити стан…» → the return dialog to the last stage before production
+              onDowngrade={caps.canEditOrder ? () => setBack(opts.back.find((b) => EDITABLE_STATUSES.includes(b.status) && !b.disabled)?.status ?? opts.back[0]?.status ?? null) : undefined}
+            />
+          )}
         />
 
         {caps.canSeePrices && (

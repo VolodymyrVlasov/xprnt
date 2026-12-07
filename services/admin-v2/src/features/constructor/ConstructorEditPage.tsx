@@ -23,6 +23,7 @@ import { formatInt, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { TEMPLATE_ICON } from '@/lib/templateIcons'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
+import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 import type { CalcConfig, CatalogProduct, Nomenclature, ParamType, ProductTech, ValidationResult } from '@/types/catalog'
 
@@ -67,6 +68,8 @@ function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }
   const templates = useTemplates()
   const categories = useCategories()
   const [draft, setDraft] = useState<CatalogProduct>(() => structuredClone(initial))
+  // header: «Конструктор · {назва}» (Cnst-Params)
+  usePageTitle(`Конструктор · ${draft.name || 'новий виріб'}`)
   const [tab, setTab] = useState<Tab>('params')
   const [openParam, setOpenParam] = useState<string | null>(null)
   const [validation, setValidation] = useState<ValidationResult | null>(null)

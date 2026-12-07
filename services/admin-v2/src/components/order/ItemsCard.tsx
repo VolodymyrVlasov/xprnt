@@ -16,6 +16,8 @@ export interface AddPanelContext {
   onClose: () => void
   /** item being edited («Редагувати» → calculator with current params), null when adding */
   editing: OrderItem | null
+  /** order in production: the calculator opens read-only on «Макети» (Calc-Locked) */
+  locked?: boolean
 }
 
 export interface ItemsCardProps {
@@ -43,7 +45,7 @@ export interface ItemsCardProps {
  */
 export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, reportLinks }: ItemsCardProps) {
   const [open, setOpen] = useState<string[]>([])
-  const [panel, setPanel] = useState<{ editing: OrderItem | null } | null>(null)
+  const [panel, setPanel] = useState<{ editing: OrderItem | null; locked?: boolean } | null>(null)
 
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
   const submit = (item: OrderItem) => {
@@ -102,11 +104,11 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                 {locked ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <span className="text-muted-foreground" aria-label="Замовлення в роботі — зміни недоступні">
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Замовлення в роботі — переглянути параметри й макети" onClick={() => setPanel({ editing: it, locked: true })}>
                         <Lock className="size-4" />
-                      </span>
+                      </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Замовлення в роботі</TooltipContent>
+                    <TooltipContent>Замовлення в роботі — лише перегляд</TooltipContent>
                   </Tooltip>
                 ) : (
                   editable && (
@@ -143,9 +145,9 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
         </div>
 
         {panel && (
-          <div className="absolute inset-0 z-10 flex flex-col overflow-hidden bg-card shadow-lg" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
-            {/* the panel body draws its own header (calculator step scale with ✕) */}
-            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing })}
+          // drop-down panel over the items list (Calc-*): the body draws its own card (height by the step)
+          <div className="pointer-events-none absolute -inset-x-px top-0 bottom-0 z-10 flex flex-col" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
+            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, locked: panel.locked })}
           </div>
         )}
       </section>
