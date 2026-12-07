@@ -14,3 +14,8 @@ export const ImpositionPage = lazy(() => import('@/features/order-doc/ReportPage
 export const ClientsPage = lazy(() => import('@/features/clients/ClientsPage').then((m) => ({ default: m.ClientsPage })))
 export const ClientScreen = lazy(() => import('@/features/clients/ClientScreen').then((m) => ({ default: m.ClientScreen })))
 export const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+export const ReportFinance = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportFinance })))
+export const ReportRevenue = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportRevenue })))
+export const ReportCategories = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportCategories })))
+export const ReportChannels = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportChannels })))
+export const ReportSchedule = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportSchedule })))

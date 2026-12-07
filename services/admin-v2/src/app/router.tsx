@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, NotificationsPage, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
+import { ClientScreen, ClientsPage, NotificationsPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -35,6 +35,11 @@ export const router = createBrowserRouter([
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
               // Any other sidebar section → «Розділ у розробці»
               { path: '/notifications', element: <NotificationsPage /> },
+              { path: '/analytics/finance', element: <ReportFinance /> },
+              { path: '/analytics/revenue', element: <ReportRevenue /> },
+              { path: '/analytics/categories', element: <ReportCategories /> },
+              { path: '/analytics/channels', element: <ReportChannels /> },
+              { path: '/production/schedule', element: <ReportSchedule /> },
               { path: '/clients', element: <ClientsPage /> },
               { path: '/clients/new', element: <ClientScreen /> },
               { path: '/clients/contacts/:id', element: <ClientScreen /> },

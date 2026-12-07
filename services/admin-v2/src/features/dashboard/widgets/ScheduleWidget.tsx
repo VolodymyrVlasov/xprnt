@@ -84,7 +84,7 @@ export function ScheduleWidget({ w, edit, initialScope }: WidgetProps & { initia
   )
 }
 
-function DayGrid({ data, date, onBusy }: { data: ScheduleResponse; date: string; onBusy: (orderNumber: string) => void }) {
+export function DayGrid({ data, date, onBusy }: { data: ScheduleResponse; date: string; onBusy: (orderNumber: string) => void }) {
   const g = workGeometry(data.workday)
   const step = data.workday.step
   const jobs = data.jobs.filter((j) => jobDate(j) === date)
@@ -194,7 +194,7 @@ const dayShort = (d: Date) => {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-function WeekGrid({ data }: { data: ScheduleResponse }) {
+export function WeekGrid({ data }: { data: ScheduleResponse }) {
   const g = workGeometry(data.workday)
   const n = now()
   const monday = startOfWeek(n, { weekStartsOn: 1 })
