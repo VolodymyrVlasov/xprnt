@@ -53,6 +53,11 @@ export interface Company {
   id: string
   /** name with the legal form as free text: «ТОВ «Кавова гільдія»», «ФОП Лисенко С. О.» */
   name: string
+  full_name?: string
+  email?: string | null
+  phone?: string | null
+  /** created by the system without a contact: «Імпорт банку», «Вчасно.ЕДО» */
+  source?: string | null
   /** ЄДРПОУ / ІПН — optional, not unique */
   code: string | null
   iban: string | null
@@ -93,4 +98,69 @@ export interface CompanyView extends Company {
 export interface ClientSearchResult {
   contacts: Array<{ id: string; name: string; phone: string | null; companies: string[]; duplicate: boolean }>
   companies: Array<{ id: string; name: string; code: string | null; contacts_count: number }>
+}
+
+/** Row of the contacts journal (Clients-Contacts) */
+export interface ContactRow {
+  id: string
+  name: string
+  phone: string | null
+  messengers: Array<'viber' | 'telegram' | 'whatsapp'>
+  telegram: string | null
+  main_company: string | null
+  companies_extra: number
+  balance: number
+  orders_sum: number
+  orders_count: number
+  last_order_at: string | null
+  manager_name: string | null
+  duplicate_of: string | null
+  archived: boolean
+}
+
+/** Row of the companies journal (Clients-Companies) */
+export interface CompanyRow {
+  id: string
+  name: string
+  code: string | null
+  main_contact: string | null
+  contacts_extra: number
+  /** created by the system (bank import, Вчасно.ЕДО) without a contact */
+  source: string | null
+  edo: boolean
+  contract: string | null
+  balance: number
+  orders_sum: number
+  orders_count: number
+  manager_name: string | null
+  duplicate_of: string | null
+  archived: boolean
+}
+
+export type ClientKind = 'contacts' | 'companies'
+
+/** saved filter tab of the clients journal («Постійні», «З боргом») */
+export interface ClientTab {
+  id: string
+  name: string
+  kind: ClientKind
+  filter: ClientFilter
+  order: number
+}
+
+export interface ClientFilter {
+  q?: string
+  balance?: 'all' | 'debt' | 'overpaid'
+  companies?: 'all' | 'with' | 'personal'
+  min_orders?: number
+  archived?: boolean
+}
+
+export interface EdrResult {
+  code: string
+  name: string
+  full_name: string
+  address: string
+  head: string | null
+  vat: boolean
 }

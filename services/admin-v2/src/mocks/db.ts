@@ -7,7 +7,7 @@ import { fakerUK as faker } from '@faker-js/faker'
 import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
-import type { Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
+import type { ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
 import type { DocItem, OrderComment, OrderEvent } from '@/types/orderDoc'
 import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
@@ -19,7 +19,7 @@ import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 8
+const VERSION = 10
 const SEED = 20261125
 
 export interface MockCategory {
@@ -57,6 +57,8 @@ export interface MockDb {
   contacts: Contact[]
   clientCompanies: ClientCo[]
   members: CompanyMember[]
+  /** saved filter tabs of the clients journal, per user */
+  clientTabs?: Record<string, ClientTab[]>
   /** product constructor (catalog) */
   catalog: CatalogProduct[]
 }

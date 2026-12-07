@@ -108,7 +108,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'products', label: 'Вироби', path: '/catalog/products', icon: Package },
       { key: 'constructor', label: 'Конструктор виробів', path: '/catalog/constructor', icon: SlidersHorizontal },
       { key: 'nomenclature', label: 'Номенклатура', path: '/catalog/nomenclature', icon: List },
-      { key: 'clients', label: 'Клієнти', path: '/catalog/clients', icon: Users },
+      { key: 'clients', label: 'Клієнти', path: '/clients', icon: Users },
     ],
   },
   {
@@ -127,7 +127,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'branches', label: 'Філії', path: '/system/branches', icon: MapPin },
       { key: 'employees', label: 'Працівники', path: '/system/employees', icon: ContactRound },
       { key: 'settings', label: 'Налаштування', path: '/system/settings', icon: Settings },
-      { key: 'purge', label: 'Видалення обʼєктів', path: '/system/purge', icon: Trash2 },
+      { key: 'purge', label: 'Видалення обʼєктів', path: '/admin/purge', icon: Trash2 },
     ],
   },
 ]

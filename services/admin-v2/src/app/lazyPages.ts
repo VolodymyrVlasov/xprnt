@@ -11,3 +11,5 @@ export const OrderHistoryPage = lazy(() => import('@/features/order-doc/HistoryP
 export const OrderRelatedPage = lazy(() => import('@/features/order-doc/RelatedPage').then((m) => ({ default: m.RelatedPage })))
 export const PreflightPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.PreflightPage })))
 export const ImpositionPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.ImpositionPage })))
+export const ClientsPage = lazy(() => import('@/features/clients/ClientsPage').then((m) => ({ default: m.ClientsPage })))
+export const ClientScreen = lazy(() => import('@/features/clients/ClientScreen').then((m) => ({ default: m.ClientScreen })))

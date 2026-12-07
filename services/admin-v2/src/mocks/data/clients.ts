@@ -25,11 +25,23 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
     }
     return out
   }
-  const points = (c: ClientCompany['contacts'][number]): ContactPoint[] => [
-    ...(c.phone ? [{ kind: 'phone' as const, value: c.phone }] : []),
-    ...(c.email ? [{ kind: 'email' as const, value: c.email }] : []),
-    ...c.messengers.filter((m) => m === 'viber' || m === 'telegram' || m === 'whatsapp').map((m) => ({ kind: m as ContactPoint['kind'], value: c.phone ?? '' })),
-  ]
+  const hash = (x: string) => [...x].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 7) >>> 0
+  const points = (c: ClientCompany['contacts'][number]): ContactPoint[] => {
+    const h = hash(c.name)
+    // seeded values are «Viber» / «Telegram»; generated contacts get deterministic messengers
+    const own = c.messengers.map((m) => m.toLowerCase())
+    const ms = own.length ? own : [h % 5 < 3 && 'viber', h % 7 < 3 && 'telegram', h % 4 === 0 && 'whatsapp'].filter((x): x is string => Boolean(x))
+    return [
+      ...(c.phone ? [{ kind: 'phone' as const, value: c.phone }] : []),
+      ...(c.email ? [{ kind: 'email' as const, value: c.email }] : []),
+      ...ms.filter((m) => m === 'viber' || m === 'telegram' || m === 'whatsapp').map((m) => ({ kind: m as ContactPoint['kind'], value: c.phone ?? '' })),
+    ]
+  }
+  /** mutual settlements of a private person: mostly 0, some debt (−) or prepayment (+) */
+  const personBalance = (name: string) => {
+    const h = hash(name) % 9
+    return h === 0 ? -((hash(name) % 40) + 5) * 100 : h === 1 ? ((hash(name) % 15) + 2) * 100 : 0
+  }
   const offer = (id: string, since: string): Contract => ({ id: `offer-${id}`, type: 'offer', number: 'Публічна оферта', date: since, terms: 'передоплата 100 %', limit: 0 })
 
   for (const cl of clients) {
@@ -43,7 +55,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
         name: cl.name,
         points: c0 ? points(c0) : [],
         addresses: addressOf(os),
-        balance: 0,
+        balance: personBalance(cl.name),
         ...stats,
         since: cl.since,
         note: '',
@@ -84,7 +96,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
         note: '',
         duplicate_of: null,
         archived: false,
-        contract: null,
+        contract: offer(c.id, cl.since),
       })
       members.push({ contact_id: c.id, company_id: cl.id, role: i === 0 ? 'контактна особа' : 'бухгалтер', is_main: true, since: cl.since, until: null })
     })
@@ -135,6 +147,24 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       contract: null,
     })
   }
+
+  // created by the system (bank import) — no contact yet (red «Немає контакту»)
+  companies.push({
+    ...companies[0],
+    id: 'co-bank-import-1',
+    name: 'ТОВ «Укрпромпостач»',
+    full_name: 'Товариство з обмеженою відповідальністю «Укрпромпостач»',
+    code: '40512783',
+    source: 'Імпорт банку',
+    edo: false,
+    balance: 2400,
+    orders_count: 0,
+    orders_sum: 0,
+    last_order_at: null,
+    contract: null,
+    addresses: [],
+    duplicate_of: null,
+  })
 
   return { contacts, companies, members }
 }
