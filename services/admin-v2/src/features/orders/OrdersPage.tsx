@@ -284,8 +284,8 @@ export function OrdersPage() {
               <PrintItems kind="dropdown" selected={selected} />
             </DropdownMenuContent>
           </DropdownMenu>
-          <IconButton label="Повʼязані документи замовлення" icon={Link2} disabled={!one} onClick={() => notImplemented(`Повʼязані документи ${one?.number}`)} />
-          <IconButton label="Хронологія змін замовлення" icon={RotateCcw} disabled={!one} onClick={() => notImplemented(`Хронологія змін ${one?.number}`)} />
+          <IconButton label="Повʼязані документи замовлення" icon={Link2} disabled={!one} onClick={() => one && navigate(`/orders/${one.number}/documents`)} />
+          <IconButton label="Хронологія змін замовлення" icon={RotateCcw} disabled={!one} onClick={() => one && navigate(`/orders/${one.number}/history`)} />
         </div>
       </div>
 

@@ -20,6 +20,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import {
@@ -250,6 +251,7 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
 
 /** Контекстне меню рядка (Orders-Context). Single-order items are disabled for multiple selection. */
 export function ContextItems({ a }: { a: MenuActions }) {
+  const navigate = useNavigate()
   const P = PRIMS.context
   const one = a.selected.length === 1 ? a.selected[0] : null
   return (
@@ -309,11 +311,11 @@ export function ContextItems({ a }: { a: MenuActions }) {
         </P.SubContent>
       </P.Sub>
       <P.Separator />
-      <P.Item disabled={!one} onSelect={() => notImplemented('Повʼязані документи')}>
+      <P.Item disabled={!one} onSelect={() => one && navigate(`/orders/${one.number}/documents`)}>
         <Link2 />
         Повʼязані документи
       </P.Item>
-      <P.Item disabled={!one} onSelect={() => notImplemented('Хронологія змін')}>
+      <P.Item disabled={!one} onSelect={() => one && navigate(`/orders/${one.number}/history`)}>
         <RotateCcw />
         Хронологія змін
       </P.Item>

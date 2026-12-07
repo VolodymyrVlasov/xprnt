@@ -49,6 +49,10 @@ export interface OrderEvent {
   id: string
   at: string
   author: string
+  /** «Клієнт · сайт», «Платіжний шлюз», «ПРРО · каса №1», «Менеджер», «Допечатка»… */
+  role?: string
+  /** automated systems (Префлайт, Імпозинг) render as a compact log line */
+  system?: boolean
   group: HistoryGroup | 'origin' | 'finish'
   text: string
   from?: OrderStatus

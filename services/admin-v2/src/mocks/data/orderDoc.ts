@@ -128,26 +128,29 @@ export function synthesizeHistory(o: Order, items: DocItem[], now: Date): OrderE
   const ev: OrderEvent[] = []
   let i = 0
   const id = () => `${o.number}-h${i++}`
-  ev.push({ id: id(), at: o.created_at, author: fromClient ? `Клієнт · ${CHANNEL_LABEL[o.channel] ?? 'сайт'}` : (o.manager_name ?? 'Менеджер'), group: 'origin', text: fromClient ? `Замовлення створено клієнтом · ${CHANNEL_LABEL[o.channel] ?? 'сайт'}` : `Замовлення створено менеджером · ${CHANNEL_LABEL[o.channel] ?? 'офіс'}` })
+  ev.push({ id: id(), at: o.created_at, author: fromClient ? o.contact_name === 'приватна особа' ? o.customer_name : o.contact_name : (o.manager_name ?? 'Менеджер'), role: fromClient ? `Клієнт · ${CHANNEL_LABEL[o.channel] ?? 'сайт'}` : `Менеджер · ${CHANNEL_LABEL[o.channel] ?? 'офіс'}`, group: 'origin', text: fromClient ? `Створив замовлення на ${o.channel === 'site' ? 'сайті' : `каналі ${CHANNEL_LABEL[o.channel] ?? ''}`}` : `Створив замовлення за зверненням · ${CHANNEL_LABEL[o.channel] ?? 'офіс'}`, to: 'pending' })
   if (items.some((x) => x.preflightOk))
-    ev.push({ id: id(), at: new Date(created.getTime() + 2 * 60_000).toISOString(), author: 'Префлайт', group: 'production', text: 'Префлайт виконано · без помилок', link: `/preflight/${o.number}-1` })
-  if (o.manager_name && fromClient) ev.push({ id: id(), at: new Date(created.getTime() + 14 * 60_000).toISOString(), author: o.manager_name, group: 'status', text: `Призначено відповідального · ${o.manager_name}` })
+    ev.push({ id: id(), at: new Date(created.getTime() + 2 * 60_000).toISOString(), author: 'Префлайт', system: true, group: 'production', text: `Префлайт · виконано під час завантаження макета · ${items.length} ${items.length === 1 ? 'файл' : 'файли'} · без помилок`, link: `/preflight/${o.number}-1` })
+  if (o.manager_name && fromClient) ev.push({ id: id(), at: new Date(created.getTime() + 19 * 60_000).toISOString(), author: o.manager_name, role: 'Менеджер', group: 'status', text: 'Прийняв замовлення, призначив себе відповідальним' })
   let prev: OrderStatus = 'calculation'
   stages.forEach((s, k) => {
     const t = at(k + 1, stages.length + 1)
-    const author = stageIndex(s) >= stageIndex('execution') && stageIndex(s) <= stageIndex('printed') ? (o.executor_names[0] ?? o.manager_name ?? 'Цех') : (o.manager_name ?? 'Менеджер')
-    if (s === 'paid' && o.payment_status === 'paid')
-      ev.push({ id: id(), at: t, author: o.payment_method === 'bank' ? 'Банк · виписка' : 'LiqPay', group: 'payment', text: o.payment_method === 'bank' ? 'Надходження на рахунок · платіжне доручення' : 'Оплату підтверджено шлюзом' })
-    ev.push({ id: id(), at: t, author, group: 'status', text: 'Стан змінено', from: prev, to: s })
+    const shop = stageIndex(s) >= stageIndex('execution') && stageIndex(s) <= stageIndex('printed')
+    const author = shop ? (o.executor_names[0] ?? o.manager_name ?? 'Цех') : (o.manager_name ?? 'Менеджер')
+    const role = shop ? (s === 'execution' ? 'Допечатка' : 'Друкар') : 'Менеджер'
+    if (s === 'paid' && o.payment_status === 'paid') {
+      ev.push({ id: id(), at: t, author: 'Система', role: o.payment_method === 'bank' ? 'Банк · виписка' : 'Платіжний шлюз', group: 'payment', text: o.payment_method === 'bank' ? 'Надходження на рахунок · платіжне доручення' : 'Оплату карткою підтверджено', from: prev, to: s })
+      if (o.payment_method !== 'bank') ev.push({ id: id(), at: t, author: 'Система', role: 'ПРРО · каса №1', group: 'documents', text: `Створено фіскальний чек ФН ${4000000000 + (hash(o.number) % 999999)}` })
+    } else ev.push({ id: id(), at: t, author, role, group: 'status', text: '', from: prev, to: s })
     if (s === 'execution') {
-      if (o.executor_names[0]) ev.push({ id: id(), at: t, author: o.manager_name ?? 'Менеджер', group: 'status', text: `Призначено виконавця · ${o.executor_names[0]}` })
-      ev.push({ id: id(), at: t, author: 'Імпозинг', group: 'production', text: 'Імпозинг виконано', link: `/imposition/${o.number}-1` })
+      if (o.executor_names[0]) ev[ev.length - 1].new = `Призначено виконавця: ${o.executor_names[0]}`
+      ev.push({ id: id(), at: new Date(new Date(t).getTime() + 15 * 60_000).toISOString(), author: 'Імпозинг', system: true, group: 'production', text: `Імпозинг · виконано · ${items.map((x) => x.materials[0]?.qty ?? '').filter(Boolean)[0] ?? '1 арк.'} SRA3`, link: `/imposition/${o.number}-1` })
     }
     prev = s
   })
-  if (o.payment_method === 'bank' && st >= 1) ev.splice(2, 0, { id: id(), at: new Date(created.getTime() + 30 * 60_000).toISOString(), author: o.manager_name ?? 'Менеджер', group: 'documents', text: `Створено друковану форму «Рахунок-фактура» № РФ-${o.order_number_id}` })
-  if (o.delivery.ttn) ev.push({ id: id(), at: at(stages.length + 1, stages.length + 1), author: o.manager_name ?? 'Менеджер', group: 'delivery', text: `Створено ТТН ${o.delivery.ttn}` })
-  if (o.status === 'successful') ev.push({ id: id(), at: o.done_at ?? at(stages.length + 1, stages.length + 1), author: o.manager_name ?? 'Менеджер', group: 'finish', text: o.delivery.type === 'pickup' ? 'Видано клієнту' : 'Відвантажено на доставку' })
+  if (o.payment_method === 'bank' && st >= 1) ev.splice(2, 0, { id: id(), at: new Date(created.getTime() + 30 * 60_000).toISOString(), author: o.manager_name ?? 'Менеджер', role: 'Менеджер', group: 'documents', text: `Створено друковану форму «Рахунок-фактура» № СФ-${o.order_number_id}` })
+  if (o.delivery.ttn) ev.push({ id: id(), at: at(stages.length + 1, stages.length + 1), author: o.manager_name ?? 'Менеджер', role: 'Менеджер', group: 'delivery', text: `Створено ТТН ${o.delivery.ttn}` })
+  if (o.status === 'successful' || o.status === 'shipped') ev.push({ id: id(), at: o.done_at ?? at(stages.length + 1, stages.length + 1), author: o.manager_name ?? 'Менеджер', role: 'Менеджер', group: 'finish', text: o.delivery.type === 'pickup' ? 'Видано клієнту' : 'Відвантажено на доставку', to: o.status })
   return ev
 }
 
@@ -164,7 +167,24 @@ export function historyFrame(o: Order, events: OrderEvent[], now: Date): Omit<Or
 }
 
 /** Related documents (payments, fiscal checks, TTN, repeats / reprints) — direct links only. */
+const W2481_RELATED: RelatedResponse = {
+  number: 'W-2481',
+  summary: { received: 4860, refunded: 1150, balance: 3710, fiscalized: 3710 },
+  tree: [
+    { id: 'r1', type: 'payment', number: 'НР-00731', datetime: '2026-11-24T15:20:00', amount: 4860, state: 'Проведено', source: 'Банк · рахунок …4417', url: '/bank', children: [{ id: 'r1a', type: 'refund', number: 'ПП-00052', datetime: '2026-11-25T11:35:00', amount: -1150, state: 'Проведено', source: 'Банк · рахунок …4417', url: '/bank', note: 'Візитки — брак порізки, повернення за позицію', children: [] }] },
+    { id: 'r2', type: 'payment', number: 'НР-00728', datetime: '2026-11-24T12:05:00', amount: 4860, state: 'Скасовано · помилкове', source: 'Банк · рахунок …4417', url: '/bank', canceled: true, note: 'Дубль виписки — проведення скасовано 24.11.2026 15:31, Олег Литвин', children: [] },
+    { id: 'r3', type: 'fiscal', number: 'ФН 4000271934', datetime: '2026-11-24T15:20:00', amount: 4860, state: 'Фіскалізовано', source: 'ПРРО · каса №1', url: '/cash', children: [{ id: 'r3a', type: 'fiscal_return', number: 'ФН 4000272210', datetime: '2026-11-25T11:40:00', amount: -1150, state: 'Фіскалізовано', source: 'ПРРО · каса №1', url: '/cash', children: [] }] },
+    { id: 'r4', type: 'ttn', number: '20450987654321', datetime: '2026-11-25T09:20:00', amount: null, state: 'Очікує відправлення', source: 'Нова Пошта', url: '/orders', children: [] },
+    { id: 'r5', type: 'repeat', number: 'W-2512', datetime: '2026-11-25T12:10:00', amount: 4860, state: 'Очікує', source: 'xprnt', url: '/orders/W-2512', note: 'Без змін', children: [] },
+    { id: 'r6', type: 'repeat', number: 'W-2515', datetime: '2026-11-25T13:02:00', amount: 6120, state: 'Оплачено', source: 'xprnt', url: '/orders/W-2515', note: 'Зі змінами: наліпки 1 000 → 1 500 шт, без листівок', children: [] },
+  ],
+}
+
 export function relatedOf(o: Order, derived: Order[]): RelatedResponse {
+  if (o.number === 'W-2481') {
+    const extra = derived.map((d) => ({ id: d.id, type: 'reprint' as const, number: d.number, datetime: d.created_at, amount: Number(d.total_price), state: ORDER_STATUS_LABEL[d.status], source: d.manager_name ?? '—', url: `/orders/${d.number}`, note: `Передрук (брак) · ${d.reprint_of?.reason ?? ''}`, children: [] }))
+    return { ...W2481_RELATED, tree: [...W2481_RELATED.tree, ...extra] }
+  }
   const total = Number(o.total_price)
   const tree: RelatedDoc[] = []
   const created = new Date(o.created_at).getTime()
@@ -216,22 +236,23 @@ export function preflightReport(o: Order, item: DocItem, n: number): PreflightRe
     order: o.number,
     item: item.name,
     file: item.files.layout ?? `${o.number.toLowerCase()}_${n}.pdf`,
-    profile: 'xprnt · цифровий друк SRA3',
-    started_by: 'автоматично після завантаження',
+    profile: 'Цифровий друк · CMYK',
+    started_by: 'Під час завантаження макета',
     started_at: new Date(new Date(o.created_at).getTime() + 2 * 60_000).toISOString(),
     duration_ms: 2400 + (hash(o.number) % 3000),
     result: warn ? 'warn' : 'ok',
     checks: [
-      { name: 'Формат сторінки', expected: item.params.split(' · ')[0], actual: item.params.split(' · ')[0], status: 'ok' },
-      { name: 'Вилети', expected: '2 мм', actual: '2 мм', status: 'ok' },
-      { name: 'Роздільність зображень', expected: '≥ 300 dpi', actual: warn ? '240 dpi (1 зображення)' : '300 dpi', status: warn ? 'warn' : 'ok' },
+      { name: 'Роздільність зображень', expected: '≥ 300 dpi', actual: warn ? '240 dpi' : '300 dpi', status: warn ? 'warn' : 'ok' },
+      { name: 'Розмір сторінки', expected: `${item.params.split(' · ')[0]} + виліт 2 мм`, actual: item.params.split(' · ')[0].replace(/(\d+)\s*×\s*(\d+)/, (_, a: string, b: string) => `${Number(a) + 4} × ${Number(b) + 4}`), status: 'ok' },
       { name: 'Колірна модель', expected: 'CMYK', actual: 'CMYK', status: 'ok' },
-      { name: 'Сумарне покриття (TAC)', expected: '≤ 300 %', actual: '286 %', status: 'ok' },
-      { name: 'Шрифти', expected: 'у кривих або вбудовані', actual: 'вбудовані', status: 'ok' },
-      { name: 'Кількість сторінок', expected: '1', actual: '1', status: 'ok' },
+      { name: 'Сумарне покриття фарбою', expected: '≤ 300 %', actual: '282 %', status: 'ok' },
+      { name: 'Шрифти', expected: 'вбудовані або в кривих', actual: 'вбудовано 2 з 2', status: 'ok' },
+      { name: 'Тонкі лінії', expected: '≥ 0,25 pt', actual: '0,5 pt', status: 'ok' },
+      { name: 'Текст біля краю', expected: '≥ 3 мм від лінії різу', actual: '3,5 мм', status: 'ok' },
+      { name: 'Прозорості', expected: 'сплощені', actual: 'немає', status: 'ok' },
       ...(item.files.cutting !== undefined ? [{ name: 'Контур порізки', expected: 'шар CutContour', actual: 'є', status: 'ok' as const }] : []),
     ],
-    log: ['[00.000] Відкрито файл', '[00.214] Профіль: xprnt · цифровий друк SRA3', '[01.020] Перевірка зображень: 4', warn ? '[01.380] ! 1 зображення 240 dpi' : '[01.380] Зображення ок', '[02.112] Шрифти вбудовані', '[02.400] Готово'],
+    log: ['[00.000] Відкрито файл', '[00.090] PDF 1.6, сторінок: 1', '[00.214] Профіль: Цифровий друк · CMYK', '[00.410] TrimBox / BleedBox знайдено', '[00.620] Вилети 2 мм з кожного боку', '[01.020] Перевірка зображень: 4', warn ? '[01.380] ! 1 зображення 240 dpi' : '[01.380] Зображення ≥ 300 dpi', '[01.640] Колірний простір: DeviceCMYK', '[01.870] TAC max 282 %', '[02.010] Шрифти: 2 вбудовано', '[02.150] Тонкі лінії ≥ 0,25 pt', '[02.260] Текст ≥ 3 мм від різу', '[02.330] Прозорості відсутні', '[02.400] Готово'],
   }
 }
 
@@ -240,11 +261,14 @@ export function impositionReport(o: Order, item: DocItem, n: number): Imposition
   const d = item.params.match(/Ø\s*(\d+)/)
   const w = m ? Number(m[1]) : d ? Number(d[1]) : 105
   const h = m ? Number(m[2]) : d ? Number(d[1]) : 148
-  const printable = { w: 450 - 10, h: 320 - 16 }
+  const printable = { w: 310, h: 440 }
   const bleed = 2
   const gap = d ? 3 : 0
-  const cols = Math.floor(printable.w / (w + 2 * bleed + gap))
-  const rows = Math.floor(printable.h / (h + 2 * bleed + gap))
+  const fit = (iw: number, ih: number) => ({ cols: Math.floor(printable.w / (iw + 2 * bleed + gap)), rows: Math.floor(printable.h / (ih + 2 * bleed + gap)) })
+  const straight = fit(w, h)
+  const turned = fit(h, w)
+  const rotated = turned.cols * turned.rows > straight.cols * straight.rows
+  const { cols, rows } = rotated ? turned : straight
   const per = Math.max(1, cols * rows)
   const sheets = Math.ceil(item.qty / per)
   const overs = Math.max(2, Math.round(sheets * 0.04))
@@ -253,17 +277,17 @@ export function impositionReport(o: Order, item: DocItem, n: number): Imposition
     order: o.number,
     item: item.name,
     qty: item.qty,
-    sheet: { w: 450, h: 320, name: 'SRA3' },
+    sheet: { w: 320, h: 450, name: 'SRA3' },
     printable,
-    item_size: { w, h },
+    item_size: rotated ? { w: h, h: w } : { w, h },
     bleed,
     gap,
-    layout: { cols, rows, rotated: false },
+    layout: { cols, rows, rotated },
     per_sheet: per,
     sheets: sheets + overs,
     overs,
-    utilization: Math.round(((per * w * h) / (450 * 320)) * 100),
-    machine: 'Konica Minolta AccurioPress C4080',
+    utilization: Math.round(((per * (w + 2 * bleed) * (h + 2 * bleed)) / (310 * 440)) * 1000) / 10,
+    machine: 'Цифрова друкарська машина №1',
     duplex: item.params.includes('4+4'),
     log: [`Виріб ${w}×${h} мм, вилети ${bleed} мм`, `Розкладка ${cols} × ${rows} = ${per} шт на аркуш`, `Тираж ${item.qty} → ${sheets} арк. + запас ${overs}`, 'Мітки різу й приводки додано', 'PDF спуску збережено'],
   }

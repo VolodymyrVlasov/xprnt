@@ -7,3 +7,7 @@ export const OrderDetailPage = lazy(() => import('@/features/order-doc/OrderDocP
 export const OrderNewPage = lazy(() => import('@/features/order-new/OrderNewPage').then((m) => ({ default: m.OrderNewPage })))
 export const ConstructorListPage = lazy(() => import('@/features/constructor/ConstructorListPage').then((m) => ({ default: m.ConstructorListPage })))
 export const ConstructorEditPage = lazy(() => import('@/features/constructor/ConstructorEditPage').then((m) => ({ default: m.ConstructorEditPage })))
+export const OrderHistoryPage = lazy(() => import('@/features/order-doc/HistoryPage').then((m) => ({ default: m.HistoryPage })))
+export const OrderRelatedPage = lazy(() => import('@/features/order-doc/RelatedPage').then((m) => ({ default: m.RelatedPage })))
+export const PreflightPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.PreflightPage })))
+export const ImpositionPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.ImpositionPage })))
