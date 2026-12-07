@@ -1,6 +1,7 @@
 import { analyticsHandlers } from './analytics'
 import { authHandlers } from './auth'
 import { catalogHandlers } from './catalog'
+import { clientsHandlers } from './clients'
 import { orderHandlers } from './orders'
 import { productionHandlers } from './production'
 import { systemHandlers } from './system'
@@ -17,5 +18,6 @@ export const handlers = [
   ...productionHandlers,
   ...orderHandlers,
   ...catalogHandlers,
+  ...clientsHandlers,
   ...systemHandlers,
 ]

@@ -4,7 +4,6 @@ import { delay, http, HttpResponse } from 'msw'
 import { now } from '@/lib/clock'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
-  ClientCompany,
   Order,
   OrderColumnId,
   OrderStatus,
@@ -18,7 +17,7 @@ import type {
 
 import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
-import { db, makeClient, type MockItem, saveDb } from '../db'
+import { db, type MockItem, saveDb } from '../db'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -200,8 +199,10 @@ function staffForUser(u: User) {
 }
 
 interface CreateOrderBody {
-  client_id: string
-  contact_id?: string | null
+  /** the customer — a contact (person) */
+  contact_id: string
+  /** payer company; null = the contact pays personally */
+  payer_company_id: string | null
   payment_method: PaymentMethod
   organization_id?: string
   delivery: Order['delivery']
@@ -346,24 +347,26 @@ export const orderHandlers = [
     `${API}/orders`,
     handle(async ({ request, user }) => {
       const b = (await request.json()) as CreateOrderBody
-      const client = db.clients.find((c) => c.id === b.client_id)
-      if (!client) return error(422, 'Клієнта не знайдено')
+      const contact = db.contacts.find((c) => c.id === b.contact_id)
+      if (!contact) return error(422, 'Контакт не знайдено')
+      const payer = b.payer_company_id ? db.clientCompanies.find((c) => c.id === b.payer_company_id) : null
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price, 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
-      const contact = client.contacts.find((c) => c.id === b.contact_id) ?? client.contacts[0]
       const o: Order = {
         ...db.orders[0],
         id: crypto.randomUUID(),
         order_number_id: num,
         source: 'O',
         number: `O-${String(num).padStart(4, '0')}`,
-        customer_id: client.id,
-        customer_name: client.name,
-        contact_name: client.kind === 'person' ? 'приватна особа' : (contact?.name ?? ''),
+        customer_id: payer?.id ?? contact.id,
+        customer_name: payer?.name ?? contact.name,
+        contact_name: payer ? contact.name : 'приватна особа',
+        contact_id: contact.id,
+        payer_company_id: payer?.id ?? null,
         status: b.as_quote ? 'calculation' : 'pending',
         payment_status: 'pending',
         payment_method: b.payment_method,
@@ -382,11 +385,18 @@ export const orderHandlers = [
         is_reprint: false,
         is_urgent: b.urgent,
         preflight_warning: null,
-        vchasno: false,
+        vchasno: Boolean(payer?.edo),
       }
       db.orders.unshift(o)
       db.items[o.id] = b.items.map((i) => ({ ...i, id: crypto.randomUUID() }))
-      client.orders_count++
+      contact.orders_count++
+      contact.orders_sum += total
+      contact.last_order_at = o.created_at
+      if (payer) {
+        payer.orders_count++
+        payer.orders_sum += total
+        payer.last_order_at = o.created_at
+      }
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),
@@ -423,62 +433,6 @@ export const orderHandlers = [
       delete db.tableSettings[user.id]
       saveDb()
       return HttpResponse.json(defaultTableSettings())
-    }),
-  ),
-
-  // ---- companies (clients) ----
-  http.get(
-    `${API}/companies`,
-    handle(({ url }) => {
-      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
-      const digits = q.replace(/\D/g, '')
-      const items = q
-        ? db.clients.filter(
-            (c) =>
-              c.name.toLowerCase().includes(q) ||
-              (digits.length >= 3 && (c.edrpou ?? '').includes(digits)) ||
-              c.contacts.some((x) => x.name.toLowerCase().includes(q) || (digits.length >= 3 && (x.phone ?? '').replace(/\D/g, '').includes(digits))),
-          )
-        : // «останні»: clients of the most recent orders
-          [...new Set(db.orders.slice(0, 40).map((o) => o.customer_id))].map((id) => db.clients.find((c) => c.id === id)!).filter(Boolean)
-      return HttpResponse.json(items.slice(0, 10))
-    }),
-  ),
-  http.get(
-    `${API}/companies/:id`,
-    handle(({ params }) => {
-      const c = db.clients.find((x) => x.id === params.id)
-      return c ? HttpResponse.json(c) : error(404, 'Клієнта не знайдено')
-    }),
-  ),
-  http.post(
-    `${API}/companies`,
-    handle(async ({ request }) => {
-      const b = (await request.json()) as {
-        kind: 'company' | 'person'
-        name: string
-        edrpou?: string
-        contact: { name: string; phone: string; email?: string; channel?: string }
-        contract?: { number: string; terms: string; limit: number } | null
-      }
-      if (b.kind === 'company' && b.edrpou && db.clients.some((c) => c.edrpou === b.edrpou)) {
-        return HttpResponse.json({ detail: 'Такий клієнт уже є', existing_id: db.clients.find((c) => c.edrpou === b.edrpou)!.id }, { status: 409 })
-      }
-      const c: ClientCompany = makeClient({
-        kind: b.kind,
-        name: b.kind === 'person' ? b.contact.name : b.name,
-        contact: b.kind === 'person' ? 'приватна особа' : b.contact.name,
-        phone: b.contact.phone,
-        email: b.contact.email,
-        messengers: b.contact.channel ? [b.contact.channel] : [],
-        edrpou: b.edrpou,
-        contract: b.contract ? { number: b.contract.number, terms: b.contract.terms, until: '31.12.2026', debt: 0, limit: b.contract.limit } : undefined,
-        since: '11.2026',
-      })
-      if (b.kind === 'person') c.contacts[0].name = b.contact.name
-      db.clients.unshift(c)
-      saveDb()
-      return HttpResponse.json(c, { status: 201 })
     }),
   ),
 

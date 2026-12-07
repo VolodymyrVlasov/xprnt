@@ -110,6 +110,9 @@ export interface Order {
   is_urgent: boolean
   /** has a layout with preflight errors */
   preflight_warning: string | null
+  /** orders from the new form: customer contact and payer company (null = personally) */
+  contact_id?: string | null
+  payer_company_id?: string | null
 }
 
 /** Journal portion with cursor paging (CHANGELOG 02.12). */

@@ -7,16 +7,18 @@ import { fakerUK as faker } from '@faker-js/faker'
 import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
+import type { Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
 import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { CatalogProduct } from '@/types/catalog'
 
+import { buildClientModel } from './data/clients'
 import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 6
+const VERSION = 7
 const SEED = 20261125
 
 export interface MockCategory {
@@ -49,6 +51,10 @@ export interface MockDb {
   tableSettings: Record<string, TableSettings>
   /** per user; missing = DEFAULT_ORDER_TABS */
   orderTabs: Record<string, OrderTab[]>
+  /** clients model (specs/15-clients): contacts · client companies · memberships */
+  contacts: Contact[]
+  clientCompanies: ClientCo[]
+  members: CompanyMember[]
   /** product constructor (catalog) */
   catalog: CatalogProduct[]
 }
@@ -455,8 +461,14 @@ function seed(): MockDb {
     dashboards: {},
     tableSettings: {},
     orderTabs: {},
+    ...clientModel(clients, orders),
     catalog: seedProducts(),
   }
+}
+
+function clientModel(clients: ClientCompany[], orders: Order[]) {
+  const m = buildClientModel(clients, orders)
+  return { contacts: m.contacts, clientCompanies: m.companies, members: m.members }
 }
 
 function load(): MockDb {
