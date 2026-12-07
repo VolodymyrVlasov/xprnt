@@ -1,7 +1,8 @@
-import { ArrowLeftRight, Plus, Printer, Scissors, X } from 'lucide-react'
+import { ArrowLeftRight, Layers, Plus, Printer, Scissors, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Segmented } from '@/components/shared/Segmented'
+import { Field } from '@/components/ui/field'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -36,8 +37,11 @@ export function StockBadge({ m }: { m: Material }) {
   )
 }
 
+/** Params rendered as outlined fields (label in the border); the rest get the label above. */
+const OUTLINED = new Set<ProductParam['type']>(['material', 'print', 'coating', 'cut'])
+
 const numCls =
-  'num h-8 w-20 rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:bg-muted'
+  'num h-10 w-24 rounded-md border border-input-soft bg-background px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:bg-muted'
 
 function Pill({ on, children, onClick, disabled }: { on?: boolean; children: React.ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
@@ -177,8 +181,11 @@ export function ParamsForm({
         const opts = materialOptions(product, nom).filter((x) => x.visible)
         return (
           <Select value={cfg.materialProductId ?? undefined} disabled={readOnly} onValueChange={(v) => set({ materialProductId: v })}>
-            <SelectTrigger size="sm" className="w-full bg-background [&>span]:flex-1" aria-label="Матеріал">
-              <SelectValue placeholder={opts.length ? 'Виберіть матеріал' : 'Немає матеріалів'} />
+            <SelectTrigger className="w-full [&>span]:flex-1" aria-label="Матеріал">
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <Layers className="size-4 text-muted-foreground" />
+                <SelectValue placeholder={opts.length ? 'Виберіть матеріал' : 'Немає матеріалів'} />
+              </span>
             </SelectTrigger>
             <SelectContent>
               {opts.map(({ material: m }) => (
@@ -198,7 +205,7 @@ export function ParamsForm({
         return (
           <div className="flex flex-col gap-1">
             <Select value={cfg.printTechnologyId ?? undefined} disabled={readOnly || !opts.length} onValueChange={(v) => set({ printTechnologyId: v })}>
-              <SelectTrigger size="sm" className="w-full bg-background" aria-label="Технологія друку">
+              <SelectTrigger className="w-full" aria-label="Технологія друку">
                 <span className="flex items-center gap-2">
                   <Printer className="size-4 text-muted-foreground" />
                   <SelectValue placeholder="—" />
@@ -212,7 +219,7 @@ export function ParamsForm({
                 ))}
               </SelectContent>
             </Select>
-            {!compact && <span className="text-xs text-muted-foreground">доступні для вибраного матеріалу</span>}
+            <span className="text-xs leading-4 text-muted-foreground">доступні для вибраного матеріалу</span>
           </div>
         )
       }
@@ -235,7 +242,7 @@ export function ParamsForm({
         const key = p.type === 'coating' ? 'coatingProductId' : 'cutTypeId'
         return (
           <Select value={cfg[key] ?? undefined} disabled={readOnly || !opts.length} onValueChange={(v) => set({ [key]: v })}>
-            <SelectTrigger size="sm" className="w-full bg-background" aria-label={PARAM_LABEL[p.type]}>
+            <SelectTrigger className="w-full" aria-label={PARAM_LABEL[p.type]}>
               <span className="flex items-center gap-2">
                 {p.type === 'cut' && <Scissors className="size-4 text-muted-foreground" />}
                 <SelectValue placeholder="—" />
@@ -343,19 +350,16 @@ export function ParamsForm({
   const cust = product.custom
   return (
     <div className={cn('flex flex-col', compact ? 'gap-2.5' : 'gap-3')}>
-      {product.params.map((p) =>
-        compact ? (
-          <div key={p.id} className={cn('flex flex-col gap-1 rounded-md p-1', highlight === p.id && 'bg-primary/8 shadow-[0_0_0_1px_var(--primary)]')}>
-            <span className="text-xs leading-4 text-muted-foreground">{PARAM_LABEL[p.type]}</span>
-            {control(p)}
-          </div>
-        ) : (
-          <div key={p.id} className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3">
-            <span className="text-[13px] font-medium">{PARAM_LABEL[p.type]}</span>
-            {control(p)}
-          </div>
-        ),
-      )}
+      {product.params.map((p) => (
+        <Field
+          key={p.id}
+          label={PARAM_LABEL[p.type]}
+          plain={!OUTLINED.has(p.type)}
+          className={cn(compact && 'rounded-md', highlight === p.id && 'bg-primary/8 shadow-[0_0_0_1px_var(--primary)]')}
+        >
+          {control(p)}
+        </Field>
+      ))}
       {!compact && (cust.vdp.on || cust.manualImpose.on) && (
         <div className="mt-1.5 flex flex-col gap-2 border-t pt-2.5">
           <span className="anno">Кастомізація</span>

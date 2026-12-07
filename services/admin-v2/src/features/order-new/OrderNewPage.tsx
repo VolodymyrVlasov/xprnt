@@ -22,6 +22,7 @@ import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -417,8 +418,12 @@ function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: 
       <PopoverContent align="end" className="flex w-72 flex-col gap-3">
         <span className="font-medium">Ручна знижка на замовлення</span>
         <Segmented ariaLabel="Тип знижки" value={kind} onChange={setKind} className="self-start" options={[{ value: 'pct', label: '%' }, { value: 'uah', label: '₴' }]} />
-        <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={kind === 'pct' ? 'Наприклад, 5' : 'Наприклад, 200'} className="num" aria-label="Розмір знижки" />
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Причина (обовʼязково)" aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />
+        <Field label="Розмір знижки">
+          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" />
+        </Field>
+        <Field label="Причина">
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />
+        </Field>
         <div className="flex justify-end gap-2">
           {value && (
             <Button

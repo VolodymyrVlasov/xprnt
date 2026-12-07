@@ -372,9 +372,6 @@ function ColumnsSection({ settings }: { settings: TableSettings }) {
       <span className="sr-only" aria-live="polite">
         {sortable.announce}
       </span>
-      <span className="text-[13px] leading-[18px] text-muted-foreground">
-        Перетягніть за ⋮⋮, щоб змінити порядок. З клавіатури: Пробіл — взяти, ↑ / ↓ — перемістити, Пробіл — покласти.
-      </span>
     </div>
   )
 }

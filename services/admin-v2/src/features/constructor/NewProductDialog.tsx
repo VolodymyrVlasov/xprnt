@@ -4,6 +4,7 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { api, ApiError } from '@/lib/api'
@@ -79,12 +80,10 @@ export function NewProductDialog({ open, onOpenChange, onCreated }: { open: bool
           })}
         </div>
         <div className="grid grid-cols-3 gap-3">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium">Назва виробу</span>
+          <Field label="Назва виробу">
             <Input autoFocus value={name} onChange={(e) => (setName(e.target.value), setError(null))} onKeyDown={(e) => e.key === 'Enter' && submit()} aria-invalid={Boolean(error) || undefined} placeholder="Етикетки в рулоні" />
-          </label>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium">Категорія</span>
+          </Field>
+          <Field label="Категорія">
             <Select value={catId} onValueChange={setCategory}>
               <SelectTrigger className="w-full" aria-label="Категорія">
                 <SelectValue />
@@ -97,9 +96,8 @@ export function NewProductDialog({ open, onOpenChange, onCreated }: { open: bool
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-medium">Почати з</span>
+          </Field>
+          <Field label="Почати з">
             <Select value={from} onValueChange={setFrom}>
               <SelectTrigger className="w-full" aria-label="Почати з">
                 <SelectValue />
@@ -113,7 +111,7 @@ export function NewProductDialog({ open, onOpenChange, onCreated }: { open: bool
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         </div>
         {error && <span className="text-[13px] text-destructive">{error}</span>}
         <span className="text-xs text-muted-foreground">Шаблон після створення змінити не можна — лише «Дублювати як…» з іншим шаблоном.</span>

@@ -1,7 +1,8 @@
-import { Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, MessageSquareText, Phone, Sparkles, Store, Truck, UserRound } from 'lucide-react'
+import { Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, Phone, Sparkles, Store, Truck, UserRound } from 'lucide-react'
 
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatMoney } from '@/lib/format'
@@ -11,15 +12,8 @@ import type { DeliveryType } from '@/types'
 
 import { useBranches, useNpCities, useNpWarehouses } from './api'
 import { MegaGrid3, MegaTop } from './MegaMenu'
-import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
+import { IcoTile, Line, SecHead, Stages } from './parts'
 import type { ReqDelivery } from './types'
-
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="flex flex-col gap-1">
-    <span className="text-xs leading-4 text-muted-foreground">{label}</span>
-    {children}
-  </label>
-)
 
 /** «Доставка» mega-menu: Самовивіз · Нова Пошта · Таксі (Order-Detail-Delivery*, editable for a new order). */
 export function DeliveryMega({
@@ -44,31 +38,30 @@ export function DeliveryMega({
   const recipient = (
     <div className="flex flex-col gap-2 text-[13px]">
       <SecHead icon={<UserRound />}>Отримувач</SecHead>
-      <div className="flex items-center gap-2">
-        <Avatar name={value.recipient || '?'} />
-        <Input aria-label="Отримувач" value={value.recipient} disabled={!editable} onChange={(e) => set({ recipient: e.target.value })} placeholder="ПІБ отримувача" className="h-8" />
-      </div>
-      <div className="flex items-center gap-2">
-        <Phone className="size-4 flex-none text-muted-foreground" />
-        <Input aria-label="Телефон отримувача" value={value.phone} disabled={!editable} onChange={(e) => set({ phone: e.target.value })} placeholder="+380 …" className="num h-8" />
-      </div>
+      <Field label="Отримувач">
+        <Input aria-label="Отримувач" value={value.recipient} disabled={!editable} onChange={(e) => set({ recipient: e.target.value })} placeholder="ПІБ отримувача" />
+      </Field>
+      <Field label="Телефон отримувача">
+        <Input aria-label="Телефон отримувача" value={value.phone} disabled={!editable} onChange={(e) => set({ phone: e.target.value })} placeholder="+380 …" className="num" />
+      </Field>
       {value.type !== 'pickup' && (
-        <Select value={value.payer} disabled={!editable} onValueChange={(v) => set({ payer: v as ReqDelivery['payer'] })}>
-          <SelectTrigger size="sm" className="w-full" aria-label="Хто платить за доставку">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recipient">{value.type === 'taxi' ? 'Оплата таксі — клієнт' : 'Оплата доставки — отримувач'}</SelectItem>
-            <SelectItem value="sender">{value.type === 'taxi' ? 'Оплата таксі — друкарня' : 'Оплата доставки — відправник'}</SelectItem>
-          </SelectContent>
-        </Select>
+        <Field label={value.type === 'taxi' ? 'Оплата таксі' : 'Оплата доставки'}>
+          <Select value={value.payer} disabled={!editable} onValueChange={(v) => set({ payer: v as ReqDelivery['payer'] })}>
+            <SelectTrigger className="w-full" aria-label="Хто платить за доставку">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recipient">{value.type === 'taxi' ? 'Клієнт' : 'Отримувач'}</SelectItem>
+              <SelectItem value="sender">{value.type === 'taxi' ? 'Друкарня' : 'Відправник'}</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
       )}
       {value.type === 'np' && <Line icon={<Banknote />}>Оголошена вартість {formatMoney(total, 0)}</Line>}
       {value.type === 'taxi' && (
-        <div className="flex items-center gap-2">
-          <MessageSquareText className="size-4 flex-none text-muted-foreground" />
-          <Input aria-label="Коментар водію" value={value.comment} disabled={!editable} onChange={(e) => set({ comment: e.target.value })} placeholder="Коментар водію" className="h-8" />
-        </div>
+        <Field label="Коментар водію">
+          <Input aria-label="Коментар водію" value={value.comment} disabled={!editable} onChange={(e) => set({ comment: e.target.value })} />
+        </Field>
       )}
       {value.type === 'pickup' && <Line icon={<Copy />}>Видача за кодом або за номером телефону</Line>}
     </div>
@@ -132,7 +125,7 @@ export function DeliveryMega({
               <SecHead icon={<MapPin />}>Адреса</SecHead>
               <Field label="Місто">
                 <Select value={value.city ?? undefined} disabled={!editable} onValueChange={(v) => set({ city: v, warehouse: null })}>
-                  <SelectTrigger size="sm" className={cn('w-full', !value.city && 'border-destructive')} aria-label="Місто">
+                  <SelectTrigger className={cn('w-full', !value.city && 'border-destructive')} aria-label="Місто">
                     <SelectValue placeholder="Виберіть місто" />
                   </SelectTrigger>
                   <SelectContent>
@@ -146,7 +139,7 @@ export function DeliveryMega({
               </Field>
               <Field label="Відділення / поштомат">
                 <Select value={value.warehouse ?? undefined} disabled={!editable || !value.city} onValueChange={(v) => set({ warehouse: v })}>
-                  <SelectTrigger size="sm" className={cn('w-full', value.city && !value.warehouse && 'border-destructive')} aria-label="Відділення">
+                  <SelectTrigger className={cn('w-full', value.city && !value.warehouse && 'border-destructive')} aria-label="Відділення">
                     <SelectValue placeholder={value.city ? 'Виберіть відділення' : 'Спершу місто'} />
                   </SelectTrigger>
                   <SelectContent>

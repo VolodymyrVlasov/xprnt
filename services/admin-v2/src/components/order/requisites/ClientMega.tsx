@@ -227,7 +227,6 @@ function ClientSearch({
       </div>
       <div className="mb-2 flex items-center justify-between gap-3">
         <span className="anno">{debounced ? 'Знайдені' : 'Останні й знайдені'}</span>
-        <span className="text-xs text-muted-foreground">↑↓ — вибір · Enter — підставити{onBack ? ' · Esc — назад до клієнта' : ''}</span>
       </div>
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
         {hits.map(({ c, ct }, i) => {

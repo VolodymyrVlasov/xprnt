@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { useBusyStore } from '@/lib/busy'
@@ -64,8 +65,7 @@ export function CommentDialog({ open, onOpenChange, selected }: { open: boolean;
             {n > 5 && ` +${n - 5}`} — коментар зʼявиться у стрічці кожного.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="bulk-comment">Коментар</Label>
+        <Field label="Коментар" htmlFor="bulk-comment" hint={`${formatInt(text.length)} / ${formatInt(MAX)}`}>
           <textarea
             id="bulk-comment"
             autoFocus
@@ -74,12 +74,9 @@ export function CommentDialog({ open, onOpenChange, selected }: { open: boolean;
             maxLength={MAX}
             onChange={(e) => setText(e.target.value)}
             placeholder="Внутрішній коментар — клієнт його не бачить. @ — згадати колегу"
-            className="min-h-[96px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:bg-muted"
+            className="min-h-[96px] w-full resize-y rounded-md border border-input-soft bg-background px-3.5 py-2.5 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:bg-muted"
           />
-          <span className="num text-[13px] leading-[18px] text-muted-foreground">
-            {formatInt(text.length)} / {formatInt(MAX)}
-          </span>
-        </div>
+        </Field>
         <div className="flex items-center justify-between">
           <Label htmlFor="bulk-notify" className="font-normal">
             Сповістити виконавців

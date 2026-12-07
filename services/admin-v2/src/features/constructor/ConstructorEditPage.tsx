@@ -9,6 +9,7 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DefaultMark, Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -271,13 +272,11 @@ function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }
 
           {tab === 'main' && (
             <section className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-6">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">Назва виробу</span>
+              <Field label="Назва виробу">
                 <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                 <span className="text-xs text-muted-foreground">Унікальна в категорії</span>
-              </label>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium">Категорія</span>
+              </Field>
+              <Field label="Категорія">
                 <Select value={draft.categoryId} onValueChange={(categoryId) => setDraft({ ...draft, categoryId })}>
                   <SelectTrigger className="w-full" aria-label="Категорія">
                     <SelectValue />
@@ -290,7 +289,7 @@ function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
               <div className="col-span-2 text-[13px] text-muted-foreground">
                 Шаблон розрахунку «{tpl?.name}» ({tpl?.examples}) — змінити не можна, лише «Дублювати як…» з іншим шаблоном.
               </div>
@@ -409,7 +408,7 @@ function ParamsList({
                       )}
                     >
                       {c.label}
-                      {c.dflt && <span className="rounded-sm bg-muted px-1 text-[10px] text-muted-foreground">за замовч.</span>}
+                      {c.dflt && <DefaultMark />}
                     </span>
                   ),
                 )}
@@ -564,19 +563,16 @@ function CustomTab({ draft, setDraft }: { draft: CatalogProduct; setDraft: (d: C
 
 function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Partial<ProductTech>) => void; errors: string[] }) {
   const num = (k: keyof ProductTech, label: string, unit: string) => (
-    <div className="flex flex-col gap-1 border-b pb-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="flex items-center gap-2">
-        <Input
-          value={(tech[k] as number | null) ?? ''}
-          inputMode="numeric"
-          className={cn('num h-8 w-24', tech[k] === null && errors.length > 0 && 'border-destructive')}
-          aria-label={label}
-          onChange={(e) => setTech({ [k]: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) || 0 } as Partial<ProductTech>)}
-        />
-        <span className="text-xs text-muted-foreground">{unit}</span>
-      </span>
-    </div>
+    <Field label={label}>
+      <InputWithUnit
+        unit={unit}
+        wrapClassName="max-w-[220px]"
+        value={(tech[k] as number | null) ?? ''}
+        aria-label={label}
+        aria-invalid={(tech[k] === null && errors.length > 0) || undefined}
+        onChange={(e) => setTech({ [k]: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) || 0 } as Partial<ProductTech>)}
+      />
+    </Field>
   )
   const chip = (on: boolean, label: string, onClick: () => void) => (
     <button key={label} type="button" aria-pressed={on} onClick={onClick} className={cn('h-8 cursor-pointer rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium', on && 'border-solid border-primary text-primary')}>
@@ -599,27 +595,24 @@ function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Pa
           </span>
           Тех. вимоги до макета
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           {num('bleed', 'Вилети', 'мм')}
           {num('safe', 'Безпечна зона', 'мм')}
           {num('dpi', 'Мін. роздільність', 'dpi')}
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Колірна модель</span>
+          <Field label="Колірна модель" plain>
             <span className="flex gap-2">
               {chip(tech.colorModel === 'cmyk', 'CMYK', () => setTech({ colorModel: 'cmyk' }))}
               {chip(tech.colorModel === 'rgb', 'RGB → конвертувати', () => setTech({ colorModel: 'rgb' }))}
             </span>
-          </div>
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Формати</span>
+          </Field>
+          <Field label="Формати" plain>
             <span className="flex flex-wrap gap-2">
               {(['PDF', 'TIFF', 'JPG', 'PNG'] as const).map((f) => chip(tech.formats.includes(f), f, () => setTech({ formats: tech.formats.includes(f) ? tech.formats.filter((x) => x !== f) : [...tech.formats, f] })))}
             </span>
-          </div>
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Сторінок у файлі</span>
+          </Field>
+          <Field label="Сторінок у файлі">
             <Select value={tech.pagesPerFile} onValueChange={(v) => setTech({ pagesPerFile: v as ProductTech['pagesPerFile'] })}>
-              <SelectTrigger size="sm" className="w-48" aria-label="Сторінок у файлі">
+              <SelectTrigger className="w-full max-w-[220px]" aria-label="Сторінок у файлі">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -627,22 +620,17 @@ function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Pa
                 <SelectItem value="all-in-one">усі в одному файлі</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Контур порізки</span>
-            <Input value={tech.cutLayer} onChange={(e) => setTech({ cutLayer: e.target.value })} placeholder="CutContour" className="h-8 w-40" aria-label="Контур порізки" />
-            <span className="text-xs text-muted-foreground">spot-шар, обовʼязковий для kiss-cut / die-cut</span>
-          </div>
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Білила</span>
-            <Input value={tech.whiteLayer} onChange={(e) => setTech({ whiteLayer: e.target.value })} placeholder="White" className="h-8 w-40" aria-label="Білила" />
-            <span className="text-xs text-muted-foreground">для W+CMY</span>
-          </div>
+          </Field>
+          <Field label="Контур порізки" hint="spot-шар, обовʼязковий для kiss-cut / die-cut">
+            <Input value={tech.cutLayer} onChange={(e) => setTech({ cutLayer: e.target.value })} placeholder="CutContour" className="max-w-[220px]" aria-label="Контур порізки" />
+          </Field>
+          <Field label="Білила" hint="для W+CMY">
+            <Input value={tech.whiteLayer} onChange={(e) => setTech({ whiteLayer: e.target.value })} placeholder="White" className="max-w-[220px]" aria-label="Білила" />
+          </Field>
           {num('tac', 'Сумарне покриття (TAC)', '%')}
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Шрифти</span>
+          <Field label="Шрифти" plain>
             <span>{chip(tech.fontsOutlined, 'у кривих або вбудовані', () => setTech({ fontsOutlined: !tech.fontsOutlined }))}</span>
-          </div>
+          </Field>
         </div>
       </section>
       <section className="flex flex-col gap-4 rounded-lg border bg-card p-6">
@@ -652,15 +640,14 @@ function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Pa
           </span>
           Особливі параметри розрахунку
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-2.5">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
           {num('gap', 'Відступ між виробами', 'мм')}
           {num('makeready', 'Приладка на комплект', 'арк. А3')}
           {num('waste', 'Технологічні відходи', '%')}
           {num('minSum', 'Мін. сума позиції', '₴')}
-          <div className="flex flex-col gap-1 border-b pb-2">
-            <span className="text-xs text-muted-foreground">Округлення ціни</span>
+          <Field label="Округлення ціни">
             <Select value={String(tech.rounding)} onValueChange={(v) => setTech({ rounding: Number(v) as ProductTech['rounding'] })}>
-              <SelectTrigger size="sm" className="w-40" aria-label="Округлення ціни">
+              <SelectTrigger className="w-full max-w-[220px]" aria-label="Округлення ціни">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -669,7 +656,7 @@ function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Pa
                 <SelectItem value="1">до 1 ₴</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         </div>
         <span className="text-xs text-muted-foreground">Норми операцій (швидкість, час) беруться з номенклатури; тут — лише перевизначення для цього виробу.</span>
       </section>

@@ -6,6 +6,7 @@ import type { AddPanelContext } from '@/components/order/ItemsCard'
 import type { OrderItem } from '@/components/order/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -434,9 +435,13 @@ function DiscountEdit({ value, reason, onApply }: { value: number; reason: strin
         <Pencil className="size-3.5" />
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-64 flex-col gap-2.5">
-        <span className="font-medium">Ручна знижка позиції, ₴</span>
-        <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="num" aria-label="Сума знижки" />
-        <Input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Причина (обовʼязково)" aria-label="Причина знижки" />
+        <span className="font-medium">Ручна знижка позиції</span>
+        <Field label="Сума знижки">
+          <InputWithUnit unit="₴" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Сума знижки" />
+        </Field>
+        <Field label="Причина">
+          <Input value={why} onChange={(e) => setWhy(e.target.value)} aria-label="Причина знижки" />
+        </Field>
         <div className="flex justify-end gap-2">
           {value > 0 && (
             <Button size="sm" variant="ghost" onClick={() => (onApply(0, ''), setOpen(false))}>
