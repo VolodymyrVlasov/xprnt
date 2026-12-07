@@ -4,10 +4,10 @@ import { delay, http, HttpResponse } from 'msw'
 import { now } from '@/lib/clock'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
-  ClientCompany,
   Order,
   OrderColumnId,
   OrderStatus,
+  OrderTab,
   ParticipantHit,
   PaymentMethod,
   SalesChannel,
@@ -17,8 +17,9 @@ import type {
 
 import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
-import { db, makeClient, type MockItem, saveDb } from '../db'
-import { API, error, handle } from './utils'
+import { db, type MockItem, saveDb } from '../db'
+import { notifyNewOrder } from './notifications'
+import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
 
@@ -77,6 +78,26 @@ function matches(o: Order, f: Filters, skip?: 'status'): boolean {
 
 const isNew = (o: Order) => !o.manager_id
 const received = () => db.orders.filter((o) => !isNew(o))
+
+/** Default user tab on the artboards (Orders-Tab-Add): «У виробництві» — 4 production states. */
+export const DEFAULT_ORDER_TABS: OrderTab[] = [{ id: 'tab-production', name: 'У виробництві', statuses: ['execution', 'printing', 'printed', 'postprint'], show_count: true, order: 0 }]
+const userTabs = (userId: string) => db.orderTabs[userId] ?? DEFAULT_ORDER_TABS
+
+/**
+ * Orders of a journal tab under the sidebar filters (Orders-Tab-*): «pending» — unaccepted client
+ * orders, the status filter does not apply; «all» — accepted, statuses from the filter; a user tab —
+ * accepted, statuses = the tab's states.
+ */
+function tabOrders(url: URL, userId: string, skip?: 'status') {
+  const f = parseFilters(url)
+  const tab = url.searchParams.get('tab') ?? 'all'
+  if (tab === 'pending') return { items: db.orders.filter((o) => isNew(o) && matches(o, { ...f, statuses: [] })), statuses: [] as OrderStatus[] }
+  const custom = tab !== 'all' ? userTabs(userId).find((t) => t.id === tab) : undefined
+  const statuses = custom ? custom.statuses : f.statuses
+  const over = url.searchParams.get('statuses_override')
+  const st = over !== null ? (over.split(',').filter(Boolean) as OrderStatus[]) : statuses
+  return { items: received().filter((o) => matches(o, { ...f, statuses: st }, skip)), statuses: st }
+}
 
 function sortOrders(items: Order[], sort: string): Order[] {
   const by = {
@@ -145,6 +166,7 @@ export function createSiteOrder(): Order {
     vchasno: false,
   }
   db.orders.unshift(o)
+  notifyNewOrder(o.number, o.customer_name)
   saveDb()
   return o
 }
@@ -179,8 +201,10 @@ function staffForUser(u: User) {
 }
 
 interface CreateOrderBody {
-  client_id: string
-  contact_id?: string | null
+  /** the customer — a contact (person) */
+  contact_id: string
+  /** payer company; null = the contact pays personally */
+  payer_company_id: string | null
   payment_method: PaymentMethod
   organization_id?: string
   delivery: Order['delivery']
@@ -207,14 +231,16 @@ export const orderHandlers = [
     ),
   ),
 
+  // Tab counter (Orders-Tab-*): orders of `tab` under the sidebar filters; `statuses_override` — preview in «Нова вкладка»
+  http.get(`${API}/orders/count`, handle(({ url, user }) => HttpResponse.json({ count: tabOrders(url, user.id).items.length }))),
+
   // Faceted counts: status counts under all OTHER filters + total under all filters
   http.get(
     `${API}/orders/facets`,
-    handle(({ url }) => {
-      const f = parseFilters(url)
-      const base = received().filter((o) => matches(o, f, 'status'))
+    handle(({ url, user }) => {
+      const { items: base, statuses } = tabOrders(url, user.id, 'status')
       const status = Object.fromEntries(ORDER_STATUSES.map((s) => [s, base.filter((o) => o.status === s).length]))
-      return HttpResponse.json({ status, total: base.filter((o) => !f.statuses.length || f.statuses.includes(o.status)).length })
+      return HttpResponse.json({ status, total: base.filter((o) => !statuses.length || statuses.includes(o.status)).length })
     }),
   ),
 
@@ -274,16 +300,13 @@ export const orderHandlers = [
   // Journal. group=new → all unaccepted site orders; otherwise accepted ones with filters, sort, paging.
   ...[`${API}/orders/`, `${API}/orders`].map((path) => http.get(
     path,
-    handle(({ url }) => {
+    handle(({ url, user }) => {
       if (url.searchParams.get('group') === 'new') {
         const items = sortOrders(db.orders.filter(isNew), 'created_desc')
         return HttpResponse.json({ total: items.length, items })
       }
-      const f = parseFilters(url)
-      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
-      const size = Math.max(1, Number(url.searchParams.get('page_size') ?? url.searchParams.get('limit') ?? 20))
-      const items = sortOrders(received().filter((o) => matches(o, f)), url.searchParams.get('sort') ?? 'created_desc')
-      return HttpResponse.json({ total: items.length, all_total: received().length, page, page_size: size, items: items.slice((page - 1) * size, page * size) })
+      const items = sortOrders(tabOrders(url, user.id).items, url.searchParams.get('sort') ?? 'created_desc')
+      return HttpResponse.json({ ...cursorPage(url, items), all_total: received().length })
     }),
   )),
 
@@ -300,50 +323,32 @@ export const orderHandlers = [
     }),
   ),
 
-  http.put(
-    `${API}/orders/:ref/status`,
-    handle(async ({ params, request, user }) => {
-      const o = findOrder(String(params.ref))
-      if (!o) return error(404, 'Замовлення не знайдено')
-      const { status } = (await request.json()) as { status: OrderStatus }
-      if (!canTransition(user.role.role, o.status, status)) return error(409, 'Перехід недоступний')
-      o.status = status
-      saveDb()
-      return HttpResponse.json(o)
-    }),
-  ),
 
-  http.get(
-    `${API}/orders/:ref`,
-    handle(({ params }) => {
-      const o = findOrder(decodeURIComponent(String(params.ref)))
-      if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json({ ...o, items: db.items[o.id] ?? [], comments: db.comments.filter((c) => c.order_id === o.id) })
-    }),
-  ),
 
   http.post(
     `${API}/orders`,
     handle(async ({ request, user }) => {
       const b = (await request.json()) as CreateOrderBody
-      const client = db.clients.find((c) => c.id === b.client_id)
-      if (!client) return error(422, 'Клієнта не знайдено')
+      const contact = db.contacts.find((c) => c.id === b.contact_id)
+      if (!contact) return error(422, 'Контакт не знайдено')
+      const payer = b.payer_company_id ? db.clientCompanies.find((c) => c.id === b.payer_company_id) : null
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
-      const sum = b.items.reduce((s, i) => s + i.price, 0)
+      const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
-      const contact = client.contacts.find((c) => c.id === b.contact_id) ?? client.contacts[0]
       const o: Order = {
         ...db.orders[0],
         id: crypto.randomUUID(),
         order_number_id: num,
         source: 'O',
         number: `O-${String(num).padStart(4, '0')}`,
-        customer_id: client.id,
-        customer_name: client.name,
-        contact_name: client.kind === 'person' ? 'приватна особа' : (contact?.name ?? ''),
+        customer_id: payer?.id ?? contact.id,
+        customer_name: payer?.name ?? contact.name,
+        contact_name: payer ? contact.name : 'приватна особа',
+        contact_id: contact.id,
+        payer_company_id: payer?.id ?? null,
         status: b.as_quote ? 'calculation' : 'pending',
         payment_status: 'pending',
         payment_method: b.payment_method,
@@ -362,17 +367,38 @@ export const orderHandlers = [
         is_reprint: false,
         is_urgent: b.urgent,
         preflight_warning: null,
-        vchasno: false,
+        vchasno: Boolean(payer?.edo),
       }
       db.orders.unshift(o)
       db.items[o.id] = b.items.map((i) => ({ ...i, id: crypto.randomUUID() }))
-      client.orders_count++
+      contact.orders_count++
+      contact.orders_sum += total
+      contact.last_order_at = o.created_at
+      if (payer) {
+        payer.orders_count++
+        payer.orders_sum += total
+        payer.last_order_at = o.created_at
+      }
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),
   ),
 
   // ---- table settings ----
+  // User tabs of the orders journal
+  http.get(`${API}/users/me/order-tabs`, handle(({ user }) => HttpResponse.json(userTabs(user.id)))),
+  http.put(
+    `${API}/users/me/order-tabs`,
+    handle(async ({ request, user }) => {
+      const body = (await request.json()) as OrderTab[]
+      if (body.length > 6) return error(422, 'Не більше 6 користувацьких вкладок')
+      if (body.some((t) => !t.name.trim() || t.name.length > 24)) return error(422, 'Назва вкладки — від 1 до 24 символів')
+      db.orderTabs[user.id] = body.map((t, i) => ({ ...t, name: t.name.trim(), order: i }))
+      saveDb()
+      return HttpResponse.json(db.orderTabs[user.id])
+    }),
+  ),
+
   http.get(`${API}/users/me/table-settings/orders`, handle(({ user }) => HttpResponse.json(db.tableSettings[user.id] ?? defaultTableSettings()))),
   http.put(
     `${API}/users/me/table-settings/orders`,
@@ -389,62 +415,6 @@ export const orderHandlers = [
       delete db.tableSettings[user.id]
       saveDb()
       return HttpResponse.json(defaultTableSettings())
-    }),
-  ),
-
-  // ---- companies (clients) ----
-  http.get(
-    `${API}/companies`,
-    handle(({ url }) => {
-      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
-      const digits = q.replace(/\D/g, '')
-      const items = q
-        ? db.clients.filter(
-            (c) =>
-              c.name.toLowerCase().includes(q) ||
-              (digits.length >= 3 && (c.edrpou ?? '').includes(digits)) ||
-              c.contacts.some((x) => x.name.toLowerCase().includes(q) || (digits.length >= 3 && (x.phone ?? '').replace(/\D/g, '').includes(digits))),
-          )
-        : // «останні»: clients of the most recent orders
-          [...new Set(db.orders.slice(0, 40).map((o) => o.customer_id))].map((id) => db.clients.find((c) => c.id === id)!).filter(Boolean)
-      return HttpResponse.json(items.slice(0, 10))
-    }),
-  ),
-  http.get(
-    `${API}/companies/:id`,
-    handle(({ params }) => {
-      const c = db.clients.find((x) => x.id === params.id)
-      return c ? HttpResponse.json(c) : error(404, 'Клієнта не знайдено')
-    }),
-  ),
-  http.post(
-    `${API}/companies`,
-    handle(async ({ request }) => {
-      const b = (await request.json()) as {
-        kind: 'company' | 'person'
-        name: string
-        edrpou?: string
-        contact: { name: string; phone: string; email?: string; channel?: string }
-        contract?: { number: string; terms: string; limit: number } | null
-      }
-      if (b.kind === 'company' && b.edrpou && db.clients.some((c) => c.edrpou === b.edrpou)) {
-        return HttpResponse.json({ detail: 'Такий клієнт уже є', existing_id: db.clients.find((c) => c.edrpou === b.edrpou)!.id }, { status: 409 })
-      }
-      const c: ClientCompany = makeClient({
-        kind: b.kind,
-        name: b.kind === 'person' ? b.contact.name : b.name,
-        contact: b.kind === 'person' ? 'приватна особа' : b.contact.name,
-        phone: b.contact.phone,
-        email: b.contact.email,
-        messengers: b.contact.channel ? [b.contact.channel] : [],
-        edrpou: b.edrpou,
-        contract: b.contract ? { number: b.contract.number, terms: b.contract.terms, until: '31.12.2026', debt: 0, limit: b.contract.limit } : undefined,
-        since: '11.2026',
-      })
-      if (b.kind === 'person') c.contacts[0].name = b.contact.name
-      db.clients.unshift(c)
-      saveDb()
-      return HttpResponse.json(c, { status: 201 })
     }),
   ),
 

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Довідка · Сповіщення</title>
+<link rel="stylesheet" href="../xprnt.css">
+<style>body{margin:0;width:480px;min-height:900px}</style>
+<!-- SPEC (для реалізації)
+Довідка
+- Кнопка «Довідка» (іконка ?) — у шапці застосунку між перемикачем теми й профілем; клавіша F1 теж відкриває.
+- Відкриває Sheet праворуч 480 px з довідкою ПОТОЧНОЇ сторінки (контент за маршрутом: GET /help/{route} → markdown). Поверх контенту, затемнення з blur; закриття — хрестик, клік поза панеллю, Esc.
+- Угорі — пошук по всій довідці (від 3 символів, результати замінюють вміст панелі, «×» повертає до довідки сторінки). Внизу — «Уся довідка» (окрема сторінка зі змістом усіх розділів) і «Написати в підтримку».
+- Тексти — для співробітника, на «ви», дієсловами, з клавішами в <kbd>. Кожен розділ довідки оновлюється разом зі змінами сторінки (джерело — артборди «Довідка · …» на канвасі).
+-->
+</head>
+<body>
+
+
+<div class="xp" style="width:480px;min-height:900px;background:var(--background);display:flex;flex-direction:column;border-left:1px solid var(--border)"><div class="rp-head"><div class="stack" style="flex:1;min-width:0"><span class="sub">Довідка</span><h2 class="h3" style="font-size:15px">Сповіщення</h2></div><button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Закрити довідку"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div style="padding:12px 20px;border-bottom:1px solid var(--border)"><div class="input-wrap"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input class="input" placeholder="Пошук у довідці" aria-label="Пошук у довідці"></div></div><div class="stack" style="gap:20px;padding:20px 20px 24px;flex:1"><p style="margin:0" class="muted">Згадки в коментарях, призначення, нові й термінові замовлення — в одному місці.</p><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Де бачити</h3><ul class="help-list"><li>Дзвіночок у шапці показує кількість непрочитаних. Клік — останні сповіщення; «Усі сповіщення» відкриває сторінку.</li><li>Нові події також на мить спливають унизу праворуч. Клік по ній відкриває чат замовлення; змахніть праворуч, щоб сховати.</li><li>Пункт «Сповіщення» в меню ліворуч веде на ту саму сторінку.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Чати замовлень</h3><ul class="help-list"><li>Кожне замовлення — окремий чат. Ліворуч список чатів, праворуч — переписка й важливі події замовлення.</li><li>Пишіть повідомлення внизу; @ — згадати колегу, Enter — надіслати. Повідомлення зберігається як коментар замовлення.</li><li>«Відкрити замовлення» у шапці чату — перейти в саме замовлення.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Налаштувати</h3><ul class="help-list"><li>Які події надходять, можна вибрати в Профіль → Сповіщення.</li></ul></section></div><div class="sheet-foot" style="justify-content:space-between"><a href="#" class="t13 row" style="gap:4px"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>Уся довідка</a><a href="#" class="t13 row" style="gap:4px"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Написати в підтримку</a></div></div>
+
+</body>
+</html>

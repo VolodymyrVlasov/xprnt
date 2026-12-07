@@ -1,0 +1,166 @@
+/**
+ * Clients (specs/15-clients, CHANGELOG 04–07.12): a CONTACT is a person, a COMPANY is a payer;
+ * many-to-many through company_members (role, is_main, since, until). Mock contract — to be
+ * confirmed with the backend.
+ */
+
+export type ContactPointKind = 'phone' | 'email' | 'telegram' | 'viber' | 'whatsapp'
+
+/** phones / messengers / emails as one list (CHANGELOG 06.12: contact_points) */
+export interface ContactPoint {
+  kind: ContactPointKind
+  value: string
+}
+
+export interface DeliveryAddress {
+  id: string
+  /** «НП Київ, відд. №12» */
+  label: string
+  type: 'np' | 'pickup' | 'taxi'
+  is_default: boolean
+}
+
+/** Contract / public offer — a separate document linked to the client; payment terms live in it. */
+export interface Contract {
+  id: string
+  type: 'offer' | 'standard' | 'custom'
+  number: string
+  date: string
+  terms: string
+  limit: number
+}
+
+export interface Contact {
+  id: string
+  name: string
+  points: ContactPoint[]
+  addresses: DeliveryAddress[]
+  /** − debt, + prepayment, ₴ */
+  balance: number
+  orders_count: number
+  orders_sum: number
+  last_order_at: string | null
+  manager_name: string | null
+  since: string
+  note: string
+  /** possible duplicate of another contact (yellow triangle on the avatar) */
+  duplicate_of: string | null
+  archived: boolean
+  contract: Contract | null
+}
+
+export interface Company {
+  id: string
+  /** name with the legal form as free text: «ТОВ «Кавова гільдія»», «ФОП Лисенко С. О.» */
+  name: string
+  full_name?: string
+  email?: string | null
+  phone?: string | null
+  /** created by the system without a contact: «Імпорт банку», «Вчасно.ЕДО» */
+  source?: string | null
+  /** ЄДРПОУ / ІПН — optional, not unique */
+  code: string | null
+  iban: string | null
+  bank: string | null
+  vat: string
+  edo: boolean
+  address: string | null
+  addresses: DeliveryAddress[]
+  balance: number
+  orders_count: number
+  orders_sum: number
+  last_order_at: string | null
+  manager_name: string | null
+  since: string
+  duplicate_of: string | null
+  archived: boolean
+  contract: Contract | null
+}
+
+export interface CompanyMember {
+  contact_id: string
+  company_id: string
+  /** «директор», «бухгалтер», «контактна особа» */
+  role: string
+  is_main: boolean
+  since: string
+  until: string | null
+}
+
+export interface ContactView extends Contact {
+  companies: Array<{ company: Company; role: string; is_main: boolean }>
+}
+
+export interface CompanyView extends Company {
+  members: Array<{ contact: Contact; role: string; is_main: boolean }>
+}
+
+export interface ClientSearchResult {
+  contacts: Array<{ id: string; name: string; phone: string | null; companies: string[]; duplicate: boolean }>
+  companies: Array<{ id: string; name: string; code: string | null; contacts_count: number }>
+}
+
+/** Row of the contacts journal (Clients-Contacts) */
+export interface ContactRow {
+  id: string
+  name: string
+  phone: string | null
+  messengers: Array<'viber' | 'telegram' | 'whatsapp'>
+  telegram: string | null
+  main_company: string | null
+  companies_extra: number
+  balance: number
+  orders_sum: number
+  orders_count: number
+  last_order_at: string | null
+  manager_name: string | null
+  duplicate_of: string | null
+  archived: boolean
+}
+
+/** Row of the companies journal (Clients-Companies) */
+export interface CompanyRow {
+  id: string
+  name: string
+  code: string | null
+  main_contact: string | null
+  contacts_extra: number
+  /** created by the system (bank import, Вчасно.ЕДО) without a contact */
+  source: string | null
+  edo: boolean
+  contract: string | null
+  balance: number
+  orders_sum: number
+  orders_count: number
+  manager_name: string | null
+  duplicate_of: string | null
+  archived: boolean
+}
+
+export type ClientKind = 'contacts' | 'companies'
+
+/** saved filter tab of the clients journal («Постійні», «З боргом») */
+export interface ClientTab {
+  id: string
+  name: string
+  kind: ClientKind
+  filter: ClientFilter
+  order: number
+}
+
+export interface ClientFilter {
+  q?: string
+  balance?: 'all' | 'debt' | 'overpaid'
+  companies?: 'all' | 'with' | 'personal'
+  min_orders?: number
+  archived?: boolean
+}
+
+export interface EdrResult {
+  code: string
+  name: string
+  full_name: string
+  address: string
+  head: string | null
+  vat: boolean
+}

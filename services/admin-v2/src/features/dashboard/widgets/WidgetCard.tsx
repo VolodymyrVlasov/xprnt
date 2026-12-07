@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router'
 import { ArrowRight, CircleAlert, Columns3, EyeOff, GripVertical, type LucideIcon } from 'lucide-react'
 
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -17,6 +18,9 @@ export interface EditProps {
   dragHandlers?: Pick<React.HTMLAttributes<HTMLElement>, 'onDragStart' | 'onDragOver' | 'onDrop' | 'onDragEnd'>
   dragging?: boolean
 }
+
+/** «Відкрити звіт» → the report page of the widget */
+const REPORT_ROUTE: Record<string, string> = { Фінанси: '/analytics/finance', 'Дохід по днях': '/analytics/revenue', 'Топ-5 категорій': '/analytics/categories', 'Канали продажу': '/analytics/channels', 'Графік виробництва': '/production/schedule' }
 
 /** Widget = compact report: header (icon · title · controls · «Відкрити звіт») + body (xprnt .wg). */
 export function WidgetCard({
@@ -45,7 +49,8 @@ export function WidgetCard({
   bodyClassName?: string
 }) {
   const editing = edit?.editing
-  const openReport = onAction ?? (() => notImplemented(`Сторінка звіту «${title}»`))
+  const navigate = useNavigate()
+  const openReport = onAction ?? (() => (REPORT_ROUTE[title] ? navigate(REPORT_ROUTE[title]) : notImplemented(`Сторінка звіту «${title}»`)))
   return (
     <section
       aria-labelledby={titleId}

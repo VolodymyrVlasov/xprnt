@@ -1,6 +1,11 @@
 import { analyticsHandlers } from './analytics'
 import { authHandlers } from './auth'
 import { catalogHandlers } from './catalog'
+import { clientsHandlers } from './clients'
+import { financeHandlers } from './finance'
+import { notificationsHandlers } from './notifications'
+import { orderDocHandlers } from './orderDoc'
+import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productionHandlers } from './production'
 import { systemHandlers } from './system'
@@ -16,6 +21,12 @@ export const handlers = [
   ...analyticsHandlers,
   ...productionHandlers,
   ...orderHandlers,
+  // after the journal routes: /orders/:ref would shadow /orders/count, /orders/facets…
+  ...orderDocHandlers,
   ...catalogHandlers,
+  ...clientsHandlers,
   ...systemHandlers,
+  ...notificationsHandlers,
+  ...purgeHandlers,
+  ...financeHandlers,
 ]

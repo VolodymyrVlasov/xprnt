@@ -9,7 +9,7 @@ import { calculate, CalcError } from '../calc/pricing'
 import { validateProduct } from '../calc/validate'
 import { CATEGORIES, NOMENCLATURE, newProduct, TEMPLATES } from '../data/catalog'
 import { db, saveDb } from '../db'
-import { API, error, handle } from './utils'
+import { API, cursorPage, error, handle } from './utils'
 
 const by = (u: AppUser) => `${u.name.charAt(0)}. ${u.lastname ?? ''}`.trim()
 const adminOnly = (u: AppUser) => (u.role.role === 'admin' ? null : error(403, 'Конструктор виробів доступний лише адміністратору'))
@@ -103,10 +103,9 @@ export const catalogHandlers = [
     handle(({ url, user }) => {
       const denied = adminOnly(user)
       if (denied) return denied
-      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
-      const size = Math.max(1, Number(url.searchParams.get('page_size') ?? 20))
       const items = filterProducts(url).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      return HttpResponse.json({ total: items.length, all_total: db.catalog.length, page, page_size: size, items: items.slice((page - 1) * size, page * size).map((p) => listItem(p)) })
+      const pg = cursorPage(url, items)
+      return HttpResponse.json({ ...pg, all_total: db.catalog.length, items: pg.items.map((p) => listItem(p)) })
     }),
   ),
   http.get(

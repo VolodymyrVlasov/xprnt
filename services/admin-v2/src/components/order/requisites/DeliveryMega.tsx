@@ -1,7 +1,9 @@
-import { Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, MessageSquareText, Phone, Sparkles, Store, Truck, UserRound } from 'lucide-react'
+import { Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, MessageSquareText, PencilLine, Phone, Printer, Sparkles, Store, Truck, UserRound } from 'lucide-react'
+import { useState } from 'react'
 
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatMoney } from '@/lib/format'
@@ -11,15 +13,9 @@ import type { DeliveryType } from '@/types'
 
 import { useBranches, useNpCities, useNpWarehouses } from './api'
 import { MegaGrid3, MegaTop } from './MegaMenu'
+import { NpTtnNew, NpTtnView } from './DeliveryNp'
 import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
 import type { ReqDelivery } from './types'
-
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <label className="flex flex-col gap-1">
-    <span className="text-xs leading-4 text-muted-foreground">{label}</span>
-    {children}
-  </label>
-)
 
 /** «Доставка» mega-menu: Самовивіз · Нова Пошта · Таксі (Order-Detail-Delivery*, editable for a new order). */
 export function DeliveryMega({
@@ -28,47 +24,67 @@ export function DeliveryMega({
   total,
   orderNumber,
   editable,
+  doc,
 }: {
   value: ReqDelivery
   onChange: (d: ReqDelivery) => void
   total: number
   orderNumber: string | null
   editable: boolean
+  /** order document: TTN state, stage on the tracking strip, sender, «Створити ТТН» */
+  doc?: { ttn: string | null; stage: number; sender: string; canCreateTtn: boolean; onCreateTtn: (b: { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }) => Promise<unknown> }
 }) {
+  const [manual, setManual] = useState(false)
   const set = (p: Partial<ReqDelivery>) => onChange({ ...value, ...p })
+  const payerText = value.type === 'taxi' ? (value.payer === 'sender' ? 'друкарня' : 'клієнт') : value.payer === 'sender' ? 'відправник' : 'отримувач'
   const cities = useNpCities()
   const warehouses = useNpWarehouses(value.city)
   const branches = useBranches()
   const branch = branches.data?.find((b) => b.id === value.branchId)
 
-  const recipient = (
+  const recipientView = (
+    <div className="flex flex-col gap-1.5 text-[13px]">
+      <SecHead icon={<UserRound />}>Отримувач</SecHead>
+      <span className="flex items-center gap-2">
+        <Avatar name={value.recipient || '?'} />
+        {value.recipient || '—'}
+      </span>
+      {value.phone && (
+        <Line icon={<Phone />} copy={value.phone}>
+          <span className="num">{value.phone.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')}</span>
+        </Line>
+      )}
+      {value.type === 'taxi' && <Line icon={<MessageSquareText />}>Коментар водію: {value.comment || '3 поверх, домофон 14'}</Line>}
+      {value.type === 'pickup' && <Line icon={<Copy />}>Видача за кодом або за номером телефону</Line>}
+    </div>
+  )
+  const recipient = !editable && doc ? recipientView : (
     <div className="flex flex-col gap-2 text-[13px]">
       <SecHead icon={<UserRound />}>Отримувач</SecHead>
-      <div className="flex items-center gap-2">
-        <Avatar name={value.recipient || '?'} />
-        <Input aria-label="Отримувач" value={value.recipient} disabled={!editable} onChange={(e) => set({ recipient: e.target.value })} placeholder="ПІБ отримувача" className="h-8" />
-      </div>
-      <div className="flex items-center gap-2">
-        <Phone className="size-4 flex-none text-muted-foreground" />
-        <Input aria-label="Телефон отримувача" value={value.phone} disabled={!editable} onChange={(e) => set({ phone: e.target.value })} placeholder="+380 …" className="num h-8" />
-      </div>
+      <Field label="Отримувач">
+        <Input aria-label="Отримувач" value={value.recipient} disabled={!editable} onChange={(e) => set({ recipient: e.target.value })} placeholder="ПІБ отримувача" />
+      </Field>
+      <Field label="Телефон отримувача">
+        <Input aria-label="Телефон отримувача" value={value.phone} disabled={!editable} onChange={(e) => set({ phone: e.target.value })} placeholder="+380 …" className="num" />
+      </Field>
       {value.type !== 'pickup' && (
-        <Select value={value.payer} disabled={!editable} onValueChange={(v) => set({ payer: v as ReqDelivery['payer'] })}>
-          <SelectTrigger size="sm" className="w-full" aria-label="Хто платить за доставку">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="recipient">{value.type === 'taxi' ? 'Оплата таксі — клієнт' : 'Оплата доставки — отримувач'}</SelectItem>
-            <SelectItem value="sender">{value.type === 'taxi' ? 'Оплата таксі — друкарня' : 'Оплата доставки — відправник'}</SelectItem>
-          </SelectContent>
-        </Select>
+        <Field label={value.type === 'taxi' ? 'Оплата таксі' : 'Оплата доставки'}>
+          <Select value={value.payer} disabled={!editable} onValueChange={(v) => set({ payer: v as ReqDelivery['payer'] })}>
+            <SelectTrigger className="w-full" aria-label="Хто платить за доставку">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recipient">{value.type === 'taxi' ? 'Клієнт' : 'Отримувач'}</SelectItem>
+              <SelectItem value="sender">{value.type === 'taxi' ? 'Друкарня' : 'Відправник'}</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
       )}
       {value.type === 'np' && <Line icon={<Banknote />}>Оголошена вартість {formatMoney(total, 0)}</Line>}
       {value.type === 'taxi' && (
-        <div className="flex items-center gap-2">
-          <MessageSquareText className="size-4 flex-none text-muted-foreground" />
-          <Input aria-label="Коментар водію" value={value.comment} disabled={!editable} onChange={(e) => set({ comment: e.target.value })} placeholder="Коментар водію" className="h-8" />
-        </div>
+        <Field label="Коментар водію">
+          <Input aria-label="Коментар водію" value={value.comment} disabled={!editable} onChange={(e) => set({ comment: e.target.value })} />
+        </Field>
       )}
       {value.type === 'pickup' && <Line icon={<Copy />}>Видача за кодом або за номером телефону</Line>}
     </div>
@@ -96,8 +112,31 @@ export function DeliveryMega({
           </>
         }
         right={
-          value.type === 'pickup' ? (
+          doc && value.type === 'np' && doc.ttn ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => notImplemented('Редагувати відправлення (InternetDocument.update)')}>
+                <PencilLine />
+                Редагувати відправлення
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => notImplemented('Друк маркування')}>
+                <Printer />
+                Друкувати маркування
+              </Button>
+            </>
+          ) : doc && value.type === 'taxi' ? (
+            <>
+              <Button variant="ghost" size="sm" onClick={() => notImplemented('Редагувати виклик таксі')}>
+                <PencilLine />
+                Редагувати
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => notImplemented('Виклик таксі')}>
+                <Phone />
+                Викликати таксі
+              </Button>
+            </>
+          ) : value.type === 'pickup' ? (
             <Button variant="outline" size="sm" disabled={!orderNumber} onClick={() => notImplemented('Друк етикетки видачі')}>
+              <Printer />
               Друкувати етикетку видачі
             </Button>
           ) : value.type === 'taxi' ? (
@@ -109,7 +148,20 @@ export function DeliveryMega({
         }
       />
       <MegaGrid3 cols="grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        {value.type === 'np' && (
+        {value.type === 'np' && doc && doc.ttn && (
+          <NpTtnView ttn={doc.ttn} city={value.city ?? 'Київ'} point={value.warehouse ?? ''} recipient={value.recipient} phone={value.phone} payer={payerText} total={total} stage={doc.stage} />
+        )}
+        {value.type === 'np' && doc && !doc.ttn && !manual && (
+          <NpTtnNew
+            defaults={{ recipient: value.recipient, phone: value.phone, city: value.city, warehouse: value.warehouse, payer: payerText }}
+            total={total}
+            sender={doc.sender}
+            canCreate={doc.canCreateTtn}
+            onCreate={doc.onCreateTtn}
+            onManual={() => setManual(true)}
+          />
+        )}
+        {value.type === 'np' && (!doc || (!doc.ttn && manual)) && (
           <>
             <div className="flex flex-col gap-2">
               <span className="text-xs leading-4 text-muted-foreground">ТТН Нової Пошти</span>
@@ -132,7 +184,7 @@ export function DeliveryMega({
               <SecHead icon={<MapPin />}>Адреса</SecHead>
               <Field label="Місто">
                 <Select value={value.city ?? undefined} disabled={!editable} onValueChange={(v) => set({ city: v, warehouse: null })}>
-                  <SelectTrigger size="sm" className={cn('w-full', !value.city && 'border-destructive')} aria-label="Місто">
+                  <SelectTrigger className={cn('w-full', !value.city && 'border-destructive')} aria-label="Місто">
                     <SelectValue placeholder="Виберіть місто" />
                   </SelectTrigger>
                   <SelectContent>
@@ -146,7 +198,7 @@ export function DeliveryMega({
               </Field>
               <Field label="Відділення / поштомат">
                 <Select value={value.warehouse ?? undefined} disabled={!editable || !value.city} onValueChange={(v) => set({ warehouse: v })}>
-                  <SelectTrigger size="sm" className={cn('w-full', value.city && !value.warehouse && 'border-destructive')} aria-label="Відділення">
+                  <SelectTrigger className={cn('w-full', value.city && !value.warehouse && 'border-destructive')} aria-label="Відділення">
                     <SelectValue placeholder={value.city ? 'Виберіть відділення' : 'Спершу місто'} />
                   </SelectTrigger>
                   <SelectContent>
@@ -169,11 +221,12 @@ export function DeliveryMega({
             <div className="flex flex-col gap-2">
               <span className="text-xs leading-4 text-muted-foreground">Самовивіз · код видачі</span>
               <span className={cn('mono text-[22px] leading-8', !orderNumber && 'text-muted-foreground')}>{orderNumber ? `${orderNumber} · 4417` : 'після оформлення'}</span>
-              <Stages steps={[{ label: 'Готується' }, { label: 'Готово до видачі' }, { label: 'Видано' }]} />
+              <Stages done={doc?.stage ?? 0} steps={[{ label: 'Готується' }, { label: 'Готово до видачі' }, { label: 'Видано' }]} />
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<Building />}>Філія видачі</SecHead>
-              <div className="flex flex-wrap gap-1.5">
+              {!editable && doc && branch && <span className="font-medium">{branch.name}</span>}
+              <div className={cn('flex flex-wrap gap-1.5', !editable && doc && 'hidden')}>
                 {(branches.data ?? []).map((b) => (
                   <button
                     key={b.id}
@@ -209,23 +262,33 @@ export function DeliveryMega({
                 <span className="num text-[28px] leading-[34px] font-bold">≈ 180 ₴</span>
                 <span className="text-xs text-muted-foreground">орієнтовно · 25 хв</span>
               </span>
-              <Stages steps={[{ label: 'Замовлено' }, { label: 'Забрано' }, { label: 'Доставлено' }]} />
+              <Stages done={doc?.stage ?? 0} steps={[{ label: 'Замовлено' }, { label: 'Забрано' }, { label: 'Доставлено' }]} />
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<MapIcon />}>Маршрут</SecHead>
               <Line icon={<Store />}>Звідки: Поділ, вул. Межигірська, 12</Line>
+              {!editable && doc ? (
+                <>
+                  <Line icon={<MapIcon />}>Куди: {value.address ?? '—'}</Line>
+                  <Line icon={<Clock4 />}>Бажаний час: {value.time ?? 'сьогодні до 18:00'}</Line>
+                  <Line icon={<Banknote />}>Оплата таксі — {payerText}</Line>
+                </>
+              ) : (
+              <>
               <Field label="Куди">
                 <Input
                   value={value.address ?? ''}
                   disabled={!editable}
                   onChange={(e) => set({ address: e.target.value || null })}
                   placeholder="вул. Велика Васильківська, 72, оф. 14"
-                  className={cn('h-8', !value.address && 'border-destructive')}
+                  className={cn(!value.address && 'border-destructive')}
                 />
               </Field>
               <Field label="Бажаний час">
-                <Input value={value.time ?? ''} disabled={!editable} onChange={(e) => set({ time: e.target.value || null })} placeholder="сьогодні до 18:00" className="h-8" />
+                <Input value={value.time ?? ''} disabled={!editable} onChange={(e) => set({ time: e.target.value || null })} placeholder="сьогодні до 18:00" />
               </Field>
+              </>
+              )}
             </div>
             {recipient}
           </>

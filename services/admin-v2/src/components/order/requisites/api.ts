@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
-import type { ClientCompany, ReferenceItem } from '@/types'
+import type { ReferenceItem } from '@/types'
+import type { ClientSearchResult, CompanyView, ContactView } from '@/types/clients'
 
 export interface Branch {
   id: string
@@ -12,16 +13,20 @@ export interface Branch {
   shelf: string
 }
 
-export function useCompanies(q: string) {
+/** «Контакт · Платник» search: two columns (contacts, companies); empty q → recent clients. */
+export function useClientSearch(q: string) {
   return useQuery({
-    queryKey: ['companies', q],
-    queryFn: ({ signal }) => api.get<ClientCompany[]>('/companies', { q: q || undefined }, signal),
+    queryKey: ['clients', 'search', q],
+    queryFn: ({ signal }) => api.get<ClientSearchResult>('/clients/search', { q: q || undefined }, signal),
     placeholderData: keepPreviousData,
   })
 }
 
-export async function createCompany(body: unknown) {
-  return api.post<ClientCompany>('/companies', body)
+export const getContact = (id: string) => api.get<ContactView>(`/contacts/${encodeURIComponent(id)}`)
+export const getCompany = (id: string) => api.get<CompanyView>(`/companies/${encodeURIComponent(id)}`)
+
+export function useCompanyView(id: string | null) {
+  return useQuery({ queryKey: ['clients', 'company', id], queryFn: () => getCompany(id!), enabled: Boolean(id) })
 }
 
 const ref = <T,>(path: string, query?: Record<string, string | undefined>) => ({

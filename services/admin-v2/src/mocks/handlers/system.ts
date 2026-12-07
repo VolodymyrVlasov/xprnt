@@ -4,12 +4,13 @@ import type { Role } from '@/types'
 
 import { NAV_COUNTERS } from '../data/artboard'
 import { db, resetDb, saveDb, userByRole } from '../db'
+import { unreadCount } from './notifications'
 import { createSiteOrder } from './orders'
 import { API, error, handle, makeToken } from './utils'
 
 export const systemHandlers = [
   // Sidebar counters and the bell badge
-  http.get(`${API}/nav/counters`, handle(({ user }) => HttpResponse.json(NAV_COUNTERS[user.role.role]))),
+  http.get(`${API}/nav/counters`, handle(({ user }) => HttpResponse.json({ ...NAV_COUNTERS[user.role.role], notifications: unreadCount(user) }))),
 
   // ---- Prototype-only (Profile → Демо). Not affected by the error flag. ----
   http.post(

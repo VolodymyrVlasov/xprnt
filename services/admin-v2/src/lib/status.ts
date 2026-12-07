@@ -104,3 +104,51 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   failed: 'Помилка оплати',
   refunded: 'Повернено',
 }
+
+// ---------------------------------------------------------------- order document (Order-Detail-State)
+
+/** Stepper of the order document (Order-Detail): 9 stages in order. */
+export const LIFECYCLE: OrderStatus[] = ['calculation', 'pending', 'paid', 'execution', 'printing', 'printed', 'postprint', 'done', 'successful']
+
+/** Position of any status on the stepper (side states map onto the nearest stage). */
+export function stageIndex(s: OrderStatus): number {
+  const side: Partial<Record<OrderStatus, number>> = { remind: 0, waiting_delivery: 7, shipped: 7, canceled: -1, returned: -1 }
+  return side[s] ?? LIFECYCLE.indexOf(s)
+}
+
+/** Statuses a role may move between in the document (prepress: В роботі ↔ Друк ↔ Надруковано; postpress: Надруковано → Післядрук → Готово / Очікує відправлення). */
+const DOC_ROLE_RANGE: Record<Role, OrderStatus[] | 'all'> = {
+  admin: 'all',
+  manager: 'all',
+  prepress: ['execution', 'printing', 'printed'],
+  postpress: ['printed', 'postprint', 'done', 'waiting_delivery'],
+}
+
+export interface StateOption {
+  status: OrderStatus
+  /** reason when the move is not available (tooltip) */
+  disabled: string | null
+}
+
+/**
+ * «‹ назад» / «вперед ›» menus of the document: one step by click, any earlier / later stage from the menu
+ * (skipped stages are logged). Blocked moves carry the reason.
+ */
+export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; imposed?: boolean }) {
+  const cur = stageIndex(o.status)
+  const range = DOC_ROLE_RANGE[role]
+  const roleOk = (to: OrderStatus) => range === 'all' || (range.includes(o.status) && range.includes(to))
+  const reason = (to: OrderStatus): string | null => {
+    if (!roleOk(to)) return 'Недоступно для вашої ролі'
+    const i = stageIndex(to)
+    if (i >= stageIndex('execution') && cur < stageIndex('execution') && o.payment_status !== 'paid' && !o.on_contract) return 'Немає оплати (публічна оферта)'
+    if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.imposed === false) return 'Немає спуску для всіх виробів'
+    return null
+  }
+  if (cur < 0) return { back: [] as StateOption[], forward: [] as StateOption[] }
+  const back = LIFECYCLE.slice(0, cur).reverse().map((s) => ({ status: s, disabled: reason(s) }))
+  const forward = LIFECYCLE.slice(cur + 1).map((s) => ({ status: s, disabled: reason(s) }))
+  return { back, forward }
+}
+
+export const BACK_REASONS = ['Помилка в макеті', 'Брак друку / обробки', 'Запит клієнта на зміни', 'Помилка менеджера', 'Немає матеріалу', 'Інше'] as const

@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Calculator as CalculatorIcon, Check, Flag, LoaderCircle, Pencil, X } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { type PathValue, useForm, useWatch } from 'react-hook-form'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
@@ -14,14 +14,15 @@ import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { deliveryComplete, emptyDelivery } from '@/components/order/requisites/helpers'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
-import { NewClientDialog } from '@/components/order/requisites/NewClientDialog'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
-import { CHANNEL_REQ_LABEL, PAYMENT_LABEL, type ReqKey, type Requisites } from '@/components/order/requisites/types'
+import { getContact } from '@/components/order/requisites/api'
+import { CHANNEL_REQ_LABEL, clientValue, defaultPayer, PAYMENT_LABEL, type ReqClient, type ReqKey, type Requisites } from '@/components/order/requisites/types'
 import type { OrderItem } from '@/components/order/types'
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
@@ -31,7 +32,7 @@ import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { CAPABILITIES } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import type { ClientCompany, Order, SalesChannel } from '@/types'
+import type { Order, SalesChannel } from '@/types'
 
 import { Calculator } from '@/features/calculator/Calculator'
 
@@ -63,7 +64,7 @@ const DEFAULTS: FormValues = {
 // ---- Zod: what «Оформити» and «Зберегти як розрахунок» need (logic/08 «Щоб оформити») ----
 const itemOk = (i: OrderItem) => i.layoutOk && i.preflightOk
 const placeSchema = z.object({
-  client: z.object({ company: z.object({ id: z.string() }) }, { message: 'client' }),
+  client: z.object({ contact: z.object({ id: z.string() }) }, { message: 'client' }),
   delivery: z.any().refine(deliveryComplete, 'delivery'),
   deadline: z.string({ message: 'deadline' }),
   payment: z.string({ message: 'payment' }),
@@ -71,12 +72,15 @@ const placeSchema = z.object({
   items: z.array(z.any()).min(1, 'items').refine((xs: OrderItem[]) => xs.every(itemOk), 'layouts'),
 })
 const quoteSchema = z.object({
-  client: z.object({ company: z.object({ id: z.string() }) }, { message: 'client' }),
+  client: z.object({ contact: z.object({ id: z.string() }) }, { message: 'client' }),
   items: z.array(z.any()).min(1, 'items'),
 })
 
 /** Volume discount: 5,5 % from 5 000 ₴ (Order-New: 11 590 → −640). */
 const autoDiscount = (sum: number) => (sum >= 5000 ? Math.round((sum * 0.055) / 10) * 10 : 0)
+
+/** order form draft kept while a client screen is open (sessionStorage) */
+const DRAFT_KEY = 'xprnt-order-draft'
 
 const CHANNEL_TO_SALES: Record<NonNullable<Requisites['channel']>, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
 
@@ -97,7 +101,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const set = <K extends keyof FormValues>(k: K, val: FormValues[K]) => form.setValue(k, val as PathValue<FormValues, K>, { shouldDirty: true })
 
   const [open, setOpen] = useState<ReqKey | null>(null)
-  const [newClient, setNewClient] = useState(false)
   const [missing, setMissing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [focusItem, setFocusItem] = useState<string | null>(null)
@@ -127,14 +130,38 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const pickClient = (c: ClientCompany) => {
-    const contact = c.contacts[0]
-    set('client', { company: c, contactId: contact?.id ?? '' })
+  const contactPhone = (c: ReqClient['contact'] | undefined) => c?.points.find((p) => p.kind === 'phone')?.value ?? ''
+  const pickClient = (c: ReqClient) => {
+    set('client', c)
     // pre-fill the delivery recipient from the contact
-    if (v.delivery && !v.delivery.recipient) set('delivery', { ...v.delivery, recipient: contact?.name ?? '', phone: contact?.phone ?? '' })
+    if (v.delivery && !v.delivery.recipient) set('delivery', { ...v.delivery, recipient: c.contact.name, phone: contactPhone(c.contact) })
   }
+  const contact = v.client ? { name: v.client.contact.name, phone: contactPhone(v.client.contact) } : null
 
-  const contact = v.client ? (v.client.company.contacts.find((c) => c.id === v.client!.contactId) ?? v.client.company.contacts[0]) : null
+  // «Створити контакт / компанію» and the card pencils open separate screens: the draft is kept and
+  // restored on return; the client screen sends back `pick` with the created / edited contact.
+  const location = useLocation()
+  const leaveTo = (path: string) => {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(form.getValues()))
+    navigate(path, { state: { returnTo: '/orders/new' } })
+  }
+  const restored = useRef(false)
+  useEffect(() => {
+    if (restored.current) return
+    restored.current = true
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    const pick = (location.state as { pick?: { contactId: string; payerCompanyId?: string | null } } | null)?.pick
+    if (raw) {
+      sessionStorage.removeItem(DRAFT_KEY)
+      form.reset(JSON.parse(raw) as FormValues, { keepDefaultValues: true })
+    }
+    if (pick)
+      void getContact(pick.contactId).then((c) => {
+        set('client', { contact: c, payerCompanyId: pick.payerCompanyId !== undefined ? pick.payerCompanyId : defaultPayer(c) })
+        toast.success(`«${c.name}» підставлено в замовлення`)
+      })
+    if (raw || pick) navigate(location.pathname, { replace: true, state: null })
+  }, [form, location.state, location.pathname, navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   const deliveryValue = useMemo(() => {
     const d = v.delivery
     if (!d || !deliveryComplete(d)) return null
@@ -144,7 +171,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   }, [v.delivery])
 
   const cells: ReqCell[] = [
-    { key: 'client', label: 'Клієнт', flex: 2, value: v.client ? (v.client.company.kind === 'person' ? v.client.company.name : `${v.client.company.name} · ${contact?.name ?? ''}`) : null },
+    { key: 'client', label: 'Контакт · Платник', flex: 2, value: v.client ? clientValue(v.client) : null },
     { key: 'payment', label: 'Оплата', flex: 1, value: v.payment ? PAYMENT_LABEL[v.payment] : null },
     { key: 'delivery', label: 'Доставка', flex: 1, value: deliveryValue },
     { key: 'deadline', label: 'Дедлайн', flex: 1, value: v.deadline ? <span className="num">{format(new Date(v.deadline), 'dd.MM · HH:mm')}</span> : null, danger: overdue },
@@ -153,7 +180,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
 
   const layoutsOk = items.filter(itemOk).length
   const checklist: Array<{ label: string; ok: boolean; onClick: () => void }> = [
-    { label: 'Клієнт', ok: Boolean(v.client), onClick: () => setOpen('client') },
+    { label: 'Контакт · Платник', ok: Boolean(v.client), onClick: () => setOpen('client') },
     { label: 'Оплата', ok: Boolean(v.payment), onClick: () => setOpen('payment') },
     { label: 'Доставка', ok: deliveryComplete(v.delivery), onClick: () => openDelivery() },
     { label: 'Дедлайн', ok: Boolean(v.deadline) && !overdue, onClick: () => setOpen('deadline') },
@@ -182,8 +209,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     setBusy(asQuote ? 'quote' : 'place')
     try {
       const o = await api.post<Order>('/orders', {
-        client_id: values.client!.company.id,
-        contact_id: values.client!.contactId,
+        contact_id: values.client!.contact.id,
+        payer_company_id: values.client!.payerCompanyId,
         payment_method: values.payment ?? 'bank',
         organization_id: values.organizationId,
         delivery: values.delivery
@@ -200,7 +227,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         urgent: values.urgent,
         as_quote: asQuote,
         discount: auto + manual,
-        items: values.items.map((i) => ({ name: i.name, params: i.params, qty: i.qty, unit: i.unit, price: i.price - i.discount, layout: i.layoutOk, preflight: i.preflightOk, imposition: i.imposeOk })),
+        // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
+        items: values.items.map(({ id: _id, ...i }) => i),
       })
       await qc.invalidateQueries({ queryKey: ['orders'] })
       toast.success(asQuote ? `Розрахунок ${o.number} збережено` : `Замовлення ${o.number} оформлено`, {
@@ -271,7 +299,9 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
             </label>
           }
         >
-          {open === 'client' && <ClientMega value={v.client} onChange={(c) => set('client', c)} onCreate={() => setNewClient(true)} editable />}
+          {open === 'client' && (
+            <ClientMega value={v.client} onChange={pickClient} onCreate={(kind) => leaveTo(`/clients/new?kind=${kind}`)} onOpenCard={leaveTo} editable />
+          )}
           {open === 'payment' && (
             <PaymentMega
               method={v.payment}
@@ -333,21 +363,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         </div>
       </div>
 
-      <NewClientDialog
-        open={newClient}
-        onOpenChange={setNewClient}
-        onCreated={(c) => {
-          setNewClient(false)
-          pickClient(c)
-          void qc.invalidateQueries({ queryKey: ['companies'] })
-          toast.success(`Клієнта «${c.name}» створено`, { description: 'Його підставлено в замовлення' })
-        }}
-        onPickExisting={async (id) => {
-          const c = await api.get<ClientCompany>(`/companies/${id}`)
-          setNewClient(false)
-          pickClient(c)
-        }}
-      />
       <MissingDialog
         key={String(missing)}
         open={missing}
@@ -417,8 +432,12 @@ function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: 
       <PopoverContent align="end" className="flex w-72 flex-col gap-3">
         <span className="font-medium">Ручна знижка на замовлення</span>
         <Segmented ariaLabel="Тип знижки" value={kind} onChange={setKind} className="self-start" options={[{ value: 'pct', label: '%' }, { value: 'uah', label: '₴' }]} />
-        <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder={kind === 'pct' ? 'Наприклад, 5' : 'Наприклад, 200'} className="num" aria-label="Розмір знижки" />
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Причина (обовʼязково)" aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />
+        <Field label="Розмір знижки">
+          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" />
+        </Field>
+        <Field label="Причина">
+          <Input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />
+        </Field>
         <div className="flex justify-end gap-2">
           {value && (
             <Button
