@@ -1,13 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { columnVisibilityFeature, createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
 import { Archive, CircleHelp, Copy, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
 import { FilterPanel, FilterSection } from '@/components/shared/FilterPanel'
-import { Pagination } from '@/components/shared/Pagination'
+import { JournalFooter } from '@/components/shared/JournalFooter'
 import { RailStack } from '@/components/shared/RightRail'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
@@ -17,12 +17,12 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useElementHeight } from '@/features/orders/useJournalLayout'
 import { useSelection } from '@/features/orders/useSelection'
 import { ApiError } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
 import { TEMPLATE_ICON } from '@/lib/templateIcons'
 import { useUiStore } from '@/lib/uiStore'
+import { useVirtualRows } from '@/lib/useVirtualRows'
 import { cn } from '@/lib/utils'
 import type { ProductListItem, ProductStatus, TemplateId, ValidationIssue } from '@/types/catalog'
 
@@ -32,7 +32,7 @@ import { StatusPill } from './StatusPill'
 import { defaultProductFilters, useProductFilters } from './filters'
 import { NewProductDialog } from './NewProductDialog'
 
-const ROW_MIN = 52
+const ROW_H = 46
 const THEAD = 40
 const STATUSES: ProductStatus[] = ['draft', 'enabled', 'disabled', 'archived']
 
@@ -40,24 +40,36 @@ const features = tableFeatures({ columnVisibilityFeature })
 const helper = createColumnHelper<typeof features, ProductListItem>()
 const EMPTY: ProductListItem[] = []
 
+/** Spacer rows around the rendered window of a virtualized table body. */
+const virtualRows = (rows: React.ReactNode[], v: { padTop: number; padBottom: number }) => (
+  <>
+    {v.padTop > 0 && <tr aria-hidden style={{ height: v.padTop }} />}
+    {rows}
+    {v.padBottom > 0 && <tr aria-hidden style={{ height: v.padBottom }} />}
+  </>
+)
+
 /** Product constructor — journal of products (Cnst-List, Cnst-List-Filters, Cnst-Empty). Admin only. */
 export function ConstructorListPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { filters, offset, set, reset, setOffset } = useProductFilters()
+  const { filters, set, reset } = useProductFilters()
   const templates = useTemplates()
   const categories = useCategories()
-  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null)
-  const h = useElementHeight(wrapper)
-  const rows = Math.max(5, Math.floor((h - THEAD) / ROW_MIN))
-  const rowH = h ? (h - THEAD) / rows : ROW_MIN
-  const page = Math.floor(offset / rows) + 1
-  const q = useProducts(filters, page, rows, h > 0)
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const q = useProducts(filters)
   const facets = useProductFacets(filters)
   const [panel, setPanel] = useState<string | null>(null)
   const [newOpen, setNewOpen] = useState(false)
 
-  const items = q.data?.items ?? EMPTY
+  const first = q.data?.pages[0]
+  const items = useMemo(() => q.data?.pages.flatMap((pg) => pg.items) ?? EMPTY, [q.data])
+  const virt = useVirtualRows({ el: scroller, count: items.length, rowH: ROW_H, offset: THEAD })
+  const canMore = q.hasNextPage && !q.isFetchingNextPage
+  // auto-load the next portion when the end of the list comes into view
+  useEffect(() => {
+    if (virt.nearEnd && canMore) void q.fetchNextPage()
+  }, [virt.nearEnd, canMore, q])
   const ids = useMemo(() => items.map((p) => p.id), [items])
   const sel = useSelection(ids)
   const selected = items.filter((p) => sel.selected.includes(p.id))
@@ -139,20 +151,8 @@ export function ConstructorListPage() {
 
   const defaults = defaultProductFilters()
   const groups = [filters.templates.length > 0, filters.categories.length > 0, filters.statuses.length > 0, filters.calculator !== 'all', Boolean(filters.from || filters.to)].filter(Boolean).length
-  const noProducts = q.data && q.data.all_total === 0
-  const empty = q.data && q.data.total === 0
-  const last = Math.max(1, Math.ceil((q.data?.total ?? 0) / rows))
-
-  const chip = (label: string, value: string, on: boolean, section: string) => (
-    <button
-      type="button"
-      onClick={() => setPanel(section)}
-      className={cn('inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium whitespace-nowrap', on && 'border-solid')}
-    >
-      {label}
-      <span className={cn('num', on ? 'text-primary' : 'text-muted-foreground')}>{value}</span>
-    </button>
-  )
+  const noProducts = first && first.all_total === 0
+  const empty = first && first.total === 0
 
   return (
     <>
@@ -161,13 +161,6 @@ export function ConstructorListPage() {
           <Plus />
           Новий виріб
         </Button>
-        <div className="flex items-center gap-2">
-          {chip('Шаблон', filters.templates.length ? String(filters.templates.length) : 'усі', filters.templates.length > 0, 'template')}
-          {chip('Категорія', filters.categories.length ? String(filters.categories.length) : 'усі', filters.categories.length > 0, 'category')}
-          {chip('Стан', filters.statuses.length ? String(filters.statuses.length) : 'усі', filters.statuses.length > 0, 'status')}
-          {filters.calculator !== 'all' && chip('Калькулятор', filters.calculator === 'on' ? 'увімкнено' : 'вимкнено', true, 'calc')}
-          {(filters.from || filters.to) && chip('Змінено', 'період', true, 'changed')}
-        </div>
       </div>
 
       {noProducts ? (
@@ -194,7 +187,7 @@ export function ConstructorListPage() {
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
-              <div ref={setWrapper} className="relative min-h-0 flex-1 overflow-auto">
+              <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
                 <table className="num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                   <colgroup>
                     <col />
@@ -218,8 +211,8 @@ export function ConstructorListPage() {
                   </thead>
                   <tbody>
                     {!q.data
-                      ? Array.from({ length: rows }, (_, i) => (
-                          <tr key={i} style={{ height: rowH }} className="[&>td]:border-b [&>td]:px-3">
+                      ? Array.from({ length: 12 }, (_, i) => (
+                          <tr key={i} style={{ height: ROW_H }} className="[&>td]:border-b [&>td]:px-3">
                             {Array.from({ length: 7 }, (__, j) => (
                               <td key={j}>
                                 <Skeleton className="h-3 w-3/4" />
@@ -227,7 +220,7 @@ export function ConstructorListPage() {
                             ))}
                           </tr>
                         ))
-                      : table.getRowModel().rows.map((row) => {
+                      : virtualRows(table.getRowModel().rows.slice(virt.start, virt.end).map((row) => {
                           const p = row.original
                           const isSel = sel.selected.includes(p.id)
                           return (
@@ -235,7 +228,7 @@ export function ConstructorListPage() {
                               key={row.id}
                               data-id={p.id}
                               aria-selected={isSel}
-                              style={{ height: items.length < rows ? ROW_MIN : rowH }}
+                              style={{ height: ROW_H }}
                               onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? sel.click(p.id, e) : navigate(`/catalog/constructor/${p.id}`))}
                               onContextMenu={() => !isSel && sel.selectOnly(p.id)}
                               className={cn(
@@ -250,7 +243,7 @@ export function ConstructorListPage() {
                               ))}
                             </tr>
                           )
-                        })}
+                        }), virt)}
                   </tbody>
                 </table>
                 {empty && (
@@ -275,20 +268,14 @@ export function ConstructorListPage() {
                   </div>
                 )}
               </div>
-              <nav aria-label="Сторінки" className="flex h-12 flex-none items-center justify-between gap-3 border-t px-4 text-[13px] text-muted-foreground">
-                {q.data ? (
-                  <>
-                    <span className="num">
-                      {q.data.total
-                        ? `${(page - 1) * rows + 1}–${(page - 1) * rows + items.length} з ${formatInt(q.data.total)} ${plural(q.data.total, ['виробу', 'виробів', 'виробів'])}`
-                        : `0 з ${formatInt(q.data.all_total)} виробів`}
-                    </span>
-                    <Pagination page={page} last={last} onPage={(n) => setOffset((n - 1) * rows)} disabled={!q.data.total} />
-                  </>
-                ) : (
-                  <Skeleton className="h-3 w-36" />
-                )}
-              </nav>
+              <JournalFooter
+                total={first?.total ?? 0}
+                forms={['виріб', 'вироби', 'виробів']}
+                loading={!q.data}
+                hasMore={Boolean(q.hasNextPage)}
+                fetchingMore={q.isFetchingNextPage}
+                onMore={() => void q.fetchNextPage()}
+              />
             </section>
           </ContextMenuTrigger>
           <ContextMenuContent className="w-64">

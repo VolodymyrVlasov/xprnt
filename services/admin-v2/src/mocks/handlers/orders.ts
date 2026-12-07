@@ -18,7 +18,7 @@ import type {
 import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
 import { db, makeClient, type MockItem, saveDb } from '../db'
-import { API, error, handle } from './utils'
+import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
 
@@ -280,10 +280,8 @@ export const orderHandlers = [
         return HttpResponse.json({ total: items.length, items })
       }
       const f = parseFilters(url)
-      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
-      const size = Math.max(1, Number(url.searchParams.get('page_size') ?? url.searchParams.get('limit') ?? 20))
       const items = sortOrders(received().filter((o) => matches(o, f)), url.searchParams.get('sort') ?? 'created_desc')
-      return HttpResponse.json({ total: items.length, all_total: received().length, page, page_size: size, items: items.slice((page - 1) * size, page * size) })
+      return HttpResponse.json({ ...cursorPage(url, items), all_total: received().length })
     }),
   )),
 

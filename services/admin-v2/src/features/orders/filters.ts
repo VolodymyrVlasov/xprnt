@@ -50,13 +50,10 @@ interface JournalState {
   sort: JournalSort
   /** «Нові» group expanded (kept for the session) */
   newExpanded: boolean
-  /** first visible record of «Замовлення» (page = floor(offset / rows) + 1) */
-  offset: number
   setFilters: (patch: Partial<JournalFilters>) => void
   resetFilters: (f?: JournalFilters) => void
   setSort: (s: JournalSort) => void
   setNewExpanded: (v: boolean) => void
-  setOffset: (o: number) => void
 }
 
 export const useJournalStore = create<JournalState>()(
@@ -65,12 +62,10 @@ export const useJournalStore = create<JournalState>()(
       filters: defaultFilters(),
       sort: 'created_desc',
       newExpanded: false,
-      offset: 0,
-      setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch }, offset: 0 })),
-      resetFilters: (f) => set({ filters: f ?? defaultFilters(), offset: 0 }),
-      setSort: (sort) => set({ sort, offset: 0 }),
+      setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
+      resetFilters: (f) => set({ filters: f ?? defaultFilters() }),
+      setSort: (sort) => set({ sort }),
       setNewExpanded: (newExpanded) => set({ newExpanded }),
-      setOffset: (offset) => set({ offset }),
     }),
     { name: 'xprnt-orders-journal-v2', storage: createJSONStorage(() => sessionStorage) },
   ),

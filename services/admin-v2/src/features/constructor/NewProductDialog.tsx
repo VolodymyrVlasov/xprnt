@@ -26,7 +26,7 @@ export function NewProductDialog({ open, onOpenChange, onCreated }: { open: bool
   const [busy, setBusy] = useState(false)
   const sameTemplate = useQuery({
     queryKey: ['catalog', 'products', 'by-template', tpl],
-    queryFn: ({ signal }) => api.get<{ items: ProductListItem[] }>('/catalog/products', { template: tpl, page_size: 100 }, signal),
+    queryFn: ({ signal }) => api.get<{ items: ProductListItem[] }>('/catalog/products', { template: tpl, limit: 200 }, signal),
     enabled: open,
   })
   const catId = category ?? categories.data?.find((c) => c.template === tpl)?.id ?? categories.data?.[0]?.id ?? ''

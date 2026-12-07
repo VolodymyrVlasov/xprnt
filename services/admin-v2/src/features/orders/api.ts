@@ -1,8 +1,8 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
-import type { Order, OrderListResponse, OrderStatus, ParticipantHit, TableSettings, TransitionInfo } from '@/types'
+import type { CursorPage, Order, OrderListResponse, OrderStatus, ParticipantHit, TableSettings, TransitionInfo } from '@/types'
 
 import { filtersToQuery, type JournalFilters, type JournalSort } from './filters'
 
@@ -20,14 +20,15 @@ export const ordersKeys = {
   detail: (ref: string) => ['orders', 'detail', ref] as const,
 }
 
-/** «Замовлення» (accepted): filters, sort, server paging. */
-export function useReceivedOrders(filters: JournalFilters, sort: JournalSort, page: number, pageSize: number, enabled: boolean) {
-  const q = { ...filtersToQuery(filters), sort, page, page_size: pageSize }
-  return useQuery({
+/** «Замовлення» (accepted): filters, sort, portions of 50 with a cursor (infinite scroll, CHANGELOG 02.12). */
+export function useReceivedOrders(filters: JournalFilters, sort: JournalSort) {
+  const q = { ...filtersToQuery(filters), sort, limit: 50 }
+  return useInfiniteQuery({
     queryKey: ordersKeys.received(q),
-    queryFn: ({ signal }) => api.get<OrderListResponse & { all_total: number }>('/orders/', q, signal),
+    queryFn: ({ signal, pageParam }) => api.get<CursorPage<Order> & { all_total: number }>('/orders/', { ...q, cursor: pageParam }, signal),
+    initialPageParam: '0',
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: keepPreviousData,
-    enabled,
     refetchInterval: 30_000,
   })
 }

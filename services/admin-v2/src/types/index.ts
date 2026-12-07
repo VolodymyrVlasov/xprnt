@@ -112,6 +112,13 @@ export interface Order {
   preflight_warning: string | null
 }
 
+/** Journal portion with cursor paging (CHANGELOG 02.12). */
+export interface CursorPage<T> {
+  total: number
+  items: T[]
+  next_cursor: string | null
+}
+
 export interface OrderListResponse {
   total: number
   items: Order[]

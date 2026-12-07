@@ -27,7 +27,6 @@ import { ShortcutsDialog } from './dialogs/ShortcutsDialog'
 import { defaultFilters, filterChips, type JournalFilters, useJournalStore } from './filters'
 import { JournalPanel } from './JournalPanel'
 import { OrdersTable } from './OrdersTable'
-import { computeLayout, useElementHeight } from './useJournalLayout'
 import { useSelection } from './useSelection'
 
 /** Until GET /users/me/table-settings/orders answers (same defaults as the mock). */
@@ -59,16 +58,16 @@ export function OrdersPage() {
       store.resetFilters(defaults)
     }
   }, [ownerKey, defaults, store])
-  const { filters, sort, newExpanded, offset } = store
+  const { filters, sort, newExpanded } = store
 
-  // ---- layout: rows fill the height ----
-  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null)
-  const wrapperH = useElementHeight(wrapper)
+  // ---- data: «Нові» (polled) + «Замовлення» in portions of 50 ----
   const fresh = useNewOrders()
   const newOrders = fresh.data?.items
-  const layout = computeLayout(wrapperH, newOrders?.length ?? 0, newExpanded)
-  const page = Math.floor(offset / layout.pageSize) + 1
-  const rec = useReceivedOrders(filters, sort, page, layout.pageSize, wrapperH > 0)
+  const rec = useReceivedOrders(filters, sort)
+  const recFirst = rec.data?.pages[0]
+  const recItems = useMemo(() => rec.data?.pages.flatMap((pg) => pg.items), [rec.data])
+  const { fetchNextPage } = rec
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
   // ---- columns (table settings + role) ----
   const settings = useTableSettings()
@@ -84,7 +83,7 @@ export function OrdersPage() {
 
   // ---- rows on screen + selection ----
   const shownNew = useMemo(() => (newOrders ?? []).slice(0, newExpanded ? undefined : 3), [newOrders, newExpanded])
-  const visibleOrders = useMemo(() => [...shownNew, ...(rec.data?.items ?? [])], [shownNew, rec.data])
+  const visibleOrders = useMemo(() => [...shownNew, ...(recItems ?? [])], [shownNew, recItems])
   const ids = useMemo(() => visibleOrders.map((o) => o.id), [visibleOrders])
   const sel = useSelection(ids)
   const selected = useMemo(() => visibleOrders.filter((o) => sel.selected.includes(o.id)), [visibleOrders, sel.selected])
@@ -124,8 +123,8 @@ export function OrdersPage() {
   }, [newOrders, flash])
   useEffect(() => {
     if (!(location.state as { highlight?: string } | null)?.highlight) return
-    // show the first page (newest first) and drop the state so a reload doesn't flash again
-    useJournalStore.getState().setOffset(0)
+    // back to the top (newest first) and drop the state so a reload doesn't flash again
+    document.querySelector('[data-journal-scroll]')?.scrollTo({ top: 0 })
     navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
 
@@ -168,8 +167,6 @@ export function OrdersPage() {
     if (r) await qc.invalidateQueries({ queryKey: ordersKeys.all })
   }
 
-  const setPage = (p: number) => useJournalStore.getState().setOffset((p - 1) * layout.pageSize)
-  const lastPage = Math.max(1, Math.ceil((rec.data?.total ?? 0) / layout.pageSize))
 
   // ---- keyboard (not while typing, except Esc / ⌘K handled globally) ----
   const tableRef = useRef<HTMLDivElement | null>(null)
@@ -205,12 +202,10 @@ export function OrdersPage() {
           const r = row.getBoundingClientRect()
           row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 160, clientY: r.top + r.height / 2 }))
         }
-      } else if (e.key === 'PageDown') {
+      } else if (e.key === 'PageDown' || e.key === 'PageUp') {
         e.preventDefault()
-        if (page < lastPage) setPage(page + 1)
-      } else if (e.key === 'PageUp') {
-        e.preventDefault()
-        if (page > 1) setPage(page - 1)
+        const el = document.querySelector<HTMLElement>('[data-journal-scroll]')
+        el?.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * (el.clientHeight - 80) })
       } else if (e.key.toLowerCase() === 'n' && !mod && caps.canCreateOrder) {
         e.preventDefault()
         navigate('/orders/new')
@@ -223,7 +218,7 @@ export function OrdersPage() {
   // ---- state of the table ----
   const chips = filterChips(filters)
   const loading = !rec.data && !rec.isError
-  const state = rec.isError && !rec.data ? 'error' : loading || !fresh.data ? 'loading' : rec.data!.total === 0 && !(newOrders?.length ?? 0) ? 'empty' : 'ready'
+  const state = rec.isError && !rec.data ? 'error' : loading || !fresh.data ? 'loading' : recFirst!.total === 0 && !(newOrders?.length ?? 0) ? 'empty' : 'ready'
   const emptyText = chips.length
     ? { hasFilters: true, text: `Змініть або скиньте фільтри — ${chips.map((c) => `«${c.label}»`).join(', ')}. Або створіть нове замовлення.` }
     : { hasFilters: false, text: 'Щойно зʼявиться перше замовлення, воно буде тут.' }
@@ -239,24 +234,6 @@ export function OrdersPage() {
           <Button onClick={() => navigate('/orders/new')}>
             <Plus />
             Нове замовлення
-          </Button>
-        )}
-        {chips.map((c) => (
-          <span key={c.key} className="num inline-flex h-[26px] items-center gap-1 rounded-sm bg-secondary pr-1 pl-2 text-xs font-medium whitespace-nowrap text-secondary-foreground">
-            {c.label}
-            <button
-              type="button"
-              aria-label={`Прибрати фільтр «${c.label.split(':')[0]}»`}
-              onClick={() => store.setFilters(c.clear)}
-              className="grid size-[18px] cursor-pointer place-items-center rounded-[3px] border-none bg-transparent p-0 text-muted-foreground hover:bg-accent"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        {chips.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-[26px] px-1.5 text-muted-foreground" onClick={() => store.resetFilters(defaults)}>
-            Скинути
           </Button>
         )}
         {n >= 2 && (
@@ -302,17 +279,15 @@ export function OrdersPage() {
             }}
           >
             <OrdersTable
-              wrapperRef={setWrapper}
-              layout={layout}
               columns={columns}
               newOrders={newOrders}
               newExpanded={newExpanded}
               onToggleNew={() => store.setNewExpanded(!newExpanded)}
-              received={rec.data?.items}
-              total={rec.data?.total ?? 0}
-              allTotal={rec.data?.all_total ?? 0}
-              page={page}
-              onPage={setPage}
+              received={recItems}
+              total={recFirst?.total ?? 0}
+              hasMore={Boolean(rec.hasNextPage)}
+              fetchingMore={rec.isFetchingNextPage}
+              onMore={loadMore}
               sort={sort}
               onSort={store.setSort}
               state={state}
