@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
+import { ClientScreen, ClientsPage, NotificationsPage, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
               // Any other sidebar section → «Розділ у розробці»
+              { path: '/notifications', element: <NotificationsPage /> },
               { path: '/clients', element: <ClientsPage /> },
               { path: '/clients/new', element: <ClientScreen /> },
               { path: '/clients/contacts/:id', element: <ClientScreen /> },

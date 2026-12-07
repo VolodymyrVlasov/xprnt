@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { FilePlus2, Link2, ListChecks, MessageSquare, Plus, Printer, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { toast } from 'sonner'
 
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
@@ -128,7 +127,6 @@ export function OrdersPage() {
         if (!known.current.has(o.id)) {
           arrived = true
           flash(o.id)
-          toast(`Нове замовлення ${o.number}`, { description: `${o.customer_name} · з сайту`, id: `new-${o.id}` })
         }
       // new orders go to the top of «Очікують» live; the tab is not switched
       if (arrived) void qc.invalidateQueries({ queryKey: ['orders'], predicate: (q) => q.queryKey[1] !== 'new' })

@@ -18,6 +18,7 @@ import type {
 import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
+import { notifyNewOrder } from './notifications'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -165,6 +166,7 @@ export function createSiteOrder(): Order {
     vchasno: false,
   }
   db.orders.unshift(o)
+  notifyNewOrder(o.number, o.customer_name)
   saveDb()
   return o
 }
