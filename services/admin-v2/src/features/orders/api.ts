@@ -6,10 +6,6 @@ import type { CursorPage, Order, OrderListResponse, OrderTab, OrderTabKey, Order
 
 import { filtersToQuery, type JournalFilters, type JournalSort } from './filters'
 
-export interface OrderDetail extends Order {
-  items: Array<{ id: string; name: string; params: string; qty: number; unit: string; price: number }>
-  comments: Array<{ id: string; author: string; text: string; created_at: string }>
-}
 
 export const ordersKeys = {
   all: ['orders'] as const,
@@ -17,7 +13,6 @@ export const ordersKeys = {
   fresh: ['orders', 'new'] as const,
   facets: (q: unknown) => ['orders', 'facets', q] as const,
   transitions: (ids: string[]) => ['orders', 'transitions', ids] as const,
-  detail: (ref: string) => ['orders', 'detail', ref] as const,
 }
 
 /** «Замовлення» (accepted): filters, sort, portions of 50 with a cursor (infinite scroll, CHANGELOG 02.12). */
@@ -91,23 +86,7 @@ export function useSaveTableSettings() {
   })
 }
 
-export function useOrderDetail(ref: string) {
-  return useQuery({
-    queryKey: ordersKeys.detail(ref),
-    queryFn: ({ signal }) => api.get<OrderDetail>(`/orders/${encodeURIComponent(ref)}`, undefined, signal),
-  })
-}
 
-export function useAcceptOrder() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (ref: string) => {
-      const o = await api.post<Order>(`/orders/${encodeURIComponent(ref)}/accept`)
-      await qc.invalidateQueries({ queryKey: ordersKeys.all })
-      return o
-    },
-  })
-}
 
 export async function bulkChangeStatus(ids: string[], status: OrderStatus) {
   return api.post<{ changed: string[]; skipped: string[] }>('/orders/bulk-status', { ids, status })

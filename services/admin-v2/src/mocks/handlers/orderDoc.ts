@@ -1,0 +1,339 @@
+import { delay, http, HttpResponse } from 'msw'
+
+import { now } from '@/lib/clock'
+import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
+import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
+import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderDoc'
+
+import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
+import { db, saveDb } from '../db'
+import { API, error, handle } from './utils'
+
+// Order document (specs/21-detail, 11-odocs, 18–20 mega-menus). Mock contract — to be confirmed with the backend.
+
+const findOrder = (ref: string) => db.orders.find((o) => o.id === ref || o.number === ref)
+const nameOf = (u: User) => `${u.name} ${u.lastname ?? ''}`.trim()
+const ROLE_TITLE: Record<string, string> = { admin: 'адміністратор', manager: 'менеджер', prepress: 'допечатка', postpress: 'післядрук' }
+
+function itemsOf(o: Order): DocItem[] {
+  if (!db.items[o.id]) {
+    db.items[o.id] = generateItems(o)
+    saveDb()
+  }
+  return db.items[o.id]
+}
+
+/** customer contact + payer of a seeded order (company → its main contact; person → the contact itself) */
+function clientOf(o: Order) {
+  if (o.contact_id !== undefined && o.contact_id !== null) return { contact_id: o.contact_id, payer_company_id: o.payer_company_id ?? null }
+  const company = db.clientCompanies.find((c) => c.id === o.customer_id)
+  if (company) {
+    const m = db.members.find((x) => x.company_id === company.id && x.is_main) ?? db.members.find((x) => x.company_id === company.id)
+    return { contact_id: m?.contact_id ?? null, payer_company_id: company.id }
+  }
+  return { contact_id: db.contacts.some((c) => c.id === o.customer_id) ? o.customer_id : null, payer_company_id: null }
+}
+
+function seedComments(o: Order) {
+  if (o.number !== 'W-2481' || db.comments.some((c) => c.order_id === o.id)) return
+  const base = new Date(o.created_at).getTime()
+  const t = (h: number) => new Date(base + h * 3_600_000).toISOString()
+  db.comments.push(
+    { id: `${o.id}-c1`, order_id: o.id, author: 'Олег Литвин', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
+    { id: `${o.id}-c2`, order_id: o.id, author: 'Наталія Романюк', role: 'допечатка', text: 'Спуск наліпок готовий, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
+    { id: `${o.id}-c3`, order_id: o.id, author: 'Олена Ковальчук', role: 'менеджер', text: '@Наталія Романюк клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
+  )
+  saveDb()
+}
+
+export function buildDoc(o: Order): OrderDoc {
+  seedComments(o)
+  const items = itemsOf(o)
+  const client = clientOf(o)
+  const payer = client.payer_company_id ? db.clientCompanies.find((c) => c.id === client.payer_company_id) : null
+  return {
+    ...o,
+    items,
+    comments: db.comments.filter((c) => c.order_id === o.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) as OrderComment[],
+    client,
+    discount_auto: o.discount_auto ?? (o.number === 'W-2481' ? 220 : 0),
+    reprint_of: o.reprint_of ?? null,
+    on_contract: Boolean(payer?.contract && payer.contract.type !== 'offer'),
+  }
+}
+
+function log(o: Order, user: User, e: Omit<OrderEvent, 'id' | 'at' | 'author'> & { author?: string }) {
+  db.history.push({ id: crypto.randomUUID(), order_id: o.id, at: now().toISOString(), author: e.author ?? nameOf(user), ...e })
+}
+function sysComment(o: Order, user: User, text: string) {
+  db.comments.push({ id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text, created_at: now().toISOString(), system: true })
+}
+
+const editable = (o: Order, user: User) => (user.role.role === 'admin' || user.role.role === 'manager') && EDITABLE_STATUSES.includes(o.status)
+
+export const orderDocHandlers = [
+  http.get(
+    `${API}/orders/:ref`,
+    handle(({ params }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      return o ? HttpResponse.json(buildDoc(o)) : error(404, 'Замовлення не знайдено')
+    }),
+  ),
+
+  // State change from the document: one step or a jump (skipped stages logged); back needs a reason.
+  http.put(
+    `${API}/orders/:ref/status`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const b = (await request.json()) as { status: OrderStatus; reason?: string; comment?: string; notify?: string[] }
+      const from = o.status
+      if (b.status === 'canceled') {
+        if (!b.reason) return error(422, 'Вкажіть причину скасування')
+        o.status = 'canceled'
+        sysComment(o, user, `✕ Замовлення скасовано: ${b.reason}${b.comment ? `. ${b.comment}` : ''}`)
+        log(o, user, { group: 'status', text: `Замовлення скасовано · ${b.reason}`, from, to: 'canceled' })
+        saveDb()
+        return HttpResponse.json(buildDoc(o))
+      }
+      const doc = buildDoc(o)
+      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, imposed: doc.items.every((i) => i.imposeOk) })
+      const opt = [...opts.back, ...opts.forward].find((x) => x.status === b.status)
+      if (!opt) return error(409, 'Перехід недоступний')
+      if (opt.disabled) return error(409, opt.disabled)
+      const back = stageIndex(b.status) < stageIndex(from)
+      if (back && (!b.reason || (b.comment ?? '').trim().length < 5)) return error(422, 'Вкажіть причину й коментар (від 5 символів)')
+      await delay(300)
+      const skipped = back ? [] : LIFECYCLE.slice(stageIndex(from) + 1, stageIndex(b.status))
+      o.status = b.status
+      if (b.status === 'paid') o.payment_status = 'paid'
+      if (b.status === 'successful') o.done_at = now().toISOString()
+      if (stageIndex(b.status) >= stageIndex('execution')) for (const it of itemsOf(o)) it.imposeOk = it.imposeOk || stageIndex(b.status) >= stageIndex('execution')
+      if (back) {
+        sysComment(o, user, `↩ Повернуто на «${ORDER_STATUS_LABEL[b.status]}»: ${b.reason}. ${b.comment}`)
+        log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
+      } else {
+        log(o, user, { group: 'status', text: 'Стан змінено', from, to: b.status, skipped: skipped.length ? skipped : undefined })
+      }
+      saveDb()
+      return HttpResponse.json(buildDoc(o))
+    }),
+  ),
+
+  // Requisites edited in the document (only before production): payment, delivery, deadline, channel, urgent, client
+  http.put(
+    `${API}/orders/:ref`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      if (!editable(o, user)) return error(409, 'Замовлення в роботі — реквізити не змінюються')
+      const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery'] }>
+      const field = (label: string, old: string, nw: string) => {
+        if (old !== nw) log(o, user, { group: 'status', text: `Змінено поле «${label}»`, old, new: nw })
+      }
+      if (b.payment_method) {
+        field('Оплата', o.payment_method ?? '—', b.payment_method)
+        o.payment_method = b.payment_method
+      }
+      if (b.finish_at) {
+        field('Дедлайн', o.finish_at ?? '—', b.finish_at)
+        o.finish_at = b.finish_at
+        o.deadline_has_time = true
+      }
+      if (b.channel) {
+        field('Канал звернення', o.channel, b.channel)
+        o.channel = b.channel
+      }
+      if (b.is_urgent !== undefined) {
+        if (o.status !== 'calculation') return error(409, '«Терміново» змінюється лише в стані «Розрахунок»')
+        o.is_urgent = b.is_urgent
+      }
+      if (b.delivery) {
+        field('Доставка', `${o.delivery.type} · ${o.delivery.point}`, `${b.delivery.type} · ${b.delivery.point}`)
+        o.delivery = b.delivery
+      }
+      if (b.contact_id) {
+        const c = db.contacts.find((x) => x.id === b.contact_id)
+        const payer = b.payer_company_id ? db.clientCompanies.find((x) => x.id === b.payer_company_id) : null
+        if (c) {
+          field('Контакт · Платник', `${o.contact_name} · ${o.customer_name}`, `${c.name} · ${payer?.name ?? 'особисто'}`)
+          o.contact_id = c.id
+          o.payer_company_id = payer?.id ?? null
+          o.customer_id = payer?.id ?? c.id
+          o.customer_name = payer?.name ?? c.name
+          o.contact_name = payer ? c.name : 'приватна особа'
+        }
+      }
+      saveDb()
+      return HttpResponse.json(buildDoc(o))
+    }),
+  ),
+
+  http.put(
+    `${API}/orders/:ref/items`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      if (!editable(o, user)) return error(409, 'Замовлення в роботі — вироби змінюються через «Створити на підставі»')
+      const { items } = (await request.json()) as { items: DocItem[] }
+      db.items[o.id] = items
+      const total = items.reduce((s, i) => s + i.price - i.discount, 0)
+      o.total_price = Math.max(0, total - (o.discount_auto ?? 0)).toFixed(2)
+      o.summary = items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; ')
+      log(o, user, { group: 'production', text: 'Змінено склад виробів' })
+      saveDb()
+      return HttpResponse.json(buildDoc(o))
+    }),
+  ),
+
+  // Executor: item ready ↔ in work (partial completion)
+  http.patch(
+    `${API}/orders/:ref/items/:itemId`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const items = itemsOf(o)
+      const n = items.findIndex((i) => i.id === params.itemId)
+      if (n < 0) return error(404, 'Виріб не знайдено')
+      const { ready } = (await request.json()) as { ready: boolean }
+      items[n].ready = ready
+      sysComment(o, user, ready ? `✓ Виріб ${n + 1} готовий` : `Виріб ${n + 1} знову в роботі`)
+      log(o, user, { group: 'production', text: ready ? `Виріб ${n + 1} готовий` : `Виріб ${n + 1} знову в роботі` })
+      saveDb()
+      return HttpResponse.json(buildDoc(o))
+    }),
+  ),
+
+  http.post(
+    `${API}/orders/:ref/comments`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const { text } = (await request.json()) as { text: string }
+      if (!text?.trim()) return error(422, 'Коментар порожній')
+      const c: OrderComment = { id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), created_at: now().toISOString() }
+      db.comments.push(c)
+      log(o, user, { group: 'comments', text: 'Додано коментар' })
+      saveDb()
+      return HttpResponse.json(c, { status: 201 })
+    }),
+  ),
+
+  // «Повідомити клієнта?» after «Готово»
+  http.post(
+    `${API}/orders/:ref/notify`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const { channel } = (await request.json()) as { channel: string; text: string }
+      await delay(700)
+      log(o, user, { group: 'comments', text: `Клієнту надіслано повідомлення · ${channel}` })
+      saveDb()
+      return HttpResponse.json({ ok: true })
+    }),
+  ),
+
+  // «Створити на підставі → Передрук (брак)»: same series, current prices, 0 ₴ to pay, «Оплачено»
+  http.post(
+    `${API}/orders/:ref/reprint`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      if (stageIndex(o.status) < stageIndex('printed')) return error(409, 'Передрук — лише для замовлень від «Надруковано»')
+      const b = (await request.json()) as { items: Array<{ id: string; qty: number }>; reason: string; responsible: string; comment: string }
+      if (!b.items?.length || !b.reason || !b.responsible) return error(422, 'Виберіть позиції, причину й відповідального')
+      await delay(600)
+      const src = itemsOf(o)
+      const lines = b.items.map((x) => {
+        const it = src.find((i) => i.id === x.id)!
+        const k = x.qty / it.qty
+        return { ...it, id: crypto.randomUUID(), qty: x.qty, price: Math.round(it.price * k * 100) / 100, ready: false, imposeOk: false }
+      })
+      const loss = Math.round(lines.reduce((s, i) => s + i.price * 0.62, 0))
+      const same = db.orders.filter((x) => x.source === o.source)
+      const num = Math.max(...same.map((x) => x.order_number_id)) + 1
+      const r: Order = {
+        ...o,
+        id: crypto.randomUUID(),
+        order_number_id: num,
+        number: `${o.source}-${String(num).padStart(4, '0')}`,
+        status: 'paid',
+        payment_status: 'paid',
+        total_price: '0.00',
+        created_at: now().toISOString(),
+        done_at: null,
+        is_reprint: true,
+        summary: lines.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
+        reprint_of: { number: o.number, reason: b.reason, responsible: b.responsible, loss },
+        discount_auto: 0,
+        manager_id: o.manager_id ?? user.id,
+        manager_name: o.manager_name ?? nameOf(user),
+      }
+      db.orders.unshift(r)
+      db.items[r.id] = lines
+      log(o, user, { group: 'documents', text: `Створено передрук ${r.number} · ${b.reason}` })
+      log(r, user, { group: 'origin', text: `Передрук (брак) замовлення ${o.number} · ${b.reason}` })
+      if (b.comment) db.comments.push({ id: crypto.randomUUID(), order_id: r.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: b.comment, created_at: now().toISOString() })
+      saveDb()
+      return HttpResponse.json(r, { status: 201 })
+    }),
+  ),
+
+  http.get(
+    `${API}/orders/:ref/history`,
+    handle(({ params, url }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const at = now()
+      const stored = db.history.filter((e) => e.order_id === o.id)
+      const all = [...(o.reprint_of ? [] : synthesizeHistory(o, itemsOf(o), at)), ...stored].sort((a, b) => a.at.localeCompare(b.at))
+      const types = (url.searchParams.get('types') ?? '').split(',').filter(Boolean)
+      const events = types.length ? all.filter((e) => e.group === 'origin' || e.group === 'finish' || types.includes(e.group)) : all
+      return HttpResponse.json({ number: o.number, ...historyFrame(o, all, at), events })
+    }),
+  ),
+
+  http.get(
+    `${API}/orders/:ref/related`,
+    handle(({ params }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number)))
+    }),
+  ),
+
+  http.get(
+    `${API}/preflight/:id`,
+    handle(({ params }) => {
+      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
+      const o = num ? findOrder(num) : undefined
+      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
+      return o && it ? HttpResponse.json(preflightReport(o, it, Number(n))) : error(404, 'Звіт не знайдено')
+    }),
+  ),
+  http.get(
+    `${API}/imposition/:id`,
+    handle(({ params }) => {
+      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
+      const o = num ? findOrder(num) : undefined
+      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
+      return o && it && it.imposeOk ? HttpResponse.json(impositionReport(o, it, Number(n))) : error(404, 'Спуск ще не створено')
+    }),
+  ),
+
+  // «Обʼєднати у зведене замовлення» (Orders-Merge): one ЗВ- for orders of one payer
+  http.post(
+    `${API}/merged-orders`,
+    handle(async ({ request }) => {
+      const { order_ids } = (await request.json()) as { order_ids: string[] }
+      const os = db.orders.filter((o) => order_ids.includes(o.id))
+      if (os.length < 2) return error(422, 'Виберіть щонайменше 2 замовлення')
+      if (new Set(os.map((o) => o.customer_id)).size > 1) return error(422, 'Зведене — лише для замовлень одного платника')
+      await delay(1800 + Math.random() * 1200)
+      const number = `ЗВ-${String(12 + (db.orders.filter((o) => o.super_order_id).length % 80)).padStart(4, '0')}`
+      for (const o of os) o.super_order_id = number
+      saveDb()
+      return HttpResponse.json({ number, orders: os.map((o) => o.number), total: os.reduce((s, o) => s + Number(o.total_price), 0) }, { status: 201 })
+    }),
+  ),
+]

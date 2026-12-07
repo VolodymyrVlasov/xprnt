@@ -18,12 +18,15 @@ export function AppHeader({ title }: { title: string }) {
   const theme = useUiStore((s) => s.theme)
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const setHelpOpen = useUiStore((s) => s.setHelpOpen)
+  const titleOverride = useUiStore((s) => s.pageTitle)
   const { data: counters } = useNavCounters()
   const unread = counters?.notifications ?? 0
 
   return (
     <header aria-label="Шапка застосунку" className="flex h-14 flex-none items-center gap-3 border-b bg-background px-6">
-      <h1 className="m-0 min-w-0 truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{title}</h1>
+      <h1 className="m-0 min-w-0 truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{titleOverride ?? title}</h1>
+      {/* pages put a badge next to the title here (e.g. «Передрук» on the order document) */}
+      <div id="header-title-extra" className="flex items-center gap-2" />
       <div className="flex-1" />
       <GlobalSearch key={user.id} />
       <Button

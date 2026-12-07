@@ -1,0 +1,466 @@
+import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
+import { ArrowLeft, Check, CircleAlert, Clock3, FilePlus2, Flag, Link2, MessageSquare, Printer, Repeat, RotateCcw, UserCheck } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
+
+import { ItemsCard } from '@/components/order/ItemsCard'
+import { getContact } from '@/components/order/requisites/api'
+import { ChannelMega } from '@/components/order/requisites/ChannelMega'
+import { ClientMega } from '@/components/order/requisites/ClientMega'
+import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
+import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
+import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
+import { PaymentMega } from '@/components/order/requisites/PaymentMega'
+import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
+import { HeaderExtra } from '@/components/shared/HeaderExtra'
+import { RailStack } from '@/components/shared/RightRail'
+import { StateBlock } from '@/components/shared/StateBlock'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useCurrentUser } from '@/features/auth/authStore'
+import { Calculator } from '@/features/calculator/Calculator'
+import { ApiError, api } from '@/lib/api'
+import { now } from '@/lib/clock'
+import { formatInt, formatMoney, plural } from '@/lib/format'
+import { notImplemented } from '@/lib/notImplemented'
+import { CAPABILITIES } from '@/lib/permissions'
+import { EDITABLE_STATUSES, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
+import { cn } from '@/lib/utils'
+import type { OrderStatus, PaymentMethod, SalesChannel } from '@/types'
+import type { DocItem, OrderDoc } from '@/types/orderDoc'
+
+import { useDocWrites, useOrderDoc } from './api'
+import { CommentsSheet } from './CommentsSheet'
+import { CancelDialog, ReadyNotifyDialog, ReprintDialog, StateBackDialog } from './dialogs'
+import { StateButtons, StateStepper } from './StateControls'
+
+const SALES_TO_REQ: Partial<Record<SalesChannel, ReqChannel>> = { viber: 'viber', telegram: 'telegram', email: 'email', offline: 'office' }
+const REQ_TO_SALES: Record<ReqChannel, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
+const BRANCH_ID: Record<string, string> = { Поділ: 'podil', 'Лівий берег': 'livyi' }
+
+/** Order document /orders/:id (Order-Detail…): the same components as the new-order form. */
+export function OrderDocPage() {
+  const { id = '' } = useParams()
+  const ref = decodeURIComponent(id)
+  const navigate = useNavigate()
+  const q = useOrderDoc(ref)
+
+  if (q.isError)
+    return (
+      <section className="mt-2 rounded-lg border bg-card">
+        <StateBlock
+          className="min-h-[420px]"
+          tone="error"
+          icon={<CircleAlert />}
+          title={q.error instanceof ApiError && q.error.status === 404 ? `Замовлення ${ref} не знайдено` : 'Не вдалося завантажити замовлення'}
+          text={q.error instanceof ApiError ? q.error.detail : undefined}
+        >
+          <Button variant="outline" onClick={() => navigate('/orders')}>
+            <ArrowLeft />
+            До журналу
+          </Button>
+        </StateBlock>
+      </section>
+    )
+  if (!q.data)
+    return (
+      <div className="flex flex-1 flex-col gap-4" aria-busy>
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-[60px] w-full" />
+        <Skeleton className="w-full flex-1" />
+      </div>
+    )
+  return <OrderDocument doc={q.data} />
+}
+
+function OrderDocument({ doc }: { doc: OrderDoc }) {
+  const navigate = useNavigate()
+  const user = useCurrentUser()
+  const role = user.role.role
+  const caps = CAPABILITIES[role]
+  const me = `${user.name} ${user.lastname ?? ''}`.trim()
+  const writes = useDocWrites(doc.number)
+  const executor = role === 'prepress' || role === 'postpress'
+  const accepted = Boolean(doc.manager_id)
+  const canEdit = caps.canEditOrder && EDITABLE_STATUSES.includes(doc.status) && accepted
+  const inWork = stageIndex(doc.status) >= stageIndex('execution')
+
+  const [open, setOpen] = useState<ReqKey | null>(null)
+  const [back, setBack] = useState<OrderStatus | null>(null)
+  const [cancel, setCancel] = useState(false)
+  const [notify, setNotify] = useState(false)
+  const [reprint, setReprint] = useState(false)
+  const [chat, setChat] = useState(false)
+  const [basisOpen, setBasisOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  // ---- client (contact + payer) ----
+  const contactQ = useQuery({ queryKey: ['clients', 'contact', doc.client.contact_id], queryFn: () => getContact(doc.client.contact_id!), enabled: Boolean(doc.client.contact_id) })
+  const reqClient: ReqClient | null = contactQ.data ? { contact: contactQ.data, payerCompanyId: doc.client.payer_company_id } : null
+  const phone = contactQ.data?.points.find((p) => p.kind === 'phone')?.value ?? null
+  const email = contactQ.data?.points.find((p) => p.kind === 'email')?.value ?? null
+
+  // ---- requisites as the form sees them ----
+  const delivery: ReqDelivery = useMemo(
+    () => ({
+      type: doc.delivery.type,
+      city: doc.delivery.type === 'np' ? doc.delivery.city : null,
+      warehouse: doc.delivery.type === 'np' ? doc.delivery.point : null,
+      branchId: doc.delivery.type === 'pickup' ? (BRANCH_ID[doc.delivery.point ?? ''] ?? 'podil') : null,
+      address: doc.delivery.type === 'taxi' ? doc.delivery.point : null,
+      time: null,
+      payer: 'recipient',
+      recipient: doc.contact_name === 'приватна особа' ? doc.customer_name : doc.contact_name,
+      phone: phone ?? '',
+      comment: '',
+    }),
+    [doc.delivery, doc.contact_name, doc.customer_name, phone],
+  )
+  const overdue = Boolean(doc.finish_at && new Date(doc.finish_at).getTime() <= now().getTime() && !['successful', 'canceled', 'returned', 'shipped'].includes(doc.status))
+  const cells: ReqCell[] = [
+    { key: 'client', label: 'Контакт · Платник', flex: 2, value: reqClient ? clientValue(reqClient) : `${doc.contact_name === 'приватна особа' ? doc.customer_name : `${doc.contact_name} · ${doc.customer_name}`}` },
+    { key: 'payment', label: 'Оплата', flex: 1, value: doc.payment_method ? PAYMENT_LABEL[doc.payment_method] : null },
+    {
+      key: 'delivery',
+      label: 'Доставка',
+      flex: 1,
+      value: doc.delivery.type === 'np' ? `Нова Пошта · ${doc.delivery.city}, ${doc.delivery.point}` : doc.delivery.type === 'pickup' ? `Самовивіз · ${doc.delivery.point}` : `Таксі · ${doc.delivery.point}`,
+    },
+    { key: 'deadline', label: 'Дедлайн', flex: 1, value: doc.finish_at ? <span className="num">{format(new Date(doc.finish_at), doc.deadline_has_time ? 'dd.MM · HH:mm' : 'dd.MM')}</span> : null, danger: overdue },
+    { key: 'channel', label: 'Канал звернення', flex: 1, value: doc.channel === 'site' ? 'Сайт' : SALES_TO_REQ[doc.channel] ? CHANNEL_REQ_LABEL[SALES_TO_REQ[doc.channel]!] : doc.channel },
+  ]
+
+  const save = async (b: Record<string, unknown>) => {
+    try {
+      await writes.requisites(b)
+    } catch (e) {
+      toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+  }
+
+  // ---- states ----
+  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, imposed: doc.items.every((i) => i.imposeOk) })
+  const readyCount = doc.items.filter((i) => i.ready).length
+  const allReady = doc.items.length > 0 && readyCount === doc.items.length && stageIndex(doc.status) >= stageIndex('execution') && stageIndex(doc.status) < stageIndex('done')
+  const move = async (status: OrderStatus, extra?: { reason: string; comment: string; notify?: string[] }) => {
+    const from = doc.status
+    setBusy(true)
+    try {
+      await writes.status({ status, ...extra })
+      toast.success(`Стан змінено: ${ORDER_STATUS_LABEL[from]} → ${ORDER_STATUS_LABEL[status]}`, { duration: 5000 })
+      if (status === 'done') setNotify(true)
+      return true
+    } catch (e) {
+      toast.error('Стан не змінено', { description: e instanceof ApiError ? e.detail : undefined })
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const people = [
+    ...(doc.manager_name && doc.manager_name !== me ? [{ id: `m-${doc.manager_id}`, name: doc.manager_name, role: 'менеджер' }] : []),
+    ...doc.executor_names.filter((n) => n !== me).map((n, i) => ({ id: `e-${doc.executor_ids[i] ?? i}`, name: n, role: 'виконавець' })),
+  ]
+
+  const accept = async () => {
+    setBusy(true)
+    try {
+      await api.post(`/orders/${encodeURIComponent(doc.number)}/accept`)
+      await writes.requisites({}).catch(() => undefined)
+      toast.success(`Замовлення ${doc.number} прийнято`, { description: 'Ви — відповідальний менеджер' })
+    } catch (e) {
+      toast.error('Не вдалося прийняти замовлення', { description: e instanceof ApiError ? e.detail : undefined })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // F9 — «Створити на підставі»
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'F9') {
+        e.preventDefault()
+        setBasisOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // ---- summary ----
+  const lineDiscounts = doc.items.reduce((s, i) => s + i.discount, 0)
+  const total = Number(doc.total_price)
+  const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : doc.on_contract ? 'За договором' : 'Очікує оплати'
+
+  const staff = [...new Set([doc.manager_name, ...doc.executor_names, 'Наталія Романюк', 'Максим Руденко'].filter((x): x is string => Boolean(x)))]
+
+  return (
+    <>
+      {doc.reprint_of && (
+        <HeaderExtra>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-warning/60 bg-warning-soft px-2 text-[13px] font-medium text-warning">
+                <Repeat className="size-3.5" />
+                Передрук
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="flex w-72 flex-col gap-1.5 text-[13px]">
+              <span className="font-semibold">Передрук (брак)</span>
+              <span>
+                Оригінал:{' '}
+                <a href={`/orders/${doc.reprint_of.number}`} onClick={(e) => (e.preventDefault(), navigate(`/orders/${doc.reprint_of!.number}`))}>
+                  {doc.reprint_of.number}
+                </a>
+              </span>
+              <span>Причина: {doc.reprint_of.reason}</span>
+              <span>Відповідальний: {doc.reprint_of.responsible}</span>
+              <span>Собівартість втрат: {formatMoney(doc.reprint_of.loss)}</span>
+            </PopoverContent>
+          </Popover>
+        </HeaderExtra>
+      )}
+
+      {/* ---- action row: state buttons · stepper · icons ---- */}
+      <div className="flex min-h-9 flex-none items-center gap-4">
+        {!accepted && caps.canEditOrder ? (
+          <Button onClick={accept} disabled={busy} className="w-[200px]">
+            <UserCheck />
+            Прийняти замовлення
+          </Button>
+        ) : (
+          <StateButtons
+            back={opts.back}
+            forward={opts.forward}
+            busy={busy}
+            pulse={allReady}
+            canCancel={caps.canEditOrder && !['successful', 'canceled', 'returned'].includes(doc.status)}
+            onCancel={() => setCancel(true)}
+            onPick={(s, dir) => (dir === 'back' ? setBack(s) : void move(s))}
+          />
+        )}
+        <StateStepper status={doc.status} />
+        {readyCount > 0 && stageIndex(doc.status) < stageIndex('done') && (
+          <span className="num flex-none text-[13px] text-success">
+            {readyCount} з {doc.items.length} готово
+          </span>
+        )}
+        <div className="flex flex-none items-center gap-1" aria-label="Дії із замовленням">
+          <DropdownMenu open={basisOpen} onOpenChange={setBasisOpen}>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Створити на підставі · F9" title="Створити на підставі · F9">
+                <FilePlus2 />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuLabel className="text-xs text-muted-foreground">Створити на підставі {doc.number}</DropdownMenuLabel>
+              <DropdownMenuItem onSelect={() => notImplemented(`Повтор без змін · ${doc.number}`)}>Повтор без змін</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => notImplemented(`Повтор зі змінами · ${doc.number}`)}>Повтор зі змінами</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={stageIndex(doc.status) < stageIndex('printed') || !caps.canEditOrder} onSelect={() => setReprint(true)}>
+                <Repeat />
+                Передрук (брак)…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Друковані форми" title="Друковані форми">
+                <Printer />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-72">
+              {doc.status === 'calculation' && <DropdownMenuItem onSelect={() => notImplemented('Комерційна пропозиція')}>Комерційна пропозиція</DropdownMenuItem>}
+              <DropdownMenuItem onSelect={() => notImplemented('Рахунок-фактура')}>Рахунок-фактура</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => notImplemented('Видаткова накладна')}>Видаткова накладна</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => notImplemented('Акт виконаних робіт')}>Акт виконаних робіт</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => notImplemented('Етикетка видачі')}>Етикетка видачі</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => navigate(`/orders/${doc.number}/history`)}>Хронологія змін</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="ghost" size="icon" aria-label="Повʼязані документи" title="Повʼязані документи" onClick={() => navigate(`/orders/${doc.number}/documents`)}>
+            <Link2 />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => navigate(`/orders/${doc.number}/history`)}>
+            <RotateCcw />
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <MegaMenu
+          cells={cells}
+          open={open}
+          onOpenChange={setOpen}
+          right={
+            !executor && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <label className="flex items-center gap-2 text-[13px] whitespace-nowrap">
+                    <Flag className={cn('size-4', doc.is_urgent ? 'text-destructive' : 'text-muted-foreground')} />
+                    Терміново
+                    <Switch checked={doc.is_urgent} disabled={!caps.canEditOrder || doc.status !== 'calculation'} onCheckedChange={(v) => void save({ is_urgent: v })} aria-label="Терміново" />
+                  </label>
+                </TooltipTrigger>
+                {doc.status !== 'calculation' && <TooltipContent>«Терміново» змінюється лише в стані «Розрахунок»</TooltipContent>}
+              </Tooltip>
+            )
+          }
+        >
+          {open === 'client' &&
+            (reqClient ? (
+              <ClientMega
+                value={reqClient}
+                editable={canEdit}
+                onChange={(c) => void save({ contact_id: c.contact.id, payer_company_id: c.payerCompanyId })}
+                onCreate={(kind) => navigate(`/clients/new?kind=${kind}`, { state: { returnTo: `/orders/${doc.number}` } })}
+                onOpenCard={(path) => navigate(path, { state: { returnTo: `/orders/${doc.number}` } })}
+              />
+            ) : (
+              <span className="text-[13px] text-muted-foreground">Контакт не привʼязано</span>
+            ))}
+          {open === 'payment' && <PaymentMega method={doc.payment_method} organizationId={doc.company_id} editable={canEdit} onChange={(p) => p.method && void save({ payment_method: p.method as PaymentMethod })} />}
+          {open === 'delivery' && (
+            <DeliveryMega
+              value={delivery}
+              total={total}
+              orderNumber={doc.number}
+              editable={canEdit}
+              onChange={(d) =>
+                void save({
+                  delivery: {
+                    type: d.type,
+                    ttn: doc.delivery.ttn,
+                    city: d.type === 'np' ? d.city : 'Київ',
+                    point: d.type === 'np' ? d.warehouse : d.type === 'pickup' ? (d.branchId === 'livyi' ? 'Лівий берег' : 'Поділ') : d.address,
+                  },
+                })
+              }
+            />
+          )}
+          {open === 'deadline' && <DeadlineMega value={doc.finish_at} onChange={(iso) => void save({ finish_at: iso })} items={doc.items} statusLabel={ORDER_STATUS_LABEL[doc.status]} editable={canEdit} />}
+          {open === 'channel' && <ChannelMega value={SALES_TO_REQ[doc.channel] ?? null} onChange={(c) => (void save({ channel: REQ_TO_SALES[c] }), setOpen(null))} editable={canEdit && doc.channel !== 'site'} />}
+        </MegaMenu>
+
+        <ItemsCard
+          items={doc.items}
+          onChange={(xs) => void writes.items(xs as DocItem[]).catch((e: unknown) => toast.error('Вироби не збережено', { description: e instanceof ApiError ? e.detail : undefined }))}
+          showPrices={caps.canSeePrices}
+          editable={canEdit}
+          locked={inWork && !executor}
+          reportLinks={(i) => ({ preflight: `/preflight/${doc.number}-${i + 1}`, imposition: `/imposition/${doc.number}-${i + 1}` })}
+          renderRowExtra={(it) =>
+            executor && stageIndex(doc.status) >= stageIndex('execution') ? (
+              <button
+                type="button"
+                aria-label={(it as DocItem).ready ? 'Виріб готовий — повернути в роботу' : 'Позначити виріб готовим'}
+                title={(it as DocItem).ready ? 'Готово' : 'В роботі'}
+                aria-pressed={Boolean((it as DocItem).ready)}
+                onClick={() => void writes.itemReady(it.id, !(it as DocItem).ready)}
+                className={cn(
+                  'grid size-8 flex-none cursor-pointer place-items-center rounded-full border',
+                  (it as DocItem).ready ? 'border-success bg-success text-white' : 'bg-background text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {(it as DocItem).ready ? <Check className="size-4" strokeWidth={3} /> : <Clock3 className="size-4" />}
+              </button>
+            ) : (it as DocItem).ready ? (
+              <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-success-soft px-2 text-xs font-medium text-success">
+                <Check className="size-3.5" />
+                Готово
+              </span>
+            ) : null
+          }
+          renderAddPanel={(ctx) => <Calculator ctx={ctx} showPrices={caps.canSeePrices} canDiscount />}
+        />
+
+        {caps.canSeePrices && (
+          <section aria-label="Підсумок" className="flex h-[76px] flex-none items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
+            <Stat label="Сума" value={formatMoney(total + doc.discount_auto + lineDiscounts)} />
+            <Stat label="Автознижка" value={doc.discount_auto ? `−${formatMoney(doc.discount_auto)}` : formatMoney(0)} />
+            <Stat label="Ручна знижка" value={lineDiscounts ? `−${formatMoney(lineDiscounts)}` : formatMoney(0)} />
+            <div className="flex flex-col items-end">
+              <span className={cn('flex items-center gap-1 text-xs leading-4', payTag === 'Оплачено' ? 'text-success' : 'text-muted-foreground')}>
+                {payTag === 'Оплачено' && <Check className="size-3.5" />}
+                {payTag}
+              </span>
+              <span className="num text-[22px] leading-[30px] font-semibold">{formatMoney(total)}</span>
+            </div>
+          </section>
+        )}
+      </div>
+
+      <RailStack tabs={[{ label: 'Коментарі', icon: MessageSquare, badge: doc.comments.filter((c) => !c.system).length || undefined, onClick: () => setChat(true) }]} />
+      <CommentsSheet open={chat} onOpenChange={setChat} number={doc.number} comments={doc.comments} me={me} onSend={writes.comment} />
+
+      <StateBackDialog
+        target={back}
+        people={people}
+        onClose={() => setBack(null)}
+        onConfirm={async (b) => {
+          const ok = await move(back!, b)
+          if (ok) setBack(null)
+        }}
+      />
+      <CancelDialog
+        open={cancel}
+        onClose={() => setCancel(false)}
+        onConfirm={async (b) => {
+          const ok = await move('canceled', b)
+          if (ok) setCancel(false)
+        }}
+      />
+      {notify && (
+        <ReadyNotifyDialog
+          doc={doc}
+          open
+          contact={{ name: contactQ.data?.name ?? doc.contact_name, phone, email }}
+          onClose={() => setNotify(false)}
+          onSend={async (channel, text) => {
+            try {
+              await writes.notify(channel, text)
+              toast.success(`Повідомлення надіслано (${channel})`)
+              setNotify(false)
+            } catch (e) {
+              toast.error('Повідомлення не надіслано', { description: e instanceof ApiError ? e.detail : 'Стан замовлення лишається «Готово»' })
+            }
+          }}
+        />
+      )}
+      {reprint && (
+        <ReprintDialog
+          doc={doc}
+          open
+          staff={staff}
+          onClose={() => setReprint(false)}
+          onCreate={async (b) => {
+            try {
+              const r = await writes.reprint(b)
+              setReprint(false)
+              toast.success(`Створено передрук ${r.number}`, { description: `${formatInt(b.items.length)} ${plural(b.items.length, ['позиція', 'позиції', 'позицій'])} · до сплати 0 ₴` })
+              navigate(`/orders/${r.number}`)
+            } catch (e) {
+              toast.error('Передрук не створено', { description: e instanceof ApiError ? e.detail : undefined })
+            }
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">{label}</span>
+      <span className="num">{value}</span>
+    </div>
+  )
+}

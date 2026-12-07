@@ -1,9 +1,10 @@
-import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, Wrench, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, Layers, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, X } from 'lucide-react'
 import { Fragment, useState } from 'react'
+import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { formatInt, formatMoney, plural } from '@/lib/format'
+import { formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import type { OrderItem } from './types'
@@ -30,13 +31,17 @@ export interface ItemsCardProps {
   locked?: boolean
   /** item whose layout is missing — highlighted (checklist click) */
   focusId?: string | null
+  /** extra control before the row actions (executor «ready» toggle, «Готово» badge — Order-Detail-Executor) */
+  renderRowExtra?: (item: OrderItem, index: number) => React.ReactNode
+  /** report pages behind «✓ Префлайт» / «✓ Спуск» (order document) */
+  reportLinks?: (index: number) => { preflight?: string; imposition?: string }
 }
 
 /**
  * Items card of an order (Order-New, Order-New-Layout): rows with chevron · № · preview · name, params,
  * ✓/✗ state line · price and run · actions; an expanded row shows «Матеріали й операції» and «Файли».
  */
-export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId }: ItemsCardProps) {
+export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, reportLinks }: ItemsCardProps) {
   const [open, setOpen] = useState<string[]>([])
   const [panel, setPanel] = useState<{ editing: OrderItem | null } | null>(null)
 
@@ -48,17 +53,14 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
 
   return (
     <>
-      <div className={cn('flex flex-none items-center gap-3', panel && 'relative z-[15]')}>
-        {editable && !locked && (
+      {editable && !locked && (
+        <div className={cn('flex flex-none items-center gap-3', panel && 'relative z-[15]')}>
           <Button variant="outline" onClick={() => setPanel({ editing: null })} aria-expanded={Boolean(panel)}>
             <Plus />
             Додати
           </Button>
-        )}
-        <span className="num ml-auto text-[13px] text-muted-foreground">
-          Вироби · {items.length} {plural(items.length, ['позиція', 'позиції', 'позицій'])}
-        </span>
-      </div>
+        </div>
+      )}
 
       <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
@@ -85,9 +87,9 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                   <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
                     <StateLink ok={it.layoutOk} label="Макет" title="Відкрити файл макета" />
                     <span className="text-muted-foreground">·</span>
-                    <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" />
+                    <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" href={reportLinks?.(idx).preflight} />
                     <span className="text-muted-foreground">·</span>
-                    <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити документ спуску" />
+                    <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
                   </span>
                 </div>
                 <div className="flex flex-col items-end gap-0.5">
@@ -96,6 +98,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                     {formatInt(it.qty)} {it.unit}
                   </span>
                 </div>
+                {renderRowExtra?.(it, idx)}
                 {locked ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -150,7 +153,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
   )
 }
 
-function StateLink({ ok, label, title }: { ok: boolean; label: string; title: string }) {
+function StateLink({ ok, label, title, href }: { ok: boolean; label: string; title: string; href?: string }) {
   if (!ok)
     return (
       <span className="inline-flex items-center gap-[3px] text-destructive">
@@ -159,10 +162,10 @@ function StateLink({ ok, label, title }: { ok: boolean; label: string; title: st
       </span>
     )
   return (
-    <a href="#" title={title} onClick={(e) => e.preventDefault()} className="inline-flex items-center gap-[3px] text-success no-underline hover:underline">
+    <Link to={href ?? '#'} title={title} onClick={(e) => !href && e.preventDefault()} className="inline-flex items-center gap-[3px] text-success no-underline hover:underline">
       <Check className="size-3.5" />
       {label}
-    </a>
+    </Link>
   )
 }
 
@@ -190,7 +193,7 @@ function ItemTree({ item }: { item: OrderItem }) {
     <div className="grid grid-cols-2 gap-8 pr-5 pb-3 pl-[52px] text-[13px]">
       <div>
         <div className="flex min-h-[34px] items-center gap-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-          <Wrench className="size-4" />
+          <Layers className="size-4" />
           Матеріали й операції
         </div>
         <ul className="m-0 list-none pl-1.5">

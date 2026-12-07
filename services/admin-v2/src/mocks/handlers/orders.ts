@@ -321,27 +321,7 @@ export const orderHandlers = [
     }),
   ),
 
-  http.put(
-    `${API}/orders/:ref/status`,
-    handle(async ({ params, request, user }) => {
-      const o = findOrder(String(params.ref))
-      if (!o) return error(404, 'Замовлення не знайдено')
-      const { status } = (await request.json()) as { status: OrderStatus }
-      if (!canTransition(user.role.role, o.status, status)) return error(409, 'Перехід недоступний')
-      o.status = status
-      saveDb()
-      return HttpResponse.json(o)
-    }),
-  ),
 
-  http.get(
-    `${API}/orders/:ref`,
-    handle(({ params }) => {
-      const o = findOrder(decodeURIComponent(String(params.ref)))
-      if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json({ ...o, items: db.items[o.id] ?? [], comments: db.comments.filter((c) => c.order_id === o.id) })
-    }),
-  ),
 
   http.post(
     `${API}/orders`,
@@ -354,7 +334,7 @@ export const orderHandlers = [
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
-      const sum = b.items.reduce((s, i) => s + i.price, 0)
+      const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
       const o: Order = {
         ...db.orders[0],

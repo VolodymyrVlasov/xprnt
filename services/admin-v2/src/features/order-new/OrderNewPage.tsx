@@ -227,7 +227,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         urgent: values.urgent,
         as_quote: asQuote,
         discount: auto + manual,
-        items: values.items.map((i) => ({ name: i.name, params: i.params, qty: i.qty, unit: i.unit, price: i.price - i.discount, layout: i.layoutOk, preflight: i.preflightOk, imposition: i.imposeOk })),
+        // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
+        items: values.items.map(({ id: _id, ...i }) => i),
       })
       await qc.invalidateQueries({ queryKey: ['orders'] })
       toast.success(asQuote ? `Розрахунок ${o.number} збережено` : `Замовлення ${o.number} оформлено`, {
