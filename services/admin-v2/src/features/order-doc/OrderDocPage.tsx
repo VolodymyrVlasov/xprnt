@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ArrowLeft, Check, CircleAlert, Clock3, FilePlus2, Flag, Link2, MessageSquare, Printer, Repeat, RotateCcw, UserCheck } from 'lucide-react'
+import { ArrowLeft, Check, CircleAlert, Clock3, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -13,6 +13,7 @@ import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
+import { PaymentPaid } from '@/components/order/requisites/PaymentPaid'
 import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
 import { HeaderExtra } from '@/components/shared/HeaderExtra'
 import { RailStack } from '@/components/shared/RightRail'
@@ -326,13 +327,56 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
             ) : (
               <span className="text-[13px] text-muted-foreground">Контакт не привʼязано</span>
             ))}
-          {open === 'payment' && <PaymentMega method={doc.payment_method} organizationId={doc.company_id} editable={canEdit} onChange={(p) => p.method && void save({ payment_method: p.method as PaymentMethod })} />}
+          {open === 'payment' &&
+            (doc.payment_status === 'paid' ? (
+              <PaymentPaid order={doc} />
+            ) : (
+              <PaymentMega
+                method={doc.payment_method}
+                organizationId={doc.company_id}
+                editable={canEdit}
+                onChange={(p) => p.method && void save({ payment_method: p.method as PaymentMethod })}
+                badge={<span className="inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-muted-foreground"><Clock3 className="size-3" />{doc.reprint_of ? 'Без оплати' : 'Очікує оплати'}</span>}
+                action={
+                  <Button variant="ghost" size="sm" onClick={() => toast('Оплату ще не отримано', { description: 'Платіжний шлюз і виписка банку перевірені щойно' })}>
+                    <RefreshCw />
+                    Перевірити оплату
+                  </Button>
+                }
+                methodAction={(m) => (
+                  <span title={m === 'bank' ? 'Рахунок-фактура' : m === 'cash' ? 'Чек у касі' : 'Посилання на оплату'} className="grid size-7 place-items-center rounded-md border bg-background text-muted-foreground [&_svg]:size-3.5">
+                    {m === 'bank' ? <Landmark /> : <ReceiptText />}
+                  </span>
+                )}
+                footer={
+                  <div className="mt-1 grid grid-cols-3 gap-2 rounded-lg bg-muted px-3 py-2.5">
+                    <Stat label="До сплати" value={formatMoney(total)} strong />
+                    <Stat label="Надійшло" value={formatMoney(0)} />
+                    <Stat label="Фіскалізовано" value={formatMoney(0)} />
+                  </div>
+                }
+              />
+            ))}
           {open === 'delivery' && (
             <DeliveryMega
               value={delivery}
               total={total}
               orderNumber={doc.number}
               editable={canEdit}
+              doc={{
+                ttn: doc.delivery.ttn,
+                stage: deliveryStage(doc),
+                sender: 'ТОВ «Принт Студія» · Київ, відд. №45',
+                canCreateTtn: caps.canEditOrder,
+                onCreateTtn: async (b) => {
+                  try {
+                    const d = await writes.ttn(b)
+                    toast.success(`ТТН ${d.delivery.ttn} створено`, { description: 'Отримувача збережено в доставках клієнта' })
+                  } catch (e) {
+                    toast.error('ТТН не створено', { description: e instanceof ApiError ? e.detail : undefined })
+                  }
+                },
+              }}
               onChange={(d) =>
                 void save({
                   delivery: {
@@ -345,7 +389,15 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               }
             />
           )}
-          {open === 'deadline' && <DeadlineMega value={doc.finish_at} onChange={(iso) => void save({ finish_at: iso })} items={doc.items} statusLabel={ORDER_STATUS_LABEL[doc.status]} editable={canEdit} />}
+          {open === 'deadline' && (
+            <DeadlineMega
+              value={doc.finish_at}
+              onChange={(iso) => void save({ finish_at: iso })}
+              items={doc.items}
+              statusLabel={ORDER_STATUS_LABEL[doc.status]}
+              editable={caps.canEditOrder && accepted && !['successful', 'canceled', 'returned'].includes(doc.status)}
+            />
+          )}
           {open === 'channel' && <ChannelMega value={SALES_TO_REQ[doc.channel] ?? null} onChange={(c) => (void save({ channel: REQ_TO_SALES[c] }), setOpen(null))} editable={canEdit && doc.channel !== 'site'} />}
         </MegaMenu>
 
@@ -456,11 +508,18 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   )
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** tracking strip position of the delivery (NP: created → … → received; pickup / taxi: 3 steps) */
+function deliveryStage(doc: OrderDoc) {
+  const st = stageIndex(doc.status)
+  if (doc.delivery.type === 'np') return !doc.delivery.ttn ? 0 : doc.status === 'successful' ? 5 : doc.status === 'shipped' ? 3 : 1
+  return doc.status === 'successful' ? 3 : st >= stageIndex('done') ? 2 : 1
+}
+
+function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex flex-col">
       <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">{label}</span>
-      <span className="num">{value}</span>
+      <span className={cn('num', strong && 'text-[17px] font-semibold')}>{value}</span>
     </div>
   )
 }

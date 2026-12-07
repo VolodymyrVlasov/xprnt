@@ -36,6 +36,7 @@ export function useDocWrites(ref: string) {
       await qc.invalidateQueries({ queryKey: docKey(ref) })
       return c
     },
+    ttn: (b: { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }) => apply(api.post<OrderDoc>(`/orders/${enc(ref)}/ttn`, b)),
     notify: (channel: string, text: string) => api.post<{ ok: boolean }>(`/orders/${enc(ref)}/notify`, { channel, text }),
     reprint: async (b: { items: Array<{ id: string; qty: number }>; reason: string; responsible: string; comment: string }) => {
       const o = await api.post<Order>(`/orders/${enc(ref)}/reprint`, b)

@@ -126,8 +126,11 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      if (!editable(o, user)) return error(409, 'Замовлення в роботі — реквізити не змінюються')
       const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery'] }>
+      // only the deadline may move after production starts (Order-Detail-Deadline-Overdue)
+      const onlyDeadline = Object.keys(b).every((k) => k === 'finish_at')
+      const staff = user.role.role === 'admin' || user.role.role === 'manager'
+      if (!(editable(o, user) || (onlyDeadline && staff && !['successful', 'canceled', 'returned'].includes(o.status)))) return error(409, 'Замовлення в роботі — реквізити не змінюються')
       const field = (label: string, old: string, nw: string) => {
         if (old !== nw) log(o, user, { group: 'status', text: `Змінено поле «${label}»`, old, new: nw })
       }
@@ -216,6 +219,23 @@ export const orderDocHandlers = [
       log(o, user, { group: 'comments', text: 'Додано коментар' })
       saveDb()
       return HttpResponse.json(c, { status: 201 })
+    }),
+  ),
+
+  // «Створити ТТН» (Order-Detail-Delivery-New): InternetDocument.save of Nova Poshta, mocked
+  http.post(
+    `${API}/orders/:ref/ttn`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const b = (await request.json()) as { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }
+      if (!b.recipient || !b.phone || !b.city || !b.warehouse) return error(422, 'Заповніть отримувача, телефон, місто й відділення')
+      await delay(900)
+      const n = String(20450000000000 + (Math.abs([...o.number].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 9999999999))
+      o.delivery = { type: 'np', ttn: n, city: b.city, point: b.warehouse }
+      log(o, user, { group: 'delivery', text: `Створено ТТН ${n}` })
+      saveDb()
+      return HttpResponse.json(buildDoc(o))
     }),
   ),
 
