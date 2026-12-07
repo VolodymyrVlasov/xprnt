@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { now } from '@/lib/clock'
 import { ORDER_STATUS_LABEL } from '@/lib/status'
-import type { OrderStatus, ParticipantHit, SalesChannel } from '@/types'
+import type { OrderStatus, OrderTabKey, ParticipantHit, SalesChannel } from '@/types'
 
 export type PeriodPreset = 'today' | 'week' | 'month' | 'year' | null
 export type PaymentFilter = 'all' | 'paid' | 'unpaid' | 'refunded'
@@ -48,12 +48,12 @@ export function defaultFilters(): JournalFilters {
 interface JournalState {
   filters: JournalFilters
   sort: JournalSort
-  /** «Нові» group expanded (kept for the session) */
-  newExpanded: boolean
+  /** active journal tab (Orders-Tab-*): «Усі» by default */
+  tab: OrderTabKey
   setFilters: (patch: Partial<JournalFilters>) => void
   resetFilters: (f?: JournalFilters) => void
   setSort: (s: JournalSort) => void
-  setNewExpanded: (v: boolean) => void
+  setTab: (t: OrderTabKey) => void
 }
 
 export const useJournalStore = create<JournalState>()(
@@ -61,11 +61,11 @@ export const useJournalStore = create<JournalState>()(
     (set) => ({
       filters: defaultFilters(),
       sort: 'created_desc',
-      newExpanded: false,
+      tab: 'all',
       setFilters: (patch) => set((s) => ({ filters: { ...s.filters, ...patch } })),
       resetFilters: (f) => set({ filters: f ?? defaultFilters() }),
       setSort: (sort) => set({ sort }),
-      setNewExpanded: (newExpanded) => set({ newExpanded }),
+      setTab: (tab) => set({ tab }),
     }),
     { name: 'xprnt-orders-journal-v2', storage: createJSONStorage(() => sessionStorage) },
   ),
@@ -141,3 +141,12 @@ export function participantsSummary(f: JournalFilters): string {
   if (!names.length) return 'Усі'
   return names.length <= 2 ? names.join(', ') : `${names.slice(0, 2).join(', ')} +${names.length - 2}`
 }
+
+/** Status groups of «Нова вкладка» (Orders-Tab-Add) and of the status section. */
+export const STATUS_GROUPS: Array<{ title: string; statuses: OrderStatus[] }> = [
+  { title: 'Розрахунок', statuses: ['calculation', 'remind'] },
+  { title: 'Оплата', statuses: ['pending', 'paid'] },
+  { title: 'Виробництво', statuses: ['execution', 'printing', 'printed', 'postprint', 'done'] },
+  { title: 'Логістика', statuses: ['waiting_delivery', 'shipped'] },
+  { title: 'Фінал', statuses: ['successful', 'canceled', 'returned'] },
+]

@@ -132,6 +132,18 @@ export interface TableColumnSetting {
   order: number
 }
 
+/** User tab of the orders journal (Orders-Tab-Add): PUT /users/me/order-tabs. */
+export interface OrderTab {
+  id: string
+  name: string
+  statuses: OrderStatus[]
+  show_count: boolean
+  order: number
+}
+
+/** Built-in tabs: «Очікують» (unaccepted client orders) and «Усі» (sidebar filters). */
+export type OrderTabKey = 'pending' | 'all' | (string & {})
+
 export interface TableSettings {
   columns: TableColumnSetting[]
 }

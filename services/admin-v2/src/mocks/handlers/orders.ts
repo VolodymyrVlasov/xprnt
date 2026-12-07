@@ -8,6 +8,7 @@ import type {
   Order,
   OrderColumnId,
   OrderStatus,
+  OrderTab,
   ParticipantHit,
   PaymentMethod,
   SalesChannel,
@@ -77,6 +78,26 @@ function matches(o: Order, f: Filters, skip?: 'status'): boolean {
 
 const isNew = (o: Order) => !o.manager_id
 const received = () => db.orders.filter((o) => !isNew(o))
+
+/** Default user tab on the artboards (Orders-Tab-Add): «У виробництві» — 4 production states. */
+export const DEFAULT_ORDER_TABS: OrderTab[] = [{ id: 'tab-production', name: 'У виробництві', statuses: ['execution', 'printing', 'printed', 'postprint'], show_count: true, order: 0 }]
+const userTabs = (userId: string) => db.orderTabs[userId] ?? DEFAULT_ORDER_TABS
+
+/**
+ * Orders of a journal tab under the sidebar filters (Orders-Tab-*): «pending» — unaccepted client
+ * orders, the status filter does not apply; «all» — accepted, statuses from the filter; a user tab —
+ * accepted, statuses = the tab's states.
+ */
+function tabOrders(url: URL, userId: string, skip?: 'status') {
+  const f = parseFilters(url)
+  const tab = url.searchParams.get('tab') ?? 'all'
+  if (tab === 'pending') return { items: db.orders.filter((o) => isNew(o) && matches(o, { ...f, statuses: [] })), statuses: [] as OrderStatus[] }
+  const custom = tab !== 'all' ? userTabs(userId).find((t) => t.id === tab) : undefined
+  const statuses = custom ? custom.statuses : f.statuses
+  const over = url.searchParams.get('statuses_override')
+  const st = over !== null ? (over.split(',').filter(Boolean) as OrderStatus[]) : statuses
+  return { items: received().filter((o) => matches(o, { ...f, statuses: st }, skip)), statuses: st }
+}
 
 function sortOrders(items: Order[], sort: string): Order[] {
   const by = {
@@ -207,14 +228,16 @@ export const orderHandlers = [
     ),
   ),
 
+  // Tab counter (Orders-Tab-*): orders of `tab` under the sidebar filters; `statuses_override` — preview in «Нова вкладка»
+  http.get(`${API}/orders/count`, handle(({ url, user }) => HttpResponse.json({ count: tabOrders(url, user.id).items.length }))),
+
   // Faceted counts: status counts under all OTHER filters + total under all filters
   http.get(
     `${API}/orders/facets`,
-    handle(({ url }) => {
-      const f = parseFilters(url)
-      const base = received().filter((o) => matches(o, f, 'status'))
+    handle(({ url, user }) => {
+      const { items: base, statuses } = tabOrders(url, user.id, 'status')
       const status = Object.fromEntries(ORDER_STATUSES.map((s) => [s, base.filter((o) => o.status === s).length]))
-      return HttpResponse.json({ status, total: base.filter((o) => !f.statuses.length || f.statuses.includes(o.status)).length })
+      return HttpResponse.json({ status, total: base.filter((o) => !statuses.length || statuses.includes(o.status)).length })
     }),
   ),
 
@@ -274,13 +297,12 @@ export const orderHandlers = [
   // Journal. group=new → all unaccepted site orders; otherwise accepted ones with filters, sort, paging.
   ...[`${API}/orders/`, `${API}/orders`].map((path) => http.get(
     path,
-    handle(({ url }) => {
+    handle(({ url, user }) => {
       if (url.searchParams.get('group') === 'new') {
         const items = sortOrders(db.orders.filter(isNew), 'created_desc')
         return HttpResponse.json({ total: items.length, items })
       }
-      const f = parseFilters(url)
-      const items = sortOrders(received().filter((o) => matches(o, f)), url.searchParams.get('sort') ?? 'created_desc')
+      const items = sortOrders(tabOrders(url, user.id).items, url.searchParams.get('sort') ?? 'created_desc')
       return HttpResponse.json({ ...cursorPage(url, items), all_total: received().length })
     }),
   )),
@@ -371,6 +393,20 @@ export const orderHandlers = [
   ),
 
   // ---- table settings ----
+  // User tabs of the orders journal
+  http.get(`${API}/users/me/order-tabs`, handle(({ user }) => HttpResponse.json(userTabs(user.id)))),
+  http.put(
+    `${API}/users/me/order-tabs`,
+    handle(async ({ request, user }) => {
+      const body = (await request.json()) as OrderTab[]
+      if (body.length > 6) return error(422, 'Не більше 6 користувацьких вкладок')
+      if (body.some((t) => !t.name.trim() || t.name.length > 24)) return error(422, 'Назва вкладки — від 1 до 24 символів')
+      db.orderTabs[user.id] = body.map((t, i) => ({ ...t, name: t.name.trim(), order: i }))
+      saveDb()
+      return HttpResponse.json(db.orderTabs[user.id])
+    }),
+  ),
+
   http.get(`${API}/users/me/table-settings/orders`, handle(({ user }) => HttpResponse.json(db.tableSettings[user.id] ?? defaultTableSettings()))),
   http.put(
     `${API}/users/me/table-settings/orders`,

@@ -1,12 +1,26 @@
 import { useCallback, useState } from 'react'
 
+const NONE = { selected: [] as string[], anchor: null as string | null }
+
 /**
  * Row selection without checkboxes (logic/05): click — one; Ctrl/⌘ + click — toggle;
  * Shift + click — range from the last selected; Esc — clear.
  */
-export function useSelection(order: string[]) {
-  const [selected, setSelected] = useState<string[]>([])
-  const [anchor, setAnchor] = useState<string | null>(null)
+export function useSelection(order: string[], scope = '') {
+  // selection is remembered per scope (journal tab, Orders-Tab-*)
+  const [byScope, setByScope] = useState<Record<string, { selected: string[]; anchor: string | null }>>({})
+  const cur = byScope[scope] ?? NONE
+  const selected = cur.selected
+  const anchor = cur.anchor
+  const setSelected = useCallback(
+    (v: string[] | ((prev: string[]) => string[])) =>
+      setByScope((m) => {
+        const c = m[scope] ?? NONE
+        return { ...m, [scope]: { ...c, selected: typeof v === 'function' ? v(c.selected) : v } }
+      }),
+    [scope],
+  )
+  const setAnchor = useCallback((a: string | null) => setByScope((m) => ({ ...m, [scope]: { ...(m[scope] ?? NONE), anchor: a } })), [scope])
 
   const click = useCallback(
     (id: string, e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }) => {
@@ -25,13 +39,13 @@ export function useSelection(order: string[]) {
       setSelected([id])
       setAnchor(id)
     },
-    [anchor, order],
+    [anchor, order, setSelected, setAnchor],
   )
 
   const selectOnly = useCallback((id: string) => {
     setSelected([id])
     setAnchor(id)
-  }, [])
+  }, [setSelected, setAnchor])
 
   /** ↑ / ↓ */
   const step = useCallback(
@@ -43,7 +57,7 @@ export function useSelection(order: string[]) {
       setAnchor(next)
       return next
     },
-    [anchor, order],
+    [anchor, order, setSelected, setAnchor],
   )
 
   return {

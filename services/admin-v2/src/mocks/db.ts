@@ -7,22 +7,7 @@ import { fakerUK as faker } from '@faker-js/faker'
 import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
-import type {
-  ClientCompany,
-  Company,
-  DashboardLayout,
-  DeliveryType,
-  Order,
-  OrderDelivery,
-  OrderSource,
-  OrderStatus,
-  PaymentMethod,
-  PaymentStatus,
-  Role,
-  SalesChannel,
-  TableSettings,
-  User,
-} from '@/types'
+import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { CatalogProduct } from '@/types/catalog'
@@ -31,7 +16,7 @@ import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 5
+const VERSION = 6
 const SEED = 20261125
 
 export interface MockCategory {
@@ -62,6 +47,8 @@ export interface MockDb {
   dashboards: Record<string, DashboardLayout>
   /** user id → journal table settings */
   tableSettings: Record<string, TableSettings>
+  /** per user; missing = DEFAULT_ORDER_TABS */
+  orderTabs: Record<string, OrderTab[]>
   /** product constructor (catalog) */
   catalog: CatalogProduct[]
 }
@@ -467,6 +454,7 @@ function seed(): MockDb {
     comments: [],
     dashboards: {},
     tableSettings: {},
+    orderTabs: {},
     catalog: seedProducts(),
   }
 }

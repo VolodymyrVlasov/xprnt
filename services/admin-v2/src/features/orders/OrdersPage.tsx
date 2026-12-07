@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils'
 import type { Order, OrderColumnId, OrderStatus } from '@/types'
 
 import { BasisItems, ContextItems, GroupActionsItems, type MenuActions, PrintItems } from './ActionMenus'
-import { bulkChangeStatus, ordersKeys, useNewOrders, useReceivedOrders, useTableSettings, useTransitions } from './api'
+import { bulkChangeStatus, ordersKeys, useNewOrders, useOrderTabs, useReceivedOrders, useSaveOrderTabs, useTableSettings, useTransitions } from './api'
+import { OrderTabs } from './OrderTabs'
 import { COLUMN_META } from './columns'
 import { BulkStatusDialog } from './dialogs/BulkStatusDialog'
 import { CommentDialog } from './dialogs/CommentDialog'
@@ -58,14 +59,22 @@ export function OrdersPage() {
       store.resetFilters(defaults)
     }
   }, [ownerKey, defaults, store])
-  const { filters, sort, newExpanded } = store
+  const { filters, sort, tab } = store
 
-  // ---- data: «Нові» (polled) + «Замовлення» in portions of 50 ----
+  // ---- data: the active tab in portions of 50; «Очікують» arrivals are polled (stands in for orders.created) ----
   const fresh = useNewOrders()
   const newOrders = fresh.data?.items
-  const rec = useReceivedOrders(filters, sort)
+  const rec = useReceivedOrders(filters, sort, tab)
   const recFirst = rec.data?.pages[0]
   const recItems = useMemo(() => rec.data?.pages.flatMap((pg) => pg.items), [rec.data])
+  const tabsQ = useOrderTabs()
+  const saveTabs = useSaveOrderTabs()
+  const tabKeys = useMemo(() => ['pending', 'all', ...(tabsQ.data ?? []).map((t) => t.id)], [tabsQ.data])
+  const customTab = tabsQ.data?.find((t) => t.id === tab)
+  // a deleted / unknown tab falls back to «Усі»
+  useEffect(() => {
+    if (tabsQ.data && !tabKeys.includes(tab)) store.setTab('all')
+  }, [tabsQ.data, tabKeys, tab, store])
   const { fetchNextPage } = rec
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
@@ -82,10 +91,9 @@ export function OrdersPage() {
   )
 
   // ---- rows on screen + selection ----
-  const shownNew = useMemo(() => (newOrders ?? []).slice(0, newExpanded ? undefined : 3), [newOrders, newExpanded])
-  const visibleOrders = useMemo(() => [...shownNew, ...(recItems ?? [])], [shownNew, recItems])
+  const visibleOrders = useMemo(() => recItems ?? [], [recItems])
   const ids = useMemo(() => visibleOrders.map((o) => o.id), [visibleOrders])
-  const sel = useSelection(ids)
+  const sel = useSelection(ids, tab)
   const selected = useMemo(() => visibleOrders.filter((o) => sel.selected.includes(o.id)), [visibleOrders, sel.selected])
   const transitions = useTransitions(sel.selected)
 
@@ -113,14 +121,18 @@ export function OrdersPage() {
   useEffect(() => {
     if (!newOrders) return
     if (known.current) {
+      let arrived = false
       for (const o of newOrders)
         if (!known.current.has(o.id)) {
+          arrived = true
           flash(o.id)
           toast(`Нове замовлення ${o.number}`, { description: `${o.customer_name} · з сайту`, id: `new-${o.id}` })
         }
+      // new orders go to the top of «Очікують» live; the tab is not switched
+      if (arrived) void qc.invalidateQueries({ queryKey: ['orders'], predicate: (q) => q.queryKey[1] !== 'new' })
     }
     known.current = new Set(newOrders.map((o) => o.id))
-  }, [newOrders, flash])
+  }, [newOrders, flash, qc])
   useEffect(() => {
     if (!(location.state as { highlight?: string } | null)?.highlight) return
     // back to the top (newest first) and drop the state so a reload doesn't flash again
@@ -206,6 +218,13 @@ export function OrdersPage() {
         e.preventDefault()
         const el = document.querySelector<HTMLElement>('[data-journal-scroll]')
         el?.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * (el.clientHeight - 80) })
+      } else if (mod && /^[1-9]$/.test(e.key)) {
+        // Ctrl/⌘ + 1…9 — switch tab
+        const key = tabKeys[Number(e.key) - 1]
+        if (key) {
+          e.preventDefault()
+          store.setTab(key)
+        }
       } else if (e.key.toLowerCase() === 'n' && !mod && caps.canCreateOrder) {
         e.preventDefault()
         navigate('/orders/new')
@@ -218,8 +237,10 @@ export function OrdersPage() {
   // ---- state of the table ----
   const chips = filterChips(filters)
   const loading = !rec.data && !rec.isError
-  const state = rec.isError && !rec.data ? 'error' : loading || !fresh.data ? 'loading' : recFirst!.total === 0 && !(newOrders?.length ?? 0) ? 'empty' : 'ready'
-  const emptyText = chips.length
+  const state = rec.isError && !rec.data ? 'error' : loading ? 'loading' : recFirst!.total === 0 ? 'empty' : 'ready'
+  const emptyText = tab === 'pending'
+    ? { hasFilters: false, text: 'Нових необроблених замовлень немає — щойно надійде нове, воно зʼявиться тут.' }
+    : chips.length
     ? { hasFilters: true, text: `Змініть або скиньте фільтри — ${chips.map((c) => `«${c.label}»`).join(', ')}. Або створіть нове замовлення.` }
     : { hasFilters: false, text: 'Щойно зʼявиться перше замовлення, воно буде тут.' }
 
@@ -236,6 +257,7 @@ export function OrdersPage() {
             Нове замовлення
           </Button>
         )}
+        <OrderTabs value={tab} onChange={store.setTab} filters={filters} />
         {n >= 2 && (
           <span className="flex items-center gap-1">
             <span className="text-[13px]">Вибрано {n}</span>
@@ -280,9 +302,7 @@ export function OrdersPage() {
           >
             <OrdersTable
               columns={columns}
-              newOrders={newOrders}
-              newExpanded={newExpanded}
-              onToggleNew={() => store.setNewExpanded(!newExpanded)}
+              scrollKey={tab}
               received={recItems}
               total={recFirst?.total ?? 0}
               hasMore={Boolean(rec.hasNextPage)}
@@ -323,7 +343,15 @@ export function OrdersPage() {
         ]}
       />
 
-      <JournalPanel open={panelOpen} onOpenChange={setPanelOpen} defaults={defaults} settings={settings.data} />
+      <JournalPanel
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        defaults={defaults}
+        settings={settings.data}
+        tab={tab}
+        customTab={customTab}
+        onTabStatuses={(statuses) => customTab && saveTabs.mutate((tabsQ.data ?? []).map((t) => (t.id === customTab.id ? { ...t, statuses } : t)))}
+      />
       <BulkStatusDialog
         open={statusTarget !== null}
         onOpenChange={(v) => !v && setStatusTarget(null)}

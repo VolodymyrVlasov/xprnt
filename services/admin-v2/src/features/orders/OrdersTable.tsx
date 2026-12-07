@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
-import { formatInt, plural } from '@/lib/format'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
@@ -18,15 +17,16 @@ import { DeadlineCell } from './cells'
 import { deadlineInfo } from './deadline'
 import { COLUMN_META, journalColumns, journalFeatures } from './columns'
 import type { JournalSort } from './filters'
-import { GROUP_ROW, ROW_MIN, THEAD } from './useJournalLayout'
+import { ROW_MIN, THEAD } from './useJournalLayout'
 
 const EMPTY: Order[] = []
+/** scroll position per journal tab (kept for the session) */
+const SCROLL = new Map<string, number>()
 
 export interface OrdersTableProps {
   columns: OrderColumnId[]
-  newOrders: Order[] | undefined
-  newExpanded: boolean
-  onToggleNew: () => void
+  /** active tab — the scroll position is remembered per tab */
+  scrollKey: string
   received: Order[] | undefined
   total: number
   hasMore: boolean
@@ -47,7 +47,7 @@ export interface OrdersTableProps {
   onRowContext: (o: Order) => void
 }
 
-/** Journal table: «Нові замовлення» + «Замовлення» in one table with a shared header (Orders-Table). */
+/** Journal table of the active tab (Orders-Table, Orders-Tab-Pending). */
 export function OrdersTable(p: OrdersTableProps) {
   const [tick, setTick] = useState(0)
   // urgency countdowns move with the clock
@@ -58,9 +58,8 @@ export function OrdersTable(p: OrdersTableProps) {
   const at = now()
   void tick
 
-  const newRows = p.newOrders ?? EMPTY
   const recRows = p.received ?? EMPTY
-  const data = useMemo(() => [...newRows, ...recRows], [newRows, recRows])
+  const data = recRows
   const visibility = useMemo(
     () => Object.fromEntries((Object.keys(COLUMN_META) as OrderColumnId[]).map((id) => [id, p.columns.includes(id)])),
     [p.columns],
@@ -75,15 +74,17 @@ export function OrdersTable(p: OrdersTableProps) {
   const rows = table.getRowModel().rows
   const byId = new Map(rows.map((r) => [r.id, r]))
   const leaf = table.getVisibleLeafColumns()
-  const colCount = leaf.length
-  const newCount = newRows.length
-  const shownNew = p.newExpanded ? newRows : newRows.slice(0, 3)
   const rowH = ROW_MIN
-  const showMoreRow = newCount > 3
-  // virtual window over «Замовлення»: everything above it (header, «Нові» block, group rows) is the offset
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const offset = THEAD + GROUP_ROW + shownNew.length * rowH + (showMoreRow ? GROUP_ROW : 0) + GROUP_ROW
-  const virt = useVirtualRows({ el: scroller, count: recRows.length, rowH, offset })
+  const virt = useVirtualRows({ el: scroller, count: recRows.length, rowH, offset: THEAD })
+  // each tab keeps its own scroll position (Orders-Tab-*)
+  useEffect(() => {
+    if (!scroller) return
+    scroller.scrollTo({ top: SCROLL.get(p.scrollKey) ?? 0 })
+    const save = () => SCROLL.set(p.scrollKey, scroller.scrollTop)
+    scroller.addEventListener('scroll', save, { passive: true })
+    return () => scroller.removeEventListener('scroll', save)
+  }, [scroller, p.scrollKey])
   const canMore = p.hasMore && !p.fetchingMore && p.state === 'ready'
   const { onMore } = p
   useEffect(() => {
@@ -99,7 +100,7 @@ export function OrdersTable(p: OrdersTableProps) {
     </colgroup>
   )
 
-  const renderRow = (o: Order, isNew: boolean, h: number) => {
+  const renderRow = (o: Order, h: number) => {
     const row = byId.get(o.id)
     if (!row) return null
     const info = deadlineInfo(o, at)
@@ -117,13 +118,12 @@ export function OrdersTable(p: OrdersTableProps) {
         style={{ height: h }}
         className={cn(
           'cursor-default select-none [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5 [&>td]:align-middle',
-          isNew && '[&>td]:bg-info-soft [&>td:first-child]:shadow-[inset_3px_0_0_var(--info)]',
           sel && !hot && info.kind !== 'urgent' && '[&>td]:bg-accent',
           sel && '[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]',
           hot && '[&>td]:bg-destructive-soft',
           info.kind === 'urgent' && 'row-urgent',
           p.highlight.includes(o.id) && 'row-flash',
-          !sel && !hot && !isNew && info.kind !== 'urgent' && 'hover:[&>td]:bg-accent/60',
+          !sel && !hot && info.kind !== 'urgent' && 'hover:[&>td]:bg-accent/60',
         )}
       >
         {row.getVisibleCells().map((cell) => {
@@ -203,63 +203,8 @@ export function OrdersTable(p: OrdersTableProps) {
             </tbody>
           ) : (
             <tbody>
-              {/* ---- «Нові замовлення» ---- */}
-              <tr className="[&>td]:h-9 [&>td]:border-b [&>td]:bg-muted [&>td]:px-3 [&>td]:text-[13px]">
-                <td colSpan={colCount}>
-                  <div className="flex items-center gap-2">
-                    {newCount ? <span className="dot-live" /> : <span className="size-2 rounded-full bg-input" />}
-                    <span className="font-semibold">Нові замовлення</span>
-                    <span
-                      className={cn(
-                        'num inline-flex h-[22px] items-center rounded-sm px-2 text-xs font-medium',
-                        newCount ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground',
-                      )}
-                    >
-                      {newCount}
-                    </span>
-                    <span className="truncate text-xs leading-4 text-muted-foreground">
-                      {!newCount
-                        ? 'Нових необроблених замовлень немає — щойно надійде нове, воно зʼявиться тут'
-                        : newCount <= 3
-                          ? 'з сайту, ще не прийняті менеджером'
-                          : `з сайту, ще не прийняті менеджером · ${p.newExpanded ? `показано всі ${newCount}` : `показано 3 з ${newCount}`}`}
-                    </span>
-                  </div>
-                </td>
-              </tr>
-              {shownNew.map((o) => renderRow(o, true, rowH))}
-              {showMoreRow && (
-                <tr className="[&>td]:h-9 [&>td]:border-b [&>td]:bg-info-soft [&>td]:p-0">
-                  <td colSpan={colCount}>
-                    <button
-                      type="button"
-                      aria-expanded={p.newExpanded}
-                      onClick={p.onToggleNew}
-                      className="flex h-9 w-full cursor-pointer items-center justify-center gap-2.5 border-none bg-transparent text-[13px] leading-[18px] font-medium text-primary hover:bg-primary/8"
-                    >
-                      {p.newExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                      <span className="underline decoration-primary/40 underline-offset-[3px]">
-                        {p.newExpanded
-                          ? 'Згорнути до 3 найновіших'
-                          : `Показати ще ${newCount - 3} ${plural(newCount - 3, ['нове замовлення', 'нових замовлення', 'нових замовлень'])}`}
-                      </span>
-                      {p.newExpanded ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-                    </button>
-                  </td>
-                </tr>
-              )}
-
-              {/* ---- «Замовлення» ---- */}
-              <tr className="[&>td]:h-9 [&>td]:border-b [&>td]:bg-muted [&>td]:px-3 [&>td]:text-[13px]">
-                <td colSpan={colCount}>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">Замовлення</span>
-                    <span className="num text-xs leading-4 text-muted-foreground">{formatInt(p.total)}</span>
-                  </div>
-                </td>
-              </tr>
               {virt.padTop > 0 && <tr aria-hidden style={{ height: virt.padTop }} />}
-              {recRows.slice(virt.start, virt.end).map((o) => renderRow(o, false, rowH))}
+              {recRows.slice(virt.start, virt.end).map((o) => renderRow(o, rowH))}
               {virt.padBottom > 0 && <tr aria-hidden style={{ height: virt.padBottom }} />}
             </tbody>
           )}
