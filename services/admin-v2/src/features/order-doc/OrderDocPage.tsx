@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { ArrowLeft, Check, CircleAlert, Clock3, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { ItemsCard } from '@/components/order/ItemsCard'
@@ -19,12 +19,13 @@ import { HeaderExtra } from '@/components/shared/HeaderExtra'
 import { RailStack } from '@/components/shared/RightRail'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { BasisItems } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { ApiError, api } from '@/lib/api'
 import { now } from '@/lib/clock'
@@ -38,6 +39,7 @@ import type { DocItem, OrderDoc } from '@/types/orderDoc'
 
 import { useDocWrites, useOrderDoc } from './api'
 import { CommentsSheet } from './CommentsSheet'
+import { QuoteDialog } from './QuoteDialog'
 import { CancelDialog, ReadyNotifyDialog, ReprintDialog, StateBackDialog } from './dialogs'
 import { StateButtons, StateStepper } from './StateControls'
 
@@ -82,6 +84,7 @@ export function OrderDocPage() {
 
 function OrderDocument({ doc }: { doc: OrderDoc }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const user = useCurrentUser()
   const role = user.role.role
   const caps = CAPABILITIES[role]
@@ -96,8 +99,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const [back, setBack] = useState<OrderStatus | null>(null)
   const [cancel, setCancel] = useState(false)
   const [notify, setNotify] = useState(false)
-  const [reprint, setReprint] = useState(false)
+  const [reprint, setReprint] = useState(() => Boolean((location.state as { reprint?: boolean } | null)?.reprint) && stageIndex(doc.status) >= stageIndex('printed'))
   const [chat, setChat] = useState(false)
+  const [quote, setQuote] = useState(false)
   const [basisOpen, setBasisOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -182,6 +186,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
     }
   }
 
+  // «Передрук (брак)…» from the journal arrives as navigation state (the dialog opens on mount)
+  useEffect(() => {
+    if ((location.state as { reprint?: boolean } | null)?.reprint) navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
+
   // F9 — «Створити на підставі»
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -259,15 +268,8 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                 <FilePlus2 />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel className="text-xs text-muted-foreground">Створити на підставі {doc.number}</DropdownMenuLabel>
-              <DropdownMenuItem onSelect={() => notImplemented(`Повтор без змін · ${doc.number}`)}>Повтор без змін</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => notImplemented(`Повтор зі змінами · ${doc.number}`)}>Повтор зі змінами</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={stageIndex(doc.status) < stageIndex('printed') || !caps.canEditOrder} onSelect={() => setReprint(true)}>
-                <Repeat />
-                Передрук (брак)…
-              </DropdownMenuItem>
+            <DropdownMenuContent align="end" className="w-80">
+              <BasisItems kind="dropdown" order={doc} onReprint={() => setReprint(true)} />
             </DropdownMenuContent>
           </DropdownMenu>
           <DropdownMenu>
@@ -277,7 +279,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              {doc.status === 'calculation' && <DropdownMenuItem onSelect={() => notImplemented('Комерційна пропозиція')}>Комерційна пропозиція</DropdownMenuItem>}
+              {doc.status === 'calculation' && <DropdownMenuItem onSelect={() => setQuote(true)}>Комерційна пропозиція</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => notImplemented('Рахунок-фактура')}>Рахунок-фактура</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => notImplemented('Видаткова накладна')}>Видаткова накладна</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => notImplemented('Акт виконаних робіт')}>Акт виконаних робіт</DropdownMenuItem>
@@ -450,6 +452,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       </div>
 
       <RailStack tabs={[{ label: 'Коментарі', icon: MessageSquare, badge: doc.comments.filter((c) => !c.system).length || undefined, onClick: () => setChat(true) }]} />
+      {quote && <QuoteDialog doc={doc} contactName={contactQ.data?.name ?? doc.contact_name} open onOpenChange={setQuote} />}
       <CommentsSheet open={chat} onOpenChange={setChat} number={doc.number} comments={doc.comments} me={me} onSend={writes.comment} />
 
       <StateBackDialog

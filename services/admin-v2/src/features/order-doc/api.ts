@@ -62,4 +62,5 @@ export const usePreflight = (id: string) =>
 export const useImposition = (id: string) =>
   useQuery({ queryKey: ['imposition', id], queryFn: ({ signal }) => api.get<ImpositionReport>(`/imposition/${enc(id)}`, undefined, signal), retry: false })
 
-export const mergeOrders = (orderIds: string[]) => api.post<{ number: string; orders: string[]; total: number }>('/merged-orders', { order_ids: orderIds })
+export const mergeOrders = (orderIds: string[], b: { payer: string; name: string; responsible: string }) =>
+  api.post<{ number: string; orders: string[]; total: number }>('/merged-orders', { order_ids: orderIds, ...b })

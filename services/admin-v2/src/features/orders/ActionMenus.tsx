@@ -20,7 +20,9 @@ import {
   Undo2,
 } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import {
@@ -41,6 +43,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
+import { api, ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { ORDER_STATUSES } from '@/lib/status'
@@ -87,6 +90,8 @@ export interface MenuActions {
   onStatus: (status: OrderStatus) => void
   onComment: () => void
   onOpen: (o: Order, newTab?: boolean) => void
+  /** «Обʼєднати у зведене…» (Orders-Merge) */
+  onMerge: () => void
 }
 
 const kbdClass = 'ml-auto inline-flex h-5 items-center rounded-sm border bg-muted px-1.5 font-mono text-[11px] tracking-normal text-muted-foreground'
@@ -142,7 +147,7 @@ export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions 
       </P.Label>
       <StatusSubmenu kind={kind} a={a} />
       {m >= 2 ? (
-        <P.Item onSelect={() => notImplemented('Обʼєднати у зведене замовлення')}>
+        <P.Item onSelect={a.onMerge}>
           <Merge />
           Обʼєднати у зведене замовлення…
         </P.Item>
@@ -163,24 +168,36 @@ export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions 
 const REPRINT_FROM: OrderStatus[] = ['printed', 'postprint', 'done', 'waiting_delivery', 'shipped', 'successful']
 
 /** Створити на підставі (F9) — Orders-Basis. Items not available for the order are disabled with a reason. */
-export function BasisItems({ kind, order, withLabel = true }: { kind: MenuKind; order: Order; withLabel?: boolean }) {
+export function BasisItems({ kind, order, withLabel = true, onReprint }: { kind: MenuKind; order: Order; withLabel?: boolean; onReprint?: () => void }) {
   const P = PRIMS[kind]
   const paid = order.payment_status === 'paid'
   const fiscal = paid && order.payment_method !== 'bank'
   const np = order.delivery.type === 'np'
   const ni = (what: string) => () => notImplemented(`${what} · на підставі ${order.number}`)
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const repeat = (withChanges: boolean) => async () => {
+    try {
+      const r = await api.post<Order>(`/orders/${encodeURIComponent(order.number)}/repeat`, { with_changes: withChanges })
+      await qc.invalidateQueries({ queryKey: ['orders'] })
+      toast.success(`Створено повтор ${r.number}`, { description: withChanges ? 'Стан «Розрахунок» — змініть вироби й реквізити' : 'Ті самі вироби, актуальні ціни' })
+      navigate(`/orders/${r.number}`)
+    } catch (e) {
+      toast.error('Повтор не створено', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+  }
   return (
     <>
       {withLabel && <P.Label className="text-xs font-medium text-muted-foreground">На підставі {order.number} · F9</P.Label>}
-      <P.Item onSelect={ni('Повтор замовлення без змін')}>
+      <P.Item onSelect={repeat(false)}>
         <Repeat />
         Повтор замовлення без змін
       </P.Item>
-      <P.Item onSelect={ni('Повтор зі змінами')}>
+      <P.Item onSelect={repeat(true)}>
         <Repeat />
         Повтор зі змінами…
       </P.Item>
-      <P.Item disabled={!REPRINT_FROM.includes(order.status)} onSelect={ni('Передрук (брак)')}>
+      <P.Item disabled={!REPRINT_FROM.includes(order.status)} onSelect={() => (onReprint ? onReprint() : navigate(`/orders/${order.number}`, { state: { reprint: true } }))}>
         <TriangleAlert />
         <Two title="Передрук (брак)…" sub={REPRINT_FROM.includes(order.status) ? 'Нове замовлення на 0 ₴ з позначкою' : 'Лише для станів Надруковано … Успішно'} />
       </P.Item>
@@ -283,7 +300,7 @@ export function ContextItems({ a }: { a: MenuActions }) {
           Додати до зведеного замовлення…
         </P.Item>
       ) : (
-        <P.Item onSelect={() => notImplemented('Обʼєднати у зведене замовлення')}>
+        <P.Item onSelect={a.onMerge}>
           <Merge />
           Обʼєднати у зведене…
         </P.Item>

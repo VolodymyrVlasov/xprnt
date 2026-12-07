@@ -254,6 +254,43 @@ export const orderDocHandlers = [
     }),
   ),
 
+  // «Повтор без змін / зі змінами» (Orders-Basis): a copy of the same series with current prices
+  http.post(
+    `${API}/orders/:ref/repeat`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const { with_changes } = (await request.json()) as { with_changes: boolean }
+      await delay(500)
+      const lines = itemsOf(o).map((it) => ({ ...it, id: crypto.randomUUID(), ready: false, imposeOk: false }))
+      const num = Math.max(...db.orders.filter((x) => x.source === o.source).map((x) => x.order_number_id)) + 1
+      const r: Order = {
+        ...o,
+        id: crypto.randomUUID(),
+        order_number_id: num,
+        number: `${o.source}-${String(num).padStart(4, '0')}`,
+        status: with_changes ? 'calculation' : 'pending',
+        payment_status: 'pending',
+        created_at: now().toISOString(),
+        done_at: null,
+        is_reprint: false,
+        reprint_of: null,
+        super_order_id: null,
+        delivery: { ...o.delivery, ttn: null },
+        manager_id: o.manager_id ?? user.id,
+        manager_name: o.manager_name ?? nameOf(user),
+        executor_ids: [],
+        executor_names: [],
+      }
+      db.orders.unshift(r)
+      db.items[r.id] = lines
+      log(o, user, { group: 'documents', text: `Створено повтор ${r.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
+      log(r, user, { group: 'origin', text: `Повтор замовлення ${o.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
+      saveDb()
+      return HttpResponse.json(r, { status: 201 })
+    }),
+  ),
+
   // «Створити на підставі → Передрук (брак)»: same series, current prices, 0 ₴ to pay, «Оплачено»
   http.post(
     `${API}/orders/:ref/reprint`,
@@ -346,10 +383,10 @@ export const orderDocHandlers = [
   http.post(
     `${API}/merged-orders`,
     handle(async ({ request }) => {
-      const { order_ids } = (await request.json()) as { order_ids: string[] }
+      const { order_ids, payer, name } = (await request.json()) as { order_ids: string[]; payer: string; name: string; responsible: string }
       const os = db.orders.filter((o) => order_ids.includes(o.id))
       if (os.length < 2) return error(422, 'Виберіть щонайменше 2 замовлення')
-      if (new Set(os.map((o) => o.customer_id)).size > 1) return error(422, 'Зведене — лише для замовлень одного платника')
+      if (!payer || !name?.trim()) return error(422, 'Вкажіть платника й назву зведеного')
       await delay(1800 + Math.random() * 1200)
       const number = `ЗВ-${String(12 + (db.orders.filter((o) => o.super_order_id).length % 80)).padStart(4, '0')}`
       for (const o of os) o.super_order_id = number

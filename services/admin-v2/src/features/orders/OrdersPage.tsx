@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { runBusy } from '@/lib/busy'
-import { plural } from '@/lib/format'
+import { formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { ORDER_STATUS_LABEL } from '@/lib/status'
@@ -21,6 +21,8 @@ import type { Order, OrderColumnId, OrderStatus } from '@/types'
 import { BasisItems, ContextItems, GroupActionsItems, type MenuActions, PrintItems } from './ActionMenus'
 import { bulkChangeStatus, ordersKeys, useNewOrders, useOrderTabs, useReceivedOrders, useSaveOrderTabs, useTableSettings, useTransitions } from './api'
 import { OrderTabs } from './OrderTabs'
+import { MergeDialog } from './dialogs/MergeDialog'
+import { mergeOrders } from '@/features/order-doc/api'
 import { COLUMN_META } from './columns'
 import { BulkStatusDialog } from './dialogs/BulkStatusDialog'
 import { CommentDialog } from './dialogs/CommentDialog'
@@ -144,6 +146,7 @@ export function OrdersPage() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [statusTarget, setStatusTarget] = useState<OrderStatus | null>(null)
   const [commentOpen, setCommentOpen] = useState(false)
+  const [mergeOpen, setMergeOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [menu, setMenu] = useState<'group' | 'basis' | 'print' | null>(null)
 
@@ -161,6 +164,7 @@ export function OrdersPage() {
     onStatus: (s) => setStatusTarget(s),
     onComment: () => setCommentOpen(true),
     onOpen: open,
+    onMerge: () => setMergeOpen(true),
   }
 
   const confirmStatus = async () => {
@@ -361,6 +365,26 @@ export function OrdersPage() {
         onConfirm={confirmStatus}
       />
       <CommentDialog open={commentOpen} onOpenChange={setCommentOpen} selected={selected} />
+      {mergeOpen && (
+        <MergeDialog
+          open
+          orders={selected}
+          me={`${user.name} ${user.lastname ?? ''}`.trim()}
+          staff={[...new Set(selected.map((o) => o.manager_name).filter((x): x is string => Boolean(x)))]}
+          onOpenChange={setMergeOpen}
+          onConfirm={async (b) => {
+            setMergeOpen(false)
+            const ids = selected.map((o) => o.id)
+            const r = await runBusy(
+              `Обʼєднуємо ${ids.length} ${plural(ids.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене`,
+              () => mergeOrders(ids, b),
+              (res) => ({ title: `Зведене ${res.number} створено`, sub: `${res.orders.join(', ')} · ${formatMoney(res.total)}` }),
+              b.name,
+            )
+            if (r) await qc.invalidateQueries({ queryKey: ordersKeys.all })
+          }}
+        />
+      )}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   )
