@@ -19,3 +19,6 @@ export const ReportRevenue = lazy(() => import('@/features/analytics/ReportPages
 export const ReportCategories = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportCategories })))
 export const ReportChannels = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportChannels })))
 export const ReportSchedule = lazy(() => import('@/features/analytics/ReportPages').then((m) => ({ default: m.ReportSchedule })))
+export const PurgePage = lazy(() => import('@/features/system/PurgePage').then((m) => ({ default: m.PurgePage })))
+export const PricePage = lazy(() => import('@/features/system/PricePage').then((m) => ({ default: m.PricePage })))
+export const PermissionsPage = lazy(() => import('@/features/system/PermissionsPage').then((m) => ({ default: m.PermissionsPage })))

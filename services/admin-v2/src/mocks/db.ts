@@ -9,6 +9,8 @@ import { addMinutes, subDays } from 'date-fns'
 import { DEMO_NOW } from '@/lib/clock'
 import type { ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
 import type { AppNotification } from '@/types/notifications'
+import type { ProductPricing } from '@/types/pricing'
+import type { PurgeLogEntry, TrashItem } from '@/types/purge'
 import type { DocItem, OrderComment, OrderEvent } from '@/types/orderDoc'
 import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
@@ -20,7 +22,7 @@ import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 11
+const VERSION = 13
 const SEED = 20261125
 
 export interface MockCategory {
@@ -62,6 +64,13 @@ export interface MockDb {
   clientTabs?: Record<string, ClientTab[]>
   /** per user (seeded on first read) */
   notifications: Record<string, AppNotification[]>
+  /** Видалення обʼєктів: trash (30 days) and the audit log */
+  trash: TrashItem[]
+  purgeLog: PurgeLogEntry[]
+  /** price sheets of the demo product (Price) — created on first read */
+  pricing?: ProductPricing
+  /** access matrix overrides «section:role» → on (Permissions) */
+  permissions?: Record<string, boolean>
   /** product constructor (catalog) */
   catalog: CatalogProduct[]
 }
@@ -455,6 +464,8 @@ function seed(): MockDb {
     comments: [],
     history: [],
     notifications: {},
+    trash: [],
+    purgeLog: [],
     dashboards: {},
     tableSettings: {},
     orderTabs: {},
