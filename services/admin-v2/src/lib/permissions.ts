@@ -1,6 +1,6 @@
 /**
  * Role → menu items and capabilities.
- * Sources: docs/admin-design/screens/02-layout/Sidebars.html (menu per role)
+ * Sources: docs/admin-design/screens/Sidebars.html (menu per role)
  * and screens/13-system/Permissions.html (saved state of the matrix).
  */
 import {
