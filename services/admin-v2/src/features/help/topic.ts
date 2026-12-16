@@ -11,6 +11,7 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/notifications')) return 'Notif'
   if (pathname.startsWith('/clients')) return 'Clients'
   if (pathname.startsWith('/catalog/constructor')) return 'Constructor'
+  if (pathname.startsWith('/catalog/nomenclature')) return 'Nomenclature'
   if (pathname.startsWith('/admin/purge')) return 'Purge'
   return 'Layout'
 }
