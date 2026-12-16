@@ -70,6 +70,8 @@ export interface Group {
   finishing: Finishing
   /** roll groups (unit m²) */
   roll: RollParams | null
+  /** «Відлежування після друку», hours — a property of the material / coating, never of equipment */
+  dryHours: number
 }
 
 export interface Cost {
@@ -143,6 +145,8 @@ export interface Item {
   rollWidths: RollWidth[]
   /** own roll params; null → «Як у групі» */
   roll: RollParams | null
+  /** drying hours; null → the group's */
+  dryHours: number | null
   underOrder: boolean
 }
 
@@ -217,6 +221,8 @@ export interface BulkAssign {
   modes: { action: BulkAction; equipmentId: string | null; modes: string[]; defaultMode: string | null }
   cut: { action: BulkAction; bindings: EquipmentBinding[] }
   coatings: { action: BulkAction; groupIds: string[] }
+  /** «Відлежування»: keep or replace with `hours` */
+  dry: { action: 'keep' | 'replace'; hours: number }
 }
 
 /** Constructor products that use a mode as their default (warning on save). */

@@ -13,9 +13,6 @@ const now = () => new Date()
 
 const N = `${API}/nomenclature`
 
-/** below this the «Залишок» cell is shown in the warning colour (sheets / м.п.) */
-export const LOW_STOCK = { sheet: 250, roll: 5 }
-
 interface State {
   nodes: NomNode[]
   groups: Group[]
@@ -43,6 +40,8 @@ const s: State = seed()
 const groupOf = (id: string) => s.groups.find((g) => g.id === id)
 const nodeOf = (id: string) => s.nodes.find((n) => n.id === id)
 const eqOf = (id: string) => EQUIPMENT.find((e) => e.id === id)
+/** bindings with at least one enabled mode (a machine with everything off is not usable) */
+const usable = (bs: EquipmentBinding[]) => bs.filter((b) => b.modes.length > 0)
 const finishingOf = (i: Item): Finishing => i.finishing ?? groupOf(i.groupId)?.finishing ?? { print: [], cut: [], coatings: [] }
 const tiersOf = (i: Item) => i.tiers ?? groupOf(i.groupId)!.tiers
 const round2 = (x: number) => Math.round(x * 100) / 100
@@ -99,8 +98,8 @@ function row(i: Item): ItemRow {
     costUah: cu,
     prices: tierPrices(cu, tiersOf(i)),
     individual: i.tiers !== null,
-    equipment: [...fin.print, ...fin.cut].map((b) => eqOf(b.equipmentId)?.short ?? b.equipmentId),
-    printDefaults: Object.fromEntries(fin.print.map((b) => [b.equipmentId, b.modes[0] ?? null])),
+    equipment: usable([...fin.print, ...fin.cut]).map((b) => eqOf(b.equipmentId)?.short ?? b.equipmentId),
+    printDefaults: Object.fromEntries(usable(fin.print).map((b) => [b.equipmentId, b.modes[0] ?? null])),
     stock: stockOf(i),
     stockByWidth: rw.map((w) => ({ width: w.width, restMp: w.restMp })),
     format: i.carrier === 'roll' ? rw.map((w) => `${w.width} мм`).join(', ') : sz && sz.w ? `${sz.w} × ${sz.h}` : '',
@@ -163,6 +162,7 @@ function newGroup(id: string, name: string, folderId: string): Group {
     priceFrom: now().toISOString().slice(0, 10),
     finishing: { print: [], cut: [], coatings: [] },
     roll: null,
+    dryHours: 0,
   }
 }
 
@@ -185,7 +185,7 @@ function filterItems(url: URL): { list: Item[]; base: Item[] } {
   if (eq.length) {
     list = list.filter((i) => {
       const f = finishingOf(i)
-      const ids = [...f.print, ...f.cut].map((b) => b.equipmentId)
+      const ids = usable([...f.print, ...f.cut]).map((b) => b.equipmentId)
       return eq.some((e) => (e === 'none' ? ids.length === 0 : ids.includes(e)))
     })
   }
@@ -260,10 +260,16 @@ function bulkAssign(body: BulkAssign): number {
       else if (body.coatings.action === 'remove') fin.coatings = fin.coatings.filter((c) => !body.coatings.groupIds.includes(c.groupId))
       else fin.coatings = [...fin.coatings, ...binds.filter((b) => !fin.coatings.some((c) => c.groupId === b.groupId))]
     }
+    let touched = false
     if (JSON.stringify(fin) !== before) {
       i.finishing = fin
-      changed++
+      touched = true
     }
+    if (body.dry?.action === 'replace' && i.dryHours !== body.dry.hours) {
+      i.dryHours = Math.max(0, body.dry.hours)
+      touched = true
+    }
+    if (touched) changed++
   }
   return changed
 }
@@ -274,7 +280,6 @@ export const nomenclatureHandlers = [
   http.get(`${API}/equipment`, handle(() => HttpResponse.json(EQUIPMENT))),
   http.get(`${API}/suppliers`, handle(() => HttpResponse.json(SUPPLIERS))),
   http.get(`${N}/mode-usage`, handle(() => HttpResponse.json(MODE_USAGE))),
-  http.get(`${N}/stock-thresholds`, handle(() => HttpResponse.json(LOW_STOCK))),
 
   http.get(`${N}/tree`, handle(() => HttpResponse.json(tree()))),
 
@@ -358,6 +363,7 @@ export const nomenclatureHandlers = [
         priceFrom: b.priceFrom,
         finishing: b.finishing,
         roll: b.unit === 'm2' ? (b.roll ?? null) : null,
+        dryHours: Math.max(0, Number(b.dryHours) || 0),
       })
       node.name = g.name
       node.description = g.description

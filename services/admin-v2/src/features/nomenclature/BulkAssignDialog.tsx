@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Field } from '@/components/ui/field'
+import { Field, InputWithUnit } from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { plural } from '@/lib/format'
@@ -23,6 +23,9 @@ const ACTIONS: { value: BulkAction; label: string }[] = [
   { value: 'replace', label: 'Замінити' },
   { value: 'remove', label: 'Прибрати' },
 ]
+
+/** drying time is a single value: keep it or write the same hours into every item */
+const DRY_ACTIONS = ACTIONS.filter((a) => a.value === 'keep' || a.value === 'replace')
 
 /**
  * Nom-Bulk — «Масове призначення»: written into EACH selected item (the group does not keep it).
@@ -50,10 +53,11 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
   const [modes, setModes] = useState<{ action: BulkAction; equipmentId: string | null; modes: string[]; defaultMode: string | null }>({ action: 'keep', equipmentId: null, modes: [], defaultMode: null })
   const [cut, setCut] = useState<{ action: BulkAction; bindings: EquipmentBinding[] }>({ action: 'keep', bindings: [] })
   const [coat, setCoat] = useState<{ action: BulkAction; ids: string[] }>({ action: 'keep', ids: [] })
+  const [dry, setDry] = useState<{ action: 'keep' | 'replace'; hours: number }>({ action: 'keep', hours: 0 })
 
   const modesMachineId = modes.equipmentId ?? print.ids[0] ?? printers[0]?.id ?? null
   const modesMachine = printers.find((p) => p.id === modesMachineId)
-  const touched = [print.action, modes.action, cut.action, coat.action].some((a) => a !== 'keep')
+  const touched = [print.action, modes.action, cut.action, coat.action, dry.action].some((a) => a !== 'keep')
   const n = touched ? rows.length : 0
 
   // items whose current default mode on that machine is not the chosen one
@@ -73,6 +77,7 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
         modes: { ...modes, equipmentId: modesMachineId },
         cut,
         coatings: { action: coat.action, groupIds: coat.ids },
+        dry,
       },
       {
         onSuccess: (res) => {
@@ -173,6 +178,12 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
         />
       </Block>
 
+      <Block title="Відлежування" action={dry.action} onAction={(action) => setDry({ ...dry, action: action as 'keep' | 'replace' })} options={DRY_ACTIONS}>
+        <Field label="Відлежування після друку" className="w-[192px]">
+          <InputWithUnit unit="год" aria-label="Відлежування після друку, год" value={dry.hours} onChange={(e) => setDry({ ...dry, hours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
+        </Field>
+      </Block>
+
       {(defaultChanges > 0 || removedDefault > 0) && (
         <div className="flex items-center gap-2.5 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
           <TriangleAlert className="size-4 flex-none" />
@@ -199,12 +210,12 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
   )
 }
 
-function Block({ title, action, onAction, children }: { title: string; action: BulkAction; onAction: (a: BulkAction) => void; children: React.ReactNode }) {
+function Block({ title, action, onAction, children, options = ACTIONS }: { title: string; action: BulkAction; onAction: (a: BulkAction) => void; children: React.ReactNode; options?: { value: BulkAction; label: string }[] }) {
   return (
     <section className="flex flex-col gap-3 rounded-[10px] border px-3.5 py-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="m-0 text-sm font-semibold">{title}</h3>
-        <Segmented ariaLabel={title} value={action} onChange={onAction} options={ACTIONS} />
+        <Segmented ariaLabel={title} value={action} onChange={onAction} options={options} />
       </div>
       {action !== 'keep' && children}
     </section>

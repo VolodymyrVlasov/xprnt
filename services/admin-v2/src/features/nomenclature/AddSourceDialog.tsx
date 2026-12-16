@@ -18,7 +18,7 @@ const TITLE: Record<SourceKind, string> = { print: 'Додати обладна�
 
 /**
  * Nom-Group-Add-Equip / Nom-Group-Add-Coat — ONE form for print, cut and coatings:
- * source select on top, its variants with switches below, «Скасувати · Додати» (disabled until ≥ 1 is on).
+ * source select on top, its variants with switches below (all ON at first), «Скасувати · Додати» (disabled only when all are off).
  * Print / cut: modes in drag order, the first enabled one is the default (grey ✓).
  */
 export function AddSourceDialog({
@@ -91,7 +91,8 @@ function Body({
   const [on, setOn] = useState<Record<string, string[]>>({})
   const variants: { id: string; name: string }[] = machine ? machine.modes : kind === 'coat' ? (coat.data?.items ?? []).map((i) => ({ id: String(i.id), name: i.name })) : []
   const ids = order[sourceId] ?? variants.map((v) => v.id)
-  const enabled = on[sourceId] ?? []
+  // after a source is chosen everything is ON; the user switches off what is not needed
+  const enabled = on[sourceId] ?? ids
   const enabledInOrder = ids.filter((id) => enabled.includes(id))
   const name = (id: string) => variants.find((v) => v.id === id)?.name ?? id
   const toggle = (id: string) => setOn((m) => ({ ...m, [sourceId]: enabled.includes(id) ? enabled.filter((x) => x !== id) : [...enabled, id] }))

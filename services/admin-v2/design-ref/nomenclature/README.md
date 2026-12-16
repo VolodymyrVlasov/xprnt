@@ -1,6 +1,6 @@
 # Design reference — Номенклатура (admin v2)
 
-Exported from the Claude Design canvas «xprnt admin — адмін-панель», 16.12.2026. This is the source of truth for layout, sizes, colours, texts and states. Implement to match it; do not invent UI.
+Exported from the Claude Design canvas «xprnt admin — адмін-панель», 16.12.2026 (v2: drying time in material, no low-stock colour, Equip-* boards added for reference). This is the source of truth for layout, sizes, colours, texts and states. Implement to match it; do not invent UI.
 
 ## Contents
 - `boards/*.html` — each screen as static HTML + `boards/xprnt.css`. Open in a browser at 1440 px width. Inspect with DevTools to read exact sizes, paddings, font sizes, colours, borders and radii.
@@ -38,3 +38,7 @@ Exported from the Claude Design canvas «xprnt admin — адмін-панель
 | Nom-Group-Roll | Номенклатура · Журнал — налаштування рулонної групи · перегляд | GroupPanel — roll group (unit m², block «Рулон») |
 | Nom-Bulk | Номенклатура · Журнал — масове призначення | BulkAssignDialog |
 | Help-Nomenclature | Номенклатура · Довідка | in-app help content (text only) |
+| Equip-List | Обладнання · Журнал | reference only (equipment section is not in scope) |
+| Equip-Print | Обладнання · Картка — друк · режими й норми часу | reference only — print modes / norms (no drying time) |
+| Equip-Prices | Обладнання · Картка — ціни друку | reference only |
+| Equip-Cut | Обладнання · Картка — порізка й постдрук | reference only |

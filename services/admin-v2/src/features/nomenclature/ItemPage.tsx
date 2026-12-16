@@ -52,6 +52,7 @@ function blankItem(groupId: string, group: GroupDetail | undefined): Item {
     sizes: roll ? [] : [{ id: 's0', w: 320, h: 450, stock: 0 }],
     rollWidths: roll ? [{ id: 'w0', width: 610, lengthM: 30, restMp: 0 }] : [],
     roll: null,
+    dryHours: null,
     underOrder: false,
   }
 }
@@ -148,9 +149,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
       shortName: draft.shortName.trim(),
       cost: { ...draft.cost, value: cost },
       tiers: individual ? tiers : null,
-      finishing: draft.finishing
-        ? { ...draft.finishing, print: draft.finishing.print.filter((b) => b.modes.length), cut: draft.finishing.cut.filter((b) => b.modes.length) }
-        : null,
+      finishing: draft.finishing,
       isNew,
     }
     save.mutate(body, {
@@ -255,9 +254,25 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Постачальник">
-                <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
-              </Field>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Постачальник">
+                  <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
+                </Field>
+                <Field label="Відлежування">
+                  {/* empty = the group's value (shown as the placeholder); a value overrides it */}
+                  <InputWithUnit
+                    unit="год"
+                    aria-label="Відлежування після друку, год"
+                    placeholder={String(g?.dryHours ?? 0)}
+                    value={draft.dryHours ?? ''}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, '')
+                      up({ dryHours: v === '' ? null : Number(v) })
+                    }}
+                    className={UNIT_INPUT}
+                  />
+                </Field>
+              </div>
               <CardRule />
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs leading-4 font-medium text-field-label">Носій</span>

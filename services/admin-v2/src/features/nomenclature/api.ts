@@ -31,8 +31,6 @@ export const useEquipment = () => useQuery({ queryKey: ['equipment'], queryFn: (
 export const useSuppliers = () => useQuery({ queryKey: ['suppliers'], queryFn: ({ signal }) => api.get<Supplier[]>('/suppliers', undefined, signal), ...REF })
 export const useFx = () => useQuery({ queryKey: ['settings', 'fx'], queryFn: ({ signal }) => api.get<FxRates>('/settings/fx', undefined, signal), ...REF })
 export const useModeUsage = () => useQuery({ queryKey: ['nomenclature', 'mode-usage'], queryFn: ({ signal }) => api.get<ModeUsage[]>('/nomenclature/mode-usage', undefined, signal), ...REF })
-export const useStockThresholds = () =>
-  useQuery({ queryKey: ['nomenclature', 'stock-thresholds'], queryFn: ({ signal }) => api.get<{ sheet: number; roll: number }>('/nomenclature/stock-thresholds', undefined, signal), ...REF })
 
 export function useTree() {
   return useQuery({ queryKey: nomKeys.tree, queryFn: ({ signal }) => api.get<NomNode[]>('/nomenclature/tree', undefined, signal) })

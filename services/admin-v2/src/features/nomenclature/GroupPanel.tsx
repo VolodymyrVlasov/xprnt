@@ -178,6 +178,7 @@ function blankGroup(folderId: string): Omit<Group, 'id'> {
     priceFrom: tomorrowIso(new Date()),
     finishing: { print: [], cut: [], coatings: [] },
     roll: null,
+    dryHours: 0,
   }
 }
 
@@ -296,6 +297,7 @@ function GroupForm({
       priceFrom: draft.priceFrom,
       finishing: draft.finishing,
       roll: draft.unit === 'm2' ? (draft.roll ?? DEFAULT_ROLL) : null,
+      dryHours: draft.dryHours,
       applyToItems: draft.applyToItems,
       keepIndividual: keep,
     }
@@ -366,6 +368,9 @@ function GroupForm({
                   </Select>
                 </Field>
               </div>
+              <Field label="Відлежування після друку" className="w-[192px]">
+                <InputWithUnit unit="год" aria-label="Відлежування після друку, год" value={draft.dryHours} onChange={(e) => up({ dryHours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
+              </Field>
               <Field label="Опис">
                 <textarea value={draft.description} maxLength={500} rows={3} onChange={(e) => up({ description: e.target.value })} className={cn(inputClass, 'h-auto min-h-[84px] resize-y pt-3.5 leading-5')} />
               </Field>
@@ -376,6 +381,7 @@ function GroupForm({
               <KV label="Назва">{draft.name}</KV>
               <KV label="Папка">{folderLabel}</KV>
               <KV label="Одиниця">{UNIT_LABEL[draft.unit]}</KV>
+              <KV label="Відлежування">{draft.dryHours ? `${draft.dryHours} год` : 'немає'}</KV>
               {draft.description && (
                 <KV label="Опис" block>
                   {draft.description}

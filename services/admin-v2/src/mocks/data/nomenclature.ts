@@ -46,6 +46,7 @@ export const EQUIPMENT: Equipment[] = [
     ],
   },
   { id: 'eq-6560', short: '6560', name: 'IDEAL 6560-95', kind: 'cut', modes: [{ id: 'format', name: 'Різка у формат' }] },
+  { id: 'eq-4700', short: '4700', name: 'IDEAL 4700', kind: 'cut', modes: [{ id: 'format', name: 'Різка у формат' }] },
   {
     id: 'eq-plotter',
     short: 'Плотер',
@@ -113,6 +114,8 @@ interface GroupSeed {
   finishing?: Finishing
   roll?: RollParams
   priceFrom?: string
+  /** «Відлежування після друку», h */
+  dry?: number
 }
 
 const SHEET_PRINT: Finishing = {
@@ -156,7 +159,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   { id: 'g-design', name: 'Дизайнерський картон', folderId: 'f-carton', unit: 'sheet', mult: SHEET_STD, finishing: SHEET_PRINT },
   {
     id: 'g-oracal',
-    name: 'Oracal 641',
+    name: 'Oracal 641', dry: 12,
     folderId: 'f-selfadh',
     unit: 'sheet',
     mult: SHEET_STD,
@@ -164,7 +167,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   },
   {
     id: 'g-raflatac',
-    name: 'Raflatac',
+    name: 'Raflatac', dry: 12,
     folderId: 'f-selfadh',
     unit: 'sheet',
     mult: SHEET_STD,
@@ -172,7 +175,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   },
   {
     id: 'g-poster',
-    name: 'Постерний папір',
+    name: 'Постерний папір', dry: 2,
     folderId: 'f-wide',
     unit: 'm2',
     mult: WIDE,
@@ -196,7 +199,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   { id: 'g-banner', name: 'Банер', folderId: 'f-wide', unit: 'm2', mult: WIDE, roll: POSTER_ROLL, finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] } },
   { id: 'g-film', name: 'Плівка', folderId: 'f-wide', unit: 'm2', mult: WIDE, roll: POSTER_ROLL, finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] } },
   { id: 'g-hot', name: 'Гаряча ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST },
-  { id: 'g-cold', name: 'Холодна ламінація', folderId: 'f-coat', unit: 'm2', mult: POST },
+  { id: 'g-cold', name: 'Холодна ламінація', folderId: 'f-coat', unit: 'm2', mult: POST, dry: 4 },
   { id: 'g-envelope', name: 'Конвертна ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST },
   { id: 'g-foil', name: 'Фольга', folderId: 'f-coat', unit: 'sheet', mult: POST },
   { id: 'g-cutformat', name: 'Різка у формат', folderId: 'f-cut', unit: 'op', mult: POST },
@@ -218,6 +221,7 @@ export function seedGroups(): Group[] {
     priceFrom: g.priceFrom ?? '2026-12-01',
     finishing: structuredClone(g.finishing ?? NO_FINISH),
     roll: g.roll ? { ...g.roll } : null,
+    dryHours: g.dry ?? 0,
   }))
 }
 
@@ -260,6 +264,7 @@ function item(groupId: string, s: ItemSeed): Item {
     sizes: s.sizes ?? (s.carrier === 'roll' ? [] : [sheet(320, 450, 500)]),
     rollWidths: s.rollWidths ?? [],
     roll: s.roll ?? null,
+    dryHours: s.dryHours ?? null,
     underOrder: s.underOrder ?? false,
   }
 }
@@ -303,6 +308,22 @@ export function seedItems(): Item[] {
       finishing:
         d <= 120
           ? structuredClone(MONDI_NO_PLOTTER)
+          : d === 200
+            ? {
+                // Nom-Material: C8000W is added with both modes off — it is shown in the card, not in the journal
+                print: [
+                  { equipmentId: 'eq-4065', modes: ['cmyk40', 'cmyk44', 'k10'] },
+                  { equipmentId: 'eq-c8000w', modes: [] },
+                ],
+                cut: [
+                  { equipmentId: 'eq-6560', modes: ['format'] },
+                  { equipmentId: 'eq-plotter', modes: ['die'] },
+                ],
+                coatings: [
+                  { groupId: 'g-hot', variants: [] },
+                  { groupId: 'g-foil', variants: [] },
+                ],
+              }
           : d === 350
             ? {
                 print: [

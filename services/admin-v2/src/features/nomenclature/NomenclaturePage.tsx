@@ -10,7 +10,7 @@ import { useSelection } from '@/features/orders/useSelection'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
-import { useCreateNode, useDuplicateItem, useItems, useStockThresholds, useTree } from './api'
+import { useCreateNode, useDuplicateItem, useItems, useTree } from './api'
 import { BulkAssignDialog } from './BulkAssignDialog'
 import { activeFilterCount, type NomTab, useNomPrefs, useNomStore } from './filters'
 import { FiltersSidebar } from './FiltersSidebar'
@@ -35,7 +35,6 @@ export function NomenclaturePage() {
   const prefs = useNomPrefs()
   const tree = useTree()
   const q = useItems(filters, selection, tab)
-  const thresholds = useStockThresholds()
   const createNode = useCreateNode()
   const duplicate = useDuplicateItem()
 
@@ -178,7 +177,6 @@ export function NomenclaturePage() {
           fetchingMore={q.isFetchingNextPage}
           onMore={() => void q.fetchNextPage()}
           selected={sel.selected}
-          lowStock={thresholds.data}
           onRowClick={(r, e) => sel.click(String(r.id), e)}
           onRowOpen={(r) => openItem(r.id)}
           onResetFilters={resetFilters}

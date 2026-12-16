@@ -35,7 +35,6 @@ export function ItemsTable({
   fetchingMore,
   onMore,
   selected,
-  lowStock,
   onRowClick,
   onRowOpen,
   onResetFilters,
@@ -49,7 +48,6 @@ export function ItemsTable({
   fetchingMore: boolean
   onMore: () => void
   selected: string[]
-  lowStock: { sheet: number; roll: number } | undefined
   onRowClick: (r: ItemRow, e: React.MouseEvent) => void
   onRowOpen: (r: ItemRow) => void
   onResetFilters: () => void
@@ -79,7 +77,7 @@ export function ItemsTable({
       case 'equipment':
         return <EquipmentCell names={r.equipment} />
       case 'stock':
-        return <StockCell r={r} low={lowStock} />
+        return <StockCell r={r} />
       case 'cost':
         return uah2(r.costUah)
       case 'margin':
@@ -209,11 +207,11 @@ function EquipmentCell({ names }: { names: string[] }) {
   )
 }
 
-function StockCell({ r, low }: { r: ItemRow; low?: { sheet: number; roll: number } }) {
+/** Plain number in the item's units; 0 in grey (no low-stock colour — there are no «мало» thresholds). */
+function StockCell({ r }: { r: ItemRow }) {
   const roll = r.carrier === 'roll'
-  const isLow = r.stock > 0 && low && r.stock < (roll ? low.roll : low.sheet)
   const text = roll && r.stock > 0 ? `${nDec(r.stock, 1)} м.п.` : nInt(r.stock)
-  const span = <span className={cn(r.stock === 0 && 'text-muted-foreground', isLow && 'text-warning')}>{text}</span>
+  const span = <span className={cn(r.stock === 0 && 'text-muted-foreground')}>{text}</span>
   if (!roll || !r.stockByWidth.length) return span
   return (
     <Tooltip>
