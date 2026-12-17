@@ -11,10 +11,13 @@ _Last updated: 2026-05-24_
 
 ## 🎨 Дизайн v2 — `docs/admin-design/`
 
-Актуальні макети й логіка адмінки v2 (експорт з Claude Design, 07.12.2026):
+Єдине місце дизайн-пакета адмінки v2 (експорт з Claude Design; пакет від 16.12.2026, xprnt.css v31). Інших копій у репо немає:
 - `docs/admin-design/README.md` — перелік розділів і екранів, глобальні правила каркаса;
 - `docs/admin-design/screens/*.html|png` — екрани 1440 px, у `<head>` кожного — SPEC з логікою;
 - `docs/admin-design/specs/*.md` — логіка по розділах;
+  - `specs/25-nomenclature.md` — номенклатура (реалізовано на моках), `specs/26-equipment.md` — обладнання (довідково);
+- `docs/admin-design/IMPLEMENTATION_STATUS.md` — статус реалізації по екранах;
+- `docs/admin-design/xprnt.css` — токени й стилі бордів (довідка, у застосунок не імпортується);
 - `docs/admin-design/CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (що змінити в коді).
 
 ---

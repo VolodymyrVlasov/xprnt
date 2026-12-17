@@ -6,7 +6,7 @@ import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, I
 import { EQUIPMENT, FX, MODE_USAGE, PRICE_HISTORY_STEPS, seedGroups, seedItems, seedMovements, seedRolls, seedTree, SUPPLIERS } from '../data/nomenclature'
 import { API, cursorPage, error, handle } from './utils'
 
-// Номенклатура (design-ref/nomenclature). In-memory: edits live until the page is reloaded.
+// Номенклатура (docs/admin-design, specs/25-nomenclature.md). In-memory: edits live until the page is reloaded.
 // Mock contract — names invented here are listed in the PR («API contract differences»).
 // Dates use the real clock: the section's seed (boards of 16.12.2026) is later than the prototype's DEMO_NOW.
 const now = () => new Date()

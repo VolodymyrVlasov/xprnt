@@ -1,5 +1,5 @@
 /**
- * Номенклатура (design-ref/nomenclature): folders → groups → items.
+ * Номенклатура (docs/admin-design, specs/25-nomenclature.md): folders → groups → items.
  * Mock contract — field names are ours until the catalog backend publishes its schema.
  */
 

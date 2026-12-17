@@ -1,5 +1,5 @@
 /**
- * Seed of the «Номенклатура» section (design-ref/nomenclature boards, 16.12.2026).
+ * Seed of the «Номенклатура» section (docs/admin-design/screens/Nom-* boards, 16.12.2026).
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
 import type { Equipment, Finishing, Group, Item, ModeUsage, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'

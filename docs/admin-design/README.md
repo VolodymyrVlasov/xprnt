@@ -1,6 +1,8 @@
 # xprnt admin v2 — дизайн-пакет
 
-_Експорт з полотна «xprnt admin — адмін-панель» (Claude Design) · 07.12.2026_
+_Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
+
+**Пакет від 16.12.2026, xprnt.css v31** (основний пакет 07.12.2026 + номенклатура й обладнання 16.12.2026)
 
 Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
@@ -111,6 +113,43 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 ### 24. Журнал змін дизайну — з 02.12.2026
 Логіка: [specs/24-changelog.md](specs/24-changelog.md)  
 [Changelog](screens/Changelog.html)
+
+### 25. Номенклатура: журнал і дерево (папка → група → позиція), налаштування групи, картка матеріалу, рулони, масове призначення
+Логіка: [specs/25-nomenclature.md](specs/25-nomenclature.md)  
+[Nom-List](screens/Nom-List.html) · [Nom-List-Filters](screens/Nom-List-Filters.html) · [Nom-Tree-Menu](screens/Nom-Tree-Menu.html) · [Nom-Tree-Menu-Folder](screens/Nom-Tree-Menu-Folder.html) · [Nom-Tree-Drag](screens/Nom-Tree-Drag.html) · [Nom-Group-Collapsed](screens/Nom-Group-Collapsed.html) · [Nom-Group-View](screens/Nom-Group-View.html) · [Nom-Group](screens/Nom-Group.html) · [Nom-Group-Add-Equip](screens/Nom-Group-Add-Equip.html) · [Nom-Group-Add-Coat](screens/Nom-Group-Add-Coat.html) · [Nom-Group-Confirm](screens/Nom-Group-Confirm.html) · [Nom-Material](screens/Nom-Material.html) · [Nom-Material-Indiv](screens/Nom-Material-Indiv.html) · [Nom-Material-Roll](screens/Nom-Material-Roll.html) · [Nom-Roll-Stock](screens/Nom-Roll-Stock.html) · [Nom-Roll-Close](screens/Nom-Roll-Close.html) · [Nom-List-Roll](screens/Nom-List-Roll.html) · [Nom-Group-Roll](screens/Nom-Group-Roll.html) · [Nom-Bulk](screens/Nom-Bulk.html) · [Help-Nomenclature](screens/Help-Nomenclature.html)
+
+Борд → реалізація (services/admin-v2):
+
+| Борд | Реалізація |
+|---|---|
+| Nom-List | /catalog/nomenclature — NomenclaturePage (картка таблиці + картка дерева) |
+| Nom-List-Filters | NomenclatureFiltersSidebar |
+| Nom-Tree-Menu | TreeContextMenu (група) + підменю MoveToFolder |
+| Nom-Tree-Menu-Folder | TreeContextMenu (папка) |
+| Nom-Tree-Drag | стани drag & drop дерева (dnd-kit) |
+| Nom-Group-Collapsed | GroupPanel — перегляд, секції згорнуті |
+| Nom-Group-View | GroupPanel — перегляд, секції розгорнуті |
+| Nom-Group | GroupPanel — редагування |
+| Nom-Group-Add-Equip | AddSourceDialog (друк / порізка) |
+| Nom-Group-Add-Coat | AddSourceDialog (покриття) |
+| Nom-Group-Confirm | ApplyGroupConfirmDialog |
+| Nom-Material | /catalog/nomenclature/:id — ItemPage, аркушева позиція, «Оздоблення» → Друк |
+| Nom-Material-Indiv | ItemPage — індивідуальні множники, «Оздоблення» → Порізка |
+| Nom-Material-Roll | ItemPage — рулонна позиція |
+| Nom-Roll-Stock | ItemPage, вкладка «Рух залишку» (RollsCard + MovementsCard) |
+| Nom-Roll-Close | CloseRollDialog |
+| Nom-List-Roll | NomenclaturePage — вибрано рулонну групу (залишок у м.п.) |
+| Nom-Group-Roll | GroupPanel — рулонна група (одиниця м², блок «Рулон») |
+| Nom-Bulk | BulkAssignDialog |
+| Help-Nomenclature | вміст довідки в застосунку (лише текст) |
+
+Правила роботи з токенами (для всіх розділів): xprnt.css задає токени як CSS-змінні в `:root, .xp` (світла тема) і в блоці темної теми (`--background`, `--foreground`, `--muted`, `--muted-foreground`, `--accent`, `--primary`, `--border`, `--input`, `--radius`, тіні, `--font-sans`…). Їх звіряють з темою admin-v2 (Tailwind/shadcn) і додають відсутні туди; xprnt.css у застосунок не імпортується. Класи в HTML (`.nm-tr`, `.ce-col`, `.acc-item`…) — лише довідка: відтворюються обчислені стилі, не назви. Тексти копіюються дослівно, дані бордів — для MSW-моків. Приймання: на 1440 × 900 екран відповідає PNG; відхилення — у SUMMARY PR.
+
+### 26. Обладнання (довідково): журнал, картка — друк, ціни друку, порізка й постдрук
+Логіка: [specs/26-equipment.md](specs/26-equipment.md)  
+[Equip-List](screens/Equip-List.html) · [Equip-Print](screens/Equip-Print.html) · [Equip-Prices](screens/Equip-Prices.html) · [Equip-Cut](screens/Equip-Cut.html)
+
+Розділ поки не реалізується: борди Equip-* — довідка для номенклатури (режими друку й норми часу, ціни друку, операції порізки).
 
 ## Глобальні правила каркаса
 
