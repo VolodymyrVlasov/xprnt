@@ -1,103 +1,55 @@
 # PROJECT MAP — xprnt monorepo
-_Last updated: 2026-05-14_
-_Scope: full — order-service, design-service, calculator-service, sync-service, admin_
+_Last updated: 2026-12-17 · scanned from develop (14c6d86)_
+_Scope: full — order-service, design-service, calculator-service, sync-service, admin (v1), admin-v2_
 
 ## Detailed service maps
-| Service | Map file |
-|---|---|
-| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) |
-| design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) |
-| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) |
-| sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) |
-| admin | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) |
+| Service | Map file | State |
+|---|---|---|
+| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API, 30 tables |
+| design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) | Upload, previews, claim |
+| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Stub (price 0.00), not deployed |
+| sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
+| admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
+| admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only |
 
 ## Repository structure
 ```
 xprnt/
-├── docker-compose.dev.yml
-├── docker-compose.prod.yml
-├── .github/
-│   └── workflows/
-│       ├── ci.yml               ← runs tests on push/PR to main and develop
-│       └── deploy-office.yml    ← auto-deploy to SVR on push to main
-├── infra/
-│   └── postgres/
-│       └── init.sql
+├── .github/workflows/
+│   ├── ci.yml                 ← tests + docker build + admin-v2 on push/PR to main and develop
+│   └── deploy-office.yml      ← deploy to SVR on push to main (self-hosted runner)
+├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
+├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
+├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
+├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v31, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
-│   ├── order-service/
-│   │   ├── src/
-│   │   │   ├── config.py
-│   │   │   ├── main.py
-│   │   │   ├── database.py
-│   │   │   ├── dependencies.py
-│   │   │   ├── seeds.py
-│   │   │   ├── models/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── services/
-│   │   │   └── utils/
-│   │   └── alembic/
-│   │       └── versions/  (5 migrations)
-│   ├── design-service/
-│   │   ├── app/
-│   │   │   ├── config.py
-│   │   │   ├── main.py
-│   │   │   ├── database.py
-│   │   │   ├── dependencies.py
-│   │   │   ├── models/
-│   │   │   ├── repository/
-│   │   │   ├── routes/
-│   │   │   ├── services/
-│   │   │   ├── schemas/
-│   │   │   └── utils/
-│   │   └── alembic/
-│   │       └── versions/  (2 migrations)
-│   ├── calculator-service/
-│   │   └── app/
-│   │       ├── config.py
-│   │       ├── main.py
-│   │       ├── routes/
-│   │       ├── schemas/
-│   │       └── services/
-│   ├── sync-service/
-│   │   └── src/
-│   │       └── main.py
-│   └── admin/
-│       ├── src/
-│       │   ├── main.jsx
-│       │   ├── App.jsx
-│       │   ├── authProvider.js
-│       │   ├── dataProvider.js
-│       │   └── resources/
-│       │       ├── users/
-│       │       ├── companies/
-│       │       ├── categories/
-│       │       ├── products/
-│       │       ├── prices/
-│       │       ├── priceMultipliers/
-│       │       ├── orders/
-│       │       ├── sizes/
-│       │       └── measurementUnits/
-│       ├── package.json
-│       ├── vite.config.js
-│       └── Dockerfile.dev
+│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
+│   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
+│   ├── calculator-service/    ← FastAPI stub, app/
+│   ├── sync-service/          ← FastAPI stub, src/main.py
+│   ├── admin/                 ← v1: react-admin 5 + MUI (JS), frozen
+│   └── admin-v2/              ← v2: React 19 + TS + Vite 8 + Tailwind 4 + shadcn/ui + TanStack + MSW
+├── DEPLOY.md
+├── README.md
 └── PROJECT_MAP*.md
 ```
+Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `/admin-design/`, `*.zip`, `.DS_Store`, node_modules, dist.
 
 ## Services table
-| Service | Type | Dev port (host) | Stack | DB | Container name |
+| Service | Type | Dev port (host) | Stack | DB | Container |
 |---|---|---|---|---|---|
 | order-service | Python API | 8000 | FastAPI 0.115.6 / SQLAlchemy 2 / asyncpg | PostgreSQL order_db | order-service |
-| design-service | Python API | 8001 | FastAPI 0.115.6 / SQLAlchemy 2 / asyncpg | PostgreSQL design_db | design-service |
-| sync-service (vps) | Python API stub | 8002 | FastAPI 0.115.6 | None | sync-service-vps |
-| sync-service (office) | Python API stub | 8003 | FastAPI 0.115.6 | None | sync-service-office |
-| calculator-service | Python API stub | (not in compose) | FastAPI (unpinned) | None | (none) |
-| admin | React SPA | 3001 | React 19 / react-admin 5 / Vite 8 | None | xprnt-admin |
+| design-service | Python API | 8001 | FastAPI 0.115.6 / SQLAlchemy 2 / MinIO | PostgreSQL design_db | design-service |
+| sync-service (vps) | Python stub | 8002 | FastAPI 0.115.6 | — | sync-service-vps |
+| sync-service (office) | Python stub | 8003 | FastAPI 0.115.6 | — | sync-service-office |
+| calculator-service | Python stub | — (not in compose) | FastAPI (unpinned) | — | — |
+| admin (v1) | React SPA | 3001 | React 19 / react-admin 5 / Vite 8 | — | xprnt-admin |
+| admin-v2 | React SPA (prototype) | 3002 | React 19 / TS / Vite 8 / Tailwind 4 / shadcn/ui / MSW | — (mocks) | xprnt-admin-v2 |
 | postgres-order | PostgreSQL | 5432 | postgres:16 | order_db | postgres-order |
 | postgres-design | PostgreSQL | 5433 | postgres:16 | design_db | postgres-design |
-| minio | Object storage | 9000 (API), 9001 (console) | minio/minio:latest | — | minio |
-| redis | Cache | 6379 | redis:7-alpine | — | redis |
-| pgadmin | DB admin UI | 5050 | dpage/pgadmin4 | — | pgadmin |
+| minio | Object storage | 9000 / 9001 | minio/minio:latest | — | minio |
+| redis | Cache / queue | 6379 | redis:7-alpine | — | redis |
+| pgadmin | DB UI (dev only) | 5050 | dpage/pgadmin4 | — | pgadmin |
 
 ## Infrastructure (docker-compose.dev.yml)
 
@@ -166,7 +118,7 @@ xprnt/
 - PGADMIN_DEFAULT_EMAIL=admin@xprnt.dev, PGADMIN_DEFAULT_PASSWORD=admin
 - depends_on: postgres-order, postgres-design
 
-### admin
+### admin (v1)
 - Build: ./services/admin Dockerfile.dev
 - Container name: xprnt-admin
 - Ports: 3001:3001
@@ -174,118 +126,91 @@ xprnt/
 - Environment: VITE_API_TARGET=http://order-service:8000
 - depends_on: order-service
 
+### admin-v2
+- Build: ./services/admin-v2 Dockerfile.dev (node:22-alpine)
+- Container name: xprnt-admin-v2
+- Ports: 3002:3002
+- Volumes (hot reload): src/, public/
+- Environment: VITE_USE_MOCKS=true, VITE_IDLE_MINUTES=15, VITE_API_TARGET=http://order-service:8000
+- No depends_on: всі API відповідає MSW у браузері
+
 ## Infrastructure (docker-compose.prod.yml)
-
-Відмінності від dev. Детальніше — DEPLOY.md.
-
-### Що включено
-- order-service, design-service, sync-service-office, admin
-- postgres-order, postgres-design, minio, redis
-
-### Що виключено
-- sync-service-vps (тільки на VPS)
-- pgadmin
-
-### Ключові відмінності
-- Порти прив'язані до 127.0.0.1 (nginx проксіює, не відкриті назовні)
-- restart: always
-- env_file: .env.prod (не в git, зберігається на сервері)
-- Без hot reload volumes для admin
-- sync-service-office: виправлено порт 8002:8000 (в dev був баг 8003:8002)
+Деталі — DEPLOY.md.
+- Включено: order-service, design-service, sync-service-office, admin (v1), postgres-order, postgres-design, minio, redis.
+- Виключено: sync-service-vps (лише на VPS), pgadmin, admin-v2, calculator-service.
+- Порти прив'язані до 127.0.0.1 (назовні через nginx); `restart: always`; `env_file: .env.prod` (на сервері, не в git).
+- admin (v1) у проді — той самий Vite dev server (Dockerfile.dev), src/ змонтовано read-only з /opt/xprnt/repo.
+- sync-service-office: порт 127.0.0.1:8002:8000 (у dev-compose досі 8003:8002 — баг).
 
 ## CI/CD
-
 | Workflow | Файл | Тригер | Runner | Що робить |
 |---|---|---|---|---|
-| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest (GitHub) | pytest для order/design/sync-service, docker build, admin-v2 (lint, typecheck, tests, build) |
-| Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted (office, SVR) | git pull → migrate → docker compose up |
+| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service (pytest, Python 3.12); Docker build check (після трьох тестів: збірка order/design/sync); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
+| Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted [office] (SVR) | git reset на origin/main → .env.prod → compose down → infra → alembic upgrade (order, design) → compose up --build → curl /health 8000/8001/8002 |
 
-### CI jobs і автомердж
-- Jobs (`ci.yml`): Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2 (Node 22: `npm ci`, `npm run lint`, `npx tsc -b`, `npm run test --if-present`, `npm run build` у services/admin-v2).
-- develop захищено: тільки через PR (0 approvals), обов'язкові перевірки — усі п'ять jobs вище; strict = false.
-- У репо ввімкнено Allow auto-merge і видалення гілок після мерджу. PR у develop зливається автоматично (`gh pr merge --auto --merge --delete-branch`), щойно всі обов'язкові перевірки зелені.
-- develop → main мерджиться тільки вручну; push у main запускає деплой на SVR (deploy-office.yml).
-
-### Deploy послідовність (deploy-office.yml)
-1. git pull origin main
-2. docker compose down
-3. Start infra only (postgres, redis, minio)
-4. alembic upgrade head — order-service
-5. alembic upgrade head — design-service
-6. docker compose up -d --build (всі сервіси)
-7. curl /health smoke test
+### Гілки, перевірки й автомердж (з 17.12.2026)
+- `develop` — інтеграційна гілка, захищена: зміни лише через PR (0 approvals), обов'язкові перевірки — Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2; strict = false; `enforce_admins` = false (адмін репо технічно може змерджити в обхід перевірок).
+- У репо ввімкнено Allow auto-merge і видалення гілок після мерджу. Агент відкриває PR у develop і вмикає автомердж; GitHub зливає, коли всі обов'язкові перевірки зелені.
+- `main` — прод. develop → main мерджить тільки Володимир вручну; push у main запускає деплой на SVR.
+- calculator-service і admin (v1) у CI не перевіряються.
 
 ## Cross-service dependencies
-
-| Dependency | From | To | Mechanism | Field |
-|---|---|---|---|---|
-| design_id in cart items | order-service | design-service | UUID stored in cart_items.designId — no FK | designId (cross-DB, no constraint) |
-| productId in FPD designs | design-service | order-service | UUID stored in fpd_designs.productId — no FK | productId (cross-DB, no constraint) |
-| user_id in customer designs | design-service | order-service | UUID stored in customer_designs.user_id — no FK | user_id (cross-DB, no constraint) |
-| Cart claim → design claim | order-service | design-service | HTTP POST {DESIGN_SERVICE_URL}/designs/claim with JWT; failure non-fatal | src/routes/cart.py |
-| JWT verification | design-service | order-service | Shared JWT_SECRET; design-service decodes tokens issued by order-service | JWT_SECRET env var must match |
-| "sync:designs" queue | design-service | sync-service | Redis lpush to "sync:designs" list on upload | app/services/design_service.py |
-| Product data for calculation | calculator-service | order-service | Intended HTTP GET /api/v1/products/{id}; currently stub | app/services/order_client.py |
+| Dependency | From | To | Mechanism |
+|---|---|---|---|
+| design_id у cart items | order-service | design-service | cart_items.designId UUID, без FK (cross-DB) |
+| productId у FPD designs | design-service | order-service | fpd_designs.productId UUID, без FK |
+| user_id у customer designs | design-service | order-service | customer_designs.user_id UUID, без FK |
+| Cart claim → design claim | order-service | design-service | HTTP POST {DESIGN_SERVICE_URL}/designs/claim з JWT; помилка не фатальна (дефолтний URL :8001 не збігається з внутрішнім портом 8000) |
+| JWT | design-service | order-service | Спільний JWT_SECRET; design-service лише декодує |
+| "sync:designs" | design-service | sync-service | Redis lpush; споживача немає |
+| Product data | calculator-service | order-service | Планувався HTTP GET /api/v1/products/{id}; заглушка |
+| Admin UI | admin (v1) | order-service | Vite proxy /api → order-service:8000 |
+| Admin UI | admin-v2 | (майбутні) order-service, calculator-service, design-service та нові сервіси | Зараз MSW-моки в браузері; після VITE_USE_MOCKS=false — Vite proxy /api → order-service |
 
 ## Shared env vars
 | Var | Services | Notes |
 |---|---|---|
-| JWT_SECRET | order-service, design-service | Must be identical — design-service decodes tokens issued by order-service |
-| JWT_ALGORITHM | order-service, design-service | Must match; both default to HS256 |
-| REDIS_URL | order-service, design-service | Both connect to same Redis instance |
-| MINIO_ACCESS_KEY / MINIO_SECRET_KEY | design-service | Also set on minio container as MINIO_ROOT_USER/PASSWORD |
+| JWT_SECRET, JWT_ALGORITHM | order-service, design-service | Мають збігатися |
+| REDIS_URL | order-service, design-service | Один Redis |
+| MINIO_ACCESS_KEY / MINIO_SECRET_KEY | design-service, minio | = MINIO_ROOT_USER / PASSWORD |
+| VITE_API_TARGET | admin, admin-v2 | Ціль Vite proxy |
 
 ## Authentication model
-
-order-service issues JWTs. design-service validates the same tokens without a DB lookup.
-
-**Flow:**
-1. Client calls POST /api/v1/auth/login (or /register, /sms/verify, /google/callback)
-2. order-service creates HS256 JWT with payload: `{"sub": "<user_uuid>", "role": "<role_name>", "type": "access", "exp": <utcnow+30min>}`
-3. Refresh token (same claims, type="refresh", exp=utcnow+30d) set as HttpOnly cookie `refresh_token`
-4. Access token returned in response body as `access_token`
-5. Client sends `Authorization: Bearer <token>` on subsequent requests
-6. order-service: `get_current_user` calls `verify_token`, then fetches user from DB
-7. design-service: `get_current_user` calls `jwt.decode` only — no DB lookup; returns payload dict
-8. admin UI stores token in localStorage, decodes role client-side with `atob()`
-
-**Token refresh:** POST /api/v1/auth/refresh reads `refresh_token` cookie; returns new access token + sets new refresh cookie. Admin UI does not call this automatically.
+order-service видає JWT HS256: access (30 хв, `{sub, role, type: "access"}`) у тілі відповіді, refresh (30 днів) — HttpOnly cookie `refresh_token`. Входи: email + пароль, SMS OTP (TurboSMS), Google OAuth. design-service перевіряє той самий токен без запиту до БД. admin v1 тримає token і role у localStorage, роль декодує через atob(); auto-refresh немає. admin-v2 поки має фейкову авторизацію в моках (ті самі шляхи /auth/*).
 
 ## Roles
-| Role | Key permissions |
+| Role | Key permissions (order-service) |
 |---|---|
-| admin | All endpoints; all status transitions |
-| manager | Most management endpoints; full order status flow except some prepress/postpress steps |
-| prepress | Order status: execution→printing→printed; order paths; read-only otherwise |
-| postpress | Order status: printed→postprint→done/waiting_delivery; read-only otherwise |
-| client | Own orders; own company view; cart operations; no management endpoints |
+| admin | Усі ендпоінти, будь-які переходи станів |
+| manager | Більшість керування; повний ланцюг станів замовлення |
+| prepress | Стани execution→printing→printed; order paths |
+| postpress | Стани printed→postprint→done/waiting_delivery |
+| client | Свої замовлення, своя компанія, кошик |
+Ролі й команди (Препрес, Постпрес, Менеджери) засіваються на старті. admin-v2 використовує ролі admin, manager, prepress, postpress.
 
-Roles are seeded at startup: admin, manager, prepress, postpress, client.
-Teams seeded: Препрес, Постпрес, Менеджери.
-
-## External services summary
+## External services
 | Service | Used by | Status |
 |---|---|---|
-| TurboSMS (api.turbosms.ua) | order-service — SMS OTP | Active; failure non-fatal |
-| Google OAuth (accounts.google.com) | order-service — social login | Active |
-| MinIO (self-hosted S3) | design-service — file/preview storage | Active |
-| Redis | order-service (OTP/oauth state), design-service (sync queue) | Active |
-| Nova Post API | order-service — intended delivery integration | Not implemented |
+| TurboSMS | order-service — SMS OTP | Active |
+| Google OAuth | order-service | Active |
+| MinIO | design-service | Active |
+| Redis | order-service (OTP, OAuth state), design-service (sync queue) | Active |
+| Nova Post API | order-service (поле), admin-v2 (моки ТТН, міста, відділення) | Not implemented |
+| ЄДР (реєстр компаній) | admin-v2 мок `/edr/:code` | Not implemented |
+
+## Design package (admin-v2)
+`docs/admin-design/` — єдине місце: README.md (індекс розділів 01–26, «Пакет від 16.12.2026, xprnt.css v31»), screens/<Board>.html|png (SPEC у <head>), specs/NN-<розділ>.md (25 — номенклатура, 26 — обладнання), xprnt.css, CHANGELOG.md, IMPLEMENTATION_STATUS.md. Інших копій у репо немає; `/admin-design/` і `*.zip` у .gitignore.
 
 ## What is NOT implemented (global)
-| Feature | Service | Status |
+| Feature | Where | Status |
 |---|---|---|
-| Paginated list responses with total count | order-service | PaginationParams defined; no route uses it |
-| Nova Post delivery integration | order-service | Column + model exist; no service |
-| FPD design upload/create | design-service | Model + table exist; no endpoint |
-| Design listing / user-scoped design list | design-service | No GET /designs/ |
-| sync-service file synchronisation | sync-service | Entire service is a stub |
-| Calculator actual price logic | calculator-service | Returns 0.00 always |
-| calculator-service Docker compose container | calculator-service | Not in docker-compose.dev.yml |
-| Admin token auto-refresh | admin | Requires manual re-login after 30 min |
-| Admin super orders / payments / deliveries management | admin | No Resource views |
-| Admin order status transitions | admin | OrderShow is read-only |
-| Email notifications | order-service | No email service |
-| Fiscal/invoice document generation | order-service | Fields exist; no generation |
-| Admin prod Dockerfile | admin | Dockerfile.dev used in prod — needs proper build + nginx Dockerfile |
-| Order number display format (W-/O- prefix) | order-service | source field in DB; formatting not yet in routes/schemas |
+| Real price calculation | calculator-service | Returns 0.00; not deployed |
+| Nomenclature / equipment backend | order-service / calculator-service | Designed + mocked in admin-v2 only |
+| Admin-v2 backend contracts (journal tabs/facets/cursor, clients model, notifications, analytics, production schedule, purge, permissions) | various | Mocked only |
+| File sync VPS ↔ office | sync-service | Stub |
+| Paginated lists with totals | order-service | Not wired |
+| Nova Post, fiscal receipts, invoices, email | order-service | Not implemented |
+| W-/O- order number formatting | order-service | DB field only |
+| Token auto-refresh | admin v1, admin-v2 | Not implemented |
+| Prod build for admin (v1) and admin-v2 | compose | v1 runs Vite dev server; v2 not deployed |
+| `POST /api/v1/prices/` | order-service | Broken (500) — see order-service map |

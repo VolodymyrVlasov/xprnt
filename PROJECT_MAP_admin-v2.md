@@ -1,0 +1,116 @@
+# PROJECT MAP — admin-v2
+_Last updated: 2026-12-17 · scanned from develop (14c6d86)_
+
+## Service overview
+| Item | Value |
+|---|---|
+| Location | services/admin-v2/ |
+| What | Нова адмінка друкарні. Клікабельний прототип **без бекенду**: усі `/api/v1/*` відповідає MSW у браузері |
+| Stack | React 19 + TypeScript 7 (strict) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
+| Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
+| Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
+| Design source | `docs/admin-design/` — пакет від 16.12.2026, xprnt.css v31; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Coverage | 141 з 146 екранів дизайн-пакета ✅; ⬜ 4 (Обладнання, довідково); ⛔ 1 (Changelog) |
+| CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
+| Size | 240 tracked files, ≈34 000 рядків TS/TSX у src/ |
+
+## Run
+```bash
+cd services/admin-v2
+npm install      # або npm ci (потрібен .npmrc legacy-peer-deps=true, він у репо)
+npm run dev      # http://localhost:3002
+npm run lint · npx tsc -b · npm test · npm run build
+```
+Вхід: будь-який email/пароль, телефон + 6 цифр або «Google». За замовчуванням — Олег Литвин, admin. Профіль → «Демо»: роль, помилка сервера, «Ви ще тут?», нове замовлення з сайту, скидання даних.
+
+## Config / Env vars (`.env.example`)
+| Var | Default | Призначення |
+|---|---|---|
+| VITE_USE_MOCKS | true | `false` вимикає MSW; запити йдуть через Vite proxy |
+| VITE_IDLE_MINUTES | 15 | Хвилин бездії до «Ви ще тут?» і ще стільки ж до завершення сесії |
+| VITE_API_TARGET | http://localhost:8000 (compose: http://order-service:8000) | Куди proxy шле `/api`, коли моки вимкнені |
+
+Інші файли: `.npmrc` (legacy-peer-deps — vitest 3 хоче msw 2 як peer, у проєкті msw 3), `components.json` (shadcn), `Dockerfile.dev` (node:22-alpine, npm install, копіює лише config + src + public).
+
+## Structure (src/)
+| Path | Responsibility |
+|---|---|
+| app/ | main.tsx (старт MSW → render), App, providers, router.tsx, lazyPages.ts |
+| components/ui/ | shadcn/ui під токени; `field.tsx` — Field (підпис у розриві обводки), InputWithUnit, DefaultMark |
+| components/layout/ | AppLayout, Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
+| components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, RightRail…; спільні частини замовлення |
+| features/auth | Вхід email / SMS / Google, sessionStore, useIdleTimer, guards (auth + ролі) |
+| features/dashboard | Віджети, режим налаштування, період |
+| features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
+| features/orders | Журнал: вкладки користувача, права панель «Фільтри й налаштування», вибір, групові дії, обʼєднання, гарячі клавіші |
+| features/order-new | Нове замовлення (RHF + zod), чернетка в localStorage, «Контакт · Платник» |
+| features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
+| features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
+| features/notifications | Дзвіночок, тости, месенджер |
+| features/constructor | Конструктор виробів: список, редактор (Основне · Параметри · Кастомізація · Тех. вимоги), валідація, увімкнення в калькуляторі |
+| features/calculator | Калькулятор у «+ Додати»: ① виріб → ② параметри з живою ціною → ③ макети |
+| features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, ItemPage, рулони й рух залишку, BulkAssign; утиліти `pricing.ts`, `rollLayout.ts`, `drying.ts` + 24 тести vitest |
+| features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
+| features/help | Тексти довідки з бордів Help-* |
+| lib/ | api.ts (fetch + ApiError), queryClient, format, permissions (ролі × розділи), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, faker seed), handlers/ (14 файлів), data/ (рядки з бордів, каталог, номенклатура), calc/ (фейкове ціноутворення й валідація), simulation.ts (нове W- кожні ~45 с) |
+| styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
+| types/ | Типи відповідей у формі order-service (snake_case) |
+
+Правила: фічі не імпортують `src/mocks` (лише `lib/api.ts` + TanStack Query); xprnt.css у застосунок не підключається; дії поза обсягом викликають `notImplemented()`.
+
+## Routes (`src/app/router.tsx`)
+| Route | Screen |
+|---|---|
+| /login, /forbidden | Вхід; немає доступу |
+| /dashboard | Дашборд за роллю |
+| /orders, /orders/new, /orders/:id, /orders/:id/history, /orders/:id/documents | Журнал, нове, документ, історія, повʼязані |
+| /preflight/:id, /imposition/:id | Звіти перевірки макета й спуску |
+| /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
+| /notifications | Сповіщення й месенджер |
+| /catalog/constructor, /catalog/constructor/:id | Конструктор виробів (лише admin) |
+| /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin; перегляд manager) |
+| /catalog/products/:sku/price | Ціни виробу |
+| /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels, /production/schedule | Звіти й графік робіт |
+| /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
+| /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
+
+Ролі: admin, manager, prepress, postpress (`lib/permissions.ts`).
+
+## Mock API (MSW, prefix /api/v1) — контракт треба погодити з бекендом
+| Handlers file | Endpoints | Future owner |
+|---|---|---|
+| auth.ts | POST /auth/login, /auth/sms/send-code, /auth/sms/verify, /auth/refresh, /auth/logout · GET /auth/google | order-service (є) |
+| users.ts | GET /users/me · GET/PUT/DELETE /users/me/dashboard | order-service |
+| orders.ts | GET /orders (cursor, tab, фільтри) · POST /orders · GET /orders/count, /orders/facets, /orders/transitions, /orders/participants/search, /orders/ready-for-pickup · POST /orders/bulk-status, /orders/comments, /orders/:ref/accept · GET/PUT /users/me/order-tabs · GET/PUT/DELETE /users/me/table-settings/orders · GET /dashboard/attention · GET /references/{delivery-types, payment-types, organizations, branches, np-cities, np-warehouses} | order-service |
+| orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, ttn, notify, repeat, reprint} · GET /orders/:ref/{history, related} · POST /merged-orders · GET /preflight/:id, /imposition/:id | order-service, design-service |
+| clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
+| notifications.ts | GET /notifications · PATCH /notifications/read · GET /notifications/threads, /orders/:ref/thread | новий (WebSocket) |
+| catalog.ts | GET /catalog/templates, /catalog/categories, /catalog/nomenclature, /catalog/nomenclature/:kind, /catalog/products, /catalog/products/facets, /catalog/products/:id · POST /catalog/products, /:id/validate, /:id/duplicate, /:id/archive · PUT /catalog/products/:id, /:id/calculator · GET /calculator/products, /calculator/products/:id · POST /calculator/calculate, /calculator/preflight | order-service / catalog, calculator-service |
+| nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /equipment, /suppliers | catalog + calculator-service (нові таблиці) |
+| finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
+| analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
+| production.ts | GET /production/schedule | новий |
+| purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} | order-service |
+| system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
+
+Кожен хендлер обгорнуто в `handle()` (mocks/handlers/utils.ts): затримка 300–700 мс, перевірка Bearer, демо-режим «помилка сервера». Щоб переключити ендпоінт на справжній API — видалити хендлер (MSW `onUnhandledFrame: 'bypass'`), Vite proxy перешле на VITE_API_TARGET. Повний опис контрактів — services/admin-v2/README.md.
+
+## Nomenclature module (16.12.2026)
+- Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка, постдрук).
+- `pricing.ts`: ціна = ceil(costUah × mult / round) × round, round 5 ₴ на порозі 1, 1 ₴ від 5+. `rollLayout.ts`: орієнтації A/B, layoutMarginMm 20, sideMarginMm 5, rollWasteMm 750, kRoll = L/(L−waste). `drying.ts`: пауза = max(dryHours матеріалу й покриттів).
+- Ці утиліти — кандидати на перенесення в calculator-service.
+- Дизайн: docs/admin-design/specs/25-nomenclature.md, 26-equipment.md, screens/Nom-*, Equip-*.
+
+## Known issues
+| Location | Note |
+|---|---|
+| package-lock.json | Згенеровано з legacy-peer-deps; без `.npmrc` `npm ci` падає (msw 3 vs peer msw 2 у @vitest/mocker) |
+| src/features/auth | Фейкова авторизація: справжній refresh-flow з order-service не підключено |
+| mocks | Більшість контрактів вигадані під екрани — потрібне погодження з бекендом |
+| Paths | Номенклатура в моках на `/api/v1/nomenclature/*`, а калькулятор і конструктор читають старий `/api/v1/catalog/nomenclature` (features/calculator/api.ts) — дві моделі номенклатури поруч |
+| README.md | Покриття в README («121 ✅ з 122») не враховує розділи 25–26 |
+| Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
+
+## What is NOT implemented
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; сторінка «Вироби» і CSV-імпорт (⛔ за рішенням 07.12.2026); розділ «Обладнання» (лише борди); Calc-* під нову модель номенклатури; мобільна версія.

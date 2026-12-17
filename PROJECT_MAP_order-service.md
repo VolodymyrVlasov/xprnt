@@ -1,656 +1,757 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-05-14_
+_Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 
 ## Service overview
 | Item | Value |
 |---|---|
 | Location | services/order-service/ |
-| Runtime | Python 3.x / FastAPI 0.115.6 |
-| Database | PostgreSQL — order_db |
-| Cache | Redis 7 (OTP storage; oauth state; general cache not yet used) |
+| Runtime | Python 3.12 (CI) / FastAPI 0.115.6 / SQLAlchemy 2.0.36 async + asyncpg |
+| Database | PostgreSQL 16 — `order_db` (container postgres-order); 30 ORM tables + `alembic_version` |
+| Cache | Redis 7 — OTP codes, Google OAuth state |
 | API prefix | /api/v1 |
-| Dev port | 8000 |
+| Dev port | 8000 (host) → 8000 (container) |
 | Health | GET /health → {"status": "ok", "service": "order-service"} |
 | Docs | /docs, /redoc |
+| Status | Working: auth, users, companies, catalog (categories, products, prices, CSV/XLSX import), cart, orders with role state machine, payments, deliveries, super-orders, comments, order paths |
 
 ## File index
 | File | Responsibility |
 |---|---|
-| services/order-service/src/config.py | Pydantic settings — all env vars with defaults |
-| services/order-service/src/main.py | FastAPI app factory, lifespan (Redis/services init, seeding), CORS, router registration |
-| services/order-service/src/database.py | Async SQLAlchemy engine + session factory + DeclarativeBase |
-| services/order-service/src/dependencies.py | get_db, get_current_user, get_current_user_optional, require_role factory, app-state accessors |
-| services/order-service/src/seeds.py | On-startup seed: roles, teams, company types, measurement units, delivery types, admin user |
-| services/order-service/src/models/base.py | TimestampMixin — createdAt / updatedAt mapped columns |
-| services/order-service/src/models/user.py | Contracts, Users models |
-| services/order-service/src/models/company.py | Companies model |
-| services/order-service/src/models/product.py | Categories, PriceMultipliers, Prices, Products, Gallery models + product_article_seq |
-| services/order-service/src/models/cart.py | Cart, CartItems, CartItemProducts models + CartStatus / CartItemType enums |
-| services/order-service/src/models/order.py | OrderNumbers, Comments, SuperOrders, OrderPaths, Orders models + OrderSource / status enums |
-| services/order-service/src/models/payment.py | Payments model + PaymentStatus enum |
-| services/order-service/src/models/delivery.py | Deliveries model |
-| services/order-service/src/models/reference.py | Roles, Teams, CompanyTypes, MeasurementUnits, DeliveryTypes, Addresses, Images, DocumentTemplates, Sellers, Sizes, BankRequisites, PaymentTypes |
-| services/order-service/src/repository/base.py | Generic BaseRepository[T] — get, get_all, count, create, update, delete |
-| services/order-service/src/repository/user.py | UserRepository — get_by_email, get_by_company, get_by_phone, get_by_google_id |
-| services/order-service/src/repository/company.py | CompanyRepository — get_by_edrpou, get_by_name |
-| services/order-service/src/repository/product.py | CategoryRepository (get_with_products), ProductRepository (get_by_category, get_filtered) |
-| services/order-service/src/repository/cart.py | CartRepository (get_with_items, get_active_for_user), CartItemRepository, CartItemProductRepository |
-| services/order-service/src/repository/order.py | OrderNumberRepository (create_number), OrderRepository (get_with_details, get_by_customer, get_by_company, get_by_status, get_by_cart) |
-| services/order-service/src/repository/price.py | PriceMultiplierRepository, PriceRepository (get_by_product, get_active_for_product) |
-| services/order-service/src/repository/payment.py | PaymentRepository (get_by_super_order, get_by_order_id) |
-| services/order-service/src/repository/reference.py | RoleRepository, TeamRepository, DeliveryTypeRepository, PaymentTypeRepository, SellerRepository, MeasurementUnitRepository, SizeRepository |
-| services/order-service/src/repository/comment.py | CommentRepository — get_by_entity |
-| services/order-service/src/repository/delivery.py | DeliveryRepository — get_with_ttn |
-| services/order-service/src/repository/order_path.py | OrderPathRepository — get_by_order, create_for_order (also links Orders.order_path_id) |
-| services/order-service/src/repository/super_order.py | SuperOrderRepository — get_all (with filters), get_by_company, add_order, remove_order |
-| services/order-service/src/routes/auth.py | Register, login, refresh, logout, SMS OTP send/verify, Google OAuth init/callback |
-| services/order-service/src/routes/users.py | List users, get me, get by id, update user |
-| services/order-service/src/routes/companies.py | List, create, get, update companies |
-| services/order-service/src/routes/categories.py | List, create, get, update categories |
-| services/order-service/src/routes/products.py | List (filtered), create, get, update, deactivate products |
-| services/order-service/src/routes/cart.py | Create cart, get cart, add/update/remove items, lock cart, claim cart (anonymous→user) |
-| services/order-service/src/routes/orders.py | Create order, my orders, list orders, get order, change status, attach delivery/payment, get path, get comments |
-| services/order-service/src/routes/prices.py | Create price (with chain), get price history, get active price, get by id |
-| services/order-service/src/routes/price_multipliers.py | List, create, get, update price multipliers |
-| services/order-service/src/routes/payments.py | Register payment, list, get, update status |
-| services/order-service/src/routes/deliveries.py | Create, list (with ttn filter), get, update delivery |
-| services/order-service/src/routes/comments.py | Add, list, delete comments |
-| services/order-service/src/routes/references.py | CRUD for roles, delivery types, payment types, sellers, measurement units, sizes, teams |
-| services/order-service/src/routes/super_orders.py | Create, list, get, update super order; add/remove orders; change status (with transition guards) |
-| services/order-service/src/routes/order_paths.py | Create, get by order, update order path |
-| services/order-service/src/services/auth.py | hash_password, verify_password, create_access_token, create_refresh_token, verify_token |
-| services/order-service/src/services/user.py | create_user, update_user |
-| services/order-service/src/services/cart.py | create_cart, get_cart, add_item, update_item, remove_item, lock_cart, _recalculate_cart_total |
-| services/order-service/src/services/order.py | create_order (locks cart), change_status (role-based state machine) |
-| services/order-service/src/services/product.py | create_category, update_category, create_product, update_product, deactivate_product |
-| services/order-service/src/services/otp.py | OTPService — generate_and_store (with cooldown), verify (with max attempts), delete |
-| services/order-service/src/services/sms.py | TurboSMSService — send_otp, get_balance |
-| services/order-service/src/services/google_auth.py | GoogleAuthService — get_auth_url, exchange_code, get_user_info |
-| services/order-service/src/utils/pagination.py | PaginationParams, PaginatedResponse (generic; not wired to any route yet) |
-| services/order-service/src/utils/phone.py | normalize_phone (→ +380XXXXXXXXX), validate_phone |
-| services/order-service/alembic/versions/c684d3bf05cb_initial.py | Initial schema — all tables |
-| services/order-service/alembic/versions/8cc7dccf0ddd_fix_datetime_fields_add_payments_order_.py | Fix datetime columns, add deferred FKs, add payments.orderId |
-| services/order-service/alembic/versions/f12346e4fe8d_add_phone_verified_google_id_auth_provider_to_users.py | Add phoneVerified, googleId, authProvider to users |
-| services/order-service/alembic/versions/a88b21717708_add_short_name_to_cart_item_products.py | Add shortName to cart_item_products |
-| services/order-service/alembic/versions/2a85eeaaf683_add_article_sku_to_products_source_to_order_numbers.py | Add article (sequence), sku to products; add source enum to order_numbers |
+| src/config.py | Pydantic settings (env vars below); env_file `.env.dev` |
+| src/main.py | App factory, lifespan (Redis, OTP/SMS/Google services, seeding), CORS, 15 routers under /api/v1 |
+| src/database.py | Async engine, session factory, DeclarativeBase |
+| src/dependencies.py | get_db, get_current_user, get_current_user_optional, require_role(*roles), app-state accessors |
+| src/seeds.py | Startup seed: roles, teams, company types, measurement units, delivery types, admin user |
+| src/models/base.py | TimestampMixin — createdAt / updatedAt |
+| src/models/user.py | Contracts, Users |
+| src/models/company.py | Companies |
+| src/models/product.py | Categories, PriceMultipliers, Prices, Products, Gallery + sequence `product_article_seq` |
+| src/models/cart.py | Cart, CartItems, CartItemProducts + CartStatus, CartItemType |
+| src/models/order.py | OrderNumbers, Comments, SuperOrders, OrderPaths, Orders + OrderSource, OrderStatus, SuperOrderStatus, CommentEntityType |
+| src/models/payment.py | Payments + PaymentStatus |
+| src/models/delivery.py | Deliveries |
+| src/models/reference.py | Roles, Teams, CompanyTypes, MeasurementUnits, DeliveryTypes, Addresses, Images, DocumentTemplates, Sellers, Sizes, BankRequisites, PaymentTypes |
+| src/repository/*.py | BaseRepository[T] (get, get_all, count, create, update, delete) + one repository per aggregate (user, company, product, cart, order, price, payment, reference, comment, delivery, order_path, super_order) |
+| src/routes/*.py | HTTP layer, one file per prefix (see Endpoints) |
+| src/schemas/*.py | Pydantic request/response models (snake_case JSON); `import_products.py` — ImportProductRow, ImportRowResult, ImportReport |
+| src/services/auth.py | bcrypt hashing, JWT access/refresh create + verify |
+| src/services/user.py | create_user, update_user |
+| src/services/cart.py | create_cart, add/update/remove item, lock_cart (recalculates totals) |
+| src/services/order.py | create_order (from locked cart), change_status (role state machine `_STATUS_TRANSITIONS`) |
+| src/services/product.py | create_product, update_product, deactivate_product (inStock=false) |
+| src/services/import_service.py | ImportService — bulk upsert of products from CSV/XLSX rows |
+| src/services/otp.py | OTP generate/store/verify in Redis (cooldown, attempts) |
+| src/services/sms.py | TurboSMS send_otp (never raises) |
+| src/services/google_auth.py | Google OAuth code exchange + userinfo (raw httpx) |
+| src/utils/import_parser.py | parse_csv (`;` delimiter, UTF-8 with BOM) and parse_xlsx (openpyxl) → ImportProductRow |
+| src/utils/pagination.py | PaginationParams / PaginatedResponse (not used by routes) |
+| src/utils/phone.py | Phone normalisation for SMS login |
+| tests/ | test_health.py (1), test_import_category_case.py (3) |
+| FULL_SNAPSHOT.md, SUMMARY.md | Older generated snapshots (07.05.2026) — superseded by this map |
 
 ## Models
-
-### Contracts
-Table: `contracts` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| documentTemplateId | UUID | FK → document_templates.id NOT NULL |
-| documentPath | String | NOT NULL |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-### Users
-Table: `users` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| companyId | UUID | FK → companies.id NOT NULL |
-| name | String | NOT NULL |
-| middlename | String | nullable |
-| lastname | String | nullable |
-| phone1 | String | nullable |
-| phone2 | String | nullable |
-| email | String | UNIQUE NOT NULL |
-| telegram | String | nullable |
-| roleId | UUID | FK → roles.id NOT NULL |
-| teamId | UUID | FK → teams.id nullable |
-| novaPostUserId | UUID | nullable (no FK — future Nova Post integration) |
-| commentId | UUID | FK → comments.id use_alter nullable |
-| contractId | UUID | FK → contracts.id nullable |
-| hashed_password | Text | nullable |
-| phoneVerified | Boolean | NOT NULL default false |
-| googleId | String(128) | UNIQUE nullable |
-| authProvider | String(32) | NOT NULL default "email" |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `role` (selectin → Roles), `company` (selectin → Companies, back_populates="users")
-
-### Companies
-Table: `companies` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| contactUserId | UUID | FK → users.id use_alter nullable |
-| edrpouCode | String | UNIQUE NOT NULL |
-| itnCode | String | UNIQUE nullable |
-| name | String | UNIQUE NOT NULL |
-| address1 | String | nullable |
-| address2 | String | nullable |
-| email | String | nullable |
-| phone1 | String | nullable |
-| phone2 | String | nullable |
-| companyTypeId | UUID | FK → company_types.id nullable |
-| contractId | UUID | FK → contracts.id nullable |
-| headOfId | UUID | FK → users.id use_alter nullable |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `users` (selectin → list[Users], back_populates="company")
-
-### Categories
-Table: `categories` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| name | String | NOT NULL |
-| description | Text | nullable |
-| imageId | UUID | FK → images.id nullable |
-| teamId | UUID | FK → teams.id nullable |
-| classifier | String | nullable |
-| upsellsCategoryId | UUID | FK → categories.id (self-ref) nullable |
-| crossellsCategoryId | UUID | FK → categories.id (self-ref) nullable |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `products` (selectin → list[Products], back_populates="category")
-
-### PriceMultipliers
-Table: `price_multipliers` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| values | JSON | nullable — tier multiplier dict |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-### Prices
-Table: `prices` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| productId | UUID | FK → products.id NOT NULL |
-| primeCostEUR | Numeric(10,4) | nullable |
-| fxRateUsed | Numeric(10,6) | nullable |
-| priceMultiplierId | UUID | FK → price_multipliers.id nullable |
-| values | JSON | nullable — tier pricing table |
-| previousPriceId | UUID | FK → prices.id (self-ref) nullable |
-| nextPriceId | UUID | FK → prices.id (self-ref) nullable |
-| startAt | DateTime(tz) | NOT NULL server_default now() |
-| finishAt | DateTime(tz) | nullable — NULL means currently active |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-### Products
-Table: `products` | PK: `id` UUID
-Sequence: `product_article_seq` (start=1000)
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| name | String | NOT NULL |
-| shortName | String | nullable |
-| description | Text | nullable |
-| categoryId | UUID | FK → categories.id NOT NULL |
-| imageId | UUID | FK → images.id nullable |
-| sizeId | UUID | FK → sizes.id nullable |
-| isDeliverable | Boolean | NOT NULL default true |
-| inStock | Boolean | NOT NULL default true |
-| packageSizeId | UUID | FK → sizes.id nullable |
-| measurementUnitId | UUID | FK → measurement_units.id NOT NULL |
-| activePriceId | UUID | FK → prices.id (deferred fk_products_active_price) nullable |
-| article | Integer | UNIQUE NOT NULL default nextval('product_article_seq') — auto-assigned sequential code |
-| sku | String(64) | nullable — human-readable warehouse/catalog code (e.g. STK-A4-GLOS) |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `category` (→ Categories), `active_price` (selectin → Prices)
-
-### Gallery
-Table: `gallery` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| productId | UUID | FK → products.id NOT NULL |
-| categoryId | UUID | FK → categories.id nullable |
-| filePath | String | NOT NULL |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+Column names are the real DB names (camelCase); API JSON uses snake_case attribute names. All UUID PKs default to uuid4.
 
 ### Cart
-Table: `cart` | PK: `id` UUID
-Enum `cart_status`: `active`, `locked`, `ordered`, `abandoned`
+Table: `cart`
 | Column | Type | Constraint |
 |---|---|---|
-| id | UUID | PK default uuid4 |
-| status | Enum(cart_status) | NOT NULL default active |
-| totalPrice | Numeric(10,2) | NOT NULL default 0 |
-| customerId | UUID | FK → users.id nullable (anonymous carts allowed) |
-| currency | String(3) | NOT NULL default "UAH" |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| status | Enum(CartStatus, name="cart_status") | NOT NULL · default=CartStatus.active |
+| totalPrice | Numeric(10, 2) | NOT NULL · default=0 |
+| customerId | UUID | FK → users.id · NULL |
+| currency | String(3) | NOT NULL · default="UAH" |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
 
-Relationships: `items` (selectin → list[CartItems], cascade all/delete-orphan)
+Relationships: `items` → CartItems
 
 ### CartItems
-Table: `cart_items` | PK: `id` UUID
-Enum `cart_item_type`: `configured`, `simple`
+Table: `cart_items`
 | Column | Type | Constraint |
 |---|---|---|
-| id | UUID | PK default uuid4 |
-| cartId | UUID | FK → cart.id NOT NULL |
-| categoryId | UUID | FK → categories.id NOT NULL |
-| cartItemType | Enum(cart_item_type) | NOT NULL |
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| cartId | UUID | FK → cart.id · NOT NULL |
+| categoryId | UUID | FK → categories.id · NOT NULL |
+| cartItemType | Enum(CartItemType, name="cart_item_type") | NOT NULL |
 | name | String | NOT NULL |
-| shortName | String | nullable |
-| amount | Numeric(10,3) | NOT NULL |
-| unitPrice | Numeric(10,2) | NOT NULL |
-| totalPrice | Numeric(10,2) | NOT NULL |
-| pricedAt | DateTime(tz) | nullable |
-| designId | UUID | nullable — cross-service ref to design-service, no FK constraint |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+| shortName | String | NULL |
+| amount | Numeric(10, 3) | NOT NULL |
+| unitPrice | Numeric(10, 2) | NOT NULL |
+| totalPrice | Numeric(10, 2) | NOT NULL |
+| pricedAt | DateTime(tz) | NULL |
+| designId | UUID | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
 
-Relationships: `cart` (→ Cart), `products` (selectin → list[CartItemProducts], cascade)
+Relationships: `cart` → Cart, `products` → CartItemProducts
 
 ### CartItemProducts
-Table: `cart_item_products` | PK: `id` UUID
+Table: `cart_item_products`
 | Column | Type | Constraint |
 |---|---|---|
-| id | UUID | PK default uuid4 |
-| cartItemId | UUID | FK → cart_items.id NOT NULL |
-| productId | UUID | FK → products.id NOT NULL |
-| priceId | UUID | FK → prices.id nullable |
-| priceTierQty | Integer | nullable |
-| pricedAt | DateTime(tz) | nullable |
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| cartItemId | UUID | FK → cart_items.id · NOT NULL |
+| productId | UUID | FK → products.id · NOT NULL |
+| priceId | UUID | FK → prices.id · NULL |
+| priceTierQty | Integer | NULL |
+| pricedAt | DateTime(tz) | NULL |
 | name | String | NOT NULL |
-| shortName | Text | nullable |
-| amount | Numeric(10,3) | NOT NULL |
-| price | Numeric(10,2) | NOT NULL |
-| priceTotal | Numeric(10,2) | NOT NULL |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+| shortName | Text | NULL |
+| amount | Numeric(10, 3) | NOT NULL |
+| price | Numeric(10, 2) | NOT NULL |
+| priceTotal | Numeric(10, 2) | NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
 
-### OrderNumbers
-Table: `order_numbers` | PK: `id` BigInteger autoincrement
-Enum `order_source`: `web`, `office`
+Relationships: `cart_item` → CartItems
+
+### Companies
+Table: `companies`
 | Column | Type | Constraint |
 |---|---|---|
-| id | BigInteger | PK autoincrement |
-| createdAt | DateTime(tz) | NOT NULL server_default now() |
-| createdBy | UUID | FK → users.id nullable |
-| source | Enum(order_source) | NOT NULL default 'office' — 'web'=VPS, 'office'=office server |
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| contactUserId | UUID | FK → users.id · NULL |
+| edrpouCode | String | UNIQUE · NOT NULL |
+| itnCode | String | UNIQUE · NULL |
+| name | String | UNIQUE · NOT NULL |
+| address1 | String | NULL |
+| address2 | String | NULL |
+| email | String | NULL |
+| phone1 | String | NULL |
+| phone2 | String | NULL |
+| companyTypeId | UUID | FK → company_types.id · NULL |
+| contractId | UUID | FK → contracts.id · NULL |
+| headOfId | UUID | FK → users.id · NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
 
-Display format: `W-{id:04d}` for web, `O-{id:04d}` for office. See DEPLOY.md → Нумерація замовлень.
-
-### Comments
-Table: `comments` | PK: `id` UUID
-Enum `comment_entity_type`: `order`
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| entityType | Enum(comment_entity_type) | NOT NULL |
-| entityId | UUID | NOT NULL (polymorphic, no FK constraint) |
-| text | Text | NOT NULL |
-| createdBy | UUID | FK → users.id NOT NULL |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-### SuperOrders
-Table: `super_orders` | PK: `id` UUID
-Enum `super_order_status`: `open`, `invoiced`, `paid`, `closed`, `cancelled`
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| orderNumberId | BigInteger | FK → order_numbers.id UNIQUE NOT NULL |
-| companyId | UUID | FK → companies.id NOT NULL |
-| contactUserId | UUID | FK → users.id nullable |
-| paymentTypeId | UUID | FK → payment_types.id NOT NULL |
-| currency | String(3) | NOT NULL default "UAH" |
-| billingPeriodStart | DateTime(tz) | nullable |
-| billingPeriodEnd | DateTime(tz) | nullable |
-| invoiceNumber | String | nullable |
-| invoiceDate | DateTime(tz) | nullable |
-| status | Enum(super_order_status) | NOT NULL default open |
-| total | Numeric(12,2) | NOT NULL default 0 |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `orders` (selectin → list[Orders])
-
-### OrderPaths
-Table: `order_paths` | PK: `id` UUID
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| orderId | UUID | FK → orders.id NOT NULL |
-| path | String | nullable — filesystem path to print files |
-| docsPath | String | nullable — filesystem path to documents |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-### Orders
-Table: `orders` | PK: `id` UUID
-Enum `order_status`: `pending`, `paid`, `execution`, `printing`, `printed`, `postprint`, `done`, `waiting_delivery`, `shipped`, `successful`, `canceled`, `returned`
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| orderNumberId | BigInteger | FK → order_numbers.id UNIQUE NOT NULL |
-| superOrderId | UUID | FK → super_orders.id nullable |
-| sellerId | UUID | FK → sellers.id NOT NULL |
-| customerId | UUID | FK → users.id NOT NULL |
-| paymentUserId | UUID | FK → users.id NOT NULL |
-| deliveryUserId | UUID | FK → users.id NOT NULL |
-| companyId | UUID | FK → companies.id NOT NULL |
-| managerId | UUID | FK → users.id nullable |
-| paymentId | UUID | FK → payments.id nullable |
-| deliveryId | UUID | FK → deliveries.id nullable |
-| totalPrice | Numeric(10,2) | NOT NULL default 0 |
-| status | Enum(order_status) | NOT NULL default pending |
-| orderPathId | UUID | FK → order_paths.id use_alter nullable |
-| cartId | UUID | FK → cart.id UNIQUE NOT NULL |
-| finishAt | DateTime(tz) | nullable |
-| doneAt | DateTime(tz) | nullable |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
-
-Relationships: `cart` (selectin → Cart)
-
-### Payments
-Table: `payments` | PK: `id` UUID
-Enum `payment_status`: `pending`, `paid`, `failed`, `refunded`
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | PK default uuid4 |
-| paymentTypeId | UUID | FK → payment_types.id NOT NULL |
-| orderId | UUID | FK → orders.id use_alter nullable |
-| superOrderId | UUID | FK → super_orders.id nullable |
-| amount | Numeric(10,2) | NOT NULL |
-| currency | String(3) | NOT NULL default "UAH" |
-| fiscalReceiptNumber | String | nullable |
-| status | Enum(payment_status) | NOT NULL default pending |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+Relationships: `users` → Users
 
 ### Deliveries
-Table: `deliveries` | PK: `id` UUID
+Table: `deliveries`
 | Column | Type | Constraint |
 |---|---|---|
-| id | UUID | PK default uuid4 |
-| deliveryUserId | UUID | FK → users.id NOT NULL |
-| deliveryTypeId | UUID | FK → delivery_types.id NOT NULL |
-| addressId | UUID | FK → addresses.id NOT NULL |
-| ttnNumber | String(32) | nullable — Nova Post TTN tracking number |
-| createdAt | DateTime(tz) | NOT NULL |
-| updatedAt | DateTime(tz) | NOT NULL |
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| deliveryUserId | UUID | FK → users.id · NOT NULL |
+| deliveryTypeId | UUID | FK → delivery_types.id · NOT NULL |
+| addressId | UUID | FK → addresses.id · NOT NULL |
+| ttnNumber | String(32) | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
 
-### Reference tables (flat, minimal relations)
-- **roles**: id UUID PK, role String UNIQUE NOT NULL
-- **teams**: id UUID PK, name String NOT NULL, description Text nullable
-- **company_types**: id UUID PK, name String NOT NULL, shortName String nullable
-- **measurement_units**: id UUID PK, measurementUnit String NOT NULL, classifier String nullable
-- **delivery_types**: id UUID PK, name String NOT NULL, description Text nullable, data JSON nullable
-- **addresses**: id UUID PK, country/district/city/street/building/apartment/warehouse all String nullable
-- **images**: id UUID PK, filePath String NOT NULL, description Text nullable
-- **document_templates**: id UUID PK, document Text NOT NULL
-- **sellers**: id UUID PK, companyTypeId UUID FK→company_types NOT NULL, name String NOT NULL, shortName String nullable
-- **sizes**: id UUID PK, unitId UUID FK→measurement_units NOT NULL, width/height/diameter/radius/volume/rollWidth Numeric(10,3) nullable, tShirtSize_EU/tShirtSize_age String nullable
-- **bank_requisites**: id UUID PK, sellerId FK→sellers NOT NULL, isDefault Boolean NOT NULL, bankName/bankMFO/iban/swiftCode/currency/accountName/edrpou/taxStatus String nullable, bankAddressId/legalAddressId FK→addresses nullable, finishAt DateTime(tz) nullable, updateAuthorId UUID FK→users use_alter nullable
-- **payment_types**: id UUID PK, name String NOT NULL, description Text nullable, data JSON nullable, bankRequisiteId UUID FK→bank_requisites nullable, transactionFee Numeric(5,4) nullable
+### OrderNumbers
+Table: `order_numbers`
+| Column | Type | Constraint |
+|---|---|---|
+| id | BigInteger | PK · NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · server_default=func.now() |
+| createdBy | UUID | FK → users.id · NULL |
+| source | Enum(OrderSource, name="order_source") | NOT NULL · server_default=OrderSource.office.value |
+
+### Comments
+Table: `comments`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| entityType | Enum(CommentEntityType, name="comment_entity_type") | NOT NULL |
+| entityId | UUID | NOT NULL |
+| text | Text | NOT NULL |
+| createdBy | UUID | FK → users.id · NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### SuperOrders
+Table: `super_orders`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| orderNumberId | BigInteger | FK → order_numbers.id · UNIQUE · NOT NULL |
+| companyId | UUID | FK → companies.id · NOT NULL |
+| contactUserId | UUID | FK → users.id · NULL |
+| paymentTypeId | UUID | FK → payment_types.id · NOT NULL |
+| currency | String(3) | NOT NULL · default="UAH" |
+| billingPeriodStart | DateTime(tz) | NULL |
+| billingPeriodEnd | DateTime(tz) | NULL |
+| invoiceNumber | String | NULL |
+| invoiceDate | DateTime(tz) | NULL |
+| status | Enum(SuperOrderStatus, name="super_order_status") | NOT NULL · default=SuperOrderStatus.open |
+| total | Numeric(12, 2) | NOT NULL · default=0 |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+Relationships: `orders` → Orders
+
+### OrderPaths
+Table: `order_paths`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| orderId | UUID | FK → orders.id · NOT NULL |
+| path | String | NULL |
+| docsPath | String | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Orders
+Table: `orders`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| orderNumberId | BigInteger | FK → order_numbers.id · UNIQUE · NOT NULL |
+| superOrderId | UUID | FK → super_orders.id · NULL |
+| sellerId | UUID | FK → sellers.id · NOT NULL |
+| customerId | UUID | FK → users.id · NOT NULL |
+| paymentUserId | UUID | FK → users.id · NOT NULL |
+| deliveryUserId | UUID | FK → users.id · NOT NULL |
+| companyId | UUID | FK → companies.id · NOT NULL |
+| managerId | UUID | FK → users.id · NULL |
+| paymentId | UUID | FK → payments.id · NULL |
+| deliveryId | UUID | FK → deliveries.id · NULL |
+| totalPrice | Numeric(10, 2) | NOT NULL · default=0 |
+| status | Enum(OrderStatus, name="order_status") | NOT NULL · default=OrderStatus.pending |
+| orderPathId | UUID | FK → order_paths.id · NULL |
+| cartId | UUID | FK → cart.id · UNIQUE · NOT NULL |
+| finishAt | DateTime(tz) | NULL |
+| doneAt | DateTime(tz) | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+Relationships: `cart` → Cart
+
+### Payments
+Table: `payments`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| paymentTypeId | UUID | FK → payment_types.id · NOT NULL |
+| orderId | UUID | FK → orders.id · NULL |
+| superOrderId | UUID | FK → super_orders.id · NULL |
+| amount | Numeric(10, 2) | NOT NULL |
+| currency | String(3) | NOT NULL · default="UAH" |
+| fiscalReceiptNumber | String | NULL |
+| status | Enum(PaymentStatus, name="payment_status") | NOT NULL · default=PaymentStatus.pending |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Categories
+Table: `categories`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| description | Text | NULL |
+| imageId | UUID | FK → images.id · NULL |
+| teamId | UUID | FK → teams.id · NULL |
+| classifier | String | NULL |
+| upsellsCategoryId | UUID | FK → categories.id · NULL |
+| crossellsCategoryId | UUID | FK → categories.id · NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+Relationships: `products` → Products
+
+### PriceMultipliers
+Table: `price_multipliers`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| values | JSON | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Prices
+Table: `prices`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| productId | UUID | FK → products.id · NOT NULL |
+| primeCostEUR | Numeric(10, 4) | NULL |
+| fxRateUsed | Numeric(10, 6) | NULL |
+| values | JSON | NULL |
+| previousPriceId | UUID | FK → prices.id · NULL |
+| nextPriceId | UUID | FK → prices.id · NULL |
+| startAt | DateTime(tz) | NOT NULL · server_default=func.now() |
+| finishAt | DateTime(tz) | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Products
+Table: `products`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| shortName | String | NULL |
+| article | Integer | UNIQUE · NOT NULL · server_default=product_article_seq.next_value() |
+| sku | String(64) | NULL |
+| description | Text | NULL |
+| categoryId | UUID | FK → categories.id · NOT NULL |
+| imageId | UUID | FK → images.id · NULL |
+| sizeId | UUID | FK → sizes.id · NULL |
+| isDeliverable | Boolean | NOT NULL · default=True |
+| inStock | Boolean | NOT NULL · default=True |
+| packageSizeId | UUID | FK → sizes.id · NULL |
+| measurementUnitId | UUID | FK → measurement_units.id · NOT NULL |
+| activePriceId | UUID | FK → prices.id · NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+Relationships: `category` → Categories, `active_price` → Prices
+
+### Gallery
+Table: `gallery`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| productId | UUID | FK → products.id · NOT NULL |
+| categoryId | UUID | FK → categories.id · NULL |
+| filePath | String | NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Roles
+Table: `roles`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| role | String | UNIQUE · NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Teams
+Table: `teams`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| description | Text | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### CompanyTypes
+Table: `company_types`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| shortName | String | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### MeasurementUnits
+Table: `measurement_units`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| measurementUnit | String | NOT NULL |
+| classifier | String | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### DeliveryTypes
+Table: `delivery_types`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| description | Text | NULL |
+| data | JSON | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Addresses
+Table: `addresses`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| country | String | NULL |
+| district | String | NULL |
+| city | String | NULL |
+| street | String | NULL |
+| building | String | NULL |
+| apartment | String | NULL |
+| warehouse | String | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Images
+Table: `images`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| filePath | String | NOT NULL |
+| description | Text | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### DocumentTemplates
+Table: `document_templates`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| document | Text | NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Sellers
+Table: `sellers`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| companyTypeId | UUID | FK → company_types.id · NOT NULL |
+| name | String | NOT NULL |
+| shortName | String | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Sizes
+Table: `sizes`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| unitId | UUID | FK → measurement_units.id · NOT NULL |
+| width | Numeric(10, 3) | NULL |
+| height | Numeric(10, 3) | NULL |
+| diameter | Numeric(10, 3) | NULL |
+| radius | Numeric(10, 3) | NULL |
+| volume | Numeric(10, 3) | NULL |
+| tShirtSize_EU | String | NULL |
+| tShirtSize_age | String | NULL |
+| rollWidth | Numeric(10, 3) | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### BankRequisites
+Table: `bank_requisites`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| sellerId | UUID | FK → sellers.id · NOT NULL |
+| isDefault | Boolean | NOT NULL · default=False |
+| bankName | String | NULL |
+| bankMFO | String | NULL |
+| iban | String | NULL |
+| swiftCode | String | NULL |
+| currency | String(3) | NULL |
+| bankAddressId | UUID | FK → addresses.id · NULL |
+| accountName | String | NULL |
+| edrpou | String | NULL |
+| legalAddressId | UUID | FK → addresses.id · NULL |
+| taxStatus | String | NULL |
+| finishAt | DateTime(tz) | NULL |
+| updateAuthorId | UUID | FK → users.id · NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### PaymentTypes
+Table: `payment_types`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| name | String | NOT NULL |
+| description | Text | NULL |
+| data | JSON | NULL |
+| bankRequisiteId | UUID | FK → bank_requisites.id · NULL |
+| transactionFee | Numeric(5, 4) | NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Contracts
+Table: `contracts`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| documentTemplateId | UUID | FK → document_templates.id · NOT NULL |
+| documentPath | String | NOT NULL |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+### Users
+Table: `users`
+| Column | Type | Constraint |
+|---|---|---|
+| id | UUID | PK · NOT NULL · default=uuid.uuid4 |
+| companyId | UUID | FK → companies.id · NOT NULL |
+| name | String | NOT NULL |
+| middlename | String | NULL |
+| lastname | String | NULL |
+| phone1 | String | NULL |
+| phone2 | String | NULL |
+| email | String | UNIQUE · NOT NULL |
+| telegram | String | NULL |
+| roleId | UUID | FK → roles.id · NOT NULL |
+| teamId | UUID | FK → teams.id · NULL |
+| novaPostUserId | UUID | NULL |
+| commentId | UUID | FK → comments.id · NULL |
+| contractId | UUID | FK → contracts.id · NULL |
+| hashed_password | Text | NULL |
+| phoneVerified | Boolean | NOT NULL · default=False · server_default="false" |
+| googleId | String(128) | UNIQUE · NULL |
+| authProvider | String(32) | NOT NULL · default="email" · server_default="email" |
+| createdAt | DateTime(tz) | NOT NULL · default=_utcnow (Python) |
+| updatedAt | DateTime(tz) | NOT NULL · default/onupdate=_utcnow (Python) |
+
+Relationships: `role` → Roles, `company` → Companies
+
+
+## Enums
+| Enum | Values |
+|---|---|
+| OrderStatus | pending, paid, execution, printing, printed, postprint, done, waiting_delivery, shipped, successful, canceled, returned |
+| OrderSource (order_numbers.source) | web, office (default office) |
+| CartStatus | active, locked, ordered, abandoned |
+| CartItemType | configured, simple |
+| SuperOrderStatus | open, invoiced, paid, closed, cancelled |
+| PaymentStatus | pending, paid, failed, refunded |
+| CommentEntityType | order |
+
+### Order status transitions (`src/services/order.py`)
+| Role | Allowed |
+|---|---|
+| manager | pending→paid/canceled · paid→execution/canceled · execution→printing/canceled · printing→printed/canceled · printed→postprint/canceled · postprint→done/waiting_delivery/canceled · done→successful/waiting_delivery · waiting_delivery→shipped/canceled · shipped→successful/returned |
+| prepress | execution→printing · printing→printed |
+| postpress | printed→postprint · postprint→done/waiting_delivery |
+| admin | any → any |
 
 ## Endpoints
+Auth column: No = public, Optional = token used if present, Yes = Bearer JWT required. Roles from `require_role(...)`.
 
 ### /api/v1/auth
-| Method | Path | Description | Auth | Roles |
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/auth/register | Register new user + company; returns access token | No | — |
-| POST | /api/v1/auth/login | Email+password login; returns access token | No | — |
-| POST | /api/v1/auth/refresh | Exchange refresh cookie for new access token | Cookie | — |
-| POST | /api/v1/auth/logout | Clear refresh cookie | No | — |
-| POST | /api/v1/auth/sms/send-code | Send OTP to phone via TurboSMS | No | — |
-| POST | /api/v1/auth/sms/verify | Verify OTP; auto-registers new user if phone not found | No | — |
-| GET | /api/v1/auth/google | Get Google OAuth redirect URL | No | — |
-| GET | /api/v1/auth/google/callback | Handle Google OAuth callback; register or link user | No | — |
-
-### /api/v1/users
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/users/me | Get current user | Yes | any |
-| GET | /api/v1/users/ | List users | Yes | manager, admin |
-| GET | /api/v1/users/{user_id} | Get user by id | Yes | own or manager/admin |
-| PUT | /api/v1/users/{user_id} | Update user | Yes | own or manager/admin |
-
-### /api/v1/companies
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/companies/ | List companies | Yes | any |
-| POST | /api/v1/companies/ | Create company | Yes | manager, admin |
-| GET | /api/v1/companies/{company_id} | Get company | Yes | any |
-| PUT | /api/v1/companies/{company_id} | Update company | Yes | manager, admin |
-
-### /api/v1/categories
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/categories/ | List categories | No | — |
-| POST | /api/v1/categories/ | Create category | Yes | manager, admin |
-| GET | /api/v1/categories/{category_id} | Get category with products | No | — |
-| PUT | /api/v1/categories/{category_id} | Update category | Yes | manager, admin |
-
-### /api/v1/products
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/products/ | List products (filter: category_id, in_stock) | No | — |
-| POST | /api/v1/products/ | Create product | Yes | manager, admin |
-| GET | /api/v1/products/{product_id} | Get product | No | — |
-| PUT | /api/v1/products/{product_id} | Update product | Yes | manager, admin |
-| DELETE | /api/v1/products/{product_id} | Deactivate product (sets inStock=false) | Yes | manager, admin |
+| POST | /api/v1/auth/register | register | No | — |
+| POST | /api/v1/auth/login | login | No | — |
+| POST | /api/v1/auth/refresh | refresh | No | — |
+| POST | /api/v1/auth/logout | logout | No | — |
+| POST | /api/v1/auth/sms/send-code | sms_send_code | No | — |
+| POST | /api/v1/auth/sms/verify | sms_verify | No | — |
+| GET | /api/v1/auth/google | google_auth_init | No | — |
+| GET | /api/v1/auth/google/callback | google_auth_callback · query: code, state | No | — |
 
 ### /api/v1/cart
-| Method | Path | Description | Auth | Roles |
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/cart/ | Create cart (anonymous or authenticated) | Optional | — |
-| GET | /api/v1/cart/{cart_id} | Get cart with items | Optional | — |
-| POST | /api/v1/cart/{cart_id}/items | Add item to cart | Optional | — |
-| PUT | /api/v1/cart/{cart_id}/items/{item_id} | Update cart item | Optional | — |
-| DELETE | /api/v1/cart/{cart_id}/items/{item_id} | Remove cart item | Optional | — |
-| POST | /api/v1/cart/{cart_id}/lock | Lock cart for ordering | Yes | any |
-| POST | /api/v1/cart/{cart_id}/claim | Claim anonymous cart; calls design-service /designs/claim for guest designs | Yes | any |
+| POST | /api/v1/cart/ | create_cart_route | Optional | — |
+| GET | /api/v1/cart/{cart_id} | get_cart_route | Optional | — |
+| POST | /api/v1/cart/{cart_id}/items | add_item_route | Optional | — |
+| PUT | /api/v1/cart/{cart_id}/items/{item_id} | update_item_route | Optional | — |
+| DELETE | /api/v1/cart/{cart_id}/items/{item_id} | remove_item_route | Optional | — |
+| POST | /api/v1/cart/{cart_id}/lock | lock_cart_route | Yes | any |
+| POST | /api/v1/cart/{cart_id}/claim | claim_cart_route — Assign an anonymous cart to the authenticated user. | Yes | any |
 
-### /api/v1/orders
-| Method | Path | Description | Auth | Roles |
+### /api/v1/categories
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/orders/ | Create order from locked cart | Yes | any |
-| GET | /api/v1/orders/my | Get current user's orders | Yes | any |
-| GET | /api/v1/orders/ | List orders (staff all; client own company) | Yes | any |
-| GET | /api/v1/orders/{order_id} | Get order details | Yes | any |
-| PUT | /api/v1/orders/{order_id}/status | Change order status (role-based state machine) | Yes | manager, admin, prepress, postpress |
-| POST | /api/v1/orders/{order_id}/delivery | Attach delivery to order | Yes | manager, admin |
-| POST | /api/v1/orders/{order_id}/payment | Attach payment to order; auto-advance to paid if payment.status==paid | Yes | manager, admin |
-| GET | /api/v1/orders/{order_id}/path | Get order path (print files location) | Yes | manager, prepress, postpress, admin |
-| GET | /api/v1/orders/{order_id}/comments | Get order comments | Yes | any |
-
-### /api/v1/prices
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| POST | /api/v1/prices/ | Create price (closes previous active; updates product.activePriceId) | Yes | manager, admin |
-| GET | /api/v1/prices/product/{product_id} | Get price history for product | No | — |
-| GET | /api/v1/prices/product/{product_id}/active | Get active price for product | No | — |
-| GET | /api/v1/prices/{id} | Get price by id | No | — |
-
-### /api/v1/price-multipliers
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/price-multipliers/ | List all price multipliers | No | — |
-| POST | /api/v1/price-multipliers/ | Create price multiplier | Yes | admin |
-| GET | /api/v1/price-multipliers/{id} | Get price multiplier | No | — |
-| PUT | /api/v1/price-multipliers/{id} | Update price multiplier | Yes | admin |
-
-### /api/v1/payments
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| POST | /api/v1/payments/ | Register payment (auto-attaches to order if order_id given) | Yes | manager, admin |
-| GET | /api/v1/payments/ | List payments (filter: order_id, super_order_id) | Yes | manager, admin |
-| GET | /api/v1/payments/{id} | Get payment | Yes | manager, admin |
-| PUT | /api/v1/payments/{id}/status | Update payment status | Yes | manager, admin |
-
-### /api/v1/deliveries
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| POST | /api/v1/deliveries/ | Create delivery | Yes | any |
-| GET | /api/v1/deliveries/ | List deliveries (filter: has_ttn) | Yes | manager, admin |
-| GET | /api/v1/deliveries/{id} | Get delivery | Yes | any |
-| PUT | /api/v1/deliveries/{id} | Update delivery ttn_number | Yes | manager, admin |
+| GET | /api/v1/categories/ | list_categories · query: skip, limit | No | — |
+| POST | /api/v1/categories/ | create_category_route | Yes | manager, admin |
+| GET | /api/v1/categories/{category_id} | get_category | No | — |
+| PUT | /api/v1/categories/{category_id} | update_category_route | Yes | manager, admin |
 
 ### /api/v1/comments
-| Method | Path | Description | Auth | Roles |
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/comments/ | Add comment to entity | Yes | any |
-| GET | /api/v1/comments/ | List comments (query: entity_type, entity_id) | Yes | any |
-| DELETE | /api/v1/comments/{id} | Delete comment (own or manager/admin) | Yes | any |
+| POST | /api/v1/comments/ | add_comment | Yes | any |
+| GET | /api/v1/comments/ | list_comments · query: entity_type, entity_id | Yes | any |
+| DELETE | /api/v1/comments/{id} | delete_comment | Yes | any |
 
-### /api/v1/references
-| Method | Path | Description | Auth | Roles |
+### /api/v1/companies
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| GET | /api/v1/references/roles | List roles | No | — |
-| POST | /api/v1/references/roles | Create role | Yes | admin |
-| GET | /api/v1/references/delivery-types | List delivery types | No | — |
-| POST | /api/v1/references/delivery-types | Create delivery type | Yes | manager, admin |
-| GET | /api/v1/references/delivery-types/{id} | Get delivery type | No | — |
-| PUT | /api/v1/references/delivery-types/{id} | Update delivery type | Yes | manager, admin |
-| GET | /api/v1/references/payment-types | List payment types | No | — |
-| POST | /api/v1/references/payment-types | Create payment type | Yes | manager, admin |
-| GET | /api/v1/references/payment-types/{id} | Get payment type | No | — |
-| PUT | /api/v1/references/payment-types/{id} | Update payment type | Yes | manager, admin |
-| GET | /api/v1/references/sellers | List sellers | No | — |
-| POST | /api/v1/references/sellers | Create seller | Yes | admin |
-| GET | /api/v1/references/sellers/{id} | Get seller | No | — |
-| PUT | /api/v1/references/sellers/{id} | Update seller | Yes | admin |
-| GET | /api/v1/references/measurement-units | List measurement units | No | — |
-| POST | /api/v1/references/measurement-units | Create measurement unit | Yes | manager, admin |
-| GET | /api/v1/references/sizes | List sizes (filter: unit_id) | No | — |
-| POST | /api/v1/references/sizes | Create size | Yes | manager, admin |
-| GET | /api/v1/references/sizes/{id} | Get size | No | — |
-| PUT | /api/v1/references/sizes/{id} | Update size | Yes | manager, admin |
-| GET | /api/v1/references/teams | List teams | No | — |
-| POST | /api/v1/references/teams | Create team | Yes | admin |
-| PUT | /api/v1/references/teams/{id} | Update team | Yes | admin |
+| GET | /api/v1/companies/ | list_companies · query: skip, limit | Yes | any |
+| POST | /api/v1/companies/ | create_company | Yes | manager, admin |
+| GET | /api/v1/companies/{company_id} | get_company | Yes | any |
+| PUT | /api/v1/companies/{company_id} | update_company | Yes | manager, admin |
 
-### /api/v1/super-orders
-| Method | Path | Description | Auth | Roles |
+### /api/v1/deliveries
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/super-orders/ | Create super order | Yes | manager, admin |
-| GET | /api/v1/super-orders/ | List super orders (filter: company_id, status) | Yes | manager, admin |
-| GET | /api/v1/super-orders/{super_order_id} | Get super order with nested orders | Yes | manager, admin |
-| PUT | /api/v1/super-orders/{super_order_id} | Update super order fields | Yes | manager, admin |
-| POST | /api/v1/super-orders/{super_order_id}/orders | Add order to super order | Yes | manager, admin |
-| DELETE | /api/v1/super-orders/{super_order_id}/orders/{order_id} | Remove order from super order (only when status=open) | Yes | manager, admin |
-| PUT | /api/v1/super-orders/{super_order_id}/status | Change super order status (guarded transitions) | Yes | manager, admin |
+| POST | /api/v1/deliveries/ | create_delivery | Yes | any |
+| GET | /api/v1/deliveries/ | list_deliveries · query: has_ttn, skip, limit | Yes | manager, admin |
+| GET | /api/v1/deliveries/{id} | get_delivery | Yes | any |
+| PUT | /api/v1/deliveries/{id} | update_delivery · query: ttn_number | Yes | manager, admin |
 
 ### /api/v1/order-paths
-| Method | Path | Description | Auth | Roles |
+| Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| POST | /api/v1/order-paths/ | Create order path (once per order; conflicts 409) | Yes | manager, prepress, admin |
-| GET | /api/v1/order-paths/order/{order_id} | Get order path by order | Yes | manager, prepress, postpress, admin |
-| PUT | /api/v1/order-paths/{order_path_id} | Update order path | Yes | manager, prepress, admin |
+| POST | /api/v1/order-paths/ | create_order_path | Yes | manager, prepress, admin |
+| GET | /api/v1/order-paths/order/{order_id} | get_order_path_by_order | Yes | manager, prepress, postpress, admin |
+| PUT | /api/v1/order-paths/{order_path_id} | update_order_path | Yes | manager, prepress, admin |
 
-## Services / Business logic
-| File | Method | Description |
-|---|---|---|
-| src/services/auth.py | hash_password | bcrypt hash via passlib |
-| src/services/auth.py | verify_password | bcrypt verify |
-| src/services/auth.py | create_access_token | JWT HS256, type="access", exp=JWT_ACCESS_TOKEN_EXPIRE_MINUTES |
-| src/services/auth.py | create_refresh_token | JWT HS256, type="refresh", exp=JWT_REFRESH_TOKEN_EXPIRE_DAYS |
-| src/services/auth.py | verify_token | Decode JWT; validate type claim; raise 401 on failure |
-| src/services/user.py | create_user | Validate unique email, hash password, create via user_repo |
-| src/services/user.py | update_user | Patch user via user_repo |
-| src/services/cart.py | create_cart | Create Cart with status=active |
-| src/services/cart.py | add_item | Create CartItems + CartItemProducts; recalculate cart total |
-| src/services/cart.py | update_item | Patch item; recalculate total |
-| src/services/cart.py | remove_item | Delete item; recalculate total |
-| src/services/cart.py | lock_cart | Set status=locked (prerequisite for ordering) |
-| src/services/order.py | create_order | Validates cart is locked; allocates OrderNumber; creates Orders; marks cart ordered |
-| src/services/order.py | change_status | Role-based transitions: manager (full), prepress (execution→printed), postpress (printed→done/waiting_delivery), admin (any) |
-| src/services/product.py | deactivate_product | Sets inStock=false (soft delete) |
-| src/services/otp.py | generate_and_store | 6-digit OTP; OTP_RESEND_COOLDOWN_SECONDS enforced; stored in Redis with TTL |
-| src/services/otp.py | verify | Increments attempt counter; deletes on success; raises 429 on OTP_MAX_ATTEMPTS exceeded |
-| src/services/sms.py | send_otp | POST to TurboSMS /message/send.json; returns bool (never raises) |
-| src/services/google_auth.py | exchange_code | Exchange auth code for Google tokens |
-| src/services/google_auth.py | get_user_info | GET Google userinfo; returns sub, email, given_name, family_name |
+### /api/v1/orders
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| POST | /api/v1/orders/ | create_order_route | Yes | any |
+| GET | /api/v1/orders/my | get_my_orders · query: skip, limit | Yes | any |
+| GET | /api/v1/orders/ | list_orders · query: skip, limit, order_status | Yes | any |
+| GET | /api/v1/orders/{order_id} | get_order | Yes | any |
+| PUT | /api/v1/orders/{order_id}/status | change_order_status | Yes | manager, admin, prepress, postpress |
+| POST | /api/v1/orders/{order_id}/delivery | attach_delivery · query: delivery_id | Yes | manager, admin |
+| POST | /api/v1/orders/{order_id}/payment | attach_payment · query: payment_id | Yes | manager, admin |
+| GET | /api/v1/orders/{order_id}/path | get_order_path | Yes | manager, prepress, postpress, admin |
+| GET | /api/v1/orders/{order_id}/comments | get_order_comments | Yes | any |
+
+### /api/v1/payments
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| POST | /api/v1/payments/ | register_payment | Yes | manager, admin |
+| GET | /api/v1/payments/ | list_payments · query: order_id, super_order_id | Yes | manager, admin |
+| GET | /api/v1/payments/{id} | get_payment | Yes | manager, admin |
+| PUT | /api/v1/payments/{id}/status | update_payment_status | Yes | manager, admin |
+
+### /api/v1/price-multipliers
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| GET | /api/v1/price-multipliers/ | list_price_multipliers | No | — |
+| POST | /api/v1/price-multipliers/ | create_price_multiplier | Yes | admin |
+| GET | /api/v1/price-multipliers/{id} | get_price_multiplier | No | — |
+| PUT | /api/v1/price-multipliers/{id} | update_price_multiplier | Yes | admin |
+
+### /api/v1/prices
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| POST | /api/v1/prices/ | create_price | Yes | manager, admin |
+| GET | /api/v1/prices/product/{product_id} | get_price_history | No | — |
+| GET | /api/v1/prices/product/{product_id}/active | get_active_price | No | — |
+| GET | /api/v1/prices/{id} | get_price | No | — |
+
+### /api/v1/products
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| GET | /api/v1/products/ | list_products · query: skip, limit, category_id, in_stock | No | — |
+| POST | /api/v1/products/ | create_product_route | Yes | manager, admin |
+| GET | /api/v1/products/{product_id} | get_product | No | — |
+| PUT | /api/v1/products/{product_id} | update_product_route | Yes | manager, admin |
+| DELETE | /api/v1/products/{product_id} | delete_product | Yes | manager, admin |
+| POST | /api/v1/products/import | import_products | Yes | manager, admin |
+
+### /api/v1/references
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| GET | /api/v1/references/roles | list_roles | No | — |
+| POST | /api/v1/references/roles | create_role | Yes | admin |
+| GET | /api/v1/references/delivery-types | list_delivery_types | No | — |
+| POST | /api/v1/references/delivery-types | create_delivery_type | Yes | manager, admin |
+| GET | /api/v1/references/delivery-types/{id} | get_delivery_type | No | — |
+| PUT | /api/v1/references/delivery-types/{id} | update_delivery_type | Yes | manager, admin |
+| GET | /api/v1/references/payment-types | list_payment_types | No | — |
+| POST | /api/v1/references/payment-types | create_payment_type | Yes | manager, admin |
+| GET | /api/v1/references/payment-types/{id} | get_payment_type | No | — |
+| PUT | /api/v1/references/payment-types/{id} | update_payment_type | Yes | manager, admin |
+| GET | /api/v1/references/sellers | list_sellers | No | — |
+| POST | /api/v1/references/sellers | create_seller | Yes | admin |
+| GET | /api/v1/references/sellers/{id} | get_seller | No | — |
+| PUT | /api/v1/references/sellers/{id} | update_seller | Yes | admin |
+| GET | /api/v1/references/measurement-units | list_measurement_units | No | — |
+| POST | /api/v1/references/measurement-units | create_measurement_unit | Yes | manager, admin |
+| GET | /api/v1/references/sizes | list_sizes · query: unit_id | No | — |
+| POST | /api/v1/references/sizes | create_size | Yes | manager, admin |
+| GET | /api/v1/references/sizes/{id} | get_size | No | — |
+| PUT | /api/v1/references/sizes/{id} | update_size | Yes | manager, admin |
+| GET | /api/v1/references/teams | list_teams | No | — |
+| POST | /api/v1/references/teams | create_team | Yes | admin |
+| PUT | /api/v1/references/teams/{id} | update_team | Yes | admin |
+
+### /api/v1/super-orders
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| POST | /api/v1/super-orders/ | create_super_order | Yes | manager, admin |
+| GET | /api/v1/super-orders/ | list_super_orders · query: skip, limit, company_id, status | Yes | manager, admin |
+| GET | /api/v1/super-orders/{super_order_id} | get_super_order | Yes | manager, admin |
+| PUT | /api/v1/super-orders/{super_order_id} | update_super_order | Yes | manager, admin |
+| POST | /api/v1/super-orders/{super_order_id}/orders | add_order_to_super_order · query: data | Yes | manager, admin |
+| DELETE | /api/v1/super-orders/{super_order_id}/orders/{order_id} | remove_order_from_super_order | Yes | manager, admin |
+| PUT | /api/v1/super-orders/{super_order_id}/status | change_super_order_status | Yes | manager, admin |
+
+### /api/v1/users
+| Method | Path | Handler | Auth | Roles |
+|---|---|---|---|---|
+| GET | /api/v1/users/me | get_me | Yes | any |
+| GET | /api/v1/users/ | list_users · query: skip, limit | Yes | manager, admin |
+| GET | /api/v1/users/{user_id} | get_user | Yes | any |
+| PUT | /api/v1/users/{user_id} | update_user_route | Yes | any |
+
+
+### Endpoint notes
+- `GET /api/v1/products/` — query: skip (0), limit (20), category_id, in_stock. `DELETE /products/{id}` is a soft delete (inStock=false).
+- `POST /api/v1/products/import` — multipart `file`, max 5 MB, `text/csv` / `application/csv` or `.xlsx`. Columns: article, name, shortName, description, category (name, case- and space-insensitive, cached per import; 0 matches or >1 match → row error), isDeliverable, inStock, measurementUnit (default «шт»), primeCostEUR, width, height, rollWidth, price_1, price_5, price_10, price_20, price_50, price_100. Upsert by `article`; sizes are found or created (mm); a new Prices row with `values=[{"from": qty, "price": "…"}]` and `fxRateUsed=EUR_UAH_RATE` becomes the product's active price. Each row runs in a SAVEPOINT; response ImportReport {total, created, updated, skipped, errors, rows[]}.
+- `POST /api/v1/prices/` closes the previous active price (finishAt, nextPriceId), links previousPriceId and sets products.activePriceId. See Known issues — this route currently fails.
+- `GET /api/v1/orders/` — staff see all, client role sees own company.
+- `POST /api/v1/orders/{order_id}/payment` — auto-advances order to paid when payment.status == paid.
+- `POST /api/v1/cart/{cart_id}/claim` — also calls design-service `POST /designs/claim` (failure is logged, not raised).
+
+## Business logic summary
+| Area | Logic |
+|---|---|
+| Auth | Email + password (bcrypt), SMS OTP (TurboSMS, Redis TTL, cooldown, max attempts → 429), Google OAuth. Access JWT 30 min (type=access, sub, role), refresh JWT 30 days in HttpOnly cookie `refresh_token` |
+| Cart → order | Cart (anonymous or user) → items with product lines → `lock` → `POST /orders` allocates `order_numbers` id, creates Orders, marks cart ordered |
+| Order numbers | `order_numbers.id` integer sequence + `source` (web/office). Display format W-0001 / O-0001 not yet produced by routes/schemas |
+| Prices | Price history chain per product (previous/next), one active price via products.activePriceId; `values` = list of tiers `{from, price}`; primeCostEUR + fxRateUsed kept for margin |
+| Import | See endpoint notes; category lookup is case-insensitive since 25.11.2026 |
+| Super orders | Group orders of one company for invoicing; status transitions guarded in route |
 
 ## Config / Env vars
 | Var | Default | Purpose |
 |---|---|---|
-| ENV | dev | Enables SQLAlchemy echo; exposes dev_code in OTP response |
-| ORDER_DB_URL | postgresql+asyncpg://postgres:postgres@localhost:5432/order_db | Async PostgreSQL URL |
-| REDIS_URL | redis://localhost:6379 | Redis connection |
-| JWT_SECRET | change_me_in_production | HMAC key for JWT |
-| JWT_ALGORITHM | HS256 | JWT algorithm |
-| JWT_ACCESS_TOKEN_EXPIRE_MINUTES | 30 | Access token TTL (minutes) |
-| JWT_REFRESH_TOKEN_EXPIRE_DAYS | 30 | Refresh token TTL (days) |
-| TURBOSMS_API_KEY | "" | TurboSMS bearer token |
-| TURBOSMS_SENDER | xprnt | SMS sender ID |
-| GOOGLE_CLIENT_ID | "" | Google OAuth client id |
-| GOOGLE_CLIENT_SECRET | "" | Google OAuth client secret |
-| GOOGLE_REDIRECT_URI | http://localhost:8000/api/v1/auth/google/callback | OAuth redirect URI |
-| OTP_CODE_LENGTH | 6 | Number of OTP digits |
-| OTP_EXPIRE_MINUTES | 5 | OTP TTL in Redis |
-| OTP_MAX_ATTEMPTS | 3 | Max wrong guesses before invalidation |
-| OTP_RESEND_COOLDOWN_SECONDS | 60 | Cooldown before re-send |
-| DESIGN_SERVICE_URL | http://design-service:8001 | Internal URL for design-service HTTP calls |
+| ENV | dev | dev → SQL echo, OTP dev_code in response |
+| ORDER_DB_URL | postgresql+asyncpg://postgres:postgres@localhost:5432/order_db | DB URL |
+| REDIS_URL | redis://localhost:6379 | Redis |
+| JWT_SECRET | change_me_in_production | HMAC key; must equal design-service JWT_SECRET |
+| JWT_ALGORITHM | HS256 | |
+| JWT_ACCESS_TOKEN_EXPIRE_MINUTES | 30 | |
+| JWT_REFRESH_TOKEN_EXPIRE_DAYS | 30 | |
+| TURBOSMS_API_KEY / TURBOSMS_SENDER | "" / xprnt | SMS OTP |
+| GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI | "" / "" / http://localhost:8000/api/v1/auth/google/callback | Google OAuth |
+| OTP_CODE_LENGTH / OTP_EXPIRE_MINUTES / OTP_MAX_ATTEMPTS / OTP_RESEND_COOLDOWN_SECONDS | 6 / 5 / 3 / 60 | OTP |
+| DESIGN_SERVICE_URL | http://design-service:8001 | Cart claim → design-service (note: in compose the container listens on 8000) |
+| EUR_UAH_RATE | 43.50 | Fallback EUR→UAH rate stored as fxRateUsed on imported prices |
 
 ## External services
 | Service | Used for | Files | Status |
 |---|---|---|---|
-| TurboSMS (api.turbosms.ua) | SMS OTP delivery | src/services/sms.py | Active; failure is non-fatal (logged, returns False) |
-| Google OAuth (accounts.google.com) | Social login | src/services/google_auth.py, src/routes/auth.py | Active |
-| design-service (internal HTTP) | Claim guest designs on cart claim | src/routes/cart.py | Active; failure is non-fatal (logged as warning) |
+| TurboSMS (api.turbosms.ua) | SMS OTP | src/services/sms.py | Active; failure non-fatal |
+| Google OAuth | Social login | src/services/google_auth.py, src/routes/auth.py | Active |
+| design-service (HTTP) | Claim guest designs | src/routes/cart.py | Active; failure non-fatal |
+| Redis | OTP, OAuth state | src/services/otp.py | Active |
 
-## Migrations
-| Revision | Down revision | Tables affected | Description |
-|---|---|---|---|
-| c684d3bf05cb | None | addresses, company_types, delivery_types, document_templates, images, measurement_units, price_multipliers, roles, teams, contracts, sellers, sizes, categories, products, prices, bank_requisites, companies, payment_types, users, cart, comments, deliveries, order_numbers, gallery, cart_items, super_orders, cart_item_products, payments, orders, order_paths | Initial schema — all tables |
-| 8cc7dccf0ddd | c684d3bf05cb | bank_requisites, cart_item_products, cart_items, companies, order_numbers, orders, payments, prices, super_orders, users | Fix VARCHAR→DateTime(tz); add deferred FKs for circular refs; add payments.orderId column |
-| f12346e4fe8d | 8cc7dccf0ddd | users | Add phoneVerified Boolean, googleId String(128) UNIQUE, authProvider String(32) |
-| a88b21717708 | f12346e4fe8d | cart_item_products | Add shortName Text nullable |
-| 2a85eeaaf683 | a88b21717708 | products, order_numbers | Add article (sequence product_article_seq, start=1000), sku String(64) to products; add source Enum(order_source) to order_numbers |
+## Migrations (alembic/versions)
+| Revision | Down | Description |
+|---|---|---|
+| c684d3bf05cb | — | Initial schema, all tables |
+| 8cc7dccf0ddd | c684d3bf05cb | VARCHAR → DateTime(tz); deferred FKs for circular refs; payments.orderId |
+| f12346e4fe8d | 8cc7dccf0ddd | users.phoneVerified, googleId (unique), authProvider |
+| a88b21717708 | f12346e4fe8d | cart_item_products.shortName |
+| 2a85eeaaf683 | a88b21717708 | products.article (sequence product_article_seq from 1000), products.sku; order_numbers.source |
+| e1361449d10b | 2a85eeaaf683 | Drop prices.priceMultiplierId (head) |
 
-## Requirements
-```
-fastapi==0.115.6
-uvicorn[standard]==0.32.1
-pydantic==2.10.3
-pydantic-settings==2.7.0
-email-validator>=2.1.0
-sqlalchemy==2.0.36
-asyncpg==0.30.0
-alembic==1.14.0
-redis==5.2.1
-python-jose[cryptography]==3.3.0
-passlib[bcrypt]==1.7.4
-bcrypt==4.0.1
-python-multipart>=0.0.9
-httpx==0.28.1
-authlib==1.3.1
-itsdangerous==2.2.0
-pytest==8.3.4
-pytest-asyncio==0.24.0
-```
+## Requirements (pinned)
+fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0
 
 ## Known issues and TODOs
 | Location | Note |
 |---|---|
-| src/utils/pagination.py | PaginatedResponse defined but no route uses it — all list endpoints return bare arrays with no total count |
-| src/services/cart.py:45 | Uses deprecated `datetime.utcnow()` — should use `datetime.now(timezone.utc)` |
-| src/services/order.py | `create_order` omits `currency` field from Orders.create dict — relies on model default |
-| seeds.py | Admin password hardcoded as "Admin123!" — must be changed for production |
-| src/models/user.py | novaPostUserId stored as UUID with no FK — future Nova Post integration field, no supporting code |
-| authlib==1.3.1 | Listed in requirements.txt but unused — Google OAuth is implemented with raw httpx |
-| src/models/order.py | order_numbers.source default is 'office' — when VPS is deployed, its .env or seed must set source='web' for orders created there |
+| src/routes/prices.py:39 | `create_price` reads `data.price_multiplier_id`, but PriceCreate has no such field (column dropped in e1361449d10b) → AttributeError, `POST /api/v1/prices/` returns 500. Also passes `start_at`/`finish_at` as ISO strings to DateTime columns |
+| src/schemas/price.py | PriceMultiplier `values` typed as list[float], model column is JSON dict-typed (`Optional[dict]`) |
+| src/utils/pagination.py | PaginatedResponse unused; list endpoints return bare arrays without total |
+| src/services/cart.py | Deprecated `datetime.utcnow()` |
+| src/seeds.py | Admin password hardcoded — change for production |
+| src/models/user.py | novaPostUserId UUID without FK or code |
+| src/config.py | DESIGN_SERVICE_URL defaults to http://design-service:8001 and is not in .env.example, but inside xprnt-network design-service listens on 8000 → cart claim call fails (non-fatal, logged) unless the env sets :8000 |
+| requirements.txt | authlib listed but unused |
+| order_numbers.source | Defaults to office; VPS (web) instance must set web |
+| Project docs | Instructions say «32 таблиці»; code has 30 ORM tables |
 
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Paginated responses with total count | PaginationParams/PaginatedResponse defined but not wired to any route |
-| Nova Post integration | Column exists; no service or routes |
-| Fiscal/invoice document generation | invoiceNumber field exists; no generation logic |
-| Email notifications | No email service |
-| Product image upload | images table exists; no upload endpoint in order-service |
-| Payment refund/cancellation flow | Statuses exist; no refund logic |
-| Token auto-refresh | No refresh cycle implemented; access tokens expire after 30 min |
-| Order number display format (W-/O- prefix) | source field added to DB; formatting logic not yet implemented in routes/schemas |
+| W-/O- order number formatting | source stored; not in routes/schemas |
+| Paginated responses with totals | not wired |
+| Nova Post integration | column only |
+| Fiscal receipts / invoices generation | fields only |
+| Email notifications | none |
+| Product image upload | images table only |
+| Refunds | statuses only |
+| Contacts ↔ companies many-to-many, client merge, duplicates | needed by admin-v2 (mocked there) |
+| Nomenclature (folders, groups, items, rolls, equipment modes) | designed and mocked in admin-v2; no tables yet |
+| Admin-v2 contracts (order tabs, facets, cursor journal, bulk status, analytics, notifications, purge, permissions) | mocked in admin-v2 only — see PROJECT_MAP_admin-v2.md |
