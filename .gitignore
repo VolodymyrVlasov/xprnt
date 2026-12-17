@@ -60,3 +60,7 @@ logs/
 
 # Internal infrastructure docs
 OFFICE_SERVER.md
+
+# Design packages: single copy lives in docs/admin-design/
+/admin-design/
+*.zip

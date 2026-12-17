@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
+import { ClientScreen, ClientsPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -33,6 +33,9 @@ export const router = createBrowserRouter([
               { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
+              { path: '/catalog/nomenclature', element: <NomenclaturePage /> },
+              // :id is the item id (DB autoincrement) or «new» (?groupId=)
+              { path: '/catalog/nomenclature/:id', element: <NomenclatureItemPage /> },
               // Any other sidebar section → «Розділ у розробці»
               { path: '/notifications', element: <NotificationsPage /> },
               { path: '/admin/purge', element: <PurgePage /> },

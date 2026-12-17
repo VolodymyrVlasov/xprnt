@@ -1,0 +1,233 @@
+/**
+ * Номенклатура (docs/admin-design, specs/25-nomenclature.md): folders → groups → items.
+ * Mock contract — field names are ours until the catalog backend publishes its schema.
+ */
+
+/** The same 11 quantity tiers everywhere in the system (index of the price array). */
+export const TIERS = [1, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000] as const
+
+export type Currency = 'EUR' | 'USD' | 'UAH'
+export type Unit = 'sheet' | 'm2' | 'mp' | 'pcs' | 'op'
+export type Carrier = 'sheet' | 'roll'
+export type FxRates = Record<Currency, number>
+
+export interface Tier {
+  mult: number
+  /** price step, rounded UP to it (₴) */
+  round: number
+}
+
+/** All values in mm (Номенклатура · рулон: «Відходи»). */
+export interface RollParams {
+  /** Заправка на сеанс */
+  loadMm: number
+  /** Поле на розкладку */
+  layoutMarginMm: number
+  /** Поля по ширині — per side */
+  sideMarginMm: number
+  /** Відхід на рулон */
+  rollWasteMm: number
+}
+
+export interface NomNode {
+  id: string
+  parentId: string | null
+  kind: 'folder' | 'group'
+  name: string
+  description: string
+  order: number
+  /** groups: number of items */
+  count?: number
+}
+
+/** A machine bound to a group / item with its enabled modes (operations) in priority order — the first is the default. */
+export interface EquipmentBinding {
+  equipmentId: string
+  modes: string[]
+}
+
+/** A coating group (a group from the «Покриття» folder) with its enabled variants (item ids). */
+export interface CoatingBinding {
+  groupId: string
+  variants: number[]
+}
+
+export interface Finishing {
+  print: EquipmentBinding[]
+  cut: EquipmentBinding[]
+  coatings: CoatingBinding[]
+}
+
+export interface Group {
+  id: string
+  name: string
+  folderId: string
+  description: string
+  unit: Unit
+  tiers: Tier[]
+  /** ISO date the current tiers apply from */
+  priceFrom: string
+  finishing: Finishing
+  /** roll groups (unit m²) */
+  roll: RollParams | null
+  /** «Відлежування після друку», hours — a property of the material / coating, never of equipment */
+  dryHours: number
+}
+
+export interface Cost {
+  value: number
+  currency: Currency
+}
+
+export interface SheetSize {
+  id: string
+  w: number
+  h: number
+  /** sheets */
+  stock: number
+}
+
+/** A roll width of an item; the array order is the priority used by the calculator. */
+export interface RollWidth {
+  id: string
+  width: number
+  lengthM: number
+  /** м.п. — sum of open and new rolls of this width (read-only, from documents) */
+  restMp: number
+}
+
+export type RollStatus = 'new' | 'open' | 'closed'
+
+/** One physical roll (a batch from a «Надходження» document). */
+export interface Roll {
+  id: string
+  no: string
+  width: number
+  lengthM: number
+  restMp: number
+  openedAt: string | null
+  status: RollStatus
+}
+
+export type MovementKind = 'receipt' | 'writeoff' | 'close' | 'recount'
+
+export interface Movement {
+  id: string
+  at: string
+  kind: MovementKind
+  /** document label, e.g. «Надходження · ПН-118» */
+  doc: string
+  /** order number for write-offs (link) */
+  orderNo: string | null
+  /** layout note, e.g. «A2 × 1 · 70 + 440 мм» */
+  note: string | null
+  rollNo: string
+  deltaMp: number
+  rollRestMp: number
+  who: string
+}
+
+export interface Item {
+  /** DB autoincrement, read-only */
+  id: number
+  article: string
+  name: string
+  shortName: string
+  groupId: string
+  supplierId: string | null
+  carrier: Carrier
+  cost: Cost
+  /** individual tiers; null → the group's */
+  tiers: Tier[] | null
+  /** item exceptions; null → the group's */
+  finishing: Finishing | null
+  sizes: SheetSize[]
+  rollWidths: RollWidth[]
+  /** own roll params; null → «Як у групі» */
+  roll: RollParams | null
+  /** drying hours; null → the group's */
+  dryHours: number | null
+  underOrder: boolean
+}
+
+/** Journal row: the item with everything resolved for the table. */
+export interface ItemRow {
+  id: number
+  article: string
+  name: string
+  shortName: string
+  groupId: string
+  groupName: string
+  supplierId: string | null
+  supplierName: string | null
+  carrier: Carrier
+  cost: Cost
+  costUah: number
+  prices: number[]
+  individual: boolean
+  /** short names of print and cut machines */
+  equipment: string[]
+  /** default (first enabled) print mode per machine id */
+  printDefaults: Record<string, string | null>
+  /** sheets or м.п. */
+  stock: number
+  /** roll items: м.п. per width */
+  stockByWidth: { width: number; restMp: number }[]
+  format: string
+  underOrder: boolean
+  /** a price version with a future «from» date exists */
+  scheduled: boolean
+}
+
+export interface ItemsPage {
+  total: number
+  items: ItemRow[]
+  next_cursor: string | null
+  counts: { all: number; in_stock: number; none: number; under_order: number }
+}
+
+export interface Equipment {
+  id: string
+  short: string
+  name: string
+  kind: 'print' | 'cut' | 'coat'
+  modes: { id: string; name: string }[]
+}
+
+export interface Supplier {
+  id: string
+  name: string
+}
+
+export interface PriceVersion {
+  from: string
+  cost: Cost
+  costUah: number
+  prices: number[]
+}
+
+/** PUT /nomenclature/groups/{id} body */
+export interface GroupSave extends Omit<Group, 'id'> {
+  applyToItems: boolean
+  /** keep items' individual tiers */
+  keepIndividual: boolean
+}
+
+export type BulkAction = 'keep' | 'add' | 'replace' | 'remove'
+
+export interface BulkAssign {
+  itemIds: number[]
+  print: { action: BulkAction; equipmentIds: string[] }
+  modes: { action: BulkAction; equipmentId: string | null; modes: string[]; defaultMode: string | null }
+  cut: { action: BulkAction; bindings: EquipmentBinding[] }
+  coatings: { action: BulkAction; groupIds: string[] }
+  /** «Відлежування»: keep or replace with `hours` */
+  dry: { action: 'keep' | 'replace'; hours: number }
+}
+
+/** Constructor products that use a mode as their default (warning on save). */
+export interface ModeUsage {
+  equipmentId: string
+  modeId: string
+  products: string[]
+}

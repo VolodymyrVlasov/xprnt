@@ -22,3 +22,5 @@ export const ReportSchedule = lazy(() => import('@/features/analytics/ReportPage
 export const PurgePage = lazy(() => import('@/features/system/PurgePage').then((m) => ({ default: m.PurgePage })))
 export const PricePage = lazy(() => import('@/features/system/PricePage').then((m) => ({ default: m.PricePage })))
 export const PermissionsPage = lazy(() => import('@/features/system/PermissionsPage').then((m) => ({ default: m.PermissionsPage })))
+export const NomenclaturePage = lazy(() => import('@/features/nomenclature/NomenclaturePage').then((m) => ({ default: m.NomenclaturePage })))
+export const NomenclatureItemPage = lazy(() => import('@/features/nomenclature/ItemPage').then((m) => ({ default: m.ItemPage })))
