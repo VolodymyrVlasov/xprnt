@@ -1,7 +1,8 @@
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { Logo } from '@/components/shared/Logo'
-import { notImplemented } from '@/lib/notImplemented'
+import { HelpSheet } from '@/components/layout/HelpSheet'
+import { useUiStore } from '@/lib/uiStore'
 
 import { useAuthStore } from './authStore'
 import { LoginCard } from './LoginCard'
@@ -27,12 +28,13 @@ export function LoginPage() {
           className="no-underline hover:underline"
           onClick={(e) => {
             e.preventDefault()
-            notImplemented('Підтримка')
+            useUiStore.getState().setHelpOpen(true)
           }}
         >
           Підтримка
         </a>
       </p>
+      <HelpSheet />
     </div>
   )
 }

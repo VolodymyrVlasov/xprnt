@@ -1,10 +1,11 @@
-import { Database, Info, Plus, Star, X } from 'lucide-react'
+import { Database, Info, Plus, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DefaultMark, Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -21,23 +22,26 @@ const Sec = ({ title, children }: { title: string; children: React.ReactNode }) 
   </section>
 )
 
-const Num = ({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) => (
-  <label className="flex flex-col gap-1.5">
-    <span className="text-[13px] font-medium">{label}</span>
-    <Input value={value ?? ''} inputMode="numeric" className="num" onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value.replace(/\D/g, '')) || 0)} />
-  </label>
-)
+const Num = ({ label, unit, value, onChange }: { label: string; unit?: string; value: number | null; onChange: (v: number | null) => void }) => {
+  const change = (e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value === '' ? null : Number(e.target.value.replace(/\D/g, '')) || 0)
+  return (
+    <Field label={label}>
+      {unit ? <InputWithUnit unit={unit} inputMode="numeric" value={value ?? ''} onChange={change} /> : <Input value={value ?? ''} inputMode="numeric" className="num" onChange={change} />}
+    </Field>
+  )
+}
 
 function Tag({ children, onRemove, dflt, onStar, mute }: { children: React.ReactNode; onRemove?: () => void; dflt?: boolean; onStar?: () => void; mute?: boolean }) {
   return (
     <span className={cn('inline-flex h-7 items-center gap-1 rounded-md border bg-background pr-1 pl-2 text-xs whitespace-nowrap', !mute && 'border-primary/40 bg-primary/6', mute && 'text-muted-foreground opacity-60')}>
-      {onStar && (
-        <button type="button" title="Зробити за замовчуванням" aria-label="За замовчуванням" onClick={onStar} className={cn('grid size-4 cursor-pointer place-items-center border-none bg-transparent p-0', dflt ? 'text-warning' : 'text-muted-foreground')}>
-          <Star className={cn('size-3', dflt && 'fill-current')} />
+      {onStar ? (
+        <button type="button" title="Зробити за замовчуванням" aria-pressed={dflt} onClick={onStar} className="num cursor-pointer border-none bg-transparent p-0 text-inherit">
+          {children}
         </button>
+      ) : (
+        children
       )}
-      {children}
-      {dflt && <span className="rounded-sm bg-muted px-1 text-[10px] text-muted-foreground">за замовч.</span>}
+      {dflt && <DefaultMark />}
       {onRemove && (
         <button type="button" aria-label="Прибрати" onClick={onRemove} className="grid size-5 cursor-pointer place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:bg-accent">
           <X className="size-3" />
@@ -226,9 +230,9 @@ function SizeBody({ p, bleed, upd }: { p: Extract<ProductParam, { type: 'size' }
           />
         )}
         <div className="grid grid-cols-3 gap-3">
-          <Num label="Мін, мм" value={p.min} onChange={(min) => upd({ min })} />
-          <Num label="Макс, мм" value={p.max} onChange={(max) => upd({ max })} />
-          <Num label="Крок, мм" value={p.step} onChange={(step) => upd({ step: step ?? 1 })} />
+          <Num label="Мін" unit="мм" value={p.min} onChange={(min) => upd({ min })} />
+          <Num label="Макс" unit="мм" value={p.max} onChange={(max) => upd({ max })} />
+          <Num label="Крок" unit="мм" value={p.step} onChange={(step) => upd({ step: step ?? 1 })} />
         </div>
         <span className="text-xs text-muted-foreground">{bleed ? `Вилет ${bleed} мм додається автоматично (тех. вимоги)` : 'Вилет задається у вкладці «Тех. вимоги»'}</span>
       </Sec>
@@ -251,7 +255,7 @@ function SizeBody({ p, bleed, upd }: { p: Extract<ProductParam, { type: 'size' }
             Додати
           </Button>
         </div>
-        <span className="text-xs text-muted-foreground">Показуються в калькуляторі під полем вводу; ★ — за замовчуванням</span>
+        <span className="text-xs text-muted-foreground">Показуються в калькуляторі під полем вводу</span>
       </Sec>
       <Sec title="Так виглядатиме в калькуляторі">
         <div className="flex flex-col gap-1.5 rounded-[10px] border bg-card p-3.5">
@@ -349,8 +353,7 @@ function MaterialBody({ p, draft, nom, upd }: { p: Extract<ProductParam, { type:
         </label>
       </Sec>
       <Sec title="Поведінка">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-medium">За замовчуванням</span>
+        <Field label="За замовчуванням">
           <Select value={p.defaultId ?? undefined} onValueChange={(defaultId) => upd({ defaultId })} disabled={!mats.length}>
             <SelectTrigger className="w-full" aria-label="Матеріал за замовчуванням">
               <SelectValue placeholder="—" />
@@ -363,7 +366,7 @@ function MaterialBody({ p, draft, nom, upd }: { p: Extract<ProductParam, { type:
               ))}
             </SelectContent>
           </Select>
-        </label>
+        </Field>
         <label className="flex items-center justify-between text-[13px]">
           Обовʼязковий
           <Switch checked disabled aria-label="Обовʼязковий" />
@@ -412,7 +415,7 @@ function PrintBody({ draft, nom, setParams }: { draft: CatalogProduct; nom: Nome
                 <span className="flex flex-col">
                   <span>
                     {t.tech.name}
-                    {t.defaultIn > 0 && <span className="ml-1.5 rounded-sm bg-muted px-1 text-[10px] text-muted-foreground">за замовч. у номенклатурі</span>}
+                    {t.defaultIn > 0 && <DefaultMark className="ml-1.5 align-middle" title="За замовчуванням у номенклатурі" />}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {t.count} з {t.total} матеріалів
@@ -469,7 +472,7 @@ function CutBody({ p, nom, upd }: { p: ChoiceParam; nom: Nomenclature; upd: (x: 
               <span className="flex flex-1 flex-col">
                 <span>
                   {c.name}
-                  {p.defaultId === c.id && <span className="ml-1.5 rounded-sm bg-muted px-1 text-[10px] text-muted-foreground">за замовч.</span>}
+                  {p.defaultId === c.id && <DefaultMark className="ml-1.5 align-middle" />}
                 </span>
                 {c.sub && <span className="text-xs text-muted-foreground">{c.sub}</span>}
               </span>
@@ -484,7 +487,7 @@ function CutBody({ p, nom, upd }: { p: ChoiceParam; nom: Nomenclature; upd: (x: 
             </div>
             {c.needsStamp && allowed && (
               <Select value={p.stampId ?? undefined} onValueChange={(stampId) => upd({ stampId })}>
-                <SelectTrigger size="sm" className={cn('ml-6 w-[calc(100%-24px)]', !p.stampId && 'border-destructive')} aria-label="Штамп">
+                <SelectTrigger className={cn('ml-6 w-[calc(100%-24px)]', !p.stampId && 'border-destructive')} aria-label="Штамп">
                   <SelectValue placeholder="Штамп з довідника — обовʼязково" />
                 </SelectTrigger>
                 <SelectContent>

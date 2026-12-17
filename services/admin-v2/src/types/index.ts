@@ -110,6 +110,20 @@ export interface Order {
   is_urgent: boolean
   /** has a layout with preflight errors */
   preflight_warning: string | null
+  /** orders from the new form: customer contact and payer company (null = personally) */
+  contact_id?: string | null
+  payer_company_id?: string | null
+  /** auto discount included in total_price, ₴ (document summary) */
+  discount_auto?: number
+  /** reprint (брак): the original and why */
+  reprint_of?: { number: string; reason: string; responsible: string; loss: number } | null
+}
+
+/** Journal portion with cursor paging (CHANGELOG 02.12). */
+export interface CursorPage<T> {
+  total: number
+  items: T[]
+  next_cursor: string | null
 }
 
 export interface OrderListResponse {
@@ -124,6 +138,18 @@ export interface TableColumnSetting {
   visible: boolean
   order: number
 }
+
+/** User tab of the orders journal (Orders-Tab-Add): PUT /users/me/order-tabs. */
+export interface OrderTab {
+  id: string
+  name: string
+  statuses: OrderStatus[]
+  show_count: boolean
+  order: number
+}
+
+/** Built-in tabs: «Очікують» (unaccepted client orders) and «Усі» (sidebar filters). */
+export type OrderTabKey = 'pending' | 'all' | (string & {})
 
 export interface TableSettings {
   columns: TableColumnSetting[]

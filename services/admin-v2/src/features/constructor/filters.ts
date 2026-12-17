@@ -8,20 +8,16 @@ export const defaultProductFilters = (): ProductFilters => ({ templates: [], cat
 
 interface State {
   filters: ProductFilters
-  offset: number
   set: (p: Partial<ProductFilters>) => void
   reset: () => void
-  setOffset: (o: number) => void
 }
 
 export const useProductFilters = create<State>()(
   persist(
     (set) => ({
       filters: defaultProductFilters(),
-      offset: 0,
-      set: (p) => set((s) => ({ filters: { ...s.filters, ...p }, offset: 0 })),
-      reset: () => set({ filters: defaultProductFilters(), offset: 0 }),
-      setOffset: (offset) => set({ offset }),
+      set: (p) => set((s) => ({ filters: { ...s.filters, ...p } })),
+      reset: () => set({ filters: defaultProductFilters() }),
     }),
     { name: 'xprnt-constructor-filters', storage: createJSONStorage(() => sessionStorage) },
   ),

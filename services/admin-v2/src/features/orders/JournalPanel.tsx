@@ -12,7 +12,7 @@ import { formatInt, plural } from '@/lib/format'
 import { ORDER_STATUSES } from '@/lib/status'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
-import type { OrderColumnId, ParticipantHit, SalesChannel, TableSettings } from '@/types'
+import type { OrderColumnId, OrderStatus, OrderTab, OrderTabKey, ParticipantHit, SalesChannel, TableSettings } from '@/types'
 
 import { useOrderFacets, useParticipantSearch, useSaveTableSettings } from './api'
 import { COLUMN_META } from './columns'
@@ -41,16 +41,27 @@ export function JournalPanel({
   onOpenChange,
   defaults,
   settings,
+  tab,
+  customTab,
+  onTabStatuses,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   defaults: JournalFilters
   settings: TableSettings | undefined
+  /** active journal tab: the status section follows it (OPanel-2-status) */
+  tab: OrderTabKey
+  customTab: OrderTab | undefined
+  onTabStatuses: (s: OrderStatus[]) => void
 }) {
   const filters = useJournalStore((s) => s.filters)
   const setFilters = useJournalStore((s) => s.setFilters)
   const resetFilters = useJournalStore((s) => s.resetFilters)
-  const facets = useOrderFacets(filters)
+  const facets = useOrderFacets(filters, tab)
+  // in a user tab the section shows (and edits) the tab's states; in «Очікують» it is unavailable
+  const pendingTab = tab === 'pending'
+  const statuses = customTab ? customTab.statuses : filters.statuses
+  const setStatuses = (next: OrderStatus[]) => (customTab ? onTabStatuses(next) : setFilters({ statuses: next }))
   const total = facets.data?.total
 
   const visibleCols = settings?.columns.filter((c) => c.visible).length ?? 7
@@ -71,28 +82,30 @@ export function JournalPanel({
                 <PeriodSection filters={filters} setFilters={setFilters} />
               </FilterSection>
 
-            <FilterSection value="status" title="Статус"
-                  summary={filters.statuses.length ? `${filters.statuses.length} вибрано` : 'Усі'}
-                  changed={!sameArr(filters.statuses, defaults.statuses)}>
+            <FilterSection value="status" title={customTab ? `Статус · вкладка «${customTab.name}»` : 'Статус'}
+                  summary={pendingTab ? 'Недоступно в «Очікують»' : statuses.length ? `${statuses.length} вибрано` : 'Усі'}
+                  changed={!pendingTab && !customTab && !sameArr(filters.statuses, defaults.statuses)}>
+                {pendingTab ? (
+                  <span className="text-[13px] leading-[18px] text-muted-foreground">Фільтр за станом у цій вкладці не діє.</span>
+                ) : (
+                <>
                 <div className="flex items-center gap-3">
-                  <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary hover:underline" onClick={() => setFilters({ statuses: [...ORDER_STATUSES] })}>
+                  <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary hover:underline" onClick={() => setStatuses([...ORDER_STATUSES])}>
                     Вибрати всі
                   </button>
-                  <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary hover:underline" onClick={() => setFilters({ statuses: [] })}>
+                  <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary hover:underline" onClick={() => setStatuses([])}>
                     Жодного
                   </button>
                   <span className="ml-auto text-xs text-muted-foreground">к-сть за іншими фільтрами</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   {ORDER_STATUSES.map((s) => {
-                    const on = filters.statuses.includes(s)
+                    const on = statuses.includes(s)
                     return (
                       <label key={s} className="flex min-h-7 cursor-pointer items-center gap-2.5">
                         <Checkbox
                           checked={on}
-                          onCheckedChange={(v) =>
-                            setFilters({ statuses: v ? ORDER_STATUSES.filter((x) => x === s || filters.statuses.includes(x)) : filters.statuses.filter((x) => x !== s) })
-                          }
+                          onCheckedChange={(v) => setStatuses(v ? ORDER_STATUSES.filter((x) => x === s || statuses.includes(x)) : statuses.filter((x) => x !== s))}
                         />
                         <StatusBadge status={s} />
                         <span className="num ml-auto text-xs text-muted-foreground">{facets.data ? formatInt(facets.data.status[s] ?? 0) : '…'}</span>
@@ -100,6 +113,8 @@ export function JournalPanel({
                     )
                   })}
                 </div>
+                </>
+                )}
               </FilterSection>
 
             <FilterSection value="people" title="Учасники"
@@ -371,9 +386,6 @@ function ColumnsSection({ settings }: { settings: TableSettings }) {
       </div>
       <span className="sr-only" aria-live="polite">
         {sortable.announce}
-      </span>
-      <span className="text-[13px] leading-[18px] text-muted-foreground">
-        Перетягніть за ⋮⋮, щоб змінити порядок. З клавіатури: Пробіл — взяти, ↑ / ↓ — перемістити, Пробіл — покласти.
       </span>
     </div>
   )

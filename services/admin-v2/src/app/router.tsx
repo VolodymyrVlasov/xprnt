@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ConstructorEditPage, ConstructorListPage, DashboardPage, OrderDetailPage, OrderNewPage, OrdersPage } from './lazyPages'
+import { ClientScreen, ClientsPage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -27,9 +27,29 @@ export const router = createBrowserRouter([
               { path: '/orders/new', element: <OrderNewPage /> },
               // :id is the order number (W-2481), resolved by the API
               { path: '/orders/:id', element: <OrderDetailPage /> },
+              { path: '/orders/:id/history', element: <OrderHistoryPage /> },
+              { path: '/orders/:id/documents', element: <OrderRelatedPage /> },
+              { path: '/preflight/:id', element: <PreflightPage /> },
+              { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
               // Any other sidebar section → «Розділ у розробці»
+              { path: '/notifications', element: <NotificationsPage /> },
+              { path: '/admin/purge', element: <PurgePage /> },
+              { path: '/catalog/products/:sku/price', element: <PricePage /> },
+              { path: '/system/settings', element: <PermissionsPage /> },
+              { path: '/analytics/finance', element: <ReportFinance /> },
+              { path: '/analytics/revenue', element: <ReportRevenue /> },
+              { path: '/analytics/categories', element: <ReportCategories /> },
+              { path: '/analytics/channels', element: <ReportChannels /> },
+              { path: '/production/schedule', element: <ReportSchedule /> },
+              { path: '/clients', element: <ClientsPage /> },
+              { path: '/clients/new', element: <ClientScreen /> },
+              { path: '/clients/contacts/:id', element: <ClientScreen /> },
+              { path: '/clients/companies/:id', element: <ClientScreen /> },
+              // old menu routes (SPEC: /clients…, /admin/purge)
+              { path: '/catalog/clients/*', element: <Navigate to="/clients" replace /> },
+              { path: '/system/purge', element: <Navigate to="/admin/purge" replace /> },
               { path: '*', element: <PlaceholderPage /> },
             ],
           },

@@ -11,6 +11,8 @@ const Toaster = (props: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      offset={{ right: 48, bottom: 24 }}
+      gap={8}
       icons={{
         success: <CircleCheck className="size-4 text-success" />,
         info: <Info className="size-4 text-info" />,
@@ -24,6 +26,7 @@ const Toaster = (props: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
+          '--width': '380px',
         } as React.CSSProperties
       }
       toastOptions={{ classNames: { description: '!text-muted-foreground' } }}

@@ -1,156 +1,196 @@
-import { ArrowRight, Building2, Check, FileText, Folder, History, Landmark, Layers, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, ReceiptText, Search, UserRound, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Building2, Check, CreditCard, FileText, Landmark, Layers, Mail, MessageCircle, Pencil, Plus, Search, Smartphone, Truck, UserRound, Users, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
+import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
+import { DefaultMark } from '@/components/ui/field'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
-import type { ClientCompany } from '@/types'
 
-import { useCompanies } from './api'
-import { MegaGrid3, MegaTop } from './MegaMenu'
+import { getContact, useClientSearch, useCompanyView } from './api'
+import { MegaTop } from './MegaMenu'
 import { Avatar, IcoTile, Line, SecHead } from './parts'
-import type { ReqClient } from './types'
+import { defaultPayer, type ReqClient } from './types'
 
 const phoneFmt = (p: string | null) => (p ? p.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4') : '—')
+const MESSENGER: Record<string, string> = { viber: 'Viber', telegram: 'Telegram', whatsapp: 'WhatsApp' }
 
-/** «Клієнт» mega-menu: card (Order-New-Mega) or search (Order-New-Mega-Edit). */
+/**
+ * «Контакт · Платник» mega-menu (Order-New-Mega, Order-New-Mega-Edit; specs/17-mclient):
+ * two read-only cards — the only edit is the payer segment; pencils open the client screens;
+ * the search icon switches to a two-column search (contacts · companies) with «Створити …» tiles
+ * that open separate screens and come back to the order.
+ */
 export function ClientMega({
   value,
   onChange,
   onCreate,
+  onOpenCard,
   editable,
 }: {
   value: ReqClient | null
   onChange: (v: ReqClient) => void
-  onCreate: () => void
+  onCreate: (kind: 'contact' | 'company') => void
+  onOpenCard: (path: string) => void
   editable: boolean
 }) {
   const [search, setSearch] = useState(!value)
-  if (search || !value) return <ClientSearch value={value} onPick={(v) => (onChange(v), setSearch(false))} onBack={value ? () => setSearch(false) : undefined} onCreate={onCreate} />
+  if (search || !value)
+    return <ClientSearch value={value} onPick={(v) => (onChange(v), setSearch(false))} onBack={value ? () => setSearch(false) : undefined} onCreate={onCreate} />
 
-  const c = value.company
-  const contact = c.contacts.find((x) => x.id === value.contactId) ?? c.contacts[0]
+  const c = value.contact
+  const phone = c.points.find((p) => p.kind === 'phone')?.value ?? null
+  const email = c.points.find((p) => p.kind === 'email')?.value ?? null
+  const messengers = [...new Set(c.points.filter((p) => MESSENGER[p.kind]).map((p) => MESSENGER[p.kind]))]
+  const address = c.addresses.find((a) => a.is_default) ?? c.addresses[0]
+  const payer = c.companies.find((x) => x.company.id === value.payerCompanyId) ?? null
+  const co = payer?.company
+
   return (
     <>
       <MegaTop
         left={
           <>
-            <Avatar name={c.name} size={44} tone="primary" />
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-base leading-6 font-semibold">{c.name}</span>
-              <span className="flex items-center gap-2 text-xs leading-4 text-muted-foreground">
-                {c.contract && (
-                  <span className="inline-flex h-[22px] items-center gap-1 rounded-sm border bg-background px-2 font-medium text-foreground">
-                    <FileText className="size-3" />
-                    Договір
-                  </span>
-                )}
-                клієнт з {c.since} · {formatInt(c.orders_count)} {plural(c.orders_count, ['замовлення', 'замовлення', 'замовлень'])}
-              </span>
-            </div>
+            <IcoTile tone="primary">
+              <Users />
+            </IcoTile>
+            <span className="text-base leading-6 font-semibold">Контакт · Платник</span>
           </>
         }
         right={
           editable && (
-            <>
-              <Button variant="ghost" size="icon-sm" aria-label="Змінити клієнта — пошук" title="Змінити клієнта (пошук)" onClick={() => setSearch(true)}>
-                <Search />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Картка клієнта" title="Картка клієнта" onClick={() => notImplemented('Картка клієнта')}>
-                <Pencil />
-              </Button>
-            </>
+            <Button variant="ghost" size="icon-sm" aria-label="Змінити контакт — пошук" title="Пошук" onClick={() => setSearch(true)}>
+              <Search />
+            </Button>
           )
         }
       />
-      <MegaGrid3>
-        <div className="flex flex-col gap-1.5 text-[13px]">
-          <SecHead icon={<UserRound />}>Контакт</SecHead>
-          <div className="flex items-center gap-2">
-            <Avatar name={contact?.name ?? '?'} />
+      <div className="grid grid-cols-2 gap-8">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <SecHead icon={<UserRound />}>Контакт</SecHead>
+            <Button variant="ghost" size="icon-sm" aria-label="Картка контакту" title="Картка контакту" onClick={() => onOpenCard(`/clients/contacts/${c.id}`)}>
+              <Pencil />
+            </Button>
+          </div>
+          <div className="mb-1 flex items-center gap-2.5">
+            <Avatar name={c.name} />
             <div className="flex min-w-0 flex-col">
-              <span className="truncate">{contact?.name}</span>
-              <span className="text-xs leading-4 text-muted-foreground">контактна особа{contact?.messengers[0] ? ` · ${contact.messengers[0]}` : ''}</span>
+              <span className="truncate font-medium">{c.name}</span>
+              <span className="text-xs leading-4 text-muted-foreground">
+                клієнт з {c.since} · {formatInt(c.orders_count)} {plural(c.orders_count, ['замовлення', 'замовлення', 'замовлень'])}
+              </span>
             </div>
           </div>
-          {c.contacts.length > 1 && (
-            <div className="flex flex-wrap gap-1">
-              {c.contacts.map((x) => (
-                <button
-                  key={x.id}
-                  type="button"
-                  onClick={() => onChange({ company: c, contactId: x.id })}
-                  className={cn('h-6 cursor-pointer rounded-full border bg-background px-2 text-xs', x.id === contact?.id && 'border-primary text-primary')}
-                >
-                  {x.name}
-                </button>
-              ))}
-            </div>
-          )}
-          <Line icon={<Phone />} copy={contact?.phone ?? undefined}>
-            <span className="num">{phoneFmt(contact?.phone ?? null)}</span>
-          </Line>
-          {contact?.email && (
-            <Line icon={<Mail />} copy={contact.email}>
-              {contact.email}
+          {phone && (
+            <Line icon={<Smartphone />} copy={phone}>
+              <span className="num">{phoneFmt(phone)}</span>
             </Line>
           )}
-          {contact && contact.messengers.length > 0 && <Line icon={<MessageCircle />}>{contact.messengers.join(' · ')}</Line>}
+          {email && (
+            <Line icon={<Mail />} copy={email}>
+              {email}
+            </Line>
+          )}
+          {messengers.length > 0 && <Line icon={<MessageCircle />}>{messengers.join(' · ')}</Line>}
+          {address && (
+            <Line icon={<Truck />}>
+              <span className="inline-flex items-center gap-1.5">
+                {address.label}
+                {address.is_default && <DefaultMark />}
+              </span>
+            </Line>
+          )}
         </div>
-        <div className="flex flex-col gap-1.5 text-[13px]">
-          <SecHead icon={<Building2 />}>Платник</SecHead>
-          <div>{c.name}</div>
-          {c.edrpou && (
-            <Line icon={<FileText />} copy={c.edrpou}>
-              ЄДРПОУ <span className="num">{c.edrpou}</span>
-            </Line>
-          )}
-          {c.iban && (
-            <Line icon={<Landmark />} copy={c.iban}>
-              <span className="num">{c.iban}</span>
-            </Line>
-          )}
-          {c.address && <Line icon={<MapPin />}>{c.address}</Line>}
-          <Line icon={<ReceiptText />}>{c.vat}</Line>
-        </div>
-        <div className="flex flex-col gap-1.5 text-[13px]">
-          <SecHead icon={<Folder />}>Документи</SecHead>
-          {[
-            c.contract && { icon: <FileText />, title: `Договір ${c.contract.number}`, sub: `${c.contract.terms} · до ${c.contract.until}` },
-            { icon: <History />, title: 'Історія замовлень', sub: `${formatInt(c.orders_count)} ${plural(c.orders_count, ['замовлення', 'замовлення', 'замовлень'])} · ${formatMoney(c.orders_sum, 0)}` },
-            { icon: <ReceiptText />, title: 'Взаєморозрахунки', sub: c.contract ? `борг ${formatMoney(c.contract.debt, 0)} · ліміт ${formatMoney(c.contract.limit, 0)}` : 'боргу немає' },
-            { icon: <Layers />, title: 'Зведені замовлення', sub: c.contract ? 'листопад 2026 · відкрите' : 'немає' },
-          ]
-            .filter(Boolean)
-            .map((d) => {
-              const doc = d as { icon: React.ReactNode; title: string; sub: string }
-              return (
-                <a
-                  key={doc.title}
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    notImplemented(doc.title)
-                  }}
-                  className="-mx-2 flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-foreground no-underline hover:bg-accent hover:no-underline"
-                >
-                  <IcoTile>{doc.icon}</IcoTile>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{doc.title}</span>
-                    <span className="truncate text-xs leading-4 text-muted-foreground">{doc.sub}</span>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <SecHead icon={<Building2 />}>Платник</SecHead>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Картка компанії"
+              title={co ? 'Картка компанії' : 'Платник — сам контакт'}
+              disabled={!co}
+              onClick={() => co && onOpenCard(`/clients/companies/${co.id}`)}
+            >
+              <Pencil />
+            </Button>
+          </div>
+          <Segmented<string>
+            ariaLabel="Платник"
+            value={value.payerCompanyId ?? 'self'}
+            onChange={(v) => editable && onChange({ ...value, payerCompanyId: v === 'self' ? null : v })}
+            className="mb-2 w-full [&>button]:min-w-0 [&>button]:truncate"
+            options={[{ value: 'self', label: 'Особисто' }, ...c.companies.map((x) => ({ value: x.company.id, label: x.company.name }))]}
+          />
+          {co ? (
+            <>
+              <span className="text-[13px]">
+                <b className="font-semibold">{co.name}</b>
+                <span className="text-xs text-muted-foreground"> · {payer.role}</span>
+              </span>
+              {co.code && (
+                <Line icon={<FileText />} copy={co.code}>
+                  <span className="num">
+                    {co.code.length === 8 ? 'ЄДРПОУ' : 'ІПН'} {co.code}
                   </span>
-                  <ArrowRight className="size-4 text-muted-foreground" />
-                </a>
-              )
-            })}
+                </Line>
+              )}
+              {co.iban && (
+                <Line icon={<Landmark />} copy={co.iban.replace(/\s/g, '')}>
+                  <span className="num">{co.iban}</span>
+                </Line>
+              )}
+              <Line icon={<CreditCard />}>
+                {co.vat}
+                {co.edo ? ' · Вчасно.ЕДО' : ''}
+              </Line>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {co.contract && (
+                  <Chip onClick={() => notImplemented(`Договір ${co.contract!.number}`)}>
+                    <FileText className="size-3.5" />
+                    Договір № {co.contract.number.replace(/^№\s*/u, "")}
+                  </Chip>
+                )}
+                {co.balance < 0 && (
+                  <Chip danger onClick={() => onOpenCard(`/clients/companies/${co.id}`)}>
+                    Борг {formatMoney(-co.balance, 0).replace(/\s₴$/u, '')}
+                    {co.contract?.limit ? ` / ліміт ${formatMoney(co.contract.limit, 0)}` : ' ₴'}
+                  </Chip>
+                )}
+                <Chip onClick={() => notImplemented('Зведене замовлення клієнта')}>
+                  <Layers className="size-3.5" />
+                  Зведене · листопад
+                </Chip>
+              </div>
+            </>
+          ) : (
+            <span className="text-[13px] text-muted-foreground">Платник — сам контакт, без реквізитів компанії.</span>
+          )}
         </div>
-      </MegaGrid3>
+      </div>
     </>
   )
 }
 
-/** Search mode: big field, 2-column results (recent + found; one card per contact), «Створити клієнта». */
+function Chip({ children, onClick, danger }: { children: React.ReactNode; onClick: () => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        'num inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium hover:bg-accent',
+        danger && 'border-destructive/40 text-destructive',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Search mode: ПІБ / телефон / назва / ЄДРПОУ → «Контакти» · «Компанії» (a company → its contacts). */
 function ClientSearch({
   value,
   onPick,
@@ -160,22 +200,31 @@ function ClientSearch({
   value: ReqClient | null
   onPick: (v: ReqClient) => void
   onBack?: () => void
-  onCreate: () => void
+  onCreate: (kind: 'contact' | 'company') => void
 }) {
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
-  const [active, setActive] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(q.trim()), 200)
     return () => window.clearTimeout(t)
   }, [q])
-  useEffect(() => input.current?.focus(), [])
-  const res = useCompanies(debounced)
-  const hits = useMemo(
-    () => (res.data ?? []).flatMap((c: ClientCompany) => c.contacts.map((ct) => ({ c, ct }))).slice(0, 10),
-    [res.data],
-  )
+  const res = useClientSearch(debounced)
+  const [companyId, setCompanyId] = useState<string | null>(null)
+  const company = useCompanyView(companyId)
+  const [active, setActive] = useState(0)
+  const [busy, setBusy] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+
+  const contacts = res.data?.contacts ?? []
+  const pickContact = async (id: string, payer?: string) => {
+    setBusy(id)
+    try {
+      const c = await getContact(id)
+      onPick({ contact: c, payerCompanyId: payer !== undefined ? payer : defaultPayer(c) })
+    } finally {
+      setBusy(null)
+    }
+  }
 
   return (
     <>
@@ -185,88 +234,141 @@ function ClientSearch({
             <IcoTile tone="primary">
               <Search />
             </IcoTile>
-            <span className="text-base leading-6 font-semibold">{value ? 'Змінити клієнта' : 'Вибрати клієнта'}</span>
+            <span className="text-base leading-6 font-semibold">{value ? 'Змінити контакт' : 'Контакт · Платник'}</span>
           </>
         }
         right={
           onBack && (
-            <Button variant="ghost" size="icon-sm" aria-label="Назад до клієнта" onClick={onBack}>
+            <Button variant="ghost" size="icon-sm" aria-label="Назад до контакту" onClick={onBack}>
               <X />
             </Button>
           )
         }
       />
-      <div className="relative mb-3 flex items-center">
-        <Search className="pointer-events-none absolute left-3 size-5 text-muted-foreground" />
+      <label className="mb-3 flex h-11 items-center gap-2 rounded-md border border-input-soft bg-background px-3.5 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
+        <Search className="size-4 text-muted-foreground" />
         <input
           ref={input}
+          autoFocus
           value={q}
-          onChange={(e) => {
-            setQ(e.target.value)
-            setActive(0)
-          }}
+          onChange={(e) => (setQ(e.target.value), setActive(0), setCompanyId(null))}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault()
-              setActive((a) => Math.max(0, Math.min(hits.length, a + (e.key === 'ArrowDown' ? 1 : -1))))
-            } else if (e.key === 'Enter') {
+              setActive((i) => Math.max(0, Math.min(contacts.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))))
+            } else if (e.key === 'Enter' && contacts[active]) {
               e.preventDefault()
-              const h = hits[active]
-              if (h) onPick({ company: h.c, contactId: h.ct.id })
-              else if (active === hits.length) onCreate()
+              void pickContact(contacts[active].id)
             } else if (e.key === 'Escape' && onBack) {
               e.preventDefault()
               e.stopPropagation()
               onBack()
             }
           }}
-          aria-label="Пошук клієнта: назва, ЄДРПОУ, контакт, телефон"
-          placeholder="Назва, ЄДРПОУ, контакт, телефон"
-          className="h-11 w-full rounded-md border border-input bg-background pr-3 pl-10 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          placeholder="ПІБ, телефон, назва компанії або ЄДРПОУ"
+          aria-label="Пошук контакту або компанії"
+          className="min-w-0 flex-1 border-none bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
         />
-      </div>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="anno">{debounced ? 'Знайдені' : 'Останні й знайдені'}</span>
-        <span className="text-xs text-muted-foreground">↑↓ — вибір · Enter — підставити{onBack ? ' · Esc — назад до клієнта' : ''}</span>
-      </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-        {hits.map(({ c, ct }, i) => {
-          const sel = value?.company.id === c.id && value.contactId === ct.id
-          return (
-            <button
-              key={ct.id}
-              type="button"
-              onClick={() => onPick({ company: c, contactId: ct.id })}
-              onMouseEnter={() => setActive(i)}
-              className={cn(
-                'flex cursor-pointer items-center gap-2.5 rounded-lg border bg-background px-2.5 py-2 text-left',
-                (sel || active === i) && 'border-primary bg-primary/6',
-              )}
-            >
-              <Avatar name={c.name} />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">{c.name}</span>
-                <span className="num truncate text-xs leading-4 text-muted-foreground">
-                  {ct.name} · {phoneFmt(ct.phone)}
+      </label>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <span className="anno">Контакти</span>
+          {contacts.map((c, i) => {
+            const sel = value?.contact.id === c.id
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onMouseEnter={() => setActive(i)}
+                onClick={() => void pickContact(c.id)}
+                aria-busy={busy === c.id || undefined}
+                className={cn(
+                  'flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left',
+                  (sel || i === active) && 'border-primary bg-primary/5',
+                )}
+              >
+                <Avatar name={c.name} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-medium">{c.name}</span>
+                  <span className="num truncate text-xs leading-4 text-muted-foreground">
+                    {phoneFmt(c.phone)} · {c.companies.length ? c.companies.join(', ') : 'особисто'}
+                  </span>
                 </span>
-              </span>
-              {sel && <Check className="size-4 text-primary" />}
-            </button>
-          )
-        })}
-        <button
-          type="button"
-          onClick={onCreate}
-          onMouseEnter={() => setActive(hits.length)}
-          className={cn('flex cursor-pointer items-center gap-2.5 rounded-lg border border-dashed bg-background px-2.5 py-2 text-left', active === hits.length && 'border-primary')}
-        >
-          <IcoTile tone="primary">
-            <Plus />
-          </IcoTile>
-          <span>Створити клієнта</span>
-        </button>
+                {sel && <Check className="size-4 text-primary" />}
+              </button>
+            )
+          })}
+          {res.data && contacts.length === 0 && <span className="px-1 py-2 text-[13px] text-muted-foreground">Контактів не знайдено</span>}
+          <CreateTile onClick={() => onCreate('contact')}>Створити контакт</CreateTile>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          {companyId ? (
+            <>
+              <button type="button" onClick={() => setCompanyId(null)} className="anno flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-left hover:text-foreground">
+                <ArrowLeft className="size-3.5" />
+                {company.data?.name ?? 'Компанія'} · контакти
+              </button>
+              {company.data?.members.map((m) => (
+                <button
+                  key={m.contact.id}
+                  type="button"
+                  onClick={() => void pickContact(m.contact.id, companyId)}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left hover:border-primary"
+                >
+                  <Avatar name={m.contact.name} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{m.contact.name}</span>
+                    <span className="truncate text-xs leading-4 text-muted-foreground">{m.role}</span>
+                  </span>
+                </button>
+              ))}
+              {company.data && company.data.members.length === 0 && <span className="px-1 py-2 text-[13px] text-muted-foreground">У компанії ще немає контактів</span>}
+            </>
+          ) : (
+            <>
+              <span className="anno">Компанії</span>
+              {(res.data?.companies ?? []).map((co) => (
+                <button
+                  key={co.id}
+                  type="button"
+                  onClick={() => setCompanyId(co.id)}
+                  className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left hover:border-primary"
+                >
+                  <IcoTile>
+                    <Building2 />
+                  </IcoTile>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{co.name}</span>
+                    <span className="num truncate text-xs leading-4 text-muted-foreground">
+                      {co.code ? `${co.code.length === 8 ? 'ЄДРПОУ' : 'ІПН'} ${co.code} · ` : ''}
+                      {co.contacts_count} {plural(co.contacts_count, ['контакт', 'контакти', 'контактів'])}
+                    </span>
+                  </span>
+                </button>
+              ))}
+              {res.data && res.data.companies.length === 0 && <span className="px-1 py-2 text-[13px] text-muted-foreground">Компаній не знайдено</span>}
+              <CreateTile onClick={() => onCreate('company')}>Створити компанію</CreateTile>
+            </>
+          )}
+        </div>
       </div>
-      {debounced && !res.isFetching && hits.length === 0 && <p className="mt-2 text-[13px] text-muted-foreground">Нікого не знайдено — створіть нового клієнта.</p>}
     </>
+  )
+}
+
+function CreateTile({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex h-12 cursor-pointer items-center gap-3 rounded-lg border border-dashed bg-background px-3 text-left font-medium text-primary hover:bg-primary/5"
+    >
+      <span className="grid size-7 place-items-center rounded-lg bg-primary/10">
+        <Plus className="size-4" />
+      </span>
+      {children}
+    </button>
   )
 }

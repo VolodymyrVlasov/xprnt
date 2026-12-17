@@ -67,3 +67,14 @@ export function dateParam(url: URL, name: string, fallback: Date): Date {
   const [y, m, d] = v.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+
+/**
+ * Cursor paging of a journal (CHANGELOG 02.12: infinite scroll, portions of 50): `cursor` is an opaque
+ * offset, `limit` the portion size → `{ total, items, next_cursor }` (null when everything is loaded).
+ */
+export function cursorPage<T>(url: URL, all: T[], defLimit = 50) {
+  const off = Math.max(0, Number(url.searchParams.get('cursor') ?? 0) || 0)
+  const limit = Math.max(1, Number(url.searchParams.get('limit') ?? defLimit))
+  const next = off + limit
+  return { total: all.length, items: all.slice(off, next), next_cursor: next < all.length ? String(next) : null }
+}

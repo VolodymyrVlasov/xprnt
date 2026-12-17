@@ -1,0 +1,139 @@
+import type { OrderItem } from '@/components/order/types'
+
+import type { Order, OrderStatus } from './index'
+
+/**
+ * Order document (specs/21-detail, 11-odocs). Mock contract — to be confirmed with the backend.
+ */
+
+export interface DocItem extends OrderItem {
+  /** executor marked the item ready (partial completion, Order-Detail-Executor) */
+  ready?: boolean
+}
+
+export interface OrderComment {
+  id: string
+  order_id: string
+  author: string
+  role?: string
+  text: string
+  created_at: string
+  /** system entries (state change, return with a reason, «Виріб 2 готовий», reprint) — centred, grey */
+  system?: boolean
+}
+
+export interface ReprintInfo {
+  /** original order number */
+  number: string
+  reason: string
+  responsible: string
+  /** cost of the loss, ₴ */
+  loss: number
+}
+
+export interface OrderDoc extends Order {
+  items: DocItem[]
+  comments: OrderComment[]
+  /** customer contact + payer company (null = personally) for «Контакт · Платник» */
+  client: { contact_id: string | null; payer_company_id: string | null }
+  /** auto discount already applied to total_price, ₴ */
+  discount_auto: number
+  reprint_of: ReprintInfo | null
+  /** payer works under a contract (moving into production without payment is allowed) */
+  on_contract: boolean
+}
+
+export type HistoryGroup = 'status' | 'payment' | 'documents' | 'production' | 'comments' | 'delivery'
+
+export interface OrderEvent {
+  id: string
+  at: string
+  author: string
+  /** «Клієнт · сайт», «Платіжний шлюз», «ПРРО · каса №1», «Менеджер», «Допечатка»… */
+  role?: string
+  /** automated systems (Префлайт, Імпозинг) render as a compact log line */
+  system?: boolean
+  group: HistoryGroup | 'origin' | 'finish'
+  text: string
+  from?: OrderStatus
+  to?: OrderStatus
+  /** field change: old value (struck through) → new */
+  old?: string
+  new?: string
+  /** «Звіт» link of automated systems (preflight / imposition) */
+  link?: string
+  /** stages skipped by a jump forward */
+  skipped?: OrderStatus[]
+}
+
+export interface OrderHistory {
+  number: string
+  origin: { type: 'client' | 'manager'; channel: string; author: string; at: string }
+  finish: { type: 'issue' | 'ship' | 'running'; at: string | null; status: OrderStatus }
+  duration_min: number
+  events: OrderEvent[]
+}
+
+export type RelatedType = 'payment' | 'refund' | 'fiscal' | 'fiscal_return' | 'repeat' | 'reprint' | 'ttn'
+
+export interface RelatedDoc {
+  id: string
+  type: RelatedType
+  number: string
+  datetime: string
+  amount: number | null
+  state: string
+  source: string
+  url: string
+  note?: string
+  /** payment cancelled as an erroneous posting: amount struck through, not counted */
+  canceled?: boolean
+  children: RelatedDoc[]
+}
+
+export interface RelatedResponse {
+  number: string
+  summary: { received: number; refunded: number; balance: number; fiscalized: number }
+  tree: RelatedDoc[]
+}
+
+export interface PreflightCheck {
+  name: string
+  expected: string
+  actual: string
+  status: 'ok' | 'warn' | 'error'
+}
+
+export interface PreflightReport {
+  id: string
+  order: string
+  item: string
+  file: string
+  profile: string
+  started_by: string
+  started_at: string
+  duration_ms: number
+  result: 'ok' | 'warn' | 'error'
+  checks: PreflightCheck[]
+  log: string[]
+}
+
+export interface ImpositionReport {
+  id: string
+  order: string
+  item: string
+  qty: number
+  sheet: { w: number; h: number; name: string }
+  printable: { w: number; h: number }
+  item_size: { w: number; h: number }
+  bleed: number
+  gap: number
+  layout: { cols: number; rows: number; rotated: boolean }
+  per_sheet: number
+  sheets: number
+  overs: number
+  utilization: number
+  machine: string
+  duplex: boolean
+  log: string[]
+}

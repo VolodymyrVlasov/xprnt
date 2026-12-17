@@ -6,11 +6,20 @@ _Last updated: 2026-05-24_
 | Версія | Стек | Стан |
 |---|---|---|
 | **v1 (поточна)** | react-admin 5 + MUI 9 | Заморожена. Задеплоєна на SVR, працює. Нові фічі не розробляються. |
-| **v2 (нова)** | React + Vite + shadcn/ui + Tailwind | В розробці. Фігма — в процесі. Поки не замінює v1. |
+| **v2 (нова)** | React + Vite + shadcn/ui + Tailwind | `services/admin-v2/` — клікабельний прототип на моках (див. його README.md). Поки не замінює v1. |
+
+
+## 🎨 Дизайн v2 — `docs/admin-design/`
+
+Актуальні макети й логіка адмінки v2 (експорт з Claude Design, 07.12.2026):
+- `docs/admin-design/README.md` — перелік розділів і екранів, глобальні правила каркаса;
+- `docs/admin-design/screens/*.html|png` — екрани 1440 px, у `<head>` кожного — SPEC з логікою;
+- `docs/admin-design/specs/*.md` — логіка по розділах;
+- `docs/admin-design/CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (що змінити в коді).
 
 ---
 
-## Service overview
+## Service overview (v1)
 
 | Item | Value |
 |---|---|

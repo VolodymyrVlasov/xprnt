@@ -7,31 +7,22 @@ import { fakerUK as faker } from '@faker-js/faker'
 import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
-import type {
-  ClientCompany,
-  Company,
-  DashboardLayout,
-  DeliveryType,
-  Order,
-  OrderDelivery,
-  OrderSource,
-  OrderStatus,
-  PaymentMethod,
-  PaymentStatus,
-  Role,
-  SalesChannel,
-  TableSettings,
-  User,
-} from '@/types'
+import type { ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
+import type { AppNotification } from '@/types/notifications'
+import type { ProductPricing } from '@/types/pricing'
+import type { PurgeLogEntry, TrashItem } from '@/types/purge'
+import type { DocItem, OrderComment, OrderEvent } from '@/types/orderDoc'
+import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { CatalogProduct } from '@/types/catalog'
 
+import { buildClientModel } from './data/clients'
 import { seedProducts } from './data/catalog'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 5
+const VERSION = 13
 const SEED = 20261125
 
 export interface MockCategory {
@@ -59,9 +50,27 @@ export interface MockDb {
   /** order id → items (orders created in the prototype) */
   items: Record<string, MockItem[]>
   comments: MockComment[]
+  history: MockEvent[]
   dashboards: Record<string, DashboardLayout>
   /** user id → journal table settings */
   tableSettings: Record<string, TableSettings>
+  /** per user; missing = DEFAULT_ORDER_TABS */
+  orderTabs: Record<string, OrderTab[]>
+  /** clients model (specs/15-clients): contacts · client companies · memberships */
+  contacts: Contact[]
+  clientCompanies: ClientCo[]
+  members: CompanyMember[]
+  /** saved filter tabs of the clients journal, per user */
+  clientTabs?: Record<string, ClientTab[]>
+  /** per user (seeded on first read) */
+  notifications: Record<string, AppNotification[]>
+  /** Видалення обʼєктів: trash (30 days) and the audit log */
+  trash: TrashItem[]
+  purgeLog: PurgeLogEntry[]
+  /** price sheets of the demo product (Price) — created on first read */
+  pricing?: ProductPricing
+  /** access matrix overrides «section:role» → on (Permissions) */
+  permissions?: Record<string, boolean>
   /** product constructor (catalog) */
   catalog: CatalogProduct[]
 }
@@ -111,25 +120,13 @@ export interface MockStaff {
   title: string
 }
 
-export interface MockComment {
-  id: string
-  order_id: string
-  author: string
-  text: string
-  created_at: string
-}
+export type MockComment = OrderComment
 
-export interface MockItem {
-  id: string
-  name: string
-  params: string
-  qty: number
-  unit: string
-  price: number
-  layout: boolean
-  preflight: boolean
-  imposition: boolean
-}
+/** stored history events of the order document (synthesized past events are added on read) */
+export type MockEvent = OrderEvent & { order_id: string }
+
+/** Order line of the document (full OrderItem as the calculator produces it + executor «ready»). */
+export type MockItem = DocItem
 
 const UA_INITIALS = [...'АБВГДЄЗІКЛМНОПРСТФЮЯ']
 
@@ -465,10 +462,21 @@ function seed(): MockDb {
     orders,
     items: {},
     comments: [],
+    history: [],
+    notifications: {},
+    trash: [],
+    purgeLog: [],
     dashboards: {},
     tableSettings: {},
+    orderTabs: {},
+    ...clientModel(clients, orders),
     catalog: seedProducts(),
   }
+}
+
+function clientModel(clients: ClientCompany[], orders: Order[]) {
+  const m = buildClientModel(clients, orders)
+  return { contacts: m.contacts, clientCompanies: m.companies, members: m.members }
 }
 
 function load(): MockDb {

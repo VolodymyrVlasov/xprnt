@@ -1,5 +1,5 @@
 import { Check, ChevronsRight, CircleAlert, LoaderCircle } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { type BusyItem, useBusyStore } from '@/lib/busy'
@@ -44,11 +44,12 @@ function Plate({ item }: { item: BusyItem }) {
   const collapse = useBusyStore((s) => s.collapse)
   const [dx, setDx] = useState(0)
   const start = useRef<{ x: number; t: number } | null>(null)
-  const [entered, setEntered] = useState(false)
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setEntered(true))
-    return () => cancelAnimationFrame(t)
-  }, [])
+  const [leaving, setLeaving] = useState(false)
+  /** «Згорнути»: two pulses and a swipe right (toast-out), then into the tray. */
+  const leave = () => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) collapse(item.id)
+    else setLeaving(true)
+  }
 
   const Icon = item.state === 'running' ? LoaderCircle : item.state === 'ok' ? Check : CircleAlert
   return (
@@ -66,12 +67,10 @@ function Plate({ item }: { item: BusyItem }) {
         if (dist > 80 || v > 0.5) collapse(item.id)
         setDx(0)
       }}
-      style={{ transform: `translateX(${dx}px)`, opacity: dx ? Math.max(0.3, 1 - dx / 300) : entered ? 1 : 0 }}
-      className={cn(
-        'flex touch-pan-y items-start gap-3 rounded-lg border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-md transition-opacity select-none',
-        item.state === 'running' && 'border-primary',
-        item.state === 'error' && 'border-destructive',
-      )}
+      onAnimationEnd={(e) => e.animationName === 'toast-out' && collapse(item.id)}
+      data-type={item.state === 'ok' ? 'success' : item.state === 'error' ? 'error' : undefined}
+      style={{ transform: `translateX(${dx}px)`, opacity: dx ? Math.max(0.3, 1 - dx / 300) : undefined }}
+      className={cn('xp-toast flex touch-pan-y items-start gap-3 rounded-lg border px-4 py-3 text-sm text-popover-foreground select-none', leaving && 'leaving')}
     >
       <span className={cn('mt-0.5 flex', item.state === 'ok' && 'text-success', item.state === 'error' && 'text-destructive', item.state === 'running' && 'text-primary')}>
         <Icon className={cn('size-4', item.state === 'running' && 'animate-spin')} />
@@ -80,7 +79,7 @@ function Plate({ item }: { item: BusyItem }) {
         <span className="font-medium">{item.title}</span>
         {item.sub && <span className="num text-xs leading-4 text-muted-foreground">{item.sub}</span>}
       </div>
-      <Button variant="ghost" size="icon-sm" aria-label="Згорнути в трей" onClick={() => collapse(item.id)} onPointerDown={(e) => e.stopPropagation()}>
+      <Button variant="ghost" size="icon-sm" aria-label="Згорнути в трей" onClick={leave} onPointerDown={(e) => e.stopPropagation()}>
         <ChevronsRight />
       </Button>
     </div>

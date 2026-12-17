@@ -99,9 +99,9 @@ export function ClientCell({ order }: { order: Order }) {
             <TooltipTrigger asChild>
               <span
                 aria-label="Документи у Вчасно.ЕДО"
-                className="grid size-4 flex-none place-items-center rounded-[4px] bg-info-soft text-[10px] leading-none font-bold text-info"
+                className="inline-flex h-5 flex-none items-center rounded-[4px] border px-1.5 text-[11px] leading-none font-medium text-foreground"
               >
-                В
+                ЕДО
               </span>
             </TooltipTrigger>
             <TooltipContent>Документи у Вчасно.ЕДО</TooltipContent>

@@ -1,5 +1,5 @@
 /**
- * Hand-written rows copied from the artboards (docs/admin-design/screens/03-dashboard, 04-analytics).
+ * Hand-written rows copied from the artboards (docs/admin-design/screens/Dashboard-Admin, Widget-*).
  * The prototype reproduces them exactly for the default period; other periods are generated.
  */
 import type { AttentionItem, ChannelStat, FinanceTotals, ReadyOrder } from '@/types'

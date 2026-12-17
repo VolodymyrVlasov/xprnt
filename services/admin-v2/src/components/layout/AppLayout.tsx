@@ -13,8 +13,9 @@ import { HelpSheet } from './HelpSheet'
 import { pageTitle } from './pageTitle'
 import { Sidebar } from './Sidebar'
 
-const FIT_ROUTES = ['/orders', '/orders/new', '/catalog/constructor']
-const isFit = (path: string) => FIT_ROUTES.includes(path) || /^\/catalog\/constructor\/[^/]+$/.test(path)
+const FIT_ROUTES = ['/orders', '/orders/new', '/catalog/constructor', '/clients', '/clients/new', '/notifications', '/admin/purge']
+const isFit = (path: string) =>
+  FIT_ROUTES.includes(path) || /^\/catalog\/constructor\/[^/]+$/.test(path) || /^\/orders\/[^/]+(\/(history|documents))?$/.test(path) || /^\/(preflight|imposition)\/[^/]+$/.test(path) || /^\/clients\/(contacts|companies)\/[^/]+$/.test(path)
 
 function PageFallback() {
   return (

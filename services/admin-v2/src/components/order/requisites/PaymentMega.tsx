@@ -17,11 +17,21 @@ export function PaymentMega({
   organizationId,
   onChange,
   editable,
+  badge,
+  action,
+  footer,
+  methodAction,
 }: {
   method: PaymentMethod | null
   organizationId: string | null
   onChange: (p: { method?: PaymentMethod; organizationId?: string }) => void
   editable: boolean
+  /** document: «Очікує оплати» next to the title, «Перевірити оплату» on the right, the totals box */
+  badge?: React.ReactNode
+  action?: React.ReactNode
+  footer?: React.ReactNode
+  /** document: small action on a method tile (payment link, QR, invoice) */
+  methodAction?: (m: PaymentMethod) => React.ReactNode
 }) {
   const orgs = useOrganizations()
   return (
@@ -33,8 +43,10 @@ export function PaymentMega({
               <Wallet />
             </IcoTile>
             <span className="text-base leading-6 font-semibold">Оплата</span>
+            {badge}
           </>
         }
+        right={action}
       />
       <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-6">
         <div className="flex flex-col gap-2">
@@ -63,7 +75,7 @@ export function PaymentMega({
                     <span>{PAYMENT_LABEL[m]}</span>
                     <span className="text-xs leading-4 text-muted-foreground">{PAYMENT_SUB[m]}</span>
                   </span>
-                  {on && <Check className="size-4 text-primary" />}
+                  {methodAction ? methodAction(m) : on && <Check className="size-4 text-primary" />}
                 </button>
               )
             })}
@@ -91,6 +103,7 @@ export function PaymentMega({
               </button>
             )
           })}
+          {footer}
         </div>
       </div>
     </>

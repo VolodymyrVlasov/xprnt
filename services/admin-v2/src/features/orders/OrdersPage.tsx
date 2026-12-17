@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { FilePlus2, Link2, ListChecks, MessageSquare, Plus, Printer, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { toast } from 'sonner'
 
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
@@ -11,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { runBusy } from '@/lib/busy'
-import { plural } from '@/lib/format'
+import { formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { ORDER_STATUS_LABEL } from '@/lib/status'
@@ -19,7 +18,10 @@ import { cn } from '@/lib/utils'
 import type { Order, OrderColumnId, OrderStatus } from '@/types'
 
 import { BasisItems, ContextItems, GroupActionsItems, type MenuActions, PrintItems } from './ActionMenus'
-import { bulkChangeStatus, ordersKeys, useNewOrders, useReceivedOrders, useTableSettings, useTransitions } from './api'
+import { bulkChangeStatus, ordersKeys, useNewOrders, useOrderTabs, useReceivedOrders, useSaveOrderTabs, useTableSettings, useTransitions } from './api'
+import { OrderTabs } from './OrderTabs'
+import { MergeDialog } from './dialogs/MergeDialog'
+import { mergeOrders } from '@/features/order-doc/api'
 import { COLUMN_META } from './columns'
 import { BulkStatusDialog } from './dialogs/BulkStatusDialog'
 import { CommentDialog } from './dialogs/CommentDialog'
@@ -27,7 +29,6 @@ import { ShortcutsDialog } from './dialogs/ShortcutsDialog'
 import { defaultFilters, filterChips, type JournalFilters, useJournalStore } from './filters'
 import { JournalPanel } from './JournalPanel'
 import { OrdersTable } from './OrdersTable'
-import { computeLayout, useElementHeight } from './useJournalLayout'
 import { useSelection } from './useSelection'
 
 /** Until GET /users/me/table-settings/orders answers (same defaults as the mock). */
@@ -59,16 +60,24 @@ export function OrdersPage() {
       store.resetFilters(defaults)
     }
   }, [ownerKey, defaults, store])
-  const { filters, sort, newExpanded, offset } = store
+  const { filters, sort, tab } = store
 
-  // ---- layout: rows fill the height ----
-  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null)
-  const wrapperH = useElementHeight(wrapper)
+  // ---- data: the active tab in portions of 50; «Очікують» arrivals are polled (stands in for orders.created) ----
   const fresh = useNewOrders()
   const newOrders = fresh.data?.items
-  const layout = computeLayout(wrapperH, newOrders?.length ?? 0, newExpanded)
-  const page = Math.floor(offset / layout.pageSize) + 1
-  const rec = useReceivedOrders(filters, sort, page, layout.pageSize, wrapperH > 0)
+  const rec = useReceivedOrders(filters, sort, tab)
+  const recFirst = rec.data?.pages[0]
+  const recItems = useMemo(() => rec.data?.pages.flatMap((pg) => pg.items), [rec.data])
+  const tabsQ = useOrderTabs()
+  const saveTabs = useSaveOrderTabs()
+  const tabKeys = useMemo(() => ['pending', 'all', ...(tabsQ.data ?? []).map((t) => t.id)], [tabsQ.data])
+  const customTab = tabsQ.data?.find((t) => t.id === tab)
+  // a deleted / unknown tab falls back to «Усі»
+  useEffect(() => {
+    if (tabsQ.data && !tabKeys.includes(tab)) store.setTab('all')
+  }, [tabsQ.data, tabKeys, tab, store])
+  const { fetchNextPage } = rec
+  const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage])
 
   // ---- columns (table settings + role) ----
   const settings = useTableSettings()
@@ -83,10 +92,9 @@ export function OrdersPage() {
   )
 
   // ---- rows on screen + selection ----
-  const shownNew = useMemo(() => (newOrders ?? []).slice(0, newExpanded ? undefined : 3), [newOrders, newExpanded])
-  const visibleOrders = useMemo(() => [...shownNew, ...(rec.data?.items ?? [])], [shownNew, rec.data])
+  const visibleOrders = useMemo(() => recItems ?? [], [recItems])
   const ids = useMemo(() => visibleOrders.map((o) => o.id), [visibleOrders])
-  const sel = useSelection(ids)
+  const sel = useSelection(ids, tab)
   const selected = useMemo(() => visibleOrders.filter((o) => sel.selected.includes(o.id)), [visibleOrders, sel.selected])
   const transitions = useTransitions(sel.selected)
 
@@ -114,18 +122,21 @@ export function OrdersPage() {
   useEffect(() => {
     if (!newOrders) return
     if (known.current) {
+      let arrived = false
       for (const o of newOrders)
         if (!known.current.has(o.id)) {
+          arrived = true
           flash(o.id)
-          toast(`Нове замовлення ${o.number}`, { description: `${o.customer_name} · з сайту`, id: `new-${o.id}` })
         }
+      // new orders go to the top of «Очікують» live; the tab is not switched
+      if (arrived) void qc.invalidateQueries({ queryKey: ['orders'], predicate: (q) => q.queryKey[1] !== 'new' })
     }
     known.current = new Set(newOrders.map((o) => o.id))
-  }, [newOrders, flash])
+  }, [newOrders, flash, qc])
   useEffect(() => {
     if (!(location.state as { highlight?: string } | null)?.highlight) return
-    // show the first page (newest first) and drop the state so a reload doesn't flash again
-    useJournalStore.getState().setOffset(0)
+    // back to the top (newest first) and drop the state so a reload doesn't flash again
+    document.querySelector('[data-journal-scroll]')?.scrollTo({ top: 0 })
     navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
 
@@ -133,6 +144,7 @@ export function OrdersPage() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [statusTarget, setStatusTarget] = useState<OrderStatus | null>(null)
   const [commentOpen, setCommentOpen] = useState(false)
+  const [mergeOpen, setMergeOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [menu, setMenu] = useState<'group' | 'basis' | 'print' | null>(null)
 
@@ -150,6 +162,7 @@ export function OrdersPage() {
     onStatus: (s) => setStatusTarget(s),
     onComment: () => setCommentOpen(true),
     onOpen: open,
+    onMerge: () => setMergeOpen(true),
   }
 
   const confirmStatus = async () => {
@@ -168,8 +181,6 @@ export function OrdersPage() {
     if (r) await qc.invalidateQueries({ queryKey: ordersKeys.all })
   }
 
-  const setPage = (p: number) => useJournalStore.getState().setOffset((p - 1) * layout.pageSize)
-  const lastPage = Math.max(1, Math.ceil((rec.data?.total ?? 0) / layout.pageSize))
 
   // ---- keyboard (not while typing, except Esc / ⌘K handled globally) ----
   const tableRef = useRef<HTMLDivElement | null>(null)
@@ -205,12 +216,17 @@ export function OrdersPage() {
           const r = row.getBoundingClientRect()
           row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 160, clientY: r.top + r.height / 2 }))
         }
-      } else if (e.key === 'PageDown') {
+      } else if (e.key === 'PageDown' || e.key === 'PageUp') {
         e.preventDefault()
-        if (page < lastPage) setPage(page + 1)
-      } else if (e.key === 'PageUp') {
-        e.preventDefault()
-        if (page > 1) setPage(page - 1)
+        const el = document.querySelector<HTMLElement>('[data-journal-scroll]')
+        el?.scrollBy({ top: (e.key === 'PageDown' ? 1 : -1) * (el.clientHeight - 80) })
+      } else if (mod && /^[1-9]$/.test(e.key)) {
+        // Ctrl/⌘ + 1…9 — switch tab
+        const key = tabKeys[Number(e.key) - 1]
+        if (key) {
+          e.preventDefault()
+          store.setTab(key)
+        }
       } else if (e.key.toLowerCase() === 'n' && !mod && caps.canCreateOrder) {
         e.preventDefault()
         navigate('/orders/new')
@@ -223,8 +239,10 @@ export function OrdersPage() {
   // ---- state of the table ----
   const chips = filterChips(filters)
   const loading = !rec.data && !rec.isError
-  const state = rec.isError && !rec.data ? 'error' : loading || !fresh.data ? 'loading' : rec.data!.total === 0 && !(newOrders?.length ?? 0) ? 'empty' : 'ready'
-  const emptyText = chips.length
+  const state = rec.isError && !rec.data ? 'error' : loading ? 'loading' : recFirst!.total === 0 ? 'empty' : 'ready'
+  const emptyText = tab === 'pending'
+    ? { hasFilters: false, text: 'Нових необроблених замовлень немає — щойно надійде нове, воно зʼявиться тут.' }
+    : chips.length
     ? { hasFilters: true, text: `Змініть або скиньте фільтри — ${chips.map((c) => `«${c.label}»`).join(', ')}. Або створіть нове замовлення.` }
     : { hasFilters: false, text: 'Щойно зʼявиться перше замовлення, воно буде тут.' }
 
@@ -241,24 +259,7 @@ export function OrdersPage() {
             Нове замовлення
           </Button>
         )}
-        {chips.map((c) => (
-          <span key={c.key} className="num inline-flex h-[26px] items-center gap-1 rounded-sm bg-secondary pr-1 pl-2 text-xs font-medium whitespace-nowrap text-secondary-foreground">
-            {c.label}
-            <button
-              type="button"
-              aria-label={`Прибрати фільтр «${c.label.split(':')[0]}»`}
-              onClick={() => store.setFilters(c.clear)}
-              className="grid size-[18px] cursor-pointer place-items-center rounded-[3px] border-none bg-transparent p-0 text-muted-foreground hover:bg-accent"
-            >
-              <X className="size-3" />
-            </button>
-          </span>
-        ))}
-        {chips.length > 0 && (
-          <Button variant="ghost" size="sm" className="h-[26px] px-1.5 text-muted-foreground" onClick={() => store.resetFilters(defaults)}>
-            Скинути
-          </Button>
-        )}
+        <OrderTabs value={tab} onChange={store.setTab} filters={filters} />
         {n >= 2 && (
           <span className="flex items-center gap-1">
             <span className="text-[13px]">Вибрано {n}</span>
@@ -285,8 +286,8 @@ export function OrdersPage() {
               <PrintItems kind="dropdown" selected={selected} />
             </DropdownMenuContent>
           </DropdownMenu>
-          <IconButton label="Повʼязані документи замовлення" icon={Link2} disabled={!one} onClick={() => notImplemented(`Повʼязані документи ${one?.number}`)} />
-          <IconButton label="Хронологія змін замовлення" icon={RotateCcw} disabled={!one} onClick={() => notImplemented(`Хронологія змін ${one?.number}`)} />
+          <IconButton label="Повʼязані документи замовлення" icon={Link2} disabled={!one} onClick={() => one && navigate(`/orders/${one.number}/documents`)} />
+          <IconButton label="Хронологія змін замовлення" icon={RotateCcw} disabled={!one} onClick={() => one && navigate(`/orders/${one.number}/history`)} />
         </div>
       </div>
 
@@ -302,17 +303,13 @@ export function OrdersPage() {
             }}
           >
             <OrdersTable
-              wrapperRef={setWrapper}
-              layout={layout}
               columns={columns}
-              newOrders={newOrders}
-              newExpanded={newExpanded}
-              onToggleNew={() => store.setNewExpanded(!newExpanded)}
-              received={rec.data?.items}
-              total={rec.data?.total ?? 0}
-              allTotal={rec.data?.all_total ?? 0}
-              page={page}
-              onPage={setPage}
+              scrollKey={tab}
+              received={recItems}
+              total={recFirst?.total ?? 0}
+              hasMore={Boolean(rec.hasNextPage)}
+              fetchingMore={rec.isFetchingNextPage}
+              onMore={loadMore}
               sort={sort}
               onSort={store.setSort}
               state={state}
@@ -348,7 +345,15 @@ export function OrdersPage() {
         ]}
       />
 
-      <JournalPanel open={panelOpen} onOpenChange={setPanelOpen} defaults={defaults} settings={settings.data} />
+      <JournalPanel
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        defaults={defaults}
+        settings={settings.data}
+        tab={tab}
+        customTab={customTab}
+        onTabStatuses={(statuses) => customTab && saveTabs.mutate((tabsQ.data ?? []).map((t) => (t.id === customTab.id ? { ...t, statuses } : t)))}
+      />
       <BulkStatusDialog
         open={statusTarget !== null}
         onOpenChange={(v) => !v && setStatusTarget(null)}
@@ -358,6 +363,26 @@ export function OrdersPage() {
         onConfirm={confirmStatus}
       />
       <CommentDialog open={commentOpen} onOpenChange={setCommentOpen} selected={selected} />
+      {mergeOpen && (
+        <MergeDialog
+          open
+          orders={selected}
+          me={`${user.name} ${user.lastname ?? ''}`.trim()}
+          staff={[...new Set(selected.map((o) => o.manager_name).filter((x): x is string => Boolean(x)))]}
+          onOpenChange={setMergeOpen}
+          onConfirm={async (b) => {
+            setMergeOpen(false)
+            const ids = selected.map((o) => o.id)
+            const r = await runBusy(
+              `Обʼєднуємо ${ids.length} ${plural(ids.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене`,
+              () => mergeOrders(ids, b),
+              (res) => ({ title: `Зведене ${res.number} створено`, sub: `${res.orders.join(', ')} · ${formatMoney(res.total)}` }),
+              b.name,
+            )
+            if (r) await qc.invalidateQueries({ queryKey: ordersKeys.all })
+          }}
+        />
+      )}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   )

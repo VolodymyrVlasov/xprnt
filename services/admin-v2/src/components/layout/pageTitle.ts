@@ -5,6 +5,10 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/orders/new') return 'Нове замовлення'
   const order = pathname.match(/^\/orders\/([^/]+)$/)
   if (order) return `Замовлення ${decodeURIComponent(order[1])}`
+  const sub = pathname.match(/^\/orders\/([^/]+)\/(history|documents)$/)
+  if (sub) return `${sub[2] === 'history' ? 'Хронологія змін' : 'Повʼязані документи'} · ${decodeURIComponent(sub[1])}`
+  const report = pathname.match(/^\/(preflight|imposition)\/(.+)-\d+$/)
+  if (report) return `${report[1] === 'preflight' ? 'Звіт префлайту' : 'Звіт імпозингу'} · ${decodeURIComponent(report[2])}`
   if (pathname === '/catalog/constructor/new') return 'Новий виріб'
   if (/^\/catalog\/constructor\/[^/]+$/.test(pathname)) return 'Редактор виробу'
   if (pathname === '/forbidden') return 'Немає доступу'

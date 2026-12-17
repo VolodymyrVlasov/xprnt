@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
-import { Label } from '@/components/ui/label'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { notImplemented } from '@/lib/notImplemented'
@@ -175,8 +175,7 @@ export function LoginCard({
       >
         {tab === 'email' && (
           <>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="login-email">Email</Label>
+            <Field label="Email" htmlFor="login-email">
               <Input
                 id="login-email"
                 type="email"
@@ -190,22 +189,10 @@ export function LoginCard({
                   clearMark('email')
                 }}
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Пароль</Label>
-                <a
-                  href="#"
-                  className="text-[13px] leading-[18px] no-underline hover:underline"
-                  onClick={(e) => {
-                    e.preventDefault()
-                    notImplemented('Відновлення пароля')
-                  }}
-                >
-                  Забули пароль?
-                </a>
-              </div>
-              <Input
+            </Field>
+            <div className="flex flex-col gap-1">
+              <Field label="Пароль" htmlFor="login-password">
+                <Input
                 id="login-password"
                 type="password"
                 autoComplete="current-password"
@@ -217,14 +204,24 @@ export function LoginCard({
                   clearMark('password')
                 }}
               />
+              </Field>
+              <a
+                href="#"
+                className="self-end text-xs leading-4 no-underline hover:underline"
+                onClick={(e) => {
+                  e.preventDefault()
+                  notImplemented('Відновлення пароля')
+                }}
+              >
+                Забули пароль?
+              </a>
             </div>
           </>
         )}
 
         {tab === 'sms' && smsStep === 'phone' && (
           <>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="login-phone">Номер телефону</Label>
+            <Field label="Номер телефону" htmlFor="login-phone">
               <Input
                 id="login-phone"
                 type="tel"
@@ -240,7 +237,7 @@ export function LoginCard({
                   clearMark('phone')
                 }}
               />
-            </div>
+            </Field>
             <p className="m-0 text-[13px] leading-[18px] text-muted-foreground">Надішлемо 6-значний код в SMS. Код діє 5 хвилин.</p>
           </>
         )}
@@ -248,7 +245,7 @@ export function LoginCard({
         {tab === 'sms' && smsStep === 'code' && (
           <>
             <div className="flex flex-col gap-2">
-              <span className="text-sm leading-5 font-medium">Код з SMS</span>
+              <span className="text-xs leading-4 font-medium text-field-label">Код з SMS</span>
               <InputOTP
                 maxLength={6}
                 value={code}

@@ -1,12 +1,21 @@
-import type { ClientCompany, DeliveryType, PaymentMethod } from '@/types'
+import type { DeliveryType, PaymentMethod } from '@/types'
+import type { ContactView } from '@/types/clients'
 
 /** «Канал звернення» of the order form (logic/08): Viber · Telegram · E-mail · Телефон · Офіс */
 export type ReqChannel = 'viber' | 'telegram' | 'email' | 'phone' | 'office'
 
+/** «Контакт · Платник»: the customer contact and the payer (a company of this contact, null = personally). */
 export interface ReqClient {
-  company: ClientCompany
-  contactId: string
+  contact: ContactView
+  payerCompanyId: string | null
 }
+
+/** Main company of the contact = default payer; no companies → personally. */
+export const defaultPayer = (c: ContactView) => c.companies.find((x) => x.is_main)?.company.id ?? c.companies[0]?.company.id ?? null
+
+export const payerOf = (c: ReqClient) => c.contact.companies.find((x) => x.company.id === c.payerCompanyId) ?? null
+/** «Софія Лисенко · ГО «Відкрите місто»» / «… · особисто» */
+export const clientValue = (c: ReqClient) => `${c.contact.name} · ${payerOf(c)?.company.name ?? 'особисто'}`
 
 export interface ReqDelivery {
   type: DeliveryType

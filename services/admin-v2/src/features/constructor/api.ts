@@ -1,6 +1,7 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
+import type { CursorPage } from '@/types'
 import type { CatalogCategory, CatalogProduct, CatalogTemplate, ProductListItem, ProductStatus, TemplateId, ValidationResult } from '@/types/catalog'
 
 export interface ProductFilters {
@@ -29,13 +30,15 @@ export const useTemplates = () =>
 export const useCategories = () =>
   useQuery({ queryKey: ['catalog', 'categories'], queryFn: ({ signal }) => api.get<CatalogCategory[]>('/catalog/categories', undefined, signal), staleTime: Infinity })
 
-export function useProducts(f: ProductFilters, page: number, pageSize: number, enabled: boolean) {
-  const q = { ...filtersQuery(f), page, page_size: pageSize }
-  return useQuery({
+/** Product journal: portions of 50 with a cursor («Завантажити ще» + auto-load on scroll). */
+export function useProducts(f: ProductFilters) {
+  const q = { ...filtersQuery(f), limit: 50 }
+  return useInfiniteQuery({
     queryKey: ['catalog', 'products', q],
-    queryFn: ({ signal }) => api.get<{ total: number; all_total: number; items: ProductListItem[] }>('/catalog/products', q, signal),
+    queryFn: ({ signal, pageParam }) => api.get<CursorPage<ProductListItem> & { all_total: number }>('/catalog/products', { ...q, cursor: pageParam }, signal),
+    initialPageParam: '0',
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: keepPreviousData,
-    enabled,
   })
 }
 

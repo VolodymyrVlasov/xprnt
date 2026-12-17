@@ -1,36 +1,132 @@
-# docs/admin-design — дизайн адмінки xprnt v2
+# xprnt admin v2 — дизайн-пакет
 
-Знімок полотна **«xprnt admin — адмін-панель»** (Claude Design) для агентів у VS Code, які самого полотна не бачать.
-Експорт: 2026-12-01, версія полотна `1796143441-96c8`.
+_Експорт з полотна «xprnt admin — адмін-панель» (Claude Design) · 07.12.2026_
 
-## Що тут
+Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
-| Шлях | Що це |
-|---|---|
-| `SCREENS.md` | Індекс усіх екранів по розділах: файл → назва на полотні → розмір → статус (ready / stub) |
-| `screens/NN-розділ/*.html` | Артборди — статичний HTML (1440×900 і подібні). Відкриваються просто в браузері |
-| `logic/NN-розділ.md` | Опис логіки розділу — сині нотатки «Для Claude — опис роботи» з полотна, дослівно |
-| `xprnt.css` | Токени (CSS-змінні, світла й темна тема) + базові класи компонентів, якими зверстані артборди |
-| `tokens.json` | Токени дизайн-системи «xprnt admin» (кольори, типографіка, відступи, радіуси, тіні) |
-| `source/canvas.json` | Оригінальний файл полотна (розкладка бордів і всі нотатки) — лише для звірки |
+## Як користуватись
 
-`Help-*.html` у кожному розділі — довідка для користувача (вміст для Sheet «Довідка», `GET /help/{route}`).
+- `screens/*.html` — кожен екран окремою сторінкою (1440 px). Відкривається в браузері; стилі — `xprnt.css` (токени теми, компоненти). У `<head>` кожного файлу — коментар `SPEC` з повною логікою роботи екрана.
+- `screens/*.png` — знімок того самого екрана (для швидкого перегляду й для агента).
+- `specs/NN-<розділ>.md` — опис логіки розділу (ті самі SPEC, згруповані) + журнал змін розділу.
+- `CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (базова версія = перший прототип). Колонка «Для коду» — що змінити в реалізації.
+- `xprnt.css` — довідка по стилях і токенах, а не готовий CSS для продакшену: компоненти реалізуються на shadcn/ui + Tailwind, візуально 1:1 з макетами.
 
-## Як користуватися (для агента)
+Не реалізовувати: сторінку «Вироби» зі швидким калькулятором та імпорт CSV — дизайн буде переглянуто (у пакет не включено).
 
-1. Перед роботою над екраном прочитай `logic/<розділ>.md` повністю і відкрий потрібні `screens/<розділ>/*.html`.
-2. Артборд — **візуальний еталон**: розміри, відступи, тексти, стани. Тексти UI беремо дослівно (українською).
-3. `xprnt.css` **не підключаємо** в застосунок як є: токени переносимо в тему Tailwind/shadcn (назви змінних уже shadcn-сумісні: `--background`, `--primary`, `--sidebar-*`, + власні `--success`, `--warning`, `--info`, `*-soft`, `--status-*`), а компоненти будуємо на shadcn/ui. Класи з `xprnt.css` — довідка, як має виглядати.
-4. Якщо нотатка й артборд суперечать одне одному — нотатка головніша; суперечність записати в звіт, не вигадувати.
+## Розділи й екрани
 
-## Що змінено відносно полотна
+### 01. Вхід і сесія
+Логіка: [specs/01-login.md](specs/01-login.md)  
+[Main](screens/Main.html) · [Login-States](screens/Login-States.html) · [Session-Idle](screens/Session-Idle.html) · [Session-Expired](screens/Session-Expired.html) · [Help-Login](screens/Help-Login.html)
 
-- `.dc.html` → `.html`, файли розкладено по папках розділів.
-- Прибрано `<script src="./support.js">` (рантайм полотна, поза ним не потрібен); шлях до `xprnt.css` виправлено на `../../xprnt.css`.
-- Нотатку мегаменю (на полотні 4 однакові копії) збережено один раз у `logic/09-mega-menu.md`.
-- Картинки `src="/_blob/…"` (лого компанії біля клієнта, 57 місць) поза полотном не відображаються — це плейсхолдер аватара компанії, у коді замінити компонентом Avatar з ініціалами.
-- **Не перенесено** застарілі борди `Products-*` та `Import-*` (сторінка «Вироби» й імпорт CSV будуть перепроєктовані).
+### 02. Лейаут: меню, шапка застосунку, глобальний пошук, довідка
+Логіка: [specs/02-layout.md](specs/02-layout.md)  
+[Sidebars](screens/Sidebars.html) · [Search-Typing](screens/Search-Typing.html) · [Command-Search](screens/Command-Search.html) · [Help-Layout](screens/Help-Layout.html)
 
-## Оновлення
+### 03. Дашборд: віджети (аналітичні й допоміжні), налаштування, працівник
+Логіка: [specs/03-dash.md](specs/03-dash.md)  
+[Dashboard-Admin](screens/Dashboard-Admin.html) · [Dashboard-Admin-Dark](screens/Dashboard-Admin-Dark.html) · [Dashboard-Customize](screens/Dashboard-Customize.html) · [Dashboard-Prepress](screens/Dashboard-Prepress.html) · [Help-Dashboard](screens/Help-Dashboard.html)
 
-Джерело правди — полотно. Після змін дизайну пакет перевантажується повністю (HQ-чат робить новий експорт), руками ці файли не правимо.
+### 04. Аналітика → Фінанси: звіт + віджет
+Логіка: [specs/04-rfin.md](specs/04-rfin.md)  
+[Report-Finance](screens/Report-Finance.html) · [Widget-Finance](screens/Widget-Finance.html) · [Help-Analytics](screens/Help-Analytics.html)
+
+### 05. Аналітика → Дохід по днях: звіт + віджет
+Логіка: [specs/05-rrev.md](specs/05-rrev.md)  
+[Report-Revenue](screens/Report-Revenue.html) · [Widget-Revenue](screens/Widget-Revenue.html)
+
+### 06. Аналітика → Категорії й товари: звіт + віджет
+Логіка: [specs/06-rcat.md](specs/06-rcat.md)  
+[Report-Categories](screens/Report-Categories.html) · [Widget-Top](screens/Widget-Top.html)
+
+### 07. Аналітика → Канали продажу: звіт + віджет
+Логіка: [specs/07-rch.md](specs/07-rch.md)  
+[Report-Channels](screens/Report-Channels.html) · [Widget-Channels](screens/Widget-Channels.html)
+
+### 08. Цех → Графік робіт: сторінка + віджет графіка виробництва
+Логіка: [specs/08-rsch.md](specs/08-rsch.md)  
+[Report-Schedule](screens/Report-Schedule.html) · [Widget-Schedule](screens/Widget-Schedule.html)
+
+### 09. Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
+Логіка: [specs/09-orders.md](specs/09-orders.md)  
+[Orders-Table](screens/Orders-Table.html) · [Orders-Tab-Pending](screens/Orders-Tab-Pending.html) · [Orders-Tab-Add](screens/Orders-Tab-Add.html) · [Orders-Panel](screens/Orders-Panel.html) · [Orders-Multi](screens/Orders-Multi.html) · [Orders-Print](screens/Orders-Print.html) · [Orders-BulkStatus](screens/Orders-BulkStatus.html) · [Orders-Merge](screens/Orders-Merge.html) · [Orders-Merge-Busy](screens/Orders-Merge-Busy.html) · [Orders-Comment](screens/Orders-Comment.html) · [Orders-Busy](screens/Orders-Busy.html) · [Orders-Busy-Tray](screens/Orders-Busy-Tray.html) · [Orders-States](screens/Orders-States.html) · [Orders-Loading](screens/Orders-Loading.html) · [Orders-Error](screens/Orders-Error.html) · [Orders-Basis](screens/Orders-Basis.html) · [Orders-Context](screens/Orders-Context.html) · [Orders-Shortcuts](screens/Orders-Shortcuts.html) · [Help-Orders](screens/Help-Orders.html)
+
+### 10. Сповіщення: дзвіночок, спливаючі, сторінка-месенджер
+Логіка: [specs/10-notif.md](specs/10-notif.md)  
+[Notif-Toasts](screens/Notif-Toasts.html) · [Notif-Popover](screens/Notif-Popover.html) · [Notif-Page](screens/Notif-Page.html) · [Help-Notif](screens/Help-Notif.html)
+
+### 11. Замовлення → Повʼязані документи, Хронологія змін, звіти префлайту й імпозингу
+Логіка: [specs/11-odocs.md](specs/11-odocs.md)  
+[Order-Related](screens/Order-Related.html) · [Help-Related](screens/Help-Related.html) · [Order-History](screens/Order-History.html) · [Order-History-Manager](screens/Order-History-Manager.html) · [Report-Preflight](screens/Report-Preflight.html) · [Report-Imposition](screens/Report-Imposition.html) · [Help-History](screens/Help-History.html)
+
+### 12. Журнал замовлень → права панель: кожен розділ акордеону окремо
+Логіка: [specs/12-opanel.md](specs/12-opanel.md)  
+[OPanel-1-period](screens/OPanel-1-period.html) · [OPanel-2-status](screens/OPanel-2-status.html) · [OPanel-3-people](screens/OPanel-3-people.html) · [OPanel-4-sale](screens/OPanel-4-sale.html) · [OPanel-5-settings](screens/OPanel-5-settings.html)
+
+### 13. Нове замовлення: форма, незаповнені поля, комерційна пропозиція
+Логіка: [specs/13-create.md](specs/13-create.md)  
+[Order-New](screens/Order-New.html) · [Order-New-Layout](screens/Order-New-Layout.html) · [Order-New-Missing](screens/Order-New-Missing.html) · [Order-Quote](screens/Order-Quote.html) · [Help-Order-New](screens/Help-Order-New.html)
+
+### 14. Калькулятор виробу — мегаменю «Додати»: ① виріб → ② параметри → ③ макети · редагування · замовлення в роботі
+Логіка: [specs/14-calc.md](specs/14-calc.md)  
+[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Help-Calc](screens/Help-Calc.html)
+
+### 15. Клієнти: журнал контактів і компаній · фільтри · нічого не знайдено · новий клієнт · контакт · усе згорнуто · компанія із замовлення · обʼєднання дублікатів
+Логіка: [specs/15-clients.md](specs/15-clients.md)  
+[Clients-Contacts](screens/Clients-Contacts.html) · [Clients-Companies](screens/Clients-Companies.html) · [Clients-Empty](screens/Clients-Empty.html) · [Client-New](screens/Client-New.html) · [Client-View](screens/Client-View.html) · [Client-Collapsed](screens/Client-Collapsed.html) · [Client-Company](screens/Client-Company.html) · [Clients-Merge](screens/Clients-Merge.html) · [Help-Clients](screens/Help-Clients.html)
+
+### 16. Конструктор виробів: журнал · фільтри · порожній · новий · параметри · розмір · матеріал · друк · порізка й постобробка · кастомізація · тех. вимоги · перевірка
+Логіка: [specs/16-cnst.md](specs/16-cnst.md)  
+[Cnst-List](screens/Cnst-List.html) · [Cnst-List-Filters](screens/Cnst-List-Filters.html) · [Cnst-Empty](screens/Cnst-Empty.html) · [Cnst-New](screens/Cnst-New.html) · [Cnst-Params](screens/Cnst-Params.html) · [Cnst-P-Size](screens/Cnst-P-Size.html) · [Cnst-P-Material](screens/Cnst-P-Material.html) · [Cnst-P-Print](screens/Cnst-P-Print.html) · [Cnst-P-Post](screens/Cnst-P-Post.html) · [Cnst-Custom](screens/Cnst-Custom.html) · [Cnst-Tech](screens/Cnst-Tech.html) · [Cnst-Validate](screens/Cnst-Validate.html) · [Help-Constructor](screens/Help-Constructor.html)
+
+### 17. Мегаменю «Клієнт»: дані → пошук
+Логіка: [specs/17-mclient.md](specs/17-mclient.md)  
+[Order-New-Mega](screens/Order-New-Mega.html) · [Order-New-Mega-Edit](screens/Order-New-Mega-Edit.html)
+
+### 18. Мегаменю «Оплата»: нове → очікує → оплачено карткою → оплачено безготівкою
+Логіка: [specs/18-mpay.md](specs/18-mpay.md)  
+[Order-New-Mega-Pay](screens/Order-New-Mega-Pay.html) · [Order-Detail-Pay](screens/Order-Detail-Pay.html) · [Order-Detail-Paid](screens/Order-Detail-Paid.html) · [Order-Detail-Paid-Bank](screens/Order-Detail-Paid-Bank.html)
+
+### 19. Мегаменю «Доставка»: створення ТТН (ШІ) → Нова Пошта → самовивіз → таксі
+Логіка: [specs/19-mdlv.md](specs/19-mdlv.md)  
+[Order-Detail-Delivery-New](screens/Order-Detail-Delivery-New.html) · [Order-Detail-Delivery](screens/Order-Detail-Delivery.html) · [Order-Detail-Delivery-Pickup](screens/Order-Detail-Delivery-Pickup.html) · [Order-Detail-Delivery-Taxi](screens/Order-Detail-Delivery-Taxi.html)
+
+### 20. Мегаменю «Дедлайн»: вибір → прострочено
+Логіка: [specs/20-mdl.md](specs/20-mdl.md)  
+[Order-New-Mega-Deadline](screens/Order-New-Mega-Deadline.html) · [Order-Detail-Deadline-Overdue](screens/Order-Detail-Deadline-Overdue.html)
+
+### 21. Замовлення — деталі: документ, «Готово» → повідомлення, передрук за брак
+Логіка: [specs/21-detail.md](specs/21-detail.md)  
+[Order-Detail](screens/Order-Detail.html) · [Order-Detail-Chat](screens/Order-Detail-Chat.html) · [Order-Detail-State](screens/Order-Detail-State.html) · [Order-State-Back](screens/Order-State-Back.html) · [Order-Detail-Executor](screens/Order-Detail-Executor.html) · [Order-Ready-Notify](screens/Order-Ready-Notify.html) · [Order-Reprint-Dialog](screens/Order-Reprint-Dialog.html) · [Order-Reprint](screens/Order-Reprint.html) · [Help-Order-Detail](screens/Help-Order-Detail.html)
+
+### 22. Система → Видалення обʼєктів (лише admin)
+Логіка: [specs/22-purge.md](specs/22-purge.md)  
+[Admin-Purge](screens/Admin-Purge.html) · [Admin-Purge-Confirm](screens/Admin-Purge-Confirm.html) · [Help-Purge](screens/Help-Purge.html)
+
+### 23. Ціни, доступ і права
+Логіка: [specs/23-finance.md](specs/23-finance.md)  
+[Price](screens/Price.html) · [Price-NewSheet](screens/Price-NewSheet.html) · [Forbidden-Prepress](screens/Forbidden-Prepress.html) · [Permissions](screens/Permissions.html)
+
+### 24. Журнал змін дизайну — з 02.12.2026
+Логіка: [specs/24-changelog.md](specs/24-changelog.md)  
+[Changelog](screens/Changelog.html)
+
+## Глобальні правила каркаса
+
+```
+Каркас застосунку (глобально)
+- ПОЛЯ ВВОДУ Й СЕЛЕКТИ (тема, усі екрани): підпис у розриві обводки вгорі зліва — лише текст, без іконки (для сегментів і чипів — підпис над ними тим самим шрифтом); числові поля з одиницею — одиниця всередині поля праворуч; підпис і обводка — трохи світліші за основний текст і межі; висота поля 40 px, внутрішній відступ 14 px; поле займає всю ширину рядка; допоміжний текст — під полем.
+- СПЛИВАЮЧІ СПОВІЩЕННЯ: один контейнер внизу праворуч, вирівняний по правому краю контенту (right 48 px, bottom 24 px), ширина 380 px; не на всю ширину — щоб не перекривати таблиці й форми. Тост виділяється тінню, кольоровою смугою ліворуч, дуже світлим фоном того самого кольору (≈ 6 %) і анімацією: поява зі збільшення 1.15 → 1; перед згортанням у трей — пульсація і змахування праворуч.
+- ЗНАЧЕННЯ ЗА ЗАМОВЧУВАННЯМ позначається сірою галочкою ✓ (з підказкою «За замовчуванням»), не текстом.
+- СЕЛЕКТИ — той самий вигляд, що й поля вводу (підпис у розриві обводки, висота 40 px, відступ 14 px, світліша обводка). Кнопки в одному рядку з полями (пошук, ✕, відвʼязати) — 40 × 40 px, вирівняні з полем.
+- БЕЗ ПОЯСНЮВАЛЬНИХ ПІДКАЗОК: інтерфейс сам показує логіку — жодних підписів на кшталт «видно 1–12», «прокрутка · підвантажується по 50», «↑↓ — вибір», «картки лише для перегляду». Стан передають елементи: кнопка «Завантажити ще» є / немає, неактивні кнопки, іконки, підсвітка.
+- ЖУРНАЛ ЗМІН ДИЗАЙНУ: з 02.12.2026 кожна правка дизайну записується в борд «Журнал змін дизайну» (останній ряд полотна) і в жовту нотатку «Журнал змін» біля ряду: дата · борди · тип · що змінено · що зробити в коді. Базова версія 02.12.2026 = прототип агента.
+- Платформа: поки ЛИШЕ десктоп (ширина 1280–1920 px, макети 1440 × 900). Планшетних макетів немає; мобільна версія — окремим етапом пізніше.
+- Меню ліворуч (Sidebar, 240 / 48 px): групи Робота (з пунктом «Сповіщення»), Аналітика, Каталоги, Цех, Система; пункти за матрицею доступу ролі. Згортання запамʼятовується.
+- Шапка застосунку (App Header, 56 px), зліва направо: заголовок сторінки (text-xl, 600) · порожнє місце · пошук (іконка, розгортається в поле) · сповіщення (дзвіночок з лічильником, див. «Сповіщення») · перемикач теми · Довідка (?) · профіль (аватар, імʼя, роль) · вихід. Breadcrumb немає.
+- Під шапкою — рядок дій сторінки. ПРАВИЛО ГОЛОВНОЇ КНОПКИ: головна дія (журнал — «+ Нове …»; форма — «Оформити / Зберегти»; документ — «Змінити стан») завжди крайня ліва кнопка рядка дій, в одній і тій самій позиції на всіх сторінках. Далі другорядні кнопки / чипи фільтрів, праворуч — іконки дій.
+- Права панель відкривається вертикальною кнопкою «<» біля правого краю контенту (див. «Права панель (глобально)»).
+- Довідка: кнопка в шапці або F1 → Sheet з інструкцією поточної сторінки (див. «Довідка»).
+- Довгі дії: спінер у кнопці-ініціаторі або плашка зі спінером унизу праворуч, поки сервер не відповів (див. «Довгі дії — глобальний спінер», артборди Orders-Merge-Busy і Orders-Busy).
+```
