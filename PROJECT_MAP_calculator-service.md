@@ -1,106 +1,59 @@
 # PROJECT MAP — calculator-service
-_Last updated: 2026-05-13_
+_Last updated: 2026-12-17 · scanned from develop (14c6d86); code unchanged since 09.05.2026_
 
 ## Service overview
 | Item | Value |
 |---|---|
 | Location | services/calculator-service/ |
-| Runtime | Python 3.x / FastAPI (unpinned — latest at install time) |
-| Database | None |
-| Cache | None |
+| Runtime | Python / FastAPI (requirements unpinned) |
+| Database / cache | none |
 | API prefix | /calculate |
-| Dev port | Not exposed in docker-compose.dev.yml (no container defined) |
+| Dev port | none — not in docker-compose.dev.yml or prod; run standalone (`uvicorn app.main:app`) |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
-| Docs | /docs, /redoc |
-| Status | Stub — price calculation returns hardcoded zero |
+| CI | not in ci.yml (no job, not a required check) |
+| Status | **Stub** — always returns totalPrice "0.00" |
 
 ## File index
 | File | Responsibility |
 |---|---|
-| services/calculator-service/app/config.py | Pydantic settings — ALLOWED_ORIGINS, ORDER_SERVICE_URL |
-| services/calculator-service/app/main.py | FastAPI app factory, CORS middleware, router registration, /health |
-| services/calculator-service/app/routes/calculator.py | Single POST /calculate endpoint |
-| services/calculator-service/app/schemas/calculator.py | SizeInput, CalculatorRequest, CartItemDraft, CalculateResponse |
-| services/calculator-service/app/services/calculator.py | calculate() — fetches product names from order_client, builds CartItemDraft stub |
-| services/calculator-service/app/services/order_client.py | get_product() — returns hardcoded stub dict (HTTP call not implemented) |
+| app/config.py | ALLOWED_ORIGINS, ORDER_SERVICE_URL (env_file `.env`) |
+| app/main.py | App, CORS, router, /health |
+| app/routes/calculator.py | POST /calculate |
+| app/schemas/calculator.py | SizeInput, CalculatorRequest, CartItemDraft, CalculateResponse |
+| app/services/calculator.py | calculate(): names from order_client, builds CartItemDraft, price 0.00 |
+| app/services/order_client.py | get_product(): hardcoded stub (no HTTP call) |
+| tests/ | test_health (1), test_calculate (2) |
 
 ## Endpoints
-
-### /calculate
-| Method | Path | Description | Auth | Roles |
-|---|---|---|---|---|
-| POST | /calculate | Calculate price for a configured item; returns CartItemDraft | No | — |
-
-Request body (CalculatorRequest):
-```json
-{
-  "size": { "diameter": null, "radius": null, "width": null, "height": null },
-  "materialProductId": "uuid",
-  "coatingProductId": "uuid",
-  "cutTypeId": "uuid",
-  "quantity": 100
-}
-```
-
-Response body (CalculateResponse → CartItemDraft):
-```json
-{
-  "cartItemDraft": {
-    "categoryId": "00000000-0000-0000-0000-000000000000",
-    "cartItemType": "configured",
-    "name": "ЗАГЛУШКА\n· Матеріал: ...\n· Покриття: ...\n...",
-    "shortName": "...",
-    "amount": 100.0,
-    "totalPrice": "0.00",
-    "pricedAt": "<utcnow>"
-  }
-}
-```
-
-## Services / Business logic
-| File | Method | Description |
-|---|---|---|
-| app/services/calculator.py | calculate | Calls order_client.get_product for material, coating, cut; builds name/shortName strings; returns totalPrice=0.00 (STUB) |
-| app/services/order_client.py | get_product | Returns {"name": "Stub product", "id": "<uuid>"} — HTTP call to order-service NOT implemented |
+| Method | Path | Description | Auth |
+|---|---|---|---|
+| POST | /calculate | Body `{size{diameter,radius,width,height}, materialProductId, coatingProductId, cutTypeId, quantity}` → `{cartItemDraft{categoryId (zero UUID), cartItemType "configured", name "ЗАГЛУШКА…", shortName, amount, totalPrice "0.00", pricedAt}}` | No |
+| GET | /health | Health check | No |
 
 ## Config / Env vars
 | Var | Default | Purpose |
 |---|---|---|
-| ALLOWED_ORIGINS | ["http://localhost:3000", "http://localhost:5173"] | CORS allowed origins |
-| ORDER_SERVICE_URL | http://localhost:8000 | Base URL for order-service HTTP calls (not yet used) |
-
-## External services
-| Service | Used for | Files | Status |
-|---|---|---|---|
-| order-service (HTTP) | Fetch product names for calculation | app/services/order_client.py | NOT implemented — returns stub |
+| ALLOWED_ORIGINS | ["http://localhost:3000", "http://localhost:5173"] | CORS |
+| ORDER_SERVICE_URL | http://localhost:8000 | Intended product source (unused) |
 
 ## Requirements
-```
-fastapi
-uvicorn[standard]
-pydantic
-pydantic-settings
-httpx
-pytest
-pytest-asyncio
-```
-(All unpinned — versions resolved at container build time)
+fastapi, uvicorn[standard], pydantic, pydantic-settings, httpx, pytest, pytest-asyncio — all unpinned.
+
+## Target contract (from admin-v2 mocks and the nomenclature design)
+The admin-v2 prototype already calls a richer API (mocked, not implemented here):
+- `GET /api/v1/calculator/products`, `GET /api/v1/calculator/products/{id}` — products enabled in the calculator;
+- `POST /api/v1/calculator/calculate` — productId, size, material, print technology, chromaticity, coating, cut type, post operations, quantity, sets, pages, VDP, manual impose qty, discount → cartItemDraft with `products[]`, subtotal, discounts, totalPrice, unitPrice, breakdown, minutes, bleedSize;
+- `POST /api/v1/calculator/preflight`.
+Pricing rules to move here from admin-v2 (`src/features/nomenclature/pricing.ts`, `rollLayout.ts`, `drying.ts`): 11 tiers (1, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000), price = ceil(costUah × mult / round) × round (round 5 ₴ at tier 1, 1 ₴ from 5+), print prices from equipment modes, roll layout with orientations A/B and kRoll = L/(L−waste), drying pause = max over material and coatings. Details: docs/admin-design/specs/25-nomenclature.md, 26-equipment.md.
 
 ## Known issues and TODOs
 | Location | Note |
 |---|---|
-| app/services/order_client.py | get_product() is a hardcoded stub — HTTP call to order-service with real product data is not implemented |
-| app/services/calculator.py | totalPrice is hardcoded to Decimal("0.00") — no actual price calculation logic |
-| app/services/calculator.py | categoryId is hardcoded to zero UUID — must be resolved from a real category |
-| app/config.py | ORDER_SERVICE_URL is defined but never used |
-| requirements.txt | All packages unpinned — may cause non-reproducible builds |
-| docker-compose.dev.yml | No calculator-service container defined — service is standalone only |
+| app/services/calculator.py | totalPrice hardcoded 0.00; categoryId zero UUID |
+| app/services/order_client.py | No HTTP call to order-service |
+| app/config.py | ORDER_SERVICE_URL unused |
+| requirements.txt | Unpinned |
+| docker-compose*, ci.yml | Service not deployed and not tested in CI |
 
 ## What is NOT implemented
-| Feature | Status |
-|---|---|
-| Actual price calculation | totalPrice always returns 0.00 |
-| Product data fetching from order-service | get_product returns stub; httpx import present but unused |
-| Area-based calculation from SizeInput | SizeInput fields parsed but not used in calculation |
-| Authentication | No auth dependency on /calculate |
-| Docker compose integration | Service has no container in dev or prod compose files |
+Real pricing, product data fetch, area/roll layout, auth, compose service, CI job, the admin-v2 contract above.
