@@ -85,3 +85,34 @@ jobs:
 
       - name: Build sync-service
         run: docker build -t xprnt-sync-service ./services/sync-service
+
+  test-admin-v2:
+    name: Test admin-v2
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/admin-v2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: services/admin-v2/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Tests
+        run: npm run test --if-present
+
+      - name: Build
+        run: npm run build
