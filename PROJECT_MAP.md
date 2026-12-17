@@ -197,8 +197,14 @@ xprnt/
 
 | Workflow | Файл | Тригер | Runner | Що робить |
 |---|---|---|---|---|
-| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest (GitHub) | Запускає pytest для order/design/sync-service + docker build |
+| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest (GitHub) | pytest для order/design/sync-service, docker build, admin-v2 (lint, typecheck, tests, build) |
 | Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted (office, SVR) | git pull → migrate → docker compose up |
+
+### CI jobs і автомердж
+- Jobs (`ci.yml`): Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2 (Node 22: `npm ci`, `npm run lint`, `npx tsc -b`, `npm run test --if-present`, `npm run build` у services/admin-v2).
+- develop захищено: тільки через PR (0 approvals), обов'язкові перевірки — усі п'ять jobs вище; strict = false.
+- У репо ввімкнено Allow auto-merge і видалення гілок після мерджу. PR у develop зливається автоматично (`gh pr merge --auto --merge --delete-branch`), щойно всі обов'язкові перевірки зелені.
+- develop → main мерджиться тільки вручну; push у main запускає деплой на SVR (deploy-office.yml).
 
 ### Deploy послідовність (deploy-office.yml)
 1. git pull origin main
