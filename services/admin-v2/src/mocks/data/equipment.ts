@@ -261,7 +261,10 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
   ]
 }
 
-/** Xerox C8000W is in repair (Equip-List); C4065 has an earlier breakdown that was repaired (mock). */
+/**
+ * Xerox C8000W is in repair (Equip-List); C4065 has an earlier breakdown that was repaired (mock).
+ * Dates are before the prototype's business «now» (lib/clock DEMO_NOW, 25.11.2026) so new events come last.
+ */
 export function seedEquipmentEvents(): EquipmentEvent[] {
   return [
     {
@@ -270,7 +273,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       type: 'breakdown',
       comment: 'Замʼяття в дуплексі на щільному папері 300 г/м².',
       photos: [],
-      at: '2026-11-18T10:20:00',
+      at: '2026-11-10T10:20:00',
       author: 'Максим Руденко',
     },
     {
@@ -282,7 +285,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       repairCost: 2400,
       currency: 'UAH',
       repairCostUah: 2400,
-      at: '2026-11-19T15:05:00',
+      at: '2026-11-11T15:05:00',
       author: 'Олег Литвин',
     },
     {
@@ -291,7 +294,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       type: 'breakdown',
       comment: 'Білий тонер лягає смугами на всю довжину аркуша, помилка блоку проявки W.',
       photos: [],
-      at: '2026-12-21T09:40:00',
+      at: '2026-11-24T09:40:00',
       author: 'Максим Руденко',
     },
   ]

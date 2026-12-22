@@ -35,6 +35,9 @@ export function createEquipmentState(): EquipmentState {
   }
 }
 
+/** names sort Latin before Cyrillic, as on Equip-List (Canon … Xerox, then Біговщик …) */
+export const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare
+
 // ---------------------------------------------------------------- status = type of the latest event
 
 export function deriveStatus(events: EquipmentEvent[], equipmentId: string): EquipmentStatus {
@@ -97,7 +100,7 @@ export function deleteFolder(state: EquipmentState, id: string): boolean {
 /** GET /equipment for nomenclature: the same machines, options → modes. */
 export function nomenclatureEquipment(state: EquipmentState): NomEquipment[] {
   return [...state.items]
-    .sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+    .sort((a, b) => byName(a.name, b.name))
     .map((i) => ({
       id: i.id,
       name: i.name,

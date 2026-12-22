@@ -5,7 +5,7 @@ import { TIERS } from '@/features/nomenclature/types'
 import { now } from '@/lib/clock'
 
 import { FX } from '../data/nomenclature'
-import { addEvent, deleteFolder, equipmentState as st, folderAndDescendants, nomenclatureEquipment, withStatus, type StoredFile } from '../equipmentStore'
+import { addEvent, byName, deleteFolder, equipmentState as st, folderAndDescendants, nomenclatureEquipment, withStatus, type StoredFile } from '../equipmentStore'
 import { nomOptionUsage, nomRemoveOption } from './nomenclature'
 import { notifyBreakdown } from './notifications'
 import { logProduction, orderItemsOf } from './orderDoc'
@@ -130,7 +130,7 @@ function list(url: URL) {
   const sign = dir === 'desc' ? -1 : 1
   items.sort((a, b) => {
     const s = key === 'status' ? withStatus(st, a).status.localeCompare(withStatus(st, b).status) : 0
-    return sign * (s || a.name.localeCompare(b.name, 'uk'))
+    return sign * (s || byName(a.name, b.name))
   })
   const counts = {
     all: base.length,
