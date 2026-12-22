@@ -1,18 +1,19 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-17 · scanned from develop (14c6d86)_
+_Last updated: 2026-12-23 · scanned from feat/admin-v2-equipment (87b9873, based on develop 265b68d)_
 
 ## Service overview
 | Item | Value |
 |---|---|
 | Location | services/admin-v2/ |
 | What | Нова адмінка друкарні. Клікабельний прототип **без бекенду**: усі `/api/v1/*` відповідає MSW у браузері |
-| Stack | React 19 + TypeScript 7 (strict) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
+| Stack | React 19 + TypeScript 7 (strict) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit (core, sortable), MSW 3 + @faker-js/faker, oxlint, vitest 3 |
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
-| Design source | `docs/admin-design/` — пакет від 16.12.2026, xprnt.css v31; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 141 з 146 екранів дизайн-пакета ✅; ⬜ 4 (Обладнання, довідково); ⛔ 1 (Changelog) |
+| Design source | `docs/admin-design/` — пакет від 22.12.2026, xprnt.css v34; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Coverage | 152 з 153 екранів дизайн-пакета ✅; ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Size | 240 tracked files, ≈34 000 рядків TS/TSX у src/ |
+| Tests | vitest: 5 файлів, 43 тести (ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, логіка моків обладнання) |
+| Size | 265 tracked files, ≈38 600 рядків TS/TSX у src/ |
 
 ## Run
 ```bash
@@ -21,7 +22,7 @@ npm install      # або npm ci (потрібен .npmrc legacy-peer-deps=true,
 npm run dev      # http://localhost:3002
 npm run lint · npx tsc -b · npm test · npm run build
 ```
-Вхід: будь-який email/пароль, телефон + 6 цифр або «Google». За замовчуванням — Олег Литвин, admin. Профіль → «Демо»: роль, помилка сервера, «Ви ще тут?», нове замовлення з сайту, скидання даних.
+Вхід: будь-який пароль; email демо-користувача визначає роль — o.lytvyn@xprnt.ua (admin), i.koval@xprnt.ua (manager), m.rudenko@xprnt.ua (prepress), a.savchuk@xprnt.ua (postpress); також SMS (6 цифр) або «Google». Профіль → «Демо»: роль, помилка сервера, «Ви ще тут?», нове замовлення з сайту, скидання даних.
 
 ## Config / Env vars (`.env.example`)
 | Var | Default | Призначення |
@@ -35,27 +36,28 @@ npm run lint · npx tsc -b · npm test · npm run build
 ## Structure (src/)
 | Path | Responsibility |
 |---|---|
-| app/ | main.tsx (старт MSW → render), App, providers, router.tsx, lazyPages.ts |
+| app/ | main.tsx (старт MSW → render), App, providers, router.tsx, lazyPages.ts (усі сторінки — lazy) |
 | components/ui/ | shadcn/ui під токени; `field.tsx` — Field (підпис у розриві обводки), InputWithUnit, DefaultMark |
-| components/layout/ | AppLayout, Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
-| components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, RightRail…; спільні частини замовлення |
+| components/layout/ | AppLayout (fit-маршрути без прокрутки сторінки), Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
+| components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
 | features/auth | Вхід email / SMS / Google, sessionStore, useIdleTimer, guards (auth + ролі) |
 | features/dashboard | Віджети, режим налаштування, період |
-| features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
-| features/orders | Журнал: вкладки користувача, права панель «Фільтри й налаштування», вибір, групові дії, обʼєднання, гарячі клавіші |
+| features/analytics | Повні звіти (фінанси, дохід, категорії, канали) і графік робіт |
+| features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
 | features/order-new | Нове замовлення (RHF + zod), чернетка в localStorage, «Контакт · Платник» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
-| features/notifications | Дзвіночок, тости, месенджер |
-| features/constructor | Конструктор виробів: список, редактор (Основне · Параметри · Кастомізація · Тех. вимоги), валідація, увімкнення в калькуляторі |
+| features/notifications | Дзвіночок, тости, месенджер (тип `breakdown` — поломка обладнання) |
+| features/constructor | Конструктор виробів: список, редактор, валідація, увімкнення в калькуляторі |
 | features/calculator | Калькулятор у «+ Додати»: ① виріб → ② параметри з живою ціною → ③ макети |
-| features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, ItemPage, рулони й рух залишку, BulkAssign; утиліти `pricing.ts`, `rollLayout.ts`, `drying.ts` + 24 тести vitest |
+| features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
+| features/equipment | Обладнання: журнал з папками (EquipmentPage, EquipmentTable, FoldersCard, EquipFiltersSidebar), картка (EquipmentCard, OptionsCard, TrainingCard, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (OrderBreakdownDialog, `orderMachines.ts`), набір іконок (`icons.ts`, EquipIcon), `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
-| features/help | Тексти довідки з бордів Help-* |
-| lib/ | api.ts (fetch + ApiError), queryClient, format, permissions (ролі × розділи), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, faker seed), handlers/ (14 файлів), data/ (рядки з бордів, каталог, номенклатура), calc/ (фейкове ціноутворення й валідація), simulation.ts (нове W- кожні ~45 с) |
+| features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
+| lib/ | api.ts (fetch + ApiError), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, faker seed), equipmentStore.ts (стан обладнання в памʼяті — одне джерело машин), handlers/ (16 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання), calc/ (фейкове ціноутворення й валідація), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
-| types/ | Типи відповідей у формі order-service (snake_case) |
+| types/ | Типи відповідей у формі order-service (snake_case); нові розділи (номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
 Правила: фічі не імпортують `src/mocks` (лише `lib/api.ts` + TanStack Query); xprnt.css у застосунок не підключається; дії поза обсягом викликають `notImplemented()`.
 
@@ -69,13 +71,14 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /notifications | Сповіщення й месенджер |
 | /catalog/constructor, /catalog/constructor/:id | Конструктор виробів (лише admin) |
-| /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin; перегляд manager) |
+| /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin) |
+| /workshop/equipment, /workshop/equipment/:id (`new`, `?folderId=`) | Обладнання: усі ролі; редагує admin, решта — перегляд, події й матеріали для навчання |
 | /catalog/products/:sku/price | Ціни виробу |
 | /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels, /production/schedule | Звіти й графік робіт |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 
-Ролі: admin, manager, prepress, postpress (`lib/permissions.ts`).
+Ролі: admin, manager, prepress, postpress (`lib/permissions.ts`). Фінансові дані (собівартість, амортизація, множники, маржа) — лише з `canSeeFinance`; ціни — з `canSeePrices`.
 
 ## Mock API (MSW, prefix /api/v1) — контракт треба погодити з бекендом
 | Handlers file | Endpoints | Future owner |
@@ -87,20 +90,27 @@ npm run lint · npx tsc -b · npm test · npm run build
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
 | notifications.ts | GET /notifications · PATCH /notifications/read · GET /notifications/threads, /orders/:ref/thread | новий (WebSocket) |
 | catalog.ts | GET /catalog/templates, /catalog/categories, /catalog/nomenclature, /catalog/nomenclature/:kind, /catalog/products, /catalog/products/facets, /catalog/products/:id · POST /catalog/products, /:id/validate, /:id/duplicate, /:id/archive · PUT /catalog/products/:id, /:id/calculator · GET /calculator/products, /calculator/products/:id · POST /calculator/calculate, /calculator/preflight | order-service / catalog, calculator-service |
-| nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /equipment, /suppliers | catalog + calculator-service (нові таблиці) |
+| nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /suppliers | catalog + calculator-service (нові таблиці) |
+| equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/schedule | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} | order-service |
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
 
-Кожен хендлер обгорнуто в `handle()` (mocks/handlers/utils.ts): затримка 300–700 мс, перевірка Bearer, демо-режим «помилка сервера». Щоб переключити ендпоінт на справжній API — видалити хендлер (MSW `onUnhandledFrame: 'bypass'`), Vite proxy перешле на VITE_API_TARGET. Повний опис контрактів — services/admin-v2/README.md.
+Кожен хендлер обгорнуто в `handle()` (mocks/handlers/utils.ts): затримка 300–700 мс, перевірка Bearer, демо-режим «помилка сервера». Щоб переключити ендпоінт на справжній API — видалити хендлер (MSW `onUnhandledFrame: 'bypass'`), Vite proxy перешле на VITE_API_TARGET. Моки не фільтрують дані за роллю — приховування фінансів зроблено в UI.
 
 ## Nomenclature module (16.12.2026)
-- Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка, постдрук).
-- `pricing.ts`: ціна = ceil(costUah × mult / round) × round, round 5 ₴ на порозі 1, 1 ₴ від 5+. `rollLayout.ts`: орієнтації A/B, layoutMarginMm 20, sideMarginMm 5, rollWasteMm 750, kRoll = L/(L−waste). `drying.ts`: пауза = max(dryHours матеріалу й покриттів).
-- Ці утиліти — кандидати на перенесення в calculator-service.
-- Дизайн: docs/admin-design/specs/25-nomenclature.md, 26-equipment.md, screens/Nom-*, Equip-*.
+- Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).
+- `pricing.ts`: ціна = ceil(costUah × mult / round) × round. `rollLayout.ts`: орієнтації A/B, поля, заправка, kRoll = L/(L−waste). `drying.ts`: пауза = max(відлежування матеріалу й покриттів).
+- Машини й режими беруться з розділу «Обладнання» (`GET /equipment`); видів обладнання немає — «Друк» і «Порізка» пропонують усі машини; обовʼязкові й невимикні опції завжди увімкнені.
+
+## Equipment module (22.12.2026)
+- Модель: машина без виду й групи; папки лише сортують журнал. Опції в порядку пріоритету (перша — за замовчуванням), кожна зі своєю собівартістю, 11 множниками й кроками, макс. довжиною (лише листовий носій). Технічні межі: формат або ширина рулону, відступи, одиниці за довжиною аркуша. Амортизація: вартість ÷ ресурс.
+- `pricing.ts`: ціна опції = ceil((собівартість × множник + амортизація) / крок) × крок; маржа = (ціна − собівартість − амортизація) / ціна; `sheetUnits`, `positionUnits`, `tierIndex`, `optionFits`. Кандидат на перенесення в calculator-service.
+- Стан = тип останньої події (Поломка → Ремонт, Повернення в роботу → Працює); 409 на повтор. Поломку можна створити із замовлення: подія в хронології машини й замовлення, сповіщення адміну й менеджерам.
+- `mocks/equipmentStore.ts` — єдине джерело машин; з нього будується `GET /equipment` для номенклатури, а видалена опція чиститься з привʼязок груп, позицій і виробів конструктора.
+- Дизайн: docs/admin-design/specs/26-equipment.md, screens/Equip-*, Orders-Basis-Equip, Orders-Breakdown.
 
 ## Known issues
 | Location | Note |
@@ -108,9 +118,11 @@ npm run lint · npx tsc -b · npm test · npm run build
 | package-lock.json | Згенеровано з legacy-peer-deps; без `.npmrc` `npm ci` падає (msw 3 vs peer msw 2 у @vitest/mocker) |
 | src/features/auth | Фейкова авторизація: справжній refresh-flow з order-service не підключено |
 | mocks | Більшість контрактів вигадані під екрани — потрібне погодження з бекендом |
+| mocks (номенклатура, обладнання) | Стан у памʼяті сторінки: перезавантаження скидає зміни; файли й фото — object URL, не зберігаються |
+| features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Paths | Номенклатура в моках на `/api/v1/nomenclature/*`, а калькулятор і конструктор читають старий `/api/v1/catalog/nomenclature` (features/calculator/api.ts) — дві моделі номенклатури поруч |
 | README.md | Покриття в README («121 ✅ з 122») не враховує розділи 25–26 |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
 
 ## What is NOT implemented
-Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; сторінка «Вироби» і CSV-імпорт (⛔ за рішенням 07.12.2026); розділ «Обладнання» (лише борди); Calc-* під нову модель номенклатури; мобільна версія.
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; сторінка «Вироби» і CSV-імпорт (⛔ за рішенням 07.12.2026); Calc-* під нову модель номенклатури й обладнання (переробляється); вилучення машин у ремонті з планування графіка робіт; мобільна версія.
