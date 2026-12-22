@@ -30,6 +30,7 @@ import { defaultFilters, filterChips, type JournalFilters, useJournalStore } fro
 import { JournalPanel } from './JournalPanel'
 import { OrdersTable } from './OrdersTable'
 import { useSelection } from './useSelection'
+import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
 
 /** Until GET /users/me/table-settings/orders answers (same defaults as the mock). */
 const DEFAULT_COLUMNS = (['payment', 'number', 'client', 'sum', 'status', 'delivery', 'deadline'] as OrderColumnId[]).map((id, order) => ({ id, order, visible: true }))
@@ -384,6 +385,7 @@ export function OrdersPage() {
         />
       )}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <OrderBreakdownDialog />
     </>
   )
 }

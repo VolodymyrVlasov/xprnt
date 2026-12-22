@@ -25,6 +25,8 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { useOrderBreakdown } from '@/features/equipment/orderMachines'
+import { useOrderDoc } from '@/features/order-doc/api'
 import {
   ContextMenuItem,
   ContextMenuLabel,
@@ -201,6 +203,7 @@ export function BasisItems({ kind, order, withLabel = true, onReprint }: { kind:
         <TriangleAlert />
         <Two title="Передрук (брак)…" sub={REPRINT_FROM.includes(order.status) ? 'Нове замовлення на 0 ₴ з позначкою' : 'Лише для станів Надруковано … Успішно'} />
       </P.Item>
+      <BreakdownSubmenu kind={kind} order={order} />
       <P.Separator />
       <P.Item disabled={paid} onSelect={ni('Надходження на рахунок')}>
         <Banknote />
@@ -224,6 +227,43 @@ export function BasisItems({ kind, order, withLabel = true, onReprint }: { kind:
         <Truck />
         <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : order.delivery.ttn ? `Вже створено ${order.delivery.ttn}` : undefined} />
       </P.Item>
+    </>
+  )
+}
+
+/** «Поломка обладнання ▸» — the order's items (Orders-Basis-Equip) → dialog «Поломка обладнання». */
+function BreakdownSubmenu({ kind, order }: { kind: MenuKind; order: Order }) {
+  const P = PRIMS[kind]
+  const open = useOrderBreakdown((s) => s.open)
+  return (
+    <P.Sub>
+      <P.SubTrigger>
+        <Settings />
+        Поломка обладнання
+      </P.SubTrigger>
+      <P.SubContent className="w-[300px]">
+        <BreakdownItems kind={kind} order={order} onPick={(itemId) => open({ orderRef: order.number, number: order.number, itemId })} />
+      </P.SubContent>
+    </P.Sub>
+  )
+}
+
+/** mounted only while the submenu is open — the items come from the order document */
+function BreakdownItems({ kind, order, onPick }: { kind: MenuKind; order: Order; onPick: (itemId: string) => void }) {
+  const P = PRIMS[kind]
+  const doc = useOrderDoc(order.number)
+  const items = doc.data?.items ?? []
+  return (
+    <>
+      <P.Label className="text-xs font-medium text-muted-foreground">Виріб</P.Label>
+      {doc.isLoading && <P.Label className="text-xs font-normal text-muted-foreground">Завантаження…</P.Label>}
+      {!doc.isLoading && items.length === 0 && <P.Label className="text-xs font-normal text-muted-foreground">У замовленні немає виробів</P.Label>}
+      {items.map((i) => (
+        <P.Item key={i.id} onSelect={() => onPick(i.id)}>
+          {/^наліпк|^стікер/i.test(i.name) ? <Tag /> : <FileText />}
+          <span className="truncate">{i.name}</span>
+        </P.Item>
+      ))}
     </>
   )
 }

@@ -25,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
 import { BasisItems } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { ApiError, api } from '@/lib/api'
@@ -515,6 +516,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
           }}
         />
       )}
+      <OrderBreakdownDialog />
     </>
   )
 }
