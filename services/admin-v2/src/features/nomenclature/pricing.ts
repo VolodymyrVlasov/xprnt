@@ -7,7 +7,7 @@
 import type { Cost, FxRates, Tier } from './types'
 
 /** float noise guard: 6.05 × 4.1 / 5 must not become 4.961000000000001 → 5 */
-const EPS = 1e-9
+export const EPS = 1e-9
 
 export function costUah(cost: Cost, fx: FxRates): number {
   return cost.value * (fx[cost.currency] ?? 1)

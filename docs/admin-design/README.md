@@ -2,7 +2,9 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 16.12.2026, xprnt.css v31** (основний пакет 07.12.2026 + номенклатура й обладнання 16.12.2026)
+**Пакет від 22.12.2026, xprnt.css v34** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026)
+
+Розділи 14 «Калькулятор» і 16 «Конструктор виробів» переглядаються: у пакеті лишилася попередня версія, нічого в них не змінювати.
 
 Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
@@ -52,7 +54,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 09. Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
 Логіка: [specs/09-orders.md](specs/09-orders.md)  
-[Orders-Table](screens/Orders-Table.html) · [Orders-Tab-Pending](screens/Orders-Tab-Pending.html) · [Orders-Tab-Add](screens/Orders-Tab-Add.html) · [Orders-Panel](screens/Orders-Panel.html) · [Orders-Multi](screens/Orders-Multi.html) · [Orders-Print](screens/Orders-Print.html) · [Orders-BulkStatus](screens/Orders-BulkStatus.html) · [Orders-Merge](screens/Orders-Merge.html) · [Orders-Merge-Busy](screens/Orders-Merge-Busy.html) · [Orders-Comment](screens/Orders-Comment.html) · [Orders-Busy](screens/Orders-Busy.html) · [Orders-Busy-Tray](screens/Orders-Busy-Tray.html) · [Orders-States](screens/Orders-States.html) · [Orders-Loading](screens/Orders-Loading.html) · [Orders-Error](screens/Orders-Error.html) · [Orders-Basis](screens/Orders-Basis.html) · [Orders-Context](screens/Orders-Context.html) · [Orders-Shortcuts](screens/Orders-Shortcuts.html) · [Help-Orders](screens/Help-Orders.html)
+[Orders-Table](screens/Orders-Table.html) · [Orders-Tab-Pending](screens/Orders-Tab-Pending.html) · [Orders-Tab-Add](screens/Orders-Tab-Add.html) · [Orders-Panel](screens/Orders-Panel.html) · [Orders-Multi](screens/Orders-Multi.html) · [Orders-Print](screens/Orders-Print.html) · [Orders-BulkStatus](screens/Orders-BulkStatus.html) · [Orders-Merge](screens/Orders-Merge.html) · [Orders-Merge-Busy](screens/Orders-Merge-Busy.html) · [Orders-Comment](screens/Orders-Comment.html) · [Orders-Busy](screens/Orders-Busy.html) · [Orders-Busy-Tray](screens/Orders-Busy-Tray.html) · [Orders-States](screens/Orders-States.html) · [Orders-Loading](screens/Orders-Loading.html) · [Orders-Error](screens/Orders-Error.html) · [Orders-Basis](screens/Orders-Basis.html) · [Orders-Basis-Equip](screens/Orders-Basis-Equip.html) · [Orders-Breakdown](screens/Orders-Breakdown.html) · [Orders-Context](screens/Orders-Context.html) · [Orders-Shortcuts](screens/Orders-Shortcuts.html) · [Help-Orders](screens/Help-Orders.html)
 
 ### 10. Сповіщення: дзвіночок, спливаючі, сторінка-месенджер
 Логіка: [specs/10-notif.md](specs/10-notif.md)  
@@ -145,11 +147,11 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Правила роботи з токенами (для всіх розділів): xprnt.css задає токени як CSS-змінні в `:root, .xp` (світла тема) і в блоці темної теми (`--background`, `--foreground`, `--muted`, `--muted-foreground`, `--accent`, `--primary`, `--border`, `--input`, `--radius`, тіні, `--font-sans`…). Їх звіряють з темою admin-v2 (Tailwind/shadcn) і додають відсутні туди; xprnt.css у застосунок не імпортується. Класи в HTML (`.nm-tr`, `.ce-col`, `.acc-item`…) — лише довідка: відтворюються обчислені стилі, не назви. Тексти копіюються дослівно, дані бордів — для MSW-моків. Приймання: на 1440 × 900 екран відповідає PNG; відхилення — у SUMMARY PR.
 
-### 26. Обладнання (довідково): журнал, картка — друк, ціни друку, порізка й постдрук
+### 26. Обладнання: журнал, події (поломка, повернення в роботу), картка — листовий і рулонний носій
 Логіка: [specs/26-equipment.md](specs/26-equipment.md)  
-[Equip-List](screens/Equip-List.html) · [Equip-Print](screens/Equip-Print.html) · [Equip-Prices](screens/Equip-Prices.html) · [Equip-Cut](screens/Equip-Cut.html)
+[Equip-List](screens/Equip-List.html) · [Equip-Basis](screens/Equip-Basis.html) · [Equip-Event](screens/Equip-Event.html) · [Equip-Restore](screens/Equip-Restore.html) · [Equip-New](screens/Equip-New.html) · [Equip-New-Icon](screens/Equip-New-Icon.html) · [Equip-Card](screens/Equip-Card.html) · [Equip-Card-Roll](screens/Equip-Card-Roll.html) · [Help-Equipment](screens/Help-Equipment.html)
 
-Розділ поки не реалізується: борди Equip-* — довідка для номенклатури (режими друку й норми часу, ціни друку, операції порізки).
+Обладнання привʼязується до матеріалів лише в номенклатурі. Поломка із замовлення — борди Orders-Basis-Equip і Orders-Breakdown (розділ 09).
 
 ## Глобальні правила каркаса
 

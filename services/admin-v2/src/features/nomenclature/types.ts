@@ -186,12 +186,15 @@ export interface ItemsPage {
   counts: { all: number; in_stock: number; none: number; under_order: number }
 }
 
+/**
+ * A machine as nomenclature sees it: GET /equipment, derived from the «Обладнання» section
+ * (modes = the machine's options, in priority order). There is no equipment kind: the user picks the section.
+ */
 export interface Equipment {
   id: string
   short: string
   name: string
-  kind: 'print' | 'cut' | 'coat'
-  modes: { id: string; name: string }[]
+  modes: { id: string; name: string; required: boolean; toggleable: boolean }[]
 }
 
 export interface Supplier {

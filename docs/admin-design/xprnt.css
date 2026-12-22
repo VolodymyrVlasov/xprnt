@@ -1418,3 +1418,108 @@ a.msg-b { text-decoration: none; cursor: pointer; }
 .nm-stk td, .nm-stk th { text-align: left; }
 .nm-stk td.r, .nm-stk th.r { text-align: right; }
 .rp .nm-kv { grid-template-columns: 150px minmax(0, 1fr); } .rp .nm-kv.blk { grid-template-columns: 1fr; }
+
+/* v32 — конструктор: блок «Матеріали й оздоблення», постдрук, тех. вимоги за опцією; калькулятор: опції чипами */
+.mo { display: grid; grid-template-columns: 384px minmax(0, 1fr); border-bottom: 1px solid var(--border); font-size: 13px; }
+.mo-l { border-right: 1px solid var(--border); min-width: 0; }
+.mo-r { min-width: 0; }
+.mo-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 40px; padding: 0 8px 0 16px; background: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+.mo-g { display: flex; align-items: flex-start; gap: 8px; padding: 10px 8px 10px 10px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.mo-g.all { align-items: center; padding-left: 13px; height: 44px; }
+.mo-i { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px 0 40px; border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); cursor: pointer; }
+.mo-i:last-child { border-bottom: 0; }
+.mo-i > .ell { min-width: 0; }
+.mo-i.off > .ell, .mo-i.off .mo-q { color: var(--muted-foreground); }
+.mo-g.sel, .mo-i.sel { background: var(--accent); box-shadow: inset 3px 0 0 var(--primary); }
+.mo-q { margin-left: auto; flex: none; white-space: nowrap; }
+.mo-q.z { color: var(--muted-foreground); }
+.mo-f { height: 32px; display: flex; align-items: center; padding: 0 16px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); background: color-mix(in oklab, var(--muted) 55%, var(--card)); border-bottom: 1px solid var(--border); }
+.mo-m { display: grid; grid-template-columns: 14px 16px 180px minmax(0, 1fr); gap: 8px; align-items: start; padding: 10px 16px 10px 10px; border-bottom: 1px solid var(--border); }
+.mo-m > .grip, .mo-m > .mo-n { height: 32px; line-height: 32px; }
+.mo-m:last-child { border-bottom: 0; }
+.mo-n { color: var(--muted-foreground); text-align: center; }
+.mo-m.bad { color: var(--muted-foreground); }
+.mo-os { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-o { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.mo-o .dflt-ic { margin-left: -4px; }
+.mo-o.off { color: var(--muted-foreground); }
+.mo-o.req { background: var(--muted); }
+.mo-o .switch { width: 28px; height: 16px; }
+.mo-o .switch::after { width: 12px; height: 12px; }
+.mo-o .switch.on::after { left: 14px; }
+.mo-dot { position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--background); }
+.mo-set { display: flex; flex-direction: column; gap: 14px; padding: 18px 16px 14px; border-bottom: 1px solid var(--border); }
+.mo-pick { border-radius: 8px; }
+.mo-op { display: flex; flex-direction: column; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.mo-op.off > .row > .stack > span { color: var(--muted-foreground); }
+.mo-lim { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; padding: 0 0 4px 22px; }
+.mo-lim .input { padding: 0 10px; text-align: center; }
+.mo-t3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.mo-tech .select { width: 100%; }
+.mo-rules td { padding: 5px 6px; }
+.mo-rules td:first-child, .mo-rules th:first-child { padding-left: 16px; }
+.co-row { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.co-h { display: flex; align-items: center; justify-content: space-between; min-height: 18px; }
+.co-l { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--muted-foreground); }
+.co-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.co-mach { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0; border: 0; background: transparent; font: 500 12px/16px var(--font-sans); color: var(--foreground); cursor: pointer; }
+.co-mach.one { color: var(--muted-foreground); font-weight: 400; cursor: default; }
+.co-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; width: 240px; padding: 4px; text-align: left; }
+.co-menu .menu-item { width: 100%; height: auto; padding: 6px 8px; border: 0; background: transparent; color: inherit; font: 400 13px/18px var(--font-sans); text-align: left; }
+.co-menu .menu-item.sel { background: var(--accent); }
+.mo-g.sel .fx-tag { background: var(--background); }
+.co-top { display: grid; grid-template-columns: minmax(0, 1fr) 150px 120px; gap: 14px; align-items: start; }
+.co-num { padding-top: 18px; }
+.co-num .in-unit { width: 100%; }
+.co .select > .ell { min-width: 0; }
+.co-step { display: inline-flex; align-items: center; height: 28px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font: 500 12px/1 var(--font-sans); overflow: hidden; }
+.co-step button { height: 28px; padding: 0 8px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.co-step .co-n { padding-left: 12px; }
+.co-step input { width: 28px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: var(--background); color: var(--foreground); font: 500 12px/1 var(--font-sans); text-align: center; }
+.co-step .u { padding-left: 5px; }
+.fx-eq { display: flex; align-items: center; justify-content: space-between; height: 38px; padding: 0 14px; border-bottom: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+.fx-eq:last-child { border-bottom: 0; }
+.btn.fx-back { height: 18px; padding: 0 4px; font-size: 12px; }
+.calc-mega:has(.co) .calc-foot { padding: 8px 20px; }
+
+/* v33 — обладнання: картинка / іконка, вартість з амортизацією, таблиця опцій */
+.eq-pic svg { width: 40px; height: 40px; }
+.eq-pic { width: 96px; height: 96px; border-radius: 8px; flex: none; }
+.eq-pick { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; display: grid; grid-template-columns: repeat(8, 40px); gap: 4px; padding: 8px; }
+.eq-pick button { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; }
+.eq-pick button:hover { background: var(--accent); }
+.eq-pick button.on { border-color: var(--primary); color: var(--primary); }
+.eq-cost { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr) 76px; gap: 14px 10px; align-items: center; padding-top: 6px; }
+.eq-cost > .sub { white-space: nowrap; text-align: right; }
+.eq-opt-t { width: calc(100% + 28px); margin: -10px -14px 0; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.eq-opt-t th { height: 36px; padding: 0 8px; background: var(--card); font-weight: 500; font-size: 12px; color: var(--muted-foreground); text-align: left; border-bottom: 1px solid var(--border); }
+.eq-opt-t td { height: 56px; padding: 8px; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.eq-opt-t th.c, .eq-opt-t td.c { text-align: center; }
+.eq-opt-t td:first-child { padding-left: 14px; }
+.eq-opt-t td .grip, .eq-opt-t td .dflt-ic { display: flex; }
+.mo-ops { display: block; }
+
+/* v34 — обладнання: ціна опції, амортизація, матеріали для навчання, подія */
+.eq-am { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 14px 10px; }
+.eq-opt-t tr.open > td { border-bottom: 0; }
+.eq-opt-t tr.d > td { height: auto; padding: 4px 0 0; }
+.eq-od { display: flex; flex-direction: column; gap: 10px; }
+.eq-od > .row { padding: 6px 14px 0; }
+.eq-od .nm-ptbl { width: 100%; }
+.eq-opt-t .eq-od .nm-ptbl th { height: 28px; padding: 3px 4px; background: var(--muted); font-size: 13px; text-align: center; }
+.eq-opt-t .eq-od .nm-ptbl td { height: 32px; padding: 3px 4px; text-align: center; }
+.eq-opt-t .eq-od .nm-ptbl td:first-child { padding-left: 14px; text-align: left; }
+.eq-opt-t .eq-od .nm-ptbl td:last-child, .eq-opt-t .eq-od .nm-ptbl th:last-child { padding-right: 14px; }
+.eq-opt-t .eq-od .nm-ptbl tr:last-child td { border-bottom: 0; }
+.eq-lens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.eq-len { display: grid; grid-template-columns: minmax(0, 1fr) 96px 32px; gap: 8px; align-items: center; }
+.eq-len .btn-icon { width: 32px; }
+.eq-sub > .add-btn { margin: -6px -8px -6px 0; }
+.eq-rc { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; }
+.eq-ln { display: grid; grid-template-columns: 14px 16px minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: center; padding-top: 6px; }
+.eq-ln .input { padding-left: 10px; text-align: left; }
+.eq-ln .btn-icon { width: 32px; }
+.ev-phs { display: flex; flex-wrap: wrap; gap: 8px; }
+.ev-ph { position: relative; display: flex; align-items: center; justify-content: center; width: 88px; height: 66px; border-radius: 8px; background: var(--muted); border: 1px solid var(--border); }
+.ev-ph > button { position: absolute; top: 4px; right: 4px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; background: var(--background); color: var(--foreground); cursor: pointer; }
+.ev-ph.add { border: 1.5px dashed var(--input); background: var(--background); color: var(--muted-foreground); cursor: pointer; }

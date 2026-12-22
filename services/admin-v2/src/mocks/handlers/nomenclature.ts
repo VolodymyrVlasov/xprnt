@@ -3,7 +3,8 @@ import { http, HttpResponse } from 'msw'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
 import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, Movement, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
 
-import { EQUIPMENT, FX, MODE_USAGE, PRICE_HISTORY_STEPS, seedGroups, seedItems, seedMovements, seedRolls, seedTree, SUPPLIERS } from '../data/nomenclature'
+import { FX, MODE_USAGE, PRICE_HISTORY_STEPS, seedGroups, seedItems, seedMovements, seedRolls, seedTree, SUPPLIERS } from '../data/nomenclature'
+import { equipmentState, nomenclatureEquipment, optionUsage, removeOptionEverywhere } from '../equipmentStore'
 import { API, cursorPage, error, handle } from './utils'
 
 // Номенклатура (docs/admin-design, specs/25-nomenclature.md). In-memory: edits live until the page is reloaded.
@@ -39,7 +40,8 @@ const s: State = seed()
 // ---------------------------------------------------------------- helpers
 const groupOf = (id: string) => s.groups.find((g) => g.id === id)
 const nodeOf = (id: string) => s.nodes.find((n) => n.id === id)
-const eqOf = (id: string) => EQUIPMENT.find((e) => e.id === id)
+/** machines come from the «Обладнання» section (one source of truth) */
+const eqOf = (id: string) => nomenclatureEquipment(equipmentState).find((e) => e.id === id)
 /** bindings with at least one enabled mode (a machine with everything off is not usable) */
 const usable = (bs: EquipmentBinding[]) => bs.filter((b) => b.modes.length > 0)
 const finishingOf = (i: Item): Finishing => i.finishing ?? groupOf(i.groupId)?.finishing ?? { print: [], cut: [], coatings: [] }
@@ -274,10 +276,14 @@ function bulkAssign(body: BulkAssign): number {
   return changed
 }
 
+// ---------------------------------------------------------------- equipment option usage (used by the equipment mocks)
+
+export const nomOptionUsage = (equipmentId: string, optionId: string) => optionUsage(s.groups, s.items, MODE_USAGE, equipmentId, optionId)
+export const nomRemoveOption = (equipmentId: string, optionId: string) => removeOptionEverywhere(s.groups, s.items, MODE_USAGE, equipmentId, optionId)
+
 // ---------------------------------------------------------------- handlers
 export const nomenclatureHandlers = [
   http.get(`${API}/settings/fx`, handle(() => HttpResponse.json(FX))),
-  http.get(`${API}/equipment`, handle(() => HttpResponse.json(EQUIPMENT))),
   http.get(`${API}/suppliers`, handle(() => HttpResponse.json(SUPPLIERS))),
   http.get(`${N}/mode-usage`, handle(() => HttpResponse.json(MODE_USAGE))),
 

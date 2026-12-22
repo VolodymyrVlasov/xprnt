@@ -1,6 +1,6 @@
 # Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
 
-Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Context](../screens/Orders-Context.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
+Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html), [Orders-Context](../screens/Orders-Context.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
 
 ```
 Журнал замовлень
@@ -167,6 +167,7 @@
   · Повернення платежу — лише якщо є проведене надходження; відкриває форму повернення в «Банк».
   · Чек на повернення — лише якщо є фіскальний чек; відкриває «Каса».
   · ТТН — лише для замовлень з доставкою Нова Пошта без ТТН; відкриває форму створення ТТН.
+  · Поломка обладнання ▸ — підменю з виробами замовлення → Dialog «Поломка обладнання»: Виріб (вибраний у підменю, можна змінити) · Обладнання (селект; першими — машини з розрахунку цього виробу, далі решта; якщо машина одна — вже вибрана) · Що сталось (обовʼязкове) · Фото (кілька). «Створити» → подія «Поломка» в хронології машини й замовлення, машина отримує стан «Ремонт» (див. «Подія обладнання»). Стан замовлення не змінюється; передрук створюють окремо. Машини, що вже в ремонті, у списку неактивні.
 - Недоступний пункт — неактивний з поясненням у другому рядку. Створений документ зʼявляється в «Повʼязаних документах» і в хронології.
 ```
 

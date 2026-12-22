@@ -45,8 +45,10 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
   const eq = useEquipment()
   const tree = useTree()
   const bulk = useBulkAssign()
-  const printers = (eq.data ?? []).filter((e) => e.kind === 'print')
-  const cutters = (eq.data ?? []).filter((e) => e.kind === 'cut')
+  // no equipment kinds: both sections offer every machine (GET /equipment is sorted by name)
+  const machines = eq.data ?? []
+  const printers = machines
+  const cutters = machines
   const coatGroups = coatingGroupsOf(tree.data ?? [])
 
   const [print, setPrint] = useState<{ action: BulkAction; ids: string[] }>({ action: 'keep', ids: [] })

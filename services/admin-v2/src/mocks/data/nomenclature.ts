@@ -2,64 +2,11 @@
  * Seed of the «Номенклатура» section (docs/admin-design/screens/Nom-* boards, 16.12.2026).
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
-import type { Equipment, Finishing, Group, Item, ModeUsage, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
+import type { Finishing, Group, Item, ModeUsage, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
 export const FX = { EUR: 55, USD: 50, UAH: 1 }
-
-// ---------------------------------------------------------------- equipment (no material-group field)
-export const EQUIPMENT: Equipment[] = [
-  {
-    id: 'eq-4065',
-    short: '4065',
-    name: 'Konica Minolta AccurioPress C4065',
-    kind: 'print',
-    modes: [
-      { id: 'cmyk40', name: 'CMYK 4+0' },
-      { id: 'cmyk44', name: 'CMYK 4+4' },
-      { id: 'k10', name: 'K 1+0' },
-      { id: 'k11', name: 'K 1+1' },
-    ],
-  },
-  {
-    id: 'eq-c8000w',
-    short: 'C8000W',
-    name: 'Xerox VersaLink C8000W',
-    kind: 'print',
-    modes: [
-      { id: 'wcmy40', name: 'W+CMY 4+0' },
-      { id: 'wcmy44', name: 'W+CMY 4+4' },
-      { id: 'cmy40', name: 'CMY 4+0' },
-      { id: 'cmy44', name: 'CMY 4+4' },
-    ],
-  },
-  {
-    id: 'eq-tm350',
-    short: 'TM-350',
-    name: 'Canon imagePROGRAF TM-350',
-    kind: 'print',
-    modes: [
-      { id: 'std', name: 'CMYK 4+0 · Стандарт' },
-      { id: 'quality', name: 'CMYK 4+0 · Якість' },
-      { id: 'draft', name: 'CMYK 4+0 · Чернетка' },
-    ],
-  },
-  { id: 'eq-6560', short: '6560', name: 'IDEAL 6560-95', kind: 'cut', modes: [{ id: 'format', name: 'Різка у формат' }] },
-  { id: 'eq-4700', short: '4700', name: 'IDEAL 4700', kind: 'cut', modes: [{ id: 'format', name: 'Різка у формат' }] },
-  {
-    id: 'eq-plotter',
-    short: 'Плотер',
-    name: 'Плотер листовий А3',
-    kind: 'cut',
-    modes: [
-      { id: 'kiss', name: 'Kiss-cut' },
-      { id: 'die', name: 'Die-cut' },
-      { id: 'pack', name: 'Стікерпак' },
-    ],
-  },
-  { id: 'eq-roller', short: 'Ролик', name: 'Роликовий різак', kind: 'cut', modes: [{ id: 'format', name: 'Різка у формат' }] },
-]
 
 export const SUPPLIERS: Supplier[] = [
   { id: 'sp-pmu', name: 'ПМУ' },
@@ -163,7 +110,7 @@ const GROUP_SEEDS: GroupSeed[] = [
     folderId: 'f-selfadh',
     unit: 'sheet',
     mult: SHEET_STD,
-    finishing: { print: [{ equipmentId: 'eq-c8000w', modes: ['wcmy40', 'cmy40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die', 'pack'] }], coatings: [] },
+    finishing: { print: [{ equipmentId: 'eq-c8000w', modes: ['wcmy40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die', 'pack'] }], coatings: [] },
   },
   {
     id: 'g-raflatac',
@@ -182,7 +129,7 @@ const GROUP_SEEDS: GroupSeed[] = [
     description: 'Папір для інтерʼєрного друку на TM-350, рулони 610 і 914 мм. Ціна за м², поріг — за площею замовлення.',
     roll: POSTER_ROLL,
     finishing: {
-      print: [{ equipmentId: 'eq-tm350', modes: ['std', 'quality'] }],
+      print: [{ equipmentId: 'eq-tm350', modes: ['std'] }],
       cut: [{ equipmentId: 'eq-roller', modes: ['format'] }],
       coatings: [{ groupId: 'g-cold', variants: [] }],
     },

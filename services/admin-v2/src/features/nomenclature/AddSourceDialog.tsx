@@ -31,7 +31,7 @@ export function AddSourceDialog({
 }: {
   kind: SourceKind | null
   onClose: () => void
-  /** equipment / coating group ids already added */
+  /** equipment ids already in THIS section (print or cut) / coating group ids already added */
   excludeIds: string[]
   /** groups that can be used as coatings (the «Покриття» folder of the tree) */
   coatingGroups: NomNode[]
@@ -79,7 +79,8 @@ function Body({
   onAddCoating: (b: CoatingBinding) => void
 }) {
   const eq = useEquipment()
-  const machines = (eq.data ?? []).filter((e) => e.kind === kind && !excludeIds.includes(e.id))
+  // no equipment kinds: every machine not yet in this section (GET /equipment is sorted by name); the user chooses the section
+  const machines = (eq.data ?? []).filter((e) => !excludeIds.includes(e.id))
   const groups = coatingGroups.filter((g) => !excludeIds.includes(g.id))
   const [source, setSource] = useState<string>('')
   const sourceId = source || (kind === 'coat' ? groups[0]?.id : machines[0]?.id) || ''
@@ -89,13 +90,14 @@ function Body({
   // per source: row order + enabled set
   const [order, setOrder] = useState<Record<string, string[]>>({})
   const [on, setOn] = useState<Record<string, string[]>>({})
-  const variants: { id: string; name: string }[] = machine ? machine.modes : kind === 'coat' ? (coat.data?.items ?? []).map((i) => ({ id: String(i.id), name: i.name })) : []
+  const variants: { id: string; name: string; locked?: boolean }[] = machine ? machine.modes.map((m) => ({ ...m, locked: m.required || !m.toggleable })) : kind === 'coat' ? (coat.data?.items ?? []).map((i) => ({ id: String(i.id), name: i.name })) : []
   const ids = order[sourceId] ?? variants.map((v) => v.id)
   // after a source is chosen everything is ON; the user switches off what is not needed
   const enabled = on[sourceId] ?? ids
-  const enabledInOrder = ids.filter((id) => enabled.includes(id))
   const name = (id: string) => variants.find((v) => v.id === id)?.name ?? id
-  const toggle = (id: string) => setOn((m) => ({ ...m, [sourceId]: enabled.includes(id) ? enabled.filter((x) => x !== id) : [...enabled, id] }))
+  const enabledInOrder = ids.filter((id) => enabled.includes(id) || Boolean(variants.find((v) => v.id === id)?.locked))
+  const locked = (id: string) => Boolean(variants.find((v) => v.id === id)?.locked)
+  const toggle = (id: string) => !locked(id) && setOn((m) => ({ ...m, [sourceId]: enabled.includes(id) ? enabled.filter((x) => x !== id) : [...enabled, id] }))
 
   const empty = kind === 'coat' ? groups.length === 0 : machines.length === 0
 
@@ -105,7 +107,7 @@ function Body({
         <DialogTitle className="text-lg leading-7">{TITLE[kind]}</DialogTitle>
       </DialogHeader>
       {empty ? (
-        <p className="m-0 text-sm text-muted-foreground">{kind === 'coat' ? 'Усі групи покриттів уже додано' : 'Усе обладнання цього типу вже додано'}</p>
+        <p className="m-0 text-sm text-muted-foreground">{kind === 'coat' ? 'Усі групи покриттів уже додано' : 'Усе обладнання вже додано в цей розділ'}</p>
       ) : (
         <>
           <Field label={kind === 'coat' ? 'Група покриттів' : 'Обладнання'}>
@@ -135,7 +137,7 @@ function Body({
             ) : (
               <SortableRows ids={ids} onReorder={(next) => setOrder((m) => ({ ...m, [sourceId]: next }))}>
                 {(id, h) => (
-                  <VariantRow name={name(id)} on={enabled.includes(id)} onToggle={() => toggle(id)} isDefault={enabledInOrder[0] === id} grip={<Grip h={h} label={`Перемістити «${name(id)}»`} />} />
+                  <VariantRow name={name(id)} on={enabled.includes(id) || locked(id)} locked={locked(id)} onToggle={() => toggle(id)} isDefault={enabledInOrder[0] === id} grip={<Grip h={h} label={`Перемістити «${name(id)}»`} />} />
                 )}
               </SortableRows>
             )}
@@ -161,7 +163,8 @@ function Body({
   )
 }
 
-function VariantRow({ name, on, onToggle, isDefault, grip }: { name: string; on: boolean; onToggle: () => void; isDefault?: boolean; grip?: React.ReactNode }) {
+/** `locked`: a required or non-toggleable option of the machine — always on, the switch is disabled. */
+function VariantRow({ name, on, onToggle, isDefault, grip, locked }: { name: string; on: boolean; onToggle: () => void; isDefault?: boolean; grip?: React.ReactNode; locked?: boolean }) {
   return (
     <div className="flex h-9 items-center gap-2 border-b text-sm">
       {grip}
@@ -169,7 +172,7 @@ function VariantRow({ name, on, onToggle, isDefault, grip }: { name: string; on:
         {name}
         {isDefault && <DefaultMark />}
       </span>
-      <Switch checked={on} onCheckedChange={onToggle} aria-label={name} />
+      <Switch checked={on} disabled={locked} onCheckedChange={onToggle} aria-label={name} />
     </div>
   )
 }
