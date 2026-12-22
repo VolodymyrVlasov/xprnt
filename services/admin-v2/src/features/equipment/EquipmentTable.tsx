@@ -86,8 +86,8 @@ function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r
   return (
     <tr
       ref={d.setNodeRef}
-      {...d.attributes}
-      {...d.listeners}
+      // read-only roles: no drag attributes (dnd-kit would mark the row aria-disabled)
+      {...(canDrag ? { ...d.attributes, ...d.listeners } : {})}
       role="row"
       data-id={r.id}
       aria-selected={selected}

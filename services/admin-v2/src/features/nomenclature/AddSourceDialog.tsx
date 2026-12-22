@@ -79,8 +79,8 @@ function Body({
   onAddCoating: (b: CoatingBinding) => void
 }) {
   const eq = useEquipment()
-  // no equipment kinds: every machine not yet in this section, by name; the user chooses the section
-  const machines = (eq.data ?? []).filter((e) => !excludeIds.includes(e.id)).sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+  // no equipment kinds: every machine not yet in this section (GET /equipment is sorted by name); the user chooses the section
+  const machines = (eq.data ?? []).filter((e) => !excludeIds.includes(e.id))
   const groups = coatingGroups.filter((g) => !excludeIds.includes(g.id))
   const [source, setSource] = useState<string>('')
   const sourceId = source || (kind === 'coat' ? groups[0]?.id : machines[0]?.id) || ''
