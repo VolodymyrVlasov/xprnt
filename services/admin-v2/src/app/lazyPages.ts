@@ -24,3 +24,5 @@ export const PricePage = lazy(() => import('@/features/system/PricePage').then((
 export const PermissionsPage = lazy(() => import('@/features/system/PermissionsPage').then((m) => ({ default: m.PermissionsPage })))
 export const NomenclaturePage = lazy(() => import('@/features/nomenclature/NomenclaturePage').then((m) => ({ default: m.NomenclaturePage })))
 export const NomenclatureItemPage = lazy(() => import('@/features/nomenclature/ItemPage').then((m) => ({ default: m.ItemPage })))
+export const EquipmentPage = lazy(() => import('@/features/equipment/EquipmentPage').then((m) => ({ default: m.EquipmentPage })))
+export const EquipmentCardPage = lazy(() => import('@/features/equipment/EquipmentCard').then((m) => ({ default: m.EquipmentCard })))

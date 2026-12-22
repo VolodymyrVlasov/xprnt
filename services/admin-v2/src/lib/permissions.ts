@@ -18,6 +18,7 @@ import {
   List,
   type LucideIcon,
   MapPin,
+  Printer,
   Package,
   Send,
   Settings,
@@ -59,6 +60,7 @@ export type NavKey =
   | 'preflight'
   | 'imposition'
   | 'schedule'
+  | 'equipment'
   | 'profile'
   | 'companies'
   | 'branches'
@@ -117,6 +119,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'preflight', label: 'Префлайт', path: '/production/preflight', icon: FileCheck2, counter: 'preflight' },
       { key: 'imposition', label: 'Імпозинг', path: '/production/imposition', icon: LayoutGrid },
       { key: 'schedule', label: 'Графік робіт', path: '/production/schedule', icon: CalendarClock },
+      { key: 'equipment', label: 'Обладнання', path: '/workshop/equipment', icon: Printer },
     ],
   },
   {
@@ -139,9 +142,9 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 /** Menu access per role — exactly the Sidebars artboard. */
 export const NAV_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
-  manager: ['dashboard', 'notifications', 'orders', 'super_orders', 'cash', 'products', 'clients', 'profile'],
-  prepress: ['dashboard', 'notifications', 'orders', 'preflight', 'imposition', 'schedule', 'profile'],
-  postpress: ['dashboard', 'notifications', 'orders', 'schedule', 'profile'],
+  manager: ['dashboard', 'notifications', 'orders', 'super_orders', 'cash', 'products', 'clients', 'equipment', 'profile'],
+  prepress: ['dashboard', 'notifications', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'profile'],
+  postpress: ['dashboard', 'notifications', 'orders', 'schedule', 'equipment', 'profile'],
 }
 
 export function navGroupsFor(role: Role): NavGroup[] {
