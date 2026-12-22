@@ -692,8 +692,11 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
             <div className="-mx-3.5 flex flex-col">
               <SortableRows ids={rowIds} onReorder={(ids) => setModes(ids.filter((id) => active.modes.includes(id)))} rowClassName="border-b last:border-b-0">
                 {(id, h) => {
-                  const on = active.modes.includes(id)
-                  const name = m.modes.find((x) => x.id === id)?.name ?? id
+                  const mode = m.modes.find((x) => x.id === id)
+                  // required / non-toggleable options of the machine stay on
+                  const locked = Boolean(mode && (mode.required || !mode.toggleable))
+                  const on = active.modes.includes(id) || locked
+                  const name = mode?.name ?? id
                   return (
                     <div className="flex h-7 items-center gap-2 px-3.5 text-[13px]">
                       <Grip h={h} label={`Перемістити «${name}»`} />
@@ -701,7 +704,7 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
                         {name}
                         {tab === 'print' && active.modes[0] === id && <DefaultMark />}
                       </span>
-                      <Switch checked={on} aria-label={name} onCheckedChange={(v) => setModes(v ? [...active.modes, id] : active.modes.filter((x) => x !== id))} />
+                      <Switch checked={on} disabled={locked} aria-label={name} onCheckedChange={(v) => setModes(v ? [...active.modes, id] : active.modes.filter((x) => x !== id))} />
                     </div>
                   )
                 }}
@@ -715,7 +718,7 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
       <AddSourceDialog
         kind={adding}
         onClose={() => setAdding(null)}
-        excludeIds={adding === 'coat' ? fin.coatings.map((c) => c.groupId) : [...fin.print, ...fin.cut].map((b) => b.equipmentId)}
+        excludeIds={adding === 'coat' ? fin.coatings.map((c) => c.groupId) : adding ? fin[adding].map((b) => b.equipmentId) : []}
         coatingGroups={coatingGroups}
         onAddEquipment={(b) => {
           const kind = adding === 'cut' ? 'cut' : 'print'

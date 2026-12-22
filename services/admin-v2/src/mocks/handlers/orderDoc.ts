@@ -66,6 +66,20 @@ function log(o: Order, user: User, e: Omit<OrderEvent, 'id' | 'at' | 'author'> &
   const role = ROLE_TITLE[user.role.role]
   db.history.push({ id: crypto.randomUUID(), order_id: o.id, at: now().toISOString(), author: e.author ?? nameOf(user), role: role.charAt(0).toUpperCase() + role.slice(1), ...e })
 }
+/** a production event written by another section (equipment breakdown from an order) into the order history */
+export function logProduction(orderRef: string, user: User, text: string): Order | undefined {
+  const o = findOrder(orderRef)
+  if (o) {
+    log(o, user, { group: 'production', text })
+    saveDb()
+  }
+  return o
+}
+export const orderItemsOf = (orderRef: string): DocItem[] => {
+  const o = findOrder(orderRef)
+  return o ? itemsOf(o) : []
+}
+
 function sysComment(o: Order, user: User, text: string) {
   db.comments.push({ id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text, created_at: now().toISOString(), system: true })
 }

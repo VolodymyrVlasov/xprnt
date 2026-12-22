@@ -58,7 +58,7 @@ export function FiltersSidebar({ open, onOpenChange, total }: { open: boolean; o
 
       <FilterSection value="equipment" title="Обладнання" summary={f.equipment.map(eqName).join(' · ') || 'усе'} changed={f.equipment.length > 0}>
         <div className="flex flex-wrap gap-1.5">
-          {[...(eq.data ?? []).filter((e) => e.kind !== 'coat').map((e) => ({ id: e.id, label: e.short })), { id: 'none', label: 'Без обладнання' }].map((e) => (
+          {[...(eq.data ?? []).map((e) => ({ id: e.id, label: e.short })), { id: 'none', label: 'Без обладнання' }].map((e) => (
             <ToggleChip key={e.id} on={f.equipment.includes(e.id)} onClick={() => setFilters({ equipment: toggle(f.equipment, e.id) })}>
               {e.label}
             </ToggleChip>

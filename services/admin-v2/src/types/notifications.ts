@@ -1,7 +1,7 @@
 import type { OrderStatus } from './index'
 
 /** Notifications (specs/10-notif). Mock contract — to be confirmed with the backend. */
-export type NotifType = 'mention' | 'new_order' | 'urgent' | 'assigned' | 'status' | 'payment_error'
+export type NotifType = 'mention' | 'new_order' | 'urgent' | 'assigned' | 'status' | 'payment_error' | 'breakdown'
 
 export interface AppNotification {
   id: string

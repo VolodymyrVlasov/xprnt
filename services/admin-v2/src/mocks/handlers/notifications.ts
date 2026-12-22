@@ -42,6 +42,13 @@ export function notifyNewOrder(number: string, customer: string) {
     db.notifications[id].unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
 }
 
+/** equipment breakdown from an order → admins and managers (notifications are order-centric: an order is required) */
+export function notifyBreakdown(order: string, machine: string, comment: string, actor: string) {
+  for (const u of db.users.filter((x) => x.role.role === 'admin' || x.role.role === 'manager'))
+    listFor(u).unshift({ id: crypto.randomUUID(), type: 'breakdown', order, actor, title: `Поломка обладнання — ${machine}`, text: comment, at: now().toISOString(), read: false })
+  saveDb()
+}
+
 export const unreadCount = (u: User) => listFor(u).filter((n) => !n.read).length
 
 export const notificationsHandlers = [

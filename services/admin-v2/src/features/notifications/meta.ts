@@ -1,4 +1,4 @@
-import { Bell, CircleAlert, Clock, MessageSquare, Plus, RefreshCw, UserRound } from 'lucide-react'
+import { Bell, CircleAlert, Clock, MessageSquare, Plus, RefreshCw, UserRound, Wrench } from 'lucide-react'
 
 import { now } from '@/lib/clock'
 import type { NotifType } from '@/types/notifications'
@@ -10,8 +10,9 @@ export const NOTIF_ICON: Record<NotifType, { icon: typeof Bell; cls: string }> =
   assigned: { icon: UserRound, cls: 'text-muted-foreground' },
   status: { icon: RefreshCw, cls: 'text-muted-foreground' },
   payment_error: { icon: CircleAlert, cls: 'text-destructive' },
+  breakdown: { icon: Wrench, cls: 'text-warning' },
 }
-export const TOAST_TYPE: Record<NotifType, 'info' | 'success' | 'warning' | 'error'> = { mention: 'info', new_order: 'success', urgent: 'error', assigned: 'info', status: 'info', payment_error: 'error' }
+export const TOAST_TYPE: Record<NotifType, 'info' | 'success' | 'warning' | 'error'> = { mention: 'info', new_order: 'success', urgent: 'error', assigned: 'info', status: 'info', payment_error: 'error', breakdown: 'warning' }
 
 /** «2 хв тому», «1 год тому», «сьогодні, 10:02», «вчора, 18:40» — against the business clock */
 export const when = (iso: string) => {

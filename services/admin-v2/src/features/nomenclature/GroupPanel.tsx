@@ -497,11 +497,14 @@ function GroupForm({
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {(m?.modes ?? []).map((mode) => {
-                        const on = b.modes.includes(mode.id)
+                        // required / non-toggleable options stay on
+                        const locked = mode.required || !mode.toggleable
+                        const on = b.modes.includes(mode.id) || locked
                         return (
                           <ToggleChip
                             key={mode.id}
                             on={on}
+                            disabled={locked}
                             isDefault={b.modes[0] === mode.id && kind === 'print'}
                             onClick={() =>
                               upFin((f) => ({
@@ -559,7 +562,7 @@ function GroupForm({
       <AddSourceDialog
         kind={adding}
         onClose={() => setAdding(null)}
-        excludeIds={adding === 'coat' ? draft.finishing.coatings.map((c) => c.groupId) : [...draft.finishing.print, ...draft.finishing.cut].map((b) => b.equipmentId)}
+        excludeIds={adding === 'coat' ? draft.finishing.coatings.map((c) => c.groupId) : adding ? draft.finishing[adding].map((b) => b.equipmentId) : []}
         coatingGroups={coatGroups}
         onAddEquipment={(b: EquipmentBinding) => upFin((f) => ({ ...f, [adding === 'cut' ? 'cut' : 'print']: [...f[adding === 'cut' ? 'cut' : 'print'], b] }))}
         onAddCoating={(b: CoatingBinding) => upFin((f) => ({ ...f, coatings: [...f.coatings, b] }))}
