@@ -1,7 +1,7 @@
 import { Bell, CircleAlert, Clock, MessageSquare, Plus, RefreshCw, UserRound, Wrench } from 'lucide-react'
 
 import { now } from '@/lib/clock'
-import type { NotifType } from '@/types/notifications'
+import type { AppNotification, NotifType } from '@/types/notifications'
 
 export const NOTIF_ICON: Record<NotifType, { icon: typeof Bell; cls: string }> = {
   mention: { icon: MessageSquare, cls: 'text-primary' },
@@ -13,6 +13,10 @@ export const NOTIF_ICON: Record<NotifType, { icon: typeof Bell; cls: string }> =
   breakdown: { icon: Wrench, cls: 'text-warning' },
 }
 export const TOAST_TYPE: Record<NotifType, 'info' | 'success' | 'warning' | 'error'> = { mention: 'info', new_order: 'success', urgent: 'error', assigned: 'info', status: 'info', payment_error: 'error', breakdown: 'warning' }
+
+/** where a notification leads: the order thread, or the machine card for a breakdown without an order */
+export const notifLink = (n: Pick<AppNotification, 'order' | 'equipmentId'>) =>
+  n.order ? `/notifications?order=${encodeURIComponent(n.order)}` : n.equipmentId ? `/workshop/equipment/${encodeURIComponent(n.equipmentId)}` : '/notifications'
 
 /** «2 хв тому», «1 год тому», «сьогодні, 10:02», «вчора, 18:40» — against the business clock */
 export const when = (iso: string) => {

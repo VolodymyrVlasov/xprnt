@@ -42,10 +42,10 @@ export function notifyNewOrder(number: string, customer: string) {
     db.notifications[id].unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
 }
 
-/** equipment breakdown from an order → admins and managers (notifications are order-centric: an order is required) */
-export function notifyBreakdown(order: string, machine: string, comment: string, actor: string) {
+/** equipment breakdown → admins and managers; `order` only when it was reported from an order */
+export function notifyBreakdown({ order, equipmentId, machine, comment, actor }: { order?: string; equipmentId: string; machine: string; comment: string; actor: string }) {
   for (const u of db.users.filter((x) => x.role.role === 'admin' || x.role.role === 'manager'))
-    listFor(u).unshift({ id: crypto.randomUUID(), type: 'breakdown', order, actor, title: `Поломка обладнання — ${machine}`, text: comment, at: now().toISOString(), read: false })
+    listFor(u).unshift({ id: crypto.randomUUID(), type: 'breakdown', order, equipmentId, actor, title: `Поломка обладнання — ${machine}`, text: comment, at: now().toISOString(), read: false })
   saveDb()
 }
 
@@ -77,7 +77,8 @@ export const notificationsHandlers = [
       const tab = url.searchParams.get('tab') ?? 'all'
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const byOrder = new Map<string, AppNotification[]>()
-      for (const n of listFor(user)) byOrder.set(n.order, [...(byOrder.get(n.order) ?? []), n])
+      // a breakdown without an order has no thread: it lives in the bell and opens the machine card
+      for (const n of listFor(user)) if (n.order) byOrder.set(n.order, [...(byOrder.get(n.order) ?? []), n])
       const threads: NotifThread[] = [...byOrder.entries()]
         .map(([order, ns]) => {
           const o = db.orders.find((x) => x.number === order)

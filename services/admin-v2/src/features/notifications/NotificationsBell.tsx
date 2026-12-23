@@ -10,12 +10,12 @@ import { cn } from '@/lib/utils'
 import type { AppNotification } from '@/types/notifications'
 
 import { useMarkRead, useNotifications } from './api'
-import { NOTIF_ICON, TOAST_TYPE, when } from './meta'
+import { NOTIF_ICON, notifLink, TOAST_TYPE, when } from './meta'
 
 /**
  * Bell in the app header (Notif-Popover): red unread counter; popover 400 px with the last 6,
  * «Усі / Згадки», «Позначити всі прочитаними», «Усі сповіщення →». New ones also pop up as toasts
- * (8 s, click opens the order chat).
+ * (8 s, click opens the order chat, or the machine card for a breakdown without an order).
  */
 export function NotificationsBell() {
   const navigate = useNavigate()
@@ -26,6 +26,16 @@ export function NotificationsBell() {
   const markRead = useMarkRead()
   const unread = all.data?.unread ?? 0
 
+  const openItem = async (n: AppNotification) => {
+    setOpen(false)
+    await markRead({ ids: [n.id] })
+    navigate(notifLink(n))
+  }
+  const openRef = useRef(openItem)
+  useEffect(() => {
+    openRef.current = openItem
+  })
+
   // toasts for notifications that arrive while the app is open
   const known = useRef<Set<string> | null>(null)
   useEffect(() => {
@@ -33,15 +43,9 @@ export function NotificationsBell() {
     if (!items) return
     if (known.current)
       for (const n of items.filter((x) => !x.read && !known.current!.has(x.id)).slice(0, 3))
-        toast[TOAST_TYPE[n.type]](n.title, { id: `notif-${n.id}`, description: n.order, duration: 8000, action: { label: 'Відкрити', onClick: () => navigate(`/notifications?order=${encodeURIComponent(n.order)}`) } })
+        toast[TOAST_TYPE[n.type]](n.title, { id: `notif-${n.id}`, description: n.order ?? n.text, duration: 8000, action: { label: 'Відкрити', onClick: () => void openRef.current(n) } })
     known.current = new Set(items.map((x) => x.id))
-  }, [all.data, navigate])
-
-  const openItem = async (n: AppNotification) => {
-    setOpen(false)
-    await markRead({ ids: [n.id] })
-    navigate(`/notifications?order=${encodeURIComponent(n.order)}`)
-  }
+  }, [all.data])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -83,7 +87,8 @@ export function NotificationsBell() {
                     {n.title.includes(' — ') ? ` — ${n.title.split(' — ').slice(1).join(' — ')}` : ''}
                   </span>
                   <span className="num text-xs text-muted-foreground">
-                    {n.order} · {when(n.at)}
+                    {n.order ? `${n.order} · ` : ''}
+                    {when(n.at)}
                   </span>
                 </span>
                 {!n.read && <span className="mt-1.5 size-2 flex-none rounded-full bg-primary" />}

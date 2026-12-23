@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-23 · scanned from feat/admin-v2-equipment (87b9873, based on develop 265b68d)_
+_Last updated: 2026-12-23 · scanned from fix/admin-v2-equipment-polish (based on develop df95614)_
 
 ## Service overview
 | Item | Value |
@@ -12,8 +12,8 @@ _Last updated: 2026-12-23 · scanned from feat/admin-v2-equipment (87b9873, base
 | Design source | `docs/admin-design/` — пакет від 22.12.2026, xprnt.css v34; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 152 з 153 екранів дизайн-пакета ✅; ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 5 файлів, 43 тести (ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, логіка моків обладнання) |
-| Size | 265 tracked files, ≈38 600 рядків TS/TSX у src/ |
+| Tests | vitest: 6 файлів, 46 тестів (ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, логіка моків обладнання, сповіщення про поломку) |
+| Size | 266 tracked files, ≈38 700 рядків TS/TSX у src/ |
 
 ## Run
 ```bash
@@ -47,7 +47,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/order-new | Нове замовлення (RHF + zod), чернетка в localStorage, «Контакт · Платник» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
-| features/notifications | Дзвіночок, тости, месенджер (тип `breakdown` — поломка обладнання) |
+| features/notifications | Дзвіночок, тости, месенджер (тип `breakdown` — поломка обладнання; без замовлення веде в картку машини, `meta.ts` → `notifLink`) |
 | features/constructor | Конструктор виробів: список, редактор, валідація, увімкнення в калькуляторі |
 | features/calculator | Калькулятор у «+ Додати»: ① виріб → ② параметри з живою ціною → ③ макети |
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |

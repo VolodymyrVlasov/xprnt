@@ -289,13 +289,16 @@ export const equipmentHandlers = [
       })
       if (!res.ok) return error(res.status, res.detail)
       // from an order: the event is in the order history too; the order status does not change
-      if (b.orderId && machine) {
+      let orderNumber: string | undefined
+      if (b.orderId && machine && b.type === 'breakdown') {
         const order = logProduction(b.orderId, user, `Поломка обладнання «${machine.name}»${res.event.orderItemName ? ` · ${res.event.orderItemName}` : ''}: ${b.comment.trim()}`)
         if (order) {
+          orderNumber = order.number
           res.event.orderNumber = order.number
-          notifyBreakdown(order.number, machine.name, b.comment.trim(), nameOf(user))
         }
       }
+      // every breakdown notifies admins and managers, once
+      if (b.type === 'breakdown' && machine) notifyBreakdown({ order: orderNumber, equipmentId: machine.id, machine: machine.name, comment: b.comment.trim(), actor: nameOf(user) })
       return HttpResponse.json({ id: res.event.id, status: res.status, event: res.event }, { status: 201 })
     }),
   ),

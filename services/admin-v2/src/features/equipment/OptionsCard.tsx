@@ -78,7 +78,7 @@ export function OptionsCard({
     onChange(options.filter((x) => x.key !== o.key))
   }
 
-  const th = 'h-9 border-b bg-card px-2 text-left text-xs font-medium text-muted-foreground'
+  const th = 'flex h-9 items-center border-b bg-card px-2 text-left text-xs font-medium text-muted-foreground'
   return (
     <NomCard
       title={
@@ -94,8 +94,8 @@ export function OptionsCard({
         <span className={th}>Опція</span>
         <span className={th} />
         <span className={th}>{canSeePrices ? 'Ціна' : ''}</span>
-        <span className={cn(th, 'text-center')}>Обовʼязкова</span>
-        <span className={cn(th, 'text-center')}>Вимикається</span>
+        <span className={cn(th, 'justify-center')}>Обовʼязкова</span>
+        <span className={cn(th, 'justify-center')}>Вимикається</span>
         <span className={th} />
         <span className={th} />
       </div>
