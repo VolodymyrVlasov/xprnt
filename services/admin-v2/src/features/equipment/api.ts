@@ -106,7 +106,7 @@ export function useCreateEvent() {
     mutationFn: ({ equipmentId, body }: { equipmentId: string; body: EventBody }) => api.post<{ id: string; status: Equipment['status'] }>(`/equipment/items/${equipmentId}/events`, body),
     onSuccess: () => {
       inv()
-      // a breakdown from an order is in the order history and notifications too
+      // a breakdown is in the notifications too; from an order — also in the order history
       void qc.invalidateQueries({ queryKey: ['orders'] })
       void qc.invalidateQueries({ queryKey: ['notifications'] })
       void qc.invalidateQueries({ queryKey: ['nav'] })

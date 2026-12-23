@@ -6,8 +6,10 @@ export type NotifType = 'mention' | 'new_order' | 'urgent' | 'assigned' | 'statu
 export interface AppNotification {
   id: string
   type: NotifType
-  /** order number */
-  order: string
+  /** order number; absent for a breakdown reported from the equipment journal */
+  order?: string
+  /** machine of a breakdown; without an order the notification opens its card */
+  equipmentId?: string
   actor: string
   /** bold first line in the popover */
   title: string
