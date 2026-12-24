@@ -2,9 +2,9 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 22.12.2026, xprnt.css v34** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026)
+**Пакет від 23.12.2026, xprnt.css v37** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026)
 
-Розділи 14 «Калькулятор» і 16 «Конструктор виробів» переглядаються: у пакеті лишилася попередня версія, нічого в них не змінювати.
+Розділ 14 «Калькулятор» і режими «Десктоп» / «Мобільний» конструктора переглядаються: у пакеті лишилася попередня версія калькулятора, нічого в ній не змінювати.
 
 Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
@@ -80,9 +80,9 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 Логіка: [specs/15-clients.md](specs/15-clients.md)  
 [Clients-Contacts](screens/Clients-Contacts.html) · [Clients-Companies](screens/Clients-Companies.html) · [Clients-Empty](screens/Clients-Empty.html) · [Client-New](screens/Client-New.html) · [Client-View](screens/Client-View.html) · [Client-Collapsed](screens/Client-Collapsed.html) · [Client-Company](screens/Client-Company.html) · [Clients-Merge](screens/Clients-Merge.html) · [Help-Clients](screens/Help-Clients.html)
 
-### 16. Конструктор виробів: журнал · фільтри · порожній · новий · параметри · розмір · матеріал · друк · порізка й постобробка · кастомізація · тех. вимоги · перевірка
-Логіка: [specs/16-cnst.md](specs/16-cnst.md)  
-[Cnst-List](screens/Cnst-List.html) · [Cnst-List-Filters](screens/Cnst-List-Filters.html) · [Cnst-Empty](screens/Cnst-Empty.html) · [Cnst-New](screens/Cnst-New.html) · [Cnst-Params](screens/Cnst-Params.html) · [Cnst-P-Size](screens/Cnst-P-Size.html) · [Cnst-P-Material](screens/Cnst-P-Material.html) · [Cnst-P-Print](screens/Cnst-P-Print.html) · [Cnst-P-Post](screens/Cnst-P-Post.html) · [Cnst-Custom](screens/Cnst-Custom.html) · [Cnst-Tech](screens/Cnst-Tech.html) · [Cnst-Validate](screens/Cnst-Validate.html) · [Help-Constructor](screens/Help-Constructor.html)
+### 16. Конструктор виробів: журнал · основне · параметри за шаблонами · панелі параметрів · розрахунок кодом · тех. вимоги · перевірка
+Логіка: [specs/16-cnst.md](specs/16-cnst.md) · код розрахунку: [specs/16-cnst-formulas.md](specs/16-cnst-formulas.md) · тестові дані: [specs/16-cnst-vectors.json](specs/16-cnst-vectors.json)  
+[Cnst-List](screens/Cnst-List.html) · [Cnst-List-Filters](screens/Cnst-List-Filters.html) · [Cnst-Empty](screens/Cnst-Empty.html) · [Cnst-New](screens/Cnst-New.html) · [Cnst-Main](screens/Cnst-Main.html) · [Cnst-Main-Icon](screens/Cnst-Main-Icon.html) · [Cnst-Params](screens/Cnst-Params.html) · [Cnst-Params-Book](screens/Cnst-Params-Book.html) · [Cnst-Params-Shirt](screens/Cnst-Params-Shirt.html) · [Cnst-Params-Cup](screens/Cnst-Params-Cup.html) · [Cnst-Params-Canvas](screens/Cnst-Params-Canvas.html) · [Cnst-P-Size](screens/Cnst-P-Size.html) · [Cnst-P-Material](screens/Cnst-P-Material.html) · [Cnst-P-Print](screens/Cnst-P-Print.html) · [Cnst-P-Cut](screens/Cnst-P-Cut.html) · [Cnst-P-Coating](screens/Cnst-P-Coating.html) · [Cnst-P-Post](screens/Cnst-P-Post.html) · [Cnst-P-Post-Count](screens/Cnst-P-Post-Count.html) · [Cnst-P-Custom](screens/Cnst-P-Custom.html) · [Cnst-P-Qty](screens/Cnst-P-Qty.html) · [Cnst-P-Sets](screens/Cnst-P-Sets.html) · [Cnst-P-Part](screens/Cnst-P-Part.html) · [Cnst-P-Binding](screens/Cnst-P-Binding.html) · [Cnst-P-Shirt](screens/Cnst-P-Shirt.html) · [Cnst-P-Places](screens/Cnst-P-Places.html) · [Cnst-P-Cup](screens/Cnst-P-Cup.html) · [Cnst-P-Stretch](screens/Cnst-P-Stretch.html) · [Cnst-P-Fixing](screens/Cnst-P-Fixing.html) · [Cnst-Formula](screens/Cnst-Formula.html) · [Cnst-Formula-Shirt](screens/Cnst-Formula-Shirt.html) · [Cnst-Formula-Hint](screens/Cnst-Formula-Hint.html) · [Cnst-Formula-Error](screens/Cnst-Formula-Error.html) · [Cnst-Formula-Ref](screens/Cnst-Formula-Ref.html) · [Cnst-Tech](screens/Cnst-Tech.html) · [Cnst-Tech-Rule](screens/Cnst-Tech-Rule.html) · [Cnst-Validate](screens/Cnst-Validate.html) · [Help-Constructor](screens/Help-Constructor.html)
 
 ### 17. Мегаменю «Клієнт»: дані → пошук
 Логіка: [specs/17-mclient.md](specs/17-mclient.md)  

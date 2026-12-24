@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { MODE_USAGE, seedGroups, seedItems } from '../data/nomenclature'
+import { seedGroups, seedItems } from '../data/nomenclature'
 import { addEvent, createEquipmentState, deleteFolder, deriveStatus, nomenclatureEquipment, optionUsage, removeOptionEverywhere, removeOptionFromFinishing } from '../equipmentStore'
 
 const ev = (equipmentId: string, type: 'breakdown' | 'restored', at: string) => ({ equipmentId, type, comment: 'x', photos: [], at, author: 'Тест' })
@@ -74,15 +74,16 @@ describe('deleting an option cleans nomenclature bindings', () => {
     expect(removeOptionFromFinishing(fin, 'eq-6560', 'k10')).toBe(false)
   })
 
-  it('removes it from every group, item and constructor default', () => {
+  it('removes it from every group and item binding', () => {
     const groups = seedGroups()
     const items = seedItems()
-    const usage = structuredClone(MODE_USAGE)
-    const use = (opt: string) => optionUsage(groups, items, usage, 'eq-4065', opt)
+    const usage = [{ equipmentId: 'eq-4065', modeId: 'cmyk40', products: ['Листівки'] }]
+    const use = (opt: string) => optionUsage(groups, items, opt === 'cmyk40' ? usage : [], 'eq-4065', opt)
     expect(use('k10').groups.length + use('k10').items.length).toBeGreaterThan(0)
-    expect(use('cmyk40').products).toEqual(['Візитки стандарт', 'Листівки А6'])
-    removeOptionEverywhere(groups, items, usage, 'eq-4065', 'k10')
-    removeOptionEverywhere(groups, items, usage, 'eq-4065', 'cmyk40')
+    expect(use('cmyk40').products).toEqual(['Листівки'])
+    removeOptionEverywhere(groups, items, 'eq-4065', 'k10')
+    removeOptionEverywhere(groups, items, 'eq-4065', 'cmyk40')
+    usage.length = 0
     expect(use('k10')).toEqual({ groups: [], items: [], products: [] })
     expect(use('cmyk40')).toEqual({ groups: [], items: [], products: [] })
     // other options of the machine stay

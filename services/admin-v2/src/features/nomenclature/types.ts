@@ -72,6 +72,10 @@ export interface Group {
   roll: RollParams | null
   /** «Відлежування після друку», hours — a property of the material / coating, never of equipment */
   dryHours: number
+  /** characteristics the items of the group are picked by (shirts: Модель, Колір, Стать, Розмір; cups: Колір) — no UI yet */
+  attributes?: string[]
+  /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) — no UI yet */
+  sides?: number
 }
 
 export interface Cost {
@@ -148,6 +152,10 @@ export interface Item {
   /** drying hours; null → the group's */
   dryHours: number | null
   underOrder: boolean
+  /** paper thickness, mm (booklet spine) — no UI yet */
+  thickness?: number | null
+  /** values of the group characteristics — no UI yet */
+  attributes?: Record<string, string>
 }
 
 /** Journal row: the item with everything resolved for the table. */

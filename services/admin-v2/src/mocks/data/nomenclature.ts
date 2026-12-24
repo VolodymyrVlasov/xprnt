@@ -2,7 +2,7 @@
  * Seed of the «Номенклатура» section (docs/admin-design/screens/Nom-* boards, 16.12.2026).
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
-import type { Finishing, Group, Item, ModeUsage, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
+import type { Finishing, Group, Item, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
@@ -18,15 +18,6 @@ export const SUPPLIERS: Supplier[] = [
   { id: 'sp-print', name: 'Принт-Сервіс' },
 ]
 
-/** Constructor products whose default value is a given mode (warning on item save). */
-export const MODE_USAGE: ModeUsage[] = [
-  { equipmentId: 'eq-4065', modeId: 'cmyk40', products: ['Візитки стандарт', 'Листівки А6'] },
-  { equipmentId: 'eq-4065', modeId: 'cmyk44', products: ['Флаєри А5 двосторонні'] },
-  { equipmentId: 'eq-plotter', modeId: 'kiss', products: ['Наліпки круглі'] },
-  { equipmentId: 'eq-plotter', modeId: 'die', products: ['Стікери фігурні'] },
-  { equipmentId: 'eq-tm350', modeId: 'std', products: ['Постер А2'] },
-]
-
 // ---------------------------------------------------------------- tree
 const f = (id: string, name: string, parentId: string | null, order: number, description = ''): NomNode => ({ id, parentId, kind: 'folder', name, description, order })
 
@@ -40,6 +31,8 @@ export const FOLDERS: NomNode[] = [
   f('f-cut', 'Порізка', null, 2),
   f('f-post', 'Постдрук', null, 3),
   f('f-goods', 'Товари', null, 4),
+  f('f-custom', 'Кастомізація', null, 5),
+  f('f-canvas', 'Полотно й оформлення', null, 6),
 ]
 
 const SHEET_STD = [4.1, 3.1, 2.1, 1.8, 1.8, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3]
@@ -63,6 +56,10 @@ interface GroupSeed {
   priceFrom?: string
   /** «Відлежування після друку», h */
   dry?: number
+  /** characteristics of the items (constructor: shirts, cups) */
+  attributes?: string[]
+  /** coating groups: 2 = 1+1, 1 = 1+0 */
+  sides?: number
 }
 
 const SHEET_PRINT: Finishing = {
@@ -145,16 +142,47 @@ const GROUP_SEEDS: GroupSeed[] = [
   },
   { id: 'g-banner', name: 'Банер', folderId: 'f-wide', unit: 'm2', mult: WIDE, roll: POSTER_ROLL, finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] } },
   { id: 'g-film', name: 'Плівка', folderId: 'f-wide', unit: 'm2', mult: WIDE, roll: POSTER_ROLL, finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] } },
-  { id: 'g-hot', name: 'Гаряча ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST },
-  { id: 'g-cold', name: 'Холодна ламінація', folderId: 'f-coat', unit: 'm2', mult: POST, dry: 4 },
-  { id: 'g-envelope', name: 'Конвертна ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST },
-  { id: 'g-foil', name: 'Фольга', folderId: 'f-coat', unit: 'sheet', mult: POST },
+  { id: 'g-hot', name: 'Гаряча ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 2 },
+  { id: 'g-cold', name: 'Холодна ламінація', folderId: 'f-coat', unit: 'm2', mult: POST, dry: 4, sides: 1 },
+  { id: 'g-envelope', name: 'Конвертна ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 2 },
+  { id: 'g-foil', name: 'Фольга', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 1 },
   { id: 'g-cutformat', name: 'Різка у формат', folderId: 'f-cut', unit: 'op', mult: POST },
   { id: 'g-plotcut', name: 'Плотерна різка', folderId: 'f-cut', unit: 'mp', mult: POST },
   { id: 'g-packs', name: 'Стікерпаки', folderId: 'f-cut', unit: 'pcs', mult: POST },
   { id: 'g-post', name: 'Постдрук', folderId: 'f-post', unit: 'pcs', mult: POST },
-  { id: 'g-tshirts', name: 'Футболки', folderId: 'f-goods', unit: 'pcs', mult: [2, 1.8, 1.7, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3, 1.3, 1.3] },
-  { id: 'g-mugs', name: 'Чашки', folderId: 'f-goods', unit: 'pcs', mult: [2.2, 2, 1.8, 1.7, 1.6, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3] },
+  // constructor seeds (23.12.2026): post-press works, customisation, goods with characteristics, DTF, canvas
+  { id: 'g-crease', name: 'Бігування', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-perf', name: 'Перфорація', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-round', name: 'Заокруглення кутів', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-drill', name: 'Свердління отворів', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-binding', name: 'Скріплення', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-personal', name: 'Персоналізація', folderId: 'f-custom', unit: 'pcs', mult: POST },
+  { id: 'g-numbering', name: 'Нумерація', folderId: 'f-custom', unit: 'pcs', mult: POST },
+  { id: 'g-handwork', name: 'Ручні роботи', folderId: 'f-custom', unit: 'op', mult: POST },
+  {
+    id: 'g-tshirts',
+    name: 'Футболки',
+    folderId: 'f-goods',
+    unit: 'pcs',
+    mult: [2, 1.8, 1.7, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3, 1.3, 1.3],
+    attributes: ['Модель', 'Колір', 'Стать', 'Розмір'],
+    finishing: { print: [{ equipmentId: 'eq-dtg', modes: ['dtg'] }, { equipmentId: 'eq-dtf', modes: ['dtf'] }], cut: [], coatings: [] },
+  },
+  { id: 'g-mugs', name: 'Чашки 330 мл', folderId: 'f-goods', unit: 'pcs', mult: [2.2, 2, 1.8, 1.7, 1.6, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3], attributes: ['Колір'] },
+  { id: 'g-mugs450', name: 'Чашки 450 мл', folderId: 'f-goods', unit: 'pcs', mult: [2.2, 2, 1.8, 1.7, 1.6, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3], attributes: ['Колір'] },
+  { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5], roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 10, rollWasteMm: 0 } },
+  { id: 'g-press', name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: POST },
+  {
+    id: 'g-canvas',
+    name: 'Полотно',
+    folderId: 'f-canvas',
+    unit: 'm2',
+    mult: WIDE,
+    roll: POSTER_ROLL,
+    finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] },
+  },
+  { id: 'g-frame', name: 'Підрамник', folderId: 'f-canvas', unit: 'mp', mult: POST },
+  { id: 'g-fixing', name: 'Кріплення', folderId: 'f-canvas', unit: 'pcs', mult: POST },
 ]
 
 export function seedGroups(): Group[] {
@@ -169,6 +197,8 @@ export function seedGroups(): Group[] {
     finishing: structuredClone(g.finishing ?? NO_FINISH),
     roll: g.roll ? { ...g.roll } : null,
     dryHours: g.dry ?? 0,
+    ...(g.attributes ? { attributes: [...g.attributes] } : {}),
+    ...(g.sides ? { sides: g.sides } : {}),
   }))
 }
 
@@ -195,8 +225,15 @@ interface ItemSeed extends Partial<Omit<Item, 'id' | 'cost'>> {
 
 const sheet = (w: number, h: number, stock: number, n = 0) => ({ id: `s${n}`, w, h, stock })
 
+/** ids of the board rows (Mondi ColorCopy) — generated ids skip them, so every id is unique */
+const FIXED_IDS = new Set([1836, 1837, 1838, 1839, 1842, 1843, 1844, 1845, 1846])
+function takeId(): number {
+  while (FIXED_IDS.has(nextId)) nextId++
+  return nextId++
+}
+
 function item(groupId: string, s: ItemSeed): Item {
-  const id = s.id ?? nextId++
+  const id = s.id ?? takeId()
   return {
     id,
     article: s.article ?? art(),
@@ -213,6 +250,9 @@ function item(groupId: string, s: ItemSeed): Item {
     roll: s.roll ?? null,
     dryHours: s.dryHours ?? null,
     underOrder: s.underOrder ?? false,
+    // paper thickness ≈ 0.9 µm per g/m² (mock; the card has no field for it yet)
+    thickness: s.thickness ?? (/(\d+) г\/м²/.test(s.name) ? Math.round(Number(/(\d+) г\/м²/.exec(s.name)![1]) * 0.9) / 1000 : null),
+    ...(s.attributes ? { attributes: s.attributes } : {}),
   }
 }
 
@@ -404,19 +444,77 @@ export function seedItems(): Item[] {
       { sizes: [] },
     ),
   )
-  const sizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
-  const colors = ['біла', 'чорна', 'сіра', 'синя']
-  items.push(
-    ...generic(
-      'g-tshirts',
-      colors.flatMap((c) => sizes.map((s) => `Футболка ${c} ${s}`)),
-      120,
-      'UAH',
-      { sizes: [], supplierId: 'sp-print' },
-    ).map((x, i) => ({ ...x, cost: { value: 120 + (i % 6) * 5, currency: 'UAH' as const }, sizes: [{ id: 's0', w: 0, h: 0, stock: (i * 7) % 30 }] })),
-  )
-  items.push(...generic('g-mugs', ['Чашка біла 330 мл', 'Чашка хамелеон 330 мл', 'Чашка з кольоровою ручкою'], 65, 'UAH', { sizes: [], supplierId: 'sp-print' }))
+  items.push(...goods())
   return items
+}
+
+// ---------------------------------------------------------------- goods and works of the constructor (ids from 3000)
+
+const piece = (stock: number) => [{ id: 's0', w: 0, h: 0, stock }]
+
+function goods(): Item[] {
+  nextId = 3000
+  const out: Item[] = []
+  const add = (groupId: string, seeds: Omit<ItemSeed, 'currency'>[], extra: Partial<ItemSeed> = {}) =>
+    seeds.forEach((sd) => out.push(item(groupId, { currency: 'UAH', supplierId: 'sp-print', sizes: piece(0), ...extra, ...sd })))
+
+  // ---- shirts: one item per combination of the characteristics (Cnst-P-Shirt)
+  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1)
+  const shirt = (model: string, color: string, gender: string, size: string, k: number): Omit<ItemSeed, 'currency'> => ({
+    name: `Футболка ${lower(model)} ${lower(color)} ${lower(gender)} ${size}`,
+    shortName: `${model} ${lower(color)} ${size}`,
+    cost: 120 + (color === 'Біла' ? 0 : 20) + (model === 'Оверсайз' ? 40 : 0),
+    sizes: piece((k * 7) % 31),
+    attributes: { Модель: model, Колір: color, Стать: gender, Розмір: size },
+  })
+  let k = 0
+  for (const color of ['Біла', 'Чорна', 'Кольорова']) {
+    for (const gender of ['Чоловіча', 'Жіноча']) for (const size of ['XS', 'S', 'M', 'L', 'XL', 'XXL']) add('g-tshirts', [shirt('Класична', color, gender, size, k++)])
+    for (const size of ['XS', 'S', 'M', 'L']) add('g-tshirts', [shirt('Класична', color, 'Дитяча', size, k++)])
+    for (const size of ['S', 'M', 'L', 'XL', 'XXL', '3XL']) add('g-tshirts', [shirt('Оверсайз', color, 'Унісекс', size, k++)])
+  }
+
+  // ---- cups: groups by volume, colour is a characteristic (Cnst-P-Cup)
+  add('g-mugs', [
+    { name: 'Чашка біла 330 мл', cost: 65, sizes: piece(48), attributes: { Колір: 'Біла' } },
+    { name: 'Чашка чорна 330 мл', cost: 72, sizes: piece(12), attributes: { Колір: 'Чорна' } },
+    { name: 'Чашка червона всередині 330 мл', cost: 78, sizes: piece(0), attributes: { Колір: 'Червона всередині' } },
+  ])
+  add('g-mugs450', [
+    { name: 'Чашка біла 450 мл', cost: 82, sizes: piece(20), attributes: { Колір: 'Біла' } },
+    { name: 'Чашка чорна 450 мл', cost: 90, sizes: piece(6), attributes: { Колір: 'Чорна' } },
+  ])
+
+  // ---- works: variants that differ by quantity are separate items (Cnst-P-Post)
+  add('g-crease', ['1 згин', '2 згини', '3 згини', '4 згини'].map((name, i) => ({ name, cost: 0.6 + i * 0.3 })))
+  add('g-perf', ['1 лінія', '2 лінії'].map((name, i) => ({ name, cost: 0.7 + i * 0.4 })))
+  add('g-round', [{ name: '4 кути', cost: 0.5 }])
+  add('g-drill', [{ name: 'Отвір 5 мм', cost: 0.8 }, { name: 'Отвір 8 мм', cost: 1 }])
+  add('g-binding', [{ name: 'Скоба', cost: 3 }, { name: 'Пружина', cost: 14 }, { name: 'Клей', cost: 22 }])
+  add('g-personal', [{ name: 'Персоналізація', cost: 0.25 }])
+  add('g-numbering', [{ name: 'Нумерація', cost: 0.2 }])
+  add('g-handwork', [{ name: 'Ручні роботи', cost: 150 }])
+  add('g-press', [{ name: 'Прес-принт', cost: 12 }])
+  add('g-plotcut', [{ name: 'Мінімальна порізка', cost: 35 }])
+
+  // ---- rolls: DTF film and canvas
+  add('g-dtffilm', [{ name: 'Плівка DTF 58 см', cost: 95, carrier: 'roll', sizes: [], rollWidths: [{ id: 'w580', width: 580, lengthM: 100, restMp: 0 }] }])
+  add(
+    'g-canvas',
+    ['Полотно бавовняне 380 г/м²', 'Полотно поліестер 260 г/м²', 'Полотно матове 340 г/м²', 'Полотно глянцеве 300 г/м²'].map((name, i) => ({
+      name,
+      cost: 160 + i * 25,
+      carrier: 'roll' as const,
+      sizes: [],
+      rollWidths: [
+        { id: 'w610', width: 610, lengthM: 30, restMp: 0 },
+        { id: 'w914', width: 914, lengthM: 30, restMp: 0 },
+      ],
+    })),
+  )
+  add('g-frame', [{ name: 'Підрамник 18 × 40 мм', cost: 55, sizes: piece(0) }, { name: 'Підрамник 38 × 40 мм', cost: 85, sizes: piece(0) }])
+  add('g-fixing', [{ name: 'Петля', cost: 6 }, { name: 'Підвіс', cost: 9 }, { name: 'Магнітне кріплення', cost: 28 }])
+  return out
 }
 
 // ---------------------------------------------------------------- rolls and movements (Nom-Roll-Stock)
@@ -429,6 +527,12 @@ export function seedRolls(): Record<number, Roll[]> {
       { id: 'r-0377', no: 'R-0377', width: 610, lengthM: 30, restMp: 0, openedAt: '2026-11-14', status: 'closed' },
     ],
     2211: [{ id: 'r-0440', no: 'R-0440', width: 914, lengthM: 30, restMp: 22.5, openedAt: '2026-12-05', status: 'open' }],
+    // DTF film and the first canvas (constructor seeds)
+    3088: [{ id: 'r-0501', no: 'R-0501', width: 580, lengthM: 100, restMp: 64, openedAt: '2026-12-10', status: 'open' }],
+    3089: [
+      { id: 'r-0510', no: 'R-0510', width: 914, lengthM: 30, restMp: 22, openedAt: '2026-12-12', status: 'open' },
+      { id: 'r-0511', no: 'R-0511', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
+    ],
     2212: [
       { id: 'r-0441', no: 'R-0441', width: 610, lengthM: 30, restMp: 8.4, openedAt: '2026-12-08', status: 'open' },
       { id: 'r-0442', no: 'R-0442', width: 1067, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },

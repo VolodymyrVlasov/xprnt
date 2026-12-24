@@ -1,13 +1,12 @@
 import { cn } from '@/lib/utils'
-import type { ProductStatus } from '@/types/catalog'
 
-import { STATUS_LABEL } from './api'
+import { STATUS_LABEL } from './labels'
+import type { ProductStatus } from './types'
 
 const STATUS_BADGE: Record<ProductStatus, string> = {
   enabled: 'bg-success/14 text-success',
   draft: 'border bg-background text-foreground',
   disabled: 'bg-muted text-muted-foreground',
-  archived: 'bg-muted text-muted-foreground',
 }
 
 export function StatusPill({ s }: { s: ProductStatus }) {

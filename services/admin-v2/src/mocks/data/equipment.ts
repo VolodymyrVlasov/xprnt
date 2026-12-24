@@ -69,7 +69,7 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       unit: 'м²',
       amortCost: 4200,
       amortUnits: 30000,
-      options: [opt({ id: 'std', name: 'Пігментний 4+0', required: true, toggleable: false, cost: 1.5, multipliers: TM_MULT, rounding: STEP5 })],
+      options: [opt({ id: 'std', name: 'Пігментний 4+0', sides: 1, required: true, toggleable: false, cost: 1.5, multipliers: TM_MULT, rounding: STEP5 })],
       trainingMaterials: [{ id: 'tm-1', type: 'link', title: 'Заправка рулону', url: 'https://youtu.be/xprnt-tm350-roll' }],
     }),
     machine({
@@ -121,8 +121,8 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       amortCost: 8900, // mock
       amortUnits: 1_500_000,
       options: [
-        opt({ id: 'cmyk40', name: 'CMYK 4+0', cost: 0.05, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
-        opt({ id: 'cmyk44', name: 'CMYK 4+4', cost: 0.05, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
+        opt({ id: 'cmyk40', name: 'CMYK 4+0', sides: 1, cost: 0.05, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
+        opt({ id: 'cmyk44', name: 'CMYK 4+4', sides: 2, cost: 0.05, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
       ],
     }),
     // ---- Equip-Card
@@ -149,10 +149,10 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       amortCost: 13200,
       amortUnits: 2_000_000,
       options: [
-        opt({ id: 'cmyk40', name: 'CMYK 4+0', cost: 0.045, multipliers: C4065_MULT, rounding: C4065_ROUND }),
-        opt({ id: 'cmyk44', name: 'CMYK 4+4', cost: 0.045, maxLengthMm: 487, multipliers: C4065_MULT, rounding: C4065_ROUND }),
-        opt({ id: 'k10', name: 'K 1+0', cost: 0.01, multipliers: C4065_MULT, rounding: C4065_ROUND }),
-        opt({ id: 'k11', name: 'K 1+1', cost: 0.01, multipliers: C4065_MULT, rounding: C4065_ROUND }),
+        opt({ id: 'cmyk40', name: 'CMYK 4+0', sides: 1, cost: 0.045, multipliers: C4065_MULT, rounding: C4065_ROUND }),
+        opt({ id: 'cmyk44', name: 'CMYK 4+4', sides: 2, cost: 0.045, maxLengthMm: 487, multipliers: C4065_MULT, rounding: C4065_ROUND }),
+        opt({ id: 'k10', name: 'K 1+0', sides: 1, cost: 0.01, multipliers: C4065_MULT, rounding: C4065_ROUND }),
+        opt({ id: 'k11', name: 'K 1+1', sides: 2, cost: 0.01, multipliers: C4065_MULT, rounding: C4065_ROUND }),
       ],
       trainingMaterials: [
         { id: 'c4065-1', type: 'link', title: 'Калібровка', url: 'https://youtu.be/xprnt-c4065-calibration' },
@@ -177,8 +177,8 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       amortCost: 11500, // mock
       amortUnits: 800_000,
       options: [
-        opt({ id: 'wcmy40', name: 'W+CMY 4+0', cost: 0.12, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
-        opt({ id: 'wcmy44', name: 'W+CMY 4+4', cost: 0.12, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
+        opt({ id: 'wcmy40', name: 'W+CMY 4+0', sides: 1, cost: 0.12, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
+        opt({ id: 'wcmy44', name: 'W+CMY 4+4', sides: 2, cost: 0.12, multipliers: C4065_MULT, rounding: C4065_ROUND }), // mock
       ],
     }),
     // ---- post-press, lamination, cutting (mock data)
@@ -218,13 +218,44 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       maxW: 330,
       maxH: 487,
       margins: { top: 10, bottom: 10, left: 10, right: 10 },
-      unit: 'арк',
+      // constructor: the sticker code counts the cut in metres of contour
+      unit: 'м',
       options: [
         opt({ id: 'marks', name: 'Приводка за мітками', required: true, toggleable: false, cost: 1, currency: 'UAH' }),
         opt({ id: 'kiss', name: 'Kiss-cut', cost: 3, currency: 'UAH' }),
         opt({ id: 'die', name: 'Die-cut', cost: 4, currency: 'UAH' }),
         opt({ id: 'pack', name: 'Стікерпак', cost: 5, currency: 'UAH' }),
       ],
+    }),
+    // ---- textile (mock): DTF prints on a film roll, DTG on a garment table
+    machine({
+      id: 'eq-dtf',
+      name: 'DTF-принтер 60 см',
+      shortName: 'DTF',
+      description: 'Друк на плівці для перенесення на текстиль, рулон 580–600 мм.', // mock
+      folderId: 'ef-print',
+      icon: 'printer',
+      carrier: 'roll',
+      rollMinW: 300,
+      rollMaxW: 600,
+      margins: { top: 0, bottom: 0, left: 10, right: 10 },
+      unit: 'м',
+      options: [opt({ id: 'dtf', name: 'DTF', sides: 1, minUnits: 1, cost: 120, currency: 'UAH', multipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rounding: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
+    }),
+    machine({
+      id: 'eq-dtg',
+      name: 'DTG-принтер',
+      shortName: 'DTG',
+      description: 'Прямий друк на текстилі, стіл до 400 × 500 мм.', // mock
+      folderId: 'ef-print',
+      icon: 'printer',
+      carrier: 'sheet',
+      minW: 50,
+      minH: 50,
+      maxW: 400,
+      maxH: 500,
+      unit: 'м²',
+      options: [opt({ id: 'dtg', name: 'DTG', sides: 1, cost: 600, currency: 'UAH', multipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rounding: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
     }),
     machine({
       id: 'eq-eyelet',

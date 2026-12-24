@@ -40,6 +40,10 @@ export interface EquipmentOption {
   multipliers: number[]
   /** 11 tiers, ₴ step rounded UP */
   rounding: number[]
+  /** minimal quantity in the machine unit (DTF: metres of film) — no UI yet */
+  minUnits?: number
+  /** printed sides of a print option (4+0 → 1, 4+4 → 2) — no UI yet */
+  sides?: number
 }
 
 export interface TrainingMaterial {

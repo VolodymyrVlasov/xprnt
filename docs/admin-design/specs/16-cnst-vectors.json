@@ -1,0 +1,1254 @@
+{
+ "note": "Check `expected` (quantities): they are the contract. `flatTotal` = sum of quantity * unitPrice with flat test prices, WITHOUT tiers, so it differs from the totals drawn on the boards. margin is one number for all four sides; clicksPerSheet = print.sides; rollLength and rollLengthMixed without roll waste, one orientation per layout.",
+ "cases": [
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 148,
+    "height": 105,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "cut",
+     "name": "cut",
+     "unitPrice": 20
+    },
+    "post": [
+     {
+      "id": "crease",
+      "name": "crease",
+      "count": 1,
+      "per": "item",
+      "unitPrice": 1
+     },
+     {
+      "id": "round",
+      "name": "round",
+      "count": 4,
+      "per": "sheet",
+      "unitPrice": 2
+     }
+    ],
+    "custom": [
+     {
+      "id": "vdp",
+      "name": "vdp",
+      "count": 1,
+      "per": "item",
+      "unitPrice": 0.35
+     }
+    ],
+    "material": {
+     "id": "paper",
+     "name": "paper",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 4
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 8
+    }
+   },
+   "expected": {
+    "perSheet": 6,
+    "sheets": 19,
+    "items": 100,
+    "material": 19,
+    "print": 38,
+    "coatingFront": 0,
+    "coatingBack": 0,
+    "cut": 1,
+    "post": [
+     100,
+     76
+    ],
+    "custom": [
+     100
+    ]
+   },
+   "flatTotal": 687
+  },
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 148,
+    "height": 105,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 1,
+    "coatingFront": {
+     "id": "gloss",
+     "name": "gloss",
+     "unitPrice": 10
+    },
+    "coatingBack": {
+     "id": "gloss",
+     "name": "gloss",
+     "unitPrice": 10
+    },
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "paper",
+     "name": "paper",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 4
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 8
+    }
+   },
+   "expected": {
+    "perSheet": 6,
+    "sheets": 19,
+    "items": 100,
+    "material": 19,
+    "print": 38,
+    "coatingFront": 19,
+    "coatingBack": 0,
+    "cut": 0,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 570
+  },
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 148,
+    "height": 105,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 1,
+    "coatingFront": {
+     "id": "gloss",
+     "name": "gloss",
+     "unitPrice": 10
+    },
+    "coatingBack": {
+     "id": "matte",
+     "name": "matte",
+     "unitPrice": 12
+    },
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "paper",
+     "name": "paper",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 4
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 8
+    }
+   },
+   "expected": {
+    "perSheet": 6,
+    "sheets": 19,
+    "items": 100,
+    "material": 19,
+    "print": 38,
+    "coatingFront": 9.5,
+    "coatingBack": 9.5,
+    "cut": 0,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 589
+  },
+  {
+   "template": "booklet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 3,
+    "makeready": 2,
+    "width": 148,
+    "height": 210,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 20,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "binding": {
+     "id": "bind",
+     "name": "bind",
+     "type": "glue",
+     "unitPrice": 15
+    },
+    "insert": {
+     "pages": 8,
+     "material": {
+      "id": "ins",
+      "name": "ins",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 6
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     }
+    },
+    "cover": {
+     "pages": 4,
+     "material": {
+      "id": "cov",
+      "name": "cov",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 9
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     },
+     "coatingFront": {
+      "id": "gloss",
+      "name": "gloss",
+      "unitPrice": 10
+     },
+     "coatingBack": {
+      "id": "matte",
+      "name": "matte",
+      "unitPrice": 12
+     }
+    },
+    "block": {
+     "pages": 100,
+     "material": {
+      "id": "blk",
+      "name": "blk",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 3
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     }
+    }
+   },
+   "expected": {
+    "items": 20,
+    "spine": 5.4,
+    "cover": {
+     "perSheet": 2,
+     "sheets": 12,
+     "material": 12,
+     "print": 24,
+     "coatingFront": 6,
+     "coatingBack": 6
+    },
+    "block": {
+     "perSheet": 4,
+     "sheets": 252,
+     "material": 252,
+     "print": 504,
+     "coatingFront": 0,
+     "coatingBack": 0
+    },
+    "insert": {
+     "perSheet": 4,
+     "sheets": 22,
+     "material": 22,
+     "print": 44,
+     "coatingFront": 0,
+     "coatingBack": 0
+    },
+    "binding": 20,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 6004
+  },
+  {
+   "template": "booklet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 3,
+    "makeready": 2,
+    "width": 148,
+    "height": 210,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 20,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "binding": {
+     "id": "bind",
+     "name": "bind",
+     "type": "staple",
+     "unitPrice": 15
+    },
+    "insert": {
+     "pages": 8,
+     "material": {
+      "id": "ins",
+      "name": "ins",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 6
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     }
+    },
+    "cover": {
+     "pages": 4,
+     "material": {
+      "id": "cov",
+      "name": "cov",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 9
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     },
+     "coatingFront": {
+      "id": "gloss",
+      "name": "gloss",
+      "unitPrice": 10
+     },
+     "coatingBack": {
+      "id": "matte",
+      "name": "matte",
+      "unitPrice": 12
+     }
+    },
+    "block": {
+     "pages": 100,
+     "material": {
+      "id": "blk",
+      "name": "blk",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 3
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     }
+    }
+   },
+   "expected": {
+    "items": 20,
+    "spine": 0,
+    "cover": {
+     "perSheet": 2,
+     "sheets": 12,
+     "material": 12,
+     "print": 24,
+     "coatingFront": 6,
+     "coatingBack": 6
+    },
+    "block": {
+     "perSheet": 2,
+     "sheets": 252,
+     "material": 252,
+     "print": 504,
+     "coatingFront": 0,
+     "coatingBack": 0
+    },
+    "insert": {
+     "perSheet": 2,
+     "sheets": 22,
+     "material": 22,
+     "print": 44,
+     "coatingFront": 0,
+     "coatingBack": 0
+    },
+    "binding": 20,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 6004
+  },
+  {
+   "template": "booklet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 3,
+    "makeready": 2,
+    "width": 148,
+    "height": 210,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 20,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "binding": {
+     "id": "bind",
+     "name": "bind",
+     "type": "spring",
+     "unitPrice": 15
+    },
+    "insert": null,
+    "cover": {
+     "pages": 4,
+     "material": {
+      "id": "cov",
+      "name": "cov",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 9
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     },
+     "coatingFront": {
+      "id": "gloss",
+      "name": "gloss",
+      "unitPrice": 10
+     },
+     "coatingBack": {
+      "id": "matte",
+      "name": "matte",
+      "unitPrice": 12
+     }
+    },
+    "block": {
+     "pages": 100,
+     "material": {
+      "id": "blk",
+      "name": "blk",
+      "width": 320,
+      "height": 450,
+      "thickness": 0.1,
+      "unitPrice": 3
+     },
+     "print": {
+      "id": "print",
+      "name": "print",
+      "sides": 2,
+      "unitPrice": 8
+     }
+    }
+   },
+   "expected": {
+    "items": 20,
+    "spine": 0,
+    "cover": {
+     "perSheet": 4,
+     "sheets": 12,
+     "material": 12,
+     "print": 24,
+     "coatingFront": 6,
+     "coatingBack": 6
+    },
+    "block": {
+     "perSheet": 4,
+     "sheets": 252,
+     "material": 252,
+     "print": 504,
+     "coatingFront": 0,
+     "coatingBack": 0
+    },
+    "insert": {},
+    "binding": 20,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 5520
+  },
+  {
+   "template": "sticker",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 15,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 50,
+    "radius": 0,
+    "quantity": 1000,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "kiss",
+     "name": "kiss",
+     "unitPrice": 2.5
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "vinyl",
+     "name": "vinyl",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 27
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 1,
+     "unitPrice": 8
+    },
+    "minCut": {
+     "id": "mincut",
+     "name": "mincut",
+     "unitPrice": 60
+    }
+   },
+   "expected": {
+    "perSheet": 35,
+    "sheets": 31,
+    "items": 1000,
+    "material": 31,
+    "print": 31,
+    "coatingFront": 0,
+    "cut": 157.07963267948966,
+    "minCut": 0,
+    "custom": []
+   },
+   "flatTotal": 1477.7
+  },
+  {
+   "template": "sticker",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 15,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 50,
+    "radius": 0,
+    "quantity": 10,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "kiss",
+     "name": "kiss",
+     "unitPrice": 2.5
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "vinyl",
+     "name": "vinyl",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 27
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 1,
+     "unitPrice": 8
+    },
+    "minCut": {
+     "id": "mincut",
+     "name": "mincut",
+     "unitPrice": 60
+    }
+   },
+   "expected": {
+    "perSheet": 35,
+    "sheets": 3,
+    "items": 10,
+    "material": 3,
+    "print": 3,
+    "coatingFront": 0,
+    "cut": 0,
+    "minCut": 1,
+    "custom": []
+   },
+   "flatTotal": 165
+  },
+  {
+   "template": "wide",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 600,
+    "height": 900,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 3,
+    "sets": 1,
+    "coatingFront": {
+     "id": "gloss",
+     "name": "gloss",
+     "unitPrice": 10
+    },
+    "coatingBack": null,
+    "cut": {
+     "id": "cut",
+     "name": "cut",
+     "unitPrice": 5
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "banner",
+     "name": "banner",
+     "width": 1000,
+     "unitPrice": 150
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "unitPrice": 100
+    }
+   },
+   "expected": {
+    "items": 3,
+    "meters": 1.812,
+    "area": 1.812,
+    "material": 1.812,
+    "print": 1.812,
+    "coatingFront": 1.812,
+    "cut": 9
+   },
+   "flatTotal": 516.12
+  },
+  {
+   "template": "tshirt",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 0,
+    "radius": 0,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "shirts": [
+     {
+      "id": "S",
+      "name": "S",
+      "quantity": 5,
+      "unitPrice": 200
+     },
+     {
+      "id": "M",
+      "name": "M",
+      "quantity": 10,
+      "unitPrice": 200
+     }
+    ],
+    "places": [
+     {
+      "width": 210,
+      "height": 297
+     },
+     {
+      "width": 100,
+      "height": 100
+     }
+    ],
+    "print": {
+     "id": "DTF",
+     "name": "DTF",
+     "isRoll": true,
+     "minUnits": 5,
+     "unitPrice": 300
+    },
+    "film": {
+     "id": "film",
+     "name": "film",
+     "width": 580,
+     "unitPrice": 100
+    },
+    "press": {
+     "id": "press",
+     "name": "press",
+     "unitPrice": 30
+    }
+   },
+   "expected": {
+    "items": 15,
+    "shirts": [
+     5,
+     10
+    ],
+    "film": 5,
+    "print": 5,
+    "press": 30
+   },
+   "flatTotal": 5900
+  },
+  {
+   "template": "tshirt",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 0,
+    "radius": 0,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "shirts": [
+     {
+      "id": "S",
+      "name": "S",
+      "quantity": 5,
+      "unitPrice": 200
+     },
+     {
+      "id": "M",
+      "name": "M",
+      "quantity": 10,
+      "unitPrice": 200
+     }
+    ],
+    "places": [
+     {
+      "width": 210,
+      "height": 297
+     },
+     {
+      "width": 100,
+      "height": 100
+     }
+    ],
+    "print": {
+     "id": "DTG",
+     "name": "DTG",
+     "isRoll": false,
+     "minUnits": 0,
+     "unitPrice": 300
+    },
+    "film": {
+     "id": "film",
+     "name": "film",
+     "width": 580,
+     "unitPrice": 100
+    },
+    "press": {
+     "id": "press",
+     "name": "press",
+     "unitPrice": 30
+    }
+   },
+   "expected": {
+    "items": 15,
+    "shirts": [
+     5,
+     10
+    ],
+    "film": 0,
+    "print": 1.08555,
+    "press": 30
+   },
+   "flatTotal": 4225.66
+  },
+  {
+   "template": "cup",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 12,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "cup": {
+     "id": "cup",
+     "name": "cup",
+     "unitPrice": 130
+    }
+   },
+   "expected": {
+    "cup": 12
+   },
+   "flatTotal": 1560
+  },
+  {
+   "template": "canvas",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 400,
+    "height": 600,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 2,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "wrap": 40,
+    "stretch": true,
+    "material": {
+     "id": "canvas",
+     "name": "canvas",
+     "width": 1000,
+     "unitPrice": 400
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "unitPrice": 200
+    },
+    "frame": {
+     "id": "frame",
+     "name": "frame",
+     "unitPrice": 80
+    },
+    "fixing": {
+     "id": "hook",
+     "name": "hook",
+     "unitPrice": 10
+    }
+   },
+   "expected": {
+    "meters": 0.68,
+    "area": 0.68,
+    "material": 0.68,
+    "print": 0.68,
+    "frame": 4,
+    "fixing": 2
+   },
+   "flatTotal": 748
+  },
+  {
+   "template": "canvas",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 400,
+    "height": 600,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 2,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "wrap": 40,
+    "stretch": false,
+    "material": {
+     "id": "canvas",
+     "name": "canvas",
+     "width": 1000,
+     "unitPrice": 400
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "unitPrice": 200
+    }
+   },
+   "expected": {
+    "meters": 0.6,
+    "area": 0.6,
+    "material": 0.6,
+    "print": 0.6,
+    "frame": 0,
+    "fixing": 0
+   },
+   "flatTotal": 360
+  },
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 148,
+    "height": 105,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "cut",
+     "name": "cut",
+     "unitPrice": 20
+    },
+    "post": [
+     {
+      "id": "1fold",
+      "name": "1fold",
+      "count": 1,
+      "per": "item",
+      "unitPrice": 1
+     }
+    ],
+    "custom": [],
+    "material": {
+     "id": "crm300",
+     "name": "crm300",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 6
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 8
+    }
+   },
+   "expected": {
+    "perSheet": 6,
+    "sheets": 19,
+    "items": 100,
+    "material": 19,
+    "print": 38,
+    "coatingFront": 0,
+    "coatingBack": 0,
+    "cut": 1,
+    "post": [
+     100
+    ],
+    "custom": []
+   },
+   "flatTotal": 538
+  },
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 90,
+    "height": 50,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 500,
+    "sets": 1,
+    "coatingFront": {
+     "id": "matte",
+     "name": "matte",
+     "unitPrice": 12
+    },
+    "coatingBack": {
+     "id": "matte",
+     "name": "matte",
+     "unitPrice": 12
+    },
+    "cut": {
+     "id": "cut",
+     "name": "cut",
+     "unitPrice": 20
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "crm300",
+     "name": "crm300",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 6
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 8
+    }
+   },
+   "expected": {
+    "perSheet": 21,
+    "sheets": 26,
+    "items": 500,
+    "material": 26,
+    "print": 52,
+    "coatingFront": 26,
+    "coatingBack": 0,
+    "cut": 2,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 924
+  },
+  {
+   "template": "sheet",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 210,
+    "height": 99,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 1000,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "cut",
+     "name": "cut",
+     "unitPrice": 15
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "crm130",
+     "name": "crm130",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 3
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 2,
+     "unitPrice": 6
+    }
+   },
+   "expected": {
+    "perSheet": 4,
+    "sheets": 252,
+    "items": 1000,
+    "material": 252,
+    "print": 504,
+    "coatingFront": 0,
+    "coatingBack": 0,
+    "cut": 11,
+    "post": [],
+    "custom": []
+   },
+   "flatTotal": 3945
+  },
+  {
+   "template": "tshirt",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 0,
+    "radius": 0,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "shirts": [
+     {
+      "id": "S",
+      "name": "S",
+      "quantity": 5,
+      "unitPrice": 180
+     },
+     {
+      "id": "M",
+      "name": "M",
+      "quantity": 10,
+      "unitPrice": 180
+     }
+    ],
+    "places": [
+     {
+      "width": 210,
+      "height": 297
+     }
+    ],
+    "print": {
+     "id": "DTF",
+     "name": "DTF",
+     "isRoll": true,
+     "minUnits": 1,
+     "unitPrice": 120
+    },
+    "film": {
+     "id": "film",
+     "name": "film",
+     "width": 580,
+     "unitPrice": 180
+    },
+    "press": {
+     "id": "press",
+     "name": "press",
+     "unitPrice": 30
+    }
+   },
+   "expected": {
+    "items": 15,
+    "shirts": [
+     5,
+     10
+    ],
+    "film": 2.376,
+    "print": 2.376,
+    "press": 15
+   },
+   "flatTotal": 3862.8
+  },
+  {
+   "template": "tshirt",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 5,
+    "makeready": 2,
+    "width": 0,
+    "height": 0,
+    "diameter": 0,
+    "radius": 0,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": null,
+    "post": [],
+    "custom": [],
+    "shirts": [
+     {
+      "id": "L",
+      "name": "L",
+      "quantity": 50,
+      "unitPrice": 180
+     }
+    ],
+    "places": [
+     {
+      "width": 210,
+      "height": 297
+     }
+    ],
+    "print": {
+     "id": "DTG",
+     "name": "DTG",
+     "isRoll": false,
+     "minUnits": 0,
+     "unitPrice": 600
+    },
+    "film": {
+     "id": "film",
+     "name": "film",
+     "width": 580,
+     "unitPrice": 180
+    },
+    "press": {
+     "id": "press",
+     "name": "press",
+     "unitPrice": 25
+    }
+   },
+   "expected": {
+    "items": 50,
+    "shirts": [
+     50
+    ],
+    "film": 0,
+    "print": 3.1185,
+    "press": 50
+   },
+   "flatTotal": 12121.1
+  }
+ ]
+}

@@ -1,94 +1,149 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Archive, Calculator as CalcIcon, Check, CircleAlert, Copy, Eye, FileCheck2, GripVertical, Grid3x3, Hash, LoaderCircle, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, Wrench } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Check, CircleAlert, Columns3, Copy, History, LoaderCircle, Smartphone, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { DefaultMark, Field, InputWithUnit } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useCalculate, useNomenclature } from '@/features/calculator/api'
-import { ParamsForm } from '@/features/calculator/ParamsForm'
-import { api, ApiError } from '@/lib/api'
-import { defaultConfig, normalizeConfig, PARAM_LABEL } from '@/lib/catalog'
-import { formatInt, formatMoney } from '@/lib/format'
+import { ApiError } from '@/lib/api'
+import { plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
-import { TEMPLATE_ICON } from '@/lib/templateIcons'
-import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
-import type { CalcConfig, CatalogProduct, Nomenclature, ParamType, ProductTech, ValidationResult } from '@/types/catalog'
 
-import { archiveProduct, duplicateProduct, saveProduct, setCalculator, useCategories, useProduct, useTemplates } from './api'
+import { createProduct, duplicateProduct, type ProductInput, productKeys, saveProduct, useCategories, useProduct, useSources, useTemplates, validateProduct } from './api'
+import { MainTab } from './editor/MainTab'
+import { ParamPanel } from './editor/panels/ParamPanel'
+import { ParamsTab } from './editor/ParamsTab'
+import { ProductGlyph } from './editor/ProductGlyph'
+import { TechTab } from './editor/TechTab'
+import { defaultValues } from './model/inputs'
+import { replaceParam } from './model/params'
+import type { SourceIndex } from './model/sources'
 import { StatusPill } from './StatusPill'
-import { blankParam, PARAM_ICON, paramChips, paramMode } from './paramMeta'
-import { ParamPanel } from './ParamPanels'
+import type { CalcValues, Category, EditorTab, Issue, Param, ParamType, Product, ProductDetail, ProductTemplate, TemplateKey, ValidationResult } from './types'
 
-type Tab = 'main' | 'params' | 'custom' | 'tech'
+// the code editor (CodeMirror) is loaded only with the «Розрахунок» tab
+const CalcTab = lazy(() => import('./editor/CalcTab').then((m) => ({ default: m.CalcTab })))
 
-/** /catalog/constructor/:id — product editor (Cnst-Params … Cnst-Validate). Admin only. */
+const TABS: { key: EditorTab; label: string }[] = [
+  { key: 'main', label: 'Основне' },
+  { key: 'params', label: 'Параметри' },
+  { key: 'calc', label: 'Розрахунок' },
+  { key: 'tech', label: 'Тех. вимоги' },
+]
+const isTab = (v: string | null): v is EditorTab => TABS.some((t) => t.key === v)
+
+/** a new product before a template is chosen; the template fills params, code and tech */
+const NEW_PRODUCT: ProductDetail = {
+  id: 'new',
+  name: '',
+  categoryId: null,
+  templateKey: null,
+  description: '',
+  status: 'draft',
+  imageId: null,
+  imageUrl: null,
+  icon: null,
+  params: [],
+  calculation: { code: '', isDefault: true, extras: [], examples: [] },
+  tech: { bleedMm: 2, gapMm: 2, makeready: 2, rotate: true, safeMm: 3, sizeToleranceMm: 1, minDpi: 300, tacMax: 300, fonts: 'outlinedOrEmbedded', orientation: 'any', colorModels: ['cmyk'], formats: ['pdf'], rules: [] },
+  updatedAt: '',
+  updatedBy: '',
+}
+
+const toInput = ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech }: Product): ProductInput => ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech })
+
+const errorsTitle = (n: number) => `Виріб не можна ввімкнути — ${n} ${plural(n, ['помилка', 'помилки', 'помилок'])}`
+
+/** /catalog/constructor/:id (and /new) — the product editor, admin only */
 export function ConstructorEditPage() {
-  const { id = '' } = useParams()
+  const { id = 'new' } = useParams()
+  const isNew = id === 'new'
   const q = useProduct(id)
-  const nom = useNomenclature()
+  const sources = useSources()
+  const templates = useTemplates()
+  const categories = useCategories()
   const navigate = useNavigate()
-  if (q.isError)
+  if (q.isError || sources.isError)
     return (
       <section className="rounded-lg border bg-card">
-        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title="Виріб не знайдено" text={q.error instanceof ApiError ? q.error.detail : undefined}>
+        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={q.isError ? 'Виріб не знайдено' : 'Не вдалося завантажити номенклатуру'} text={q.error instanceof ApiError ? q.error.detail : undefined}>
           <Button variant="outline" onClick={() => navigate('/catalog/constructor')}>
             До журналу виробів
           </Button>
         </StateBlock>
       </section>
     )
-  if (!q.data || !nom.data)
+  const initial = isNew ? NEW_PRODUCT : q.data
+  if (!initial || !sources.ix || !templates.data || !categories.data)
     return (
-      <div className="grid flex-1 grid-cols-[minmax(0,1fr)_380px] gap-4">
-        <Skeleton className="h-[560px]" />
-        <Skeleton className="h-[480px]" />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-9 w-[520px]" />
+        <Skeleton className="h-12 w-[360px]" />
+        <Skeleton className="h-[460px]" />
       </div>
     )
-  // remount on a server version change (save, calculator switch)
-  return <Editor key={`${q.data.id}:${q.data.updatedAt}`} initial={q.data} nom={nom.data} />
+  return <Editor key={id} initial={initial} ix={sources.ix} templates={templates.data} categories={categories.data} />
 }
 
-function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }) {
+function Editor({ initial, ix, templates, categories }: { initial: ProductDetail; ix: SourceIndex; templates: ProductTemplate[]; categories: Category[] }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const [params] = useSearchParams()
-  const templates = useTemplates()
-  const categories = useCategories()
-  const [draft, setDraft] = useState<CatalogProduct>(() => structuredClone(initial))
-  // header: «Конструктор · {назва}» (Cnst-Params)
-  usePageTitle(`Конструктор · ${draft.name || 'новий виріб'}`)
-  const [tab, setTab] = useState<Tab>('params')
-  const [openParam, setOpenParam] = useState<string | null>(null)
+  const [search, setSearch] = useSearchParams()
+  const isNew = initial.id === 'new'
+  // the last saved version; a save replaces it without remounting (the tab, banner and test values stay)
+  const [base, setBase] = useState(initial)
+  const [draft, setDraft] = useState<ProductDetail>(() => structuredClone(initial))
   const [validation, setValidation] = useState<ValidationResult | null>(null)
-  const [busy, setBusy] = useState<'save' | 'calc' | null>(null)
-  const [previewCfg, setPreviewCfg] = useState<CalcConfig | null>(null)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
+  const [nameError, setNameError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [openParam, setOpenParam] = useState<ParamType | null>(null)
+  const [highlight, setHighlight] = useState<ParamType | null>(null)
+  const [gotoLine, setGotoLine] = useState<{ line: number; n: number } | null>(null)
+  const [askTemplate, setAskTemplate] = useState<TemplateKey | null>(null)
+  const leaving = useRef(false)
+  usePageTitle(`Конструктор · ${draft.name.trim() || base.name || 'Новий виріб'}`)
 
-  // list → «Відкрити» after a failed switch: show the errors right away
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base)
+  const hasTemplate = draft.templateKey !== null
+  const tabParam = search.get('tab')
+  const tab: EditorTab = isTab(tabParam) && (hasTemplate || tabParam === 'main') ? tabParam : isNew || !hasTemplate ? 'main' : 'params'
+  const setTab = (t: EditorTab) =>
+    setSearch(
+      (s) => {
+        const n = new URLSearchParams(s)
+        n.set('tab', t)
+        n.delete('validate')
+        return n
+      },
+      { replace: true },
+    )
+  const template = templates.find((t) => t.key === draft.templateKey)
+  const canSave = !busy && draft.name.trim() !== '' && draft.categoryId !== null && hasTemplate && (isNew || dirty)
+
+  // test values: the defaults until a value is changed; a change of the params starts from the defaults again
+  const paramsKey = JSON.stringify(draft.params)
+  const [testValues, setTestValues] = useState<{ key: string; v: CalcValues } | null>(null)
+  const values = useMemo(() => (testValues && testValues.key === paramsKey ? testValues.v : defaultValues(draft, ix)), [testValues, paramsKey, draft, ix])
+
+  // journal → «Відкрити» after a failed switch: show the errors right away
+  const askValidate = search.get('validate') === '1'
   useEffect(() => {
-    if (params.get('validate') !== '1') return
+    if (!askValidate || isNew) return
     let alive = true
-    void api.post<ValidationResult>(`/catalog/products/${initial.id}/validate`, initial).then((v) => alive && setValidation(v))
+    void validateProduct(initial.id).then((v) => alive && setValidation(v))
     return () => {
       alive = false
     }
-  }, [params, initial])
+  }, [askValidate, isNew, initial.id])
 
-  // ---- unsaved changes guard ----
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && busy === null && currentLocation.pathname !== nextLocation.pathname)
+  // ---- unsaved changes guard
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
   useEffect(() => {
     if (!dirty) return
     const h = (e: BeforeUnloadEvent) => e.preventDefault()
@@ -96,234 +151,243 @@ function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['catalog'] })
-  const tpl = templates.data?.find((t) => t.id === draft.templateId)
-  const cat = categories.data?.find((c) => c.id === draft.categoryId)
-  const Icon = TEMPLATE_ICON[draft.templateId]
+  const patch = (p: Partial<ProductDetail>) => setDraft((d) => ({ ...d, ...p }))
+
+  // ---- template: fills params, code and tech; before the first save only
+  const touched = (() => {
+    if (!template) return false
+    return JSON.stringify([draft.params, draft.calculation, draft.tech]) !== JSON.stringify([template.params, template.calculation, template.tech])
+  })()
+  const applyTemplate = (key: TemplateKey) => {
+    const t = templates.find((x) => x.key === key)
+    if (!t) return
+    setDraft((d) => ({ ...d, templateKey: key, params: structuredClone(t.params), calculation: structuredClone(t.calculation), tech: structuredClone(t.tech) }))
+    setTestValues(null)
+    setValidation(null)
+  }
+  const chooseTemplate = (key: TemplateKey) => {
+    if (key === draft.templateKey) return
+    if (touched) setAskTemplate(key)
+    else applyTemplate(key)
+  }
+
+  /** an empty param for «+ Додати параметр»: from the product's template first, then from the others */
+  const blank = (type: ParamType): Param | null => {
+    const own = template?.params.find((p) => p.type === type)
+    const any = own ?? templates.flatMap((t) => t.params).find((p) => p.type === type)
+    return any ? structuredClone(any) : null
+  }
+
+  const refresh = () => qc.invalidateQueries({ queryKey: productKeys.all })
 
   const save = async () => {
-    setBusy('save')
+    setBusy(true)
+    const { imageUrl, ...product } = draft
     try {
-      const p = await saveProduct(draft)
-      if (initial.status === 'enabled' && p.status === 'disabled') toast.warning('Виріб збережено, але калькулятор вимкнено', { description: 'Після змін виріб не проходить перевірку — увімкніть калькулятор, щоб побачити помилки' })
-      else toast.success('Виріб збережено', { description: 'Зміни не впливають на вже створені замовлення' })
-      qc.setQueryData(['catalog', 'product', p.id], p)
+      if (isNew) {
+        const r = await createProduct(toInput(product))
+        toast.success(`«${r.product.name}» створено`, { description: 'Виріб збережено як чернетку' })
+        void refresh()
+        leaving.current = true
+        navigate(`/catalog/constructor/${r.product.id}?tab=${tab}`, { replace: true })
+        return
+      }
+      const r = await saveProduct(product)
+      const saved = { ...r.product, imageUrl: r.product.imageUrl ?? imageUrl }
+      setBase(saved)
+      setDraft(structuredClone(saved))
+      qc.setQueryData(productKeys.one(saved.id), saved)
       void refresh()
+      const v = r.validation
+      if (v?.errors.length) {
+        setValidation(v)
+        toast.error(errorsTitle(v.errors.length), { description: 'Зміни збережено, стан виробу не змінено' })
+      } else {
+        setValidation(v?.warnings.length ? v : null)
+        toast.success('Виріб збережено', { description: 'Зміни не впливають на вже створені замовлення' })
+      }
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setNameError(e.detail)
+        setTab('main')
+      }
       toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
 
-  const toggleCalc = async (on: boolean) => {
-    setBusy('calc')
+  const cancel = () => {
+    if (isNew || !dirty) return navigate('/catalog/constructor')
+    setDraft(structuredClone(base))
+    setNameError(null)
+  }
+
+  const duplicate = async () => {
     try {
-      const r = await setCalculator(draft.id, on, draft)
-      setValidation(r.warnings.length ? { errors: [], warnings: r.warnings } : null)
-      toast.success(on ? 'Калькулятор увімкнено' : 'Калькулятор вимкнено', { description: on ? 'Виріб зʼявився в «+ Додати» нового замовлення' : 'Виріб зник з калькулятора' })
-      qc.setQueryData(['catalog', 'product', r.product.id], r.product)
+      const c = await duplicateProduct(base.id)
       void refresh()
+      toast.success(`Створено «${c.name}»`, { description: 'Копія — чернетка' })
+      navigate(`/catalog/constructor/${c.id}`)
     } catch (e) {
-      if (e instanceof ApiError && e.status === 422) {
-        setValidation(e.data as ValidationResult)
-        setTab('params')
-      } else toast.error('Не вдалося змінити калькулятор')
-    } finally {
-      setBusy(null)
+      toast.error('Не вдалося дублювати', { description: e instanceof ApiError ? e.detail : undefined })
     }
   }
 
-  const jump = (issue: ValidationResult['errors'][number]) => {
-    if (issue.tab !== 'params') return setTab(issue.tab)
-    setTab('params')
-    if (issue.paramId) setOpenParam(issue.paramId)
+  // ---- validation links: the param panel or the code line
+  const jump = (issue: Issue) => {
+    setTab(issue.tab)
+    if (issue.paramType) {
+      setHighlight(issue.paramType)
+      if (draft.params.some((p) => p.type === issue.paramType)) setOpenParam(issue.paramType)
+    }
+    if (issue.line) setGotoLine((g) => ({ line: issue.line!, n: (g?.n ?? 0) + 1 }))
   }
-
   const errors = validation?.errors ?? []
   const warnings = validation?.warnings ?? []
-  const setTech = (patch: Partial<ProductTech>) => setDraft((d) => ({ ...d, tech: { ...d.tech, ...patch } }))
+  const errorTypes = errors.flatMap((e) => (e.paramType ? [e.paramType] : []))
+
+  const panelParam = openParam ? (draft.params.find((p) => p.type === openParam) ?? null) : null
 
   return (
     <>
-      {/* actions row */}
+      {/* ---- action row: only the status badge, the status itself is changed in «Основне» */}
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button onClick={save} disabled={busy !== null || !dirty}>
-          {busy === 'save' ? <LoaderCircle className="animate-spin" /> : <Check />}
-          {busy === 'save' ? 'Зберігаємо…' : 'Зберегти'}
+        <Button onClick={save} disabled={!canSave}>
+          {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
+          {busy ? 'Зберігаємо…' : 'Зберегти'}
         </Button>
-        <Button variant="ghost" disabled={busy !== null} onClick={() => (dirty ? (setDraft(structuredClone(initial)), setValidation(null)) : navigate('/catalog/constructor'))}>
+        <Button variant="ghost" disabled={busy} onClick={cancel}>
           Скасувати
         </Button>
-        <span className="ml-2 flex items-center gap-3">
-          <StatusPill s={initial.status} />
-          <label className={cn('flex items-center gap-2 text-[13px]', errors.length > 0 && 'font-medium text-destructive')}>
-            Калькулятор
-            {busy === 'calc' ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <Switch checked={initial.calculator} disabled={busy !== null || initial.status === 'archived'} onCheckedChange={toggleCalc} aria-label="Калькулятор" />
-            )}
-          </label>
+        <div role="radiogroup" aria-label="Режим редактора" className="ml-2 inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
+          <ModeButton on icon={SlidersHorizontal} label="Конструктор" />
+          <ModeButton icon={Columns3} label="Десктоп" title="Режим «Десктоп» ще в роботі" />
+          <ModeButton icon={Smartphone} label="Мобільний" title="Режим «Мобільний» ще в роботі" />
+        </div>
+        <span className="ml-4">
+          <StatusPill s={base.status} />
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Дублювати виріб"
-            title="Дублювати виріб"
-            onClick={async () => {
-              const c = await duplicateProduct(initial.id)
-              void refresh()
-              toast.success(`Створено «${c.name}»`)
-              navigate(`/catalog/constructor/${c.id}`)
-            }}
-          >
+          <Button variant="ghost" size="icon" aria-label="Дублювати виріб" title="Дублювати виріб" disabled={isNew || busy} onClick={duplicate}>
             <Copy />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => notImplemented('Хронологія змін виробу')}>
-            <RotateCcw />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="В архів"
-            title="В архів"
-            disabled={initial.status === 'archived'}
-            onClick={async () => {
-              await archiveProduct(initial.id)
-              setDraft(structuredClone(initial))
-              void refresh()
-              toast.success(`«${initial.name}» перенесено в архів`)
-              navigate('/catalog/constructor')
-            }}
-          >
-            <Archive />
+            <History />
           </Button>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_380px] items-start gap-4 overflow-auto">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-6">
+        {!isNew && (
           <div className="flex items-center gap-3">
-            <span className="grid size-7 place-items-center rounded-lg bg-primary/12 text-primary">
-              <Icon className="size-4" />
-            </span>
-            <div className="flex flex-col">
-              <span className="text-base leading-6 font-semibold">{draft.name}</span>
+            <span className="grid size-7 flex-none place-items-center overflow-hidden rounded-lg bg-primary/12 text-primary">{draft.imageUrl ? <img src={draft.imageUrl} alt="" className="size-full object-cover" /> : <ProductGlyph icon={draft.icon} template={draft.templateKey} className="size-4" />}</span>
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate text-base leading-6 font-semibold">{draft.name || base.name}</span>
               <span className="text-xs text-muted-foreground">
-                Шаблон «{tpl?.name}» · категорія «{cat?.name}» · змінено {format(new Date(initial.updatedAt), 'dd.MM')} {initial.updatedBy}
+                Шаблон «{template?.name ?? '—'}» · змінено {format(new Date(base.updatedAt), 'dd.MM')} {base.updatedBy}
               </span>
             </div>
           </div>
+        )}
 
-          {errors.length > 0 && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3 text-destructive">
-              <CircleAlert className="mt-0.5 size-4 flex-none" />
-              <div className="flex flex-col gap-1">
-                <b className="font-semibold">
-                  Калькулятор не можна ввімкнути — {errors.length} {errors.length === 1 ? 'помилка' : errors.length < 5 ? 'помилки' : 'помилок'}
-                </b>
-                {errors.map((e) => (
-                  <button key={e.text} type="button" onClick={() => jump(e)} className="cursor-pointer border-none bg-transparent p-0 text-left text-destructive underline-offset-2 hover:underline">
-                    {e.text}
-                  </button>
-                ))}
-                {warnings.map((w) => (
-                  <span key={w.text} className="inline-flex items-center gap-1 text-warning">
-                    <TriangleAlert className="size-4" />
-                    Попередження: {w.text}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {!errors.length && warnings.length > 0 && (
-            <div className="flex flex-col gap-1 rounded-lg bg-warning-soft px-4 py-3 text-warning">
-              {warnings.map((w) => (
-                <span key={w.text} className="inline-flex items-center gap-1.5">
-                  <TriangleAlert className="size-4 flex-none" />
-                  {w.text}
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div role="tablist" className="inline-flex gap-0.5 self-start rounded-lg bg-muted p-[3px]">
-            {(
-              [
-                ['main', 'Основне'],
-                ['params', 'Параметри'],
-                ['custom', 'Кастомізація'],
-                ['tech', 'Тех. вимоги й розрахунок'],
-              ] as Array<[Tab, string]>
-            ).map(([k, label]) => (
+        <div role="tablist" aria-label="Вкладки редактора" className="flex h-9 flex-none items-center gap-0.5 rounded-lg bg-muted p-[3px]">
+          {TABS.map((t) => {
+            const on = tab === t.key
+            const off = t.key !== 'main' && !hasTemplate
+            return (
               <button
-                key={k}
+                key={t.key}
                 type="button"
                 role="tab"
-                aria-selected={tab === k}
-                onClick={() => setTab(k)}
-                className={cn('inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-none bg-transparent px-3 text-sm font-medium text-muted-foreground', tab === k && 'bg-background text-foreground shadow-xs')}
+                aria-selected={on}
+                disabled={off}
+                onClick={() => setTab(t.key)}
+                className={cn('inline-flex h-[30px] items-center gap-1.5 rounded-md border-none px-3 text-[13px] font-medium', on ? 'bg-background text-foreground shadow-xs' : 'bg-transparent text-muted-foreground', off ? 'cursor-default opacity-50' : 'cursor-pointer hover:text-foreground')}
               >
-                {label}
-                {k === 'params' && <span className="num text-xs text-muted-foreground">{draft.params.length}</span>}
-                {k === 'tech' && errors.some((e) => e.tab === 'tech') && <span className="size-1.5 rounded-full bg-destructive" />}
+                {t.label}
+                {t.key === 'params' && hasTemplate && <span className="num text-[12px] text-foreground">{draft.params.length}</span>}
               </button>
-            ))}
-          </div>
-
-          {tab === 'main' && (
-            <section className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-6">
-              <Field label="Назва виробу">
-                <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-                <span className="text-xs text-muted-foreground">Унікальна в категорії</span>
-              </Field>
-              <Field label="Категорія">
-                <Select value={draft.categoryId} onValueChange={(categoryId) => setDraft({ ...draft, categoryId })}>
-                  <SelectTrigger className="w-full" aria-label="Категорія">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(categories.data ?? []).map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <div className="col-span-2 text-[13px] text-muted-foreground">
-                Шаблон розрахунку «{tpl?.name}» ({tpl?.examples}) — змінити не можна, лише «Дублювати як…» з іншим шаблоном.
-              </div>
-            </section>
-          )}
-
-          {tab === 'params' && <ParamsList draft={draft} setDraft={setDraft} nom={nom} highlight={openParam} required={tpl?.required ?? []} onEdit={setOpenParam} errorIds={errors.map((e) => e.paramId).filter(Boolean) as string[]} />}
-
-          {tab === 'custom' && <CustomTab draft={draft} setDraft={setDraft} />}
-
-          {tab === 'tech' && <TechTab tech={draft.tech} setTech={setTech} errors={errors.filter((e) => e.tab === 'tech').map((e) => e.text)} />}
+            )
+          })}
         </div>
 
-        <Preview draft={draft} nom={nom} cfg={previewCfg} setCfg={setPreviewCfg} highlight={openParam} />
+        {(errors.length > 0 || warnings.length > 0) && <ValidationBanner errors={errors} warnings={warnings} onJump={jump} />}
+
+        {tab === 'main' && (
+          <MainTab
+            draft={draft}
+            isNew={isNew}
+            imageUrl={draft.imageUrl}
+            templates={templates}
+            categories={categories}
+            onChange={(p: Partial<Product>) => {
+              if ('name' in p || 'categoryId' in p) setNameError(null)
+              patch(p)
+            }}
+            onImage={(img) => patch({ imageId: img?.id ?? null, imageUrl: img?.url ?? null })}
+            onTemplate={chooseTemplate}
+            nameError={nameError}
+          />
+        )}
+        {tab === 'params' && (
+          <ParamsTab
+            product={draft}
+            ix={ix}
+            onChange={(params) => patch({ params })}
+            onOpen={(t) => {
+              setHighlight(null)
+              setOpenParam(t)
+            }}
+            blank={blank}
+            highlight={highlight}
+            errorTypes={errorTypes}
+          />
+        )}
+        {tab === 'calc' && (
+          <Suspense fallback={<Skeleton className="h-[560px]" />}>
+            <CalcTab product={draft} ix={ix} template={template} values={values} onValues={(v) => setTestValues({ key: paramsKey, v })} onChange={(calculation) => patch({ calculation })} gotoLine={gotoLine} />
+          </Suspense>
+        )}
+        {tab === 'tech' && <TechTab product={draft} ix={ix} onChange={(tech) => patch({ tech })} />}
       </div>
 
       <ParamPanel
+        param={tab === 'params' ? panelParam : null}
         product={draft}
-        nom={nom}
-        param={draft.params.find((p) => p.id === openParam) ?? null}
-        onClose={() => setOpenParam(null)}
-        onApply={(ps) => {
-          setDraft((d) => ({ ...d, params: d.params.map((p) => ps.find((x) => x.id === p.id) ?? p) }))
+        ix={ix}
+        onApply={(p) => {
+          patch({ params: replaceParam(draft.params, p) })
           setOpenParam(null)
         }}
+        onClose={() => setOpenParam(null)}
       />
+
+      <Dialog open={askTemplate !== null} onOpenChange={(v) => !v && setAskTemplate(null)}>
+        <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
+          <DialogTitle className="text-xl leading-7">Замінити параметри й код?</DialogTitle>
+          <DialogDescription>Параметри, код розрахунку й тех. вимоги буде замінено значеннями шаблону «{templates.find((t) => t.key === askTemplate)?.name}». Ваші зміни буде втрачено.</DialogDescription>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setAskTemplate(null)} autoFocus>
+              Скасувати
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (askTemplate) applyTemplate(askTemplate)
+                setAskTemplate(null)
+              }}
+            >
+              Замінити
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={blocker.state === 'blocked'} onOpenChange={(v) => !v && blocker.reset?.()}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Вийти без збереження?</DialogTitle>
-          <DialogDescription>Зміни виробу «{draft.name}» буде втрачено.</DialogDescription>
+          <DialogDescription>Зміни виробу «{draft.name.trim() || 'новий виріб'}» буде втрачено.</DialogDescription>
           <DialogFooter>
             <Button variant="ghost" onClick={() => blocker.reset?.()} autoFocus>
               Залишитись
@@ -338,331 +402,45 @@ function Editor({ initial, nom }: { initial: CatalogProduct; nom: Nomenclature }
   )
 }
 
-// ---------------------------------------------------------------- Параметри
-
-const ADDABLE: ParamType[] = ['size', 'material', 'print', 'chroma', 'coating', 'cut', 'post', 'qty', 'sets', 'pages']
-
-function ParamsList({
-  draft,
-  setDraft,
-  nom,
-  highlight,
-  required,
-  onEdit,
-  errorIds,
-}: {
-  draft: CatalogProduct
-  setDraft: (fn: (d: CatalogProduct) => CatalogProduct) => void
-  nom: Nomenclature
-  highlight: string | null
-  required: ParamType[]
-  onEdit: (id: string) => void
-  errorIds: string[]
-}) {
-  const sortable = useSortableList<string>({
-    ids: draft.params.map((p) => p.id),
-    label: (id) => PARAM_LABEL[draft.params.find((p) => p.id === id)!.type],
-    onMove: (id, to) => setDraft((d) => ({ ...d, params: moveItem(d.params, (p) => p.id === id, to) })),
-  })
-  const free = ADDABLE.filter((t) => !draft.params.some((p) => p.type === t))
-
+function ModeButton({ on, icon: Icon, label, title }: { on?: boolean; icon: typeof Check; label: string; title?: string }) {
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      {draft.params.map((p) => {
-        const PIcon = PARAM_ICON[p.type]
-        const isReq = required.includes(p.type)
-        return (
-          <div key={p.id}>
-            {sortable.isOver(p.id) && <div className="mx-4 h-0.5 rounded-[1px] bg-primary" />}
-            <div
-              {...sortable.itemProps(p.id)}
-              data-param={p.type}
-              className={cn(
-                'flex items-center gap-3 border-b py-2.5 pr-4 pl-2 text-[13px]',
-                highlight === p.id && 'bg-primary/6 shadow-[inset_3px_0_0_var(--primary)]',
-                errorIds.includes(p.id) && 'bg-destructive/6 shadow-[inset_3px_0_0_var(--destructive)]',
-                sortable.isDragging(p.id) && 'opacity-50',
-                sortable.isGrabbed(p.id) && 'ring-2 ring-primary ring-inset',
-              )}
-            >
-              <button type="button" {...sortable.handleProps(p.id)} className="grid h-7 w-6 flex-none cursor-grab place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:bg-accent">
-                <GripVertical className="size-4" />
-              </button>
-              <span className="grid size-7 flex-none place-items-center rounded-lg bg-muted text-muted-foreground">
-                <PIcon className="size-4" />
-              </span>
-              <div className="flex w-44 flex-none flex-col">
-                <span className="text-sm">{PARAM_LABEL[p.type]}</span>
-                <span className="text-xs leading-4 text-muted-foreground">{paramMode(p)}</span>
-              </div>
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-                {paramChips(p, draft, nom).map((c, i) =>
-                  c.text ? (
-                    <span key={i} className="text-xs text-muted-foreground">
-                      {c.label}
-                    </span>
-                  ) : (
-                    <span
-                      key={i}
-                      className={cn(
-                        'inline-flex h-6 items-center gap-1 rounded-md border bg-background px-2 text-xs whitespace-nowrap',
-                        c.on && 'border-primary/40 bg-primary/8 text-primary',
-                        c.mute && 'text-muted-foreground line-through opacity-60',
-                      )}
-                    >
-                      {c.label}
-                      {c.dflt && <DefaultMark />}
-                    </span>
-                  ),
-                )}
-              </div>
-              <div className="flex flex-none items-center gap-0.5">
-                <Button variant="ghost" size="icon-sm" aria-label="Редагувати параметр" title="Редагувати параметр" onClick={() => onEdit(p.id)}>
-                  <Pencil />
-                </Button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Видалити параметр"
-                        disabled={isReq}
-                        onClick={() => setDraft((d) => ({ ...d, params: d.params.filter((x) => x.id !== p.id) }))}
-                      >
-                        <Trash2 />
-                      </Button>
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>{isReq ? 'Обовʼязковий для шаблону' : 'Видалити параметр'}</TooltipContent>
-                </Tooltip>
-              </div>
-            </div>
-          </div>
-        )
-      })}
-      <div className="flex items-center justify-between py-2 pr-4 pl-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild disabled={!free.length}>
-            <Button variant="ghost" size="sm">
-              <Plus />
-              Додати параметр
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            {free.map((t) => {
-              const PIcon = PARAM_ICON[t]
-              return (
-                <DropdownMenuItem key={t} onSelect={() => setDraft((d) => ({ ...d, params: [...d.params, blankParam(t)] }))}>
-                  <PIcon />
-                  {PARAM_LABEL[t]}
-                </DropdownMenuItem>
-              )
-            })}
-            <DropdownMenuItem onSelect={() => notImplemented('Частина виробу / Довільний довідник')}>
-              <Hash />
-              Довільний довідник…
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <span className="text-xs text-muted-foreground">Значення не вводяться вручну — лише критерії відбору з бази</span>
-      </div>
-      <span className="sr-only" aria-live="polite">
-        {sortable.announce}
-      </span>
-    </section>
-  )
-}
-
-// ---------------------------------------------------------------- live preview
-
-function Preview({ draft, nom, cfg, setCfg, highlight }: { draft: CatalogProduct; nom: Nomenclature; cfg: CalcConfig | null; setCfg: (c: CalcConfig) => void; highlight: string | null }) {
-  // preview follows the draft: user's choices are kept where still valid
-  const current = useMemo(() => (cfg ? normalizeConfig(draft, nom, cfg) : defaultConfig(draft, nom)), [draft, nom, cfg])
-  // nothing to price until a material is selectable (empty «Почати з: порожній виріб»)
-  const calc = useCalculate(current.materialProductId ? draft.id : null, current, draft)
-  return (
-    <aside className="sticky top-0 flex flex-col gap-3 rounded-xl border border-dashed border-primary/40 bg-primary/3 p-4">
-      <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 font-medium">
-          <Eye className="size-4" />
-          Перегляд калькулятора
-        </span>
-        <span className="text-xs text-muted-foreground">як побачить менеджер</span>
-      </div>
-      <div className="flex flex-col gap-2.5 rounded-[10px] border bg-card p-3.5">
-        <ParamsForm product={draft} nom={nom} cfg={current} onChange={setCfg} compact highlight={highlight} />
-        <div className="flex items-baseline justify-between border-t pt-2.5">
-          <span className="num text-xs text-muted-foreground">Разом · {formatInt(current.quantity)} шт · на сьогодні</span>
-          {!current.materialProductId ? (
-            <span className="text-xs text-muted-foreground">виберіть матеріали</span>
-          ) : calc.isError ? (
-            <span className="text-xs text-destructive">{(calc.error as Error).message}</span>
-          ) : calc.data ? (
-            <span className={cn('num text-lg font-semibold', calc.isFetching && 'opacity-60')}>{formatMoney(calc.data.totalPrice)}</span>
-          ) : (
-            <Skeleton className="h-5 w-24" />
-          )}
-        </div>
-      </div>
-    </aside>
-  )
-}
-
-// ---------------------------------------------------------------- Кастомізація
-
-function Row({ icon, title, sub, on, onToggle, children }: { icon: React.ReactNode; title: string; sub: string; on: boolean; onToggle: (v: boolean) => void; children?: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 border-b px-4 py-3.5 last:border-b-0">
-      <span className={cn('grid size-7 flex-none place-items-center rounded-lg', on ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground')}>{icon}</span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span>{title}</span>
-        <span className="text-xs text-muted-foreground">{sub}</span>
-        {on && children && <div className="mt-2 flex flex-wrap items-center gap-2.5">{children}</div>}
-      </div>
-      <Switch checked={on} onCheckedChange={onToggle} aria-label={title} />
-    </div>
-  )
-}
-
-
-function CustomTab({ draft, setDraft }: { draft: CatalogProduct; setDraft: (d: CatalogProduct) => void }) {
-  const c = draft.custom
-  const set = (patch: Partial<typeof c>) => setDraft({ ...draft, custom: { ...c, ...patch } })
-  return (
-    <section className="overflow-hidden rounded-lg border bg-card text-sm">
-      <Row icon={<Grid3x3 className="size-4" />} title="Змінні дані (VDP)" sub="Файл CSV / XLSX у калькуляторі: імена, номери, QR-коди" on={c.vdp.on} onToggle={(v) => set({ vdp: { ...c.vdp, on: v } })}>
-        {(['csv', 'xlsx'] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            aria-pressed={c.vdp.formats.includes(f)}
-            onClick={() => set({ vdp: { ...c.vdp, formats: c.vdp.formats.includes(f) ? c.vdp.formats.filter((x) => x !== f) : [...c.vdp.formats, f] } })}
-            className={cn('h-8 cursor-pointer rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium', c.vdp.formats.includes(f) && 'border-solid border-primary text-primary')}
-          >
-            {f.toUpperCase()}
-          </button>
-        ))}
-        <label className="flex items-center gap-2 text-[13px]">
-          <Switch checked={c.vdp.qtyFromRecords} onCheckedChange={(v) => set({ vdp: { ...c.vdp, qtyFromRecords: v } })} aria-label="Тираж = кількість записів" />
-          Тираж = кількість записів
-        </label>
-        <span className="text-xs text-muted-foreground">ціна: «Персоналізація» · 0,35 ₴/шт</span>
-      </Row>
-      <Row icon={<Wrench className="size-4" />} title="Ручна доробка спуску" sub="Кількість вводиться вручну; ціна за шт з номенклатури" on={c.manualImpose.on} onToggle={(v) => set({ manualImpose: { on: v } })}>
-        <span className="text-xs text-muted-foreground">операція «Доробка спуску» · 45,00 ₴/шт</span>
-      </Row>
-      <Row icon={<Hash className="size-4" />} title="Нумерація" sub="Початковий номер і крок у калькуляторі" on={c.numbering.on} onToggle={(v) => set({ numbering: { on: v } })}>
-        <span className="text-xs text-muted-foreground">ціна з номенклатури за шт</span>
-      </Row>
-      <Row icon={<Copy className="size-4" />} title="Кілька макетів у тиражі" sub="N файлів у кроці «Макети» за параметром «Комплекти»" on={c.multiLayouts.on} onToggle={(v) => set({ multiLayouts: { on: v } })}>
-        <span className="text-xs text-muted-foreground">звʼязано з параметром «Комплекти»</span>
-      </Row>
-    </section>
-  )
-}
-
-// ---------------------------------------------------------------- Тех. вимоги й розрахунок
-
-function TechTab({ tech, setTech, errors }: { tech: ProductTech; setTech: (p: Partial<ProductTech>) => void; errors: string[] }) {
-  const num = (k: keyof ProductTech, label: string, unit: string) => (
-    <Field label={label}>
-      <InputWithUnit
-        unit={unit}
-        wrapClassName="max-w-[220px]"
-        value={(tech[k] as number | null) ?? ''}
-        aria-label={label}
-        aria-invalid={(tech[k] === null && errors.length > 0) || undefined}
-        onChange={(e) => setTech({ [k]: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) || 0 } as Partial<ProductTech>)}
-      />
-    </Field>
-  )
-  const chip = (on: boolean, label: string, onClick: () => void) => (
-    <button key={label} type="button" aria-pressed={on} onClick={onClick} className={cn('h-8 cursor-pointer rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium', on && 'border-solid border-primary text-primary')}>
+    <button type="button" role="radio" aria-checked={Boolean(on)} disabled={!on} title={title} className={cn('inline-flex h-[30px] items-center gap-1.5 rounded-md border-none px-3 text-[13px] font-medium [&_svg]:size-4', on ? 'bg-background text-foreground shadow-xs' : 'cursor-default bg-transparent text-muted-foreground opacity-60')}>
+      <Icon />
       {label}
     </button>
   )
+}
+
+/** Cnst-Validate: errors are links (param panel / code line); warnings do not block */
+function ValidationBanner({ errors, warnings, onJump }: { errors: Issue[]; warnings: Issue[]; onJump: (i: Issue) => void }) {
+  if (!errors.length)
+    return (
+      <div className="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
+        {warnings.map((w) => (
+          <span key={w.text} className="inline-flex items-center gap-1.5">
+            <TriangleAlert className="size-4 flex-none" />
+            Попередження: {w.text}
+          </span>
+        ))}
+      </div>
+    )
   return (
-    <div className="flex flex-col gap-4">
-      {errors.length > 0 && (
-        <div className="flex flex-col gap-1 rounded-lg bg-destructive-soft px-4 py-3 text-destructive">
-          {errors.map((e) => (
-            <span key={e}>{e}</span>
-          ))}
-        </div>
-      )}
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6">
-        <div className="flex items-center gap-2 font-semibold">
-          <span className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <FileCheck2 className="size-4" />
+    <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive">
+      <CircleAlert className="mt-0.5 size-4 flex-none" />
+      <div className="flex min-w-0 flex-col gap-1">
+        <b className="font-semibold">{errorsTitle(errors.length)}</b>
+        {errors.map((e) => (
+          <button key={e.text} type="button" onClick={() => onJump(e)} className="cursor-pointer border-none bg-transparent p-0 text-left text-destructive underline-offset-2 hover:underline">
+            {e.text}
+          </button>
+        ))}
+        {warnings.length > 0 && (
+          <span className="inline-flex items-start gap-1 text-warning">
+            <TriangleAlert className="mt-0.5 size-4 flex-none" />
+            Попередження: {warnings.map((w) => w.text).join(' · ')}
           </span>
-          Тех. вимоги до макета
-        </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-          {num('bleed', 'Вилети', 'мм')}
-          {num('safe', 'Безпечна зона', 'мм')}
-          {num('dpi', 'Мін. роздільність', 'dpi')}
-          <Field label="Колірна модель" plain>
-            <span className="flex gap-2">
-              {chip(tech.colorModel === 'cmyk', 'CMYK', () => setTech({ colorModel: 'cmyk' }))}
-              {chip(tech.colorModel === 'rgb', 'RGB → конвертувати', () => setTech({ colorModel: 'rgb' }))}
-            </span>
-          </Field>
-          <Field label="Формати" plain>
-            <span className="flex flex-wrap gap-2">
-              {(['PDF', 'TIFF', 'JPG', 'PNG'] as const).map((f) => chip(tech.formats.includes(f), f, () => setTech({ formats: tech.formats.includes(f) ? tech.formats.filter((x) => x !== f) : [...tech.formats, f] })))}
-            </span>
-          </Field>
-          <Field label="Сторінок у файлі">
-            <Select value={tech.pagesPerFile} onValueChange={(v) => setTech({ pagesPerFile: v as ProductTech['pagesPerFile'] })}>
-              <SelectTrigger className="w-full max-w-[220px]" aria-label="Сторінок у файлі">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="one-per-set">1 на комплект</SelectItem>
-                <SelectItem value="all-in-one">усі в одному файлі</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Контур порізки" hint="spot-шар, обовʼязковий для kiss-cut / die-cut">
-            <Input value={tech.cutLayer} onChange={(e) => setTech({ cutLayer: e.target.value })} placeholder="CutContour" className="max-w-[220px]" aria-label="Контур порізки" />
-          </Field>
-          <Field label="Білила" hint="для W+CMY">
-            <Input value={tech.whiteLayer} onChange={(e) => setTech({ whiteLayer: e.target.value })} placeholder="White" className="max-w-[220px]" aria-label="Білила" />
-          </Field>
-          {num('tac', 'Сумарне покриття (TAC)', '%')}
-          <Field label="Шрифти" plain>
-            <span>{chip(tech.fontsOutlined, 'у кривих або вбудовані', () => setTech({ fontsOutlined: !tech.fontsOutlined }))}</span>
-          </Field>
-        </div>
-      </section>
-      <section className="flex flex-col gap-4 rounded-lg border bg-card p-6">
-        <div className="flex items-center gap-2 font-semibold">
-          <span className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground">
-            <CalcIcon className="size-4" />
-          </span>
-          Особливі параметри розрахунку
-        </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-          {num('gap', 'Відступ між виробами', 'мм')}
-          {num('makeready', 'Приладка на комплект', 'арк. А3')}
-          {num('waste', 'Технологічні відходи', '%')}
-          {num('minSum', 'Мін. сума позиції', '₴')}
-          <Field label="Округлення ціни">
-            <Select value={String(tech.rounding)} onValueChange={(v) => setTech({ rounding: Number(v) as ProductTech['rounding'] })}>
-              <SelectTrigger className="w-full max-w-[220px]" aria-label="Округлення ціни">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="0.01">до 0,01 ₴</SelectItem>
-                <SelectItem value="0.1">до 0,10 ₴</SelectItem>
-                <SelectItem value="1">до 1 ₴</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-        </div>
-        <span className="text-xs text-muted-foreground">Норми операцій (швидкість, час) беруться з номенклатури; тут — лише перевизначення для цього виробу.</span>
-      </section>
+        )}
+      </div>
     </div>
   )
 }

@@ -130,8 +130,6 @@ const TECH_FULL: ProductTech = {
   rounding: 0.1,
 }
 
-const TECH_EMPTY: ProductTech = { ...TECH_FULL, bleed: null, safe: null, dpi: null, formats: [], cutLayer: '', whiteLayer: '', tac: null }
-
 const CUSTOM_DEFAULT: ProductCustomization = {
   vdp: { on: false, formats: ['csv', 'xlsx'], qtyFromRecords: true },
   manualImpose: { on: false },
@@ -229,47 +227,6 @@ function fullParams(t: TemplateId): ProductParam[] {
         return { id: pid(), type, presets: [8, 12, 16, 20, 24, 32], defaultPages: 12 }
     }
   })
-}
-
-/** «Почати з: порожній виріб» — the template's parameter set without any values. */
-export function emptyParams(t: TemplateId): ProductParam[] {
-  return fullParams(t).map((p): ProductParam => {
-    switch (p.type) {
-      case 'size':
-        return { ...p, min: null, max: null, frequent: [], defaultIdx: 0 }
-      case 'material':
-        return { ...p, groups: [], defaultId: null }
-      case 'print':
-        return { ...p, disabled: [] }
-      case 'chroma':
-        return { ...p, disabled: [] }
-      case 'coating':
-        return { ...p, allowed: [], defaultId: 'coat_none' }
-      case 'cut':
-        return { ...p, allowed: [], defaultId: null, stampId: null }
-      case 'post':
-        return { ...p, allowed: [], defaults: [] }
-      default:
-        return p
-    }
-  })
-}
-
-export function newProduct(p: { id: string; name: string; templateId: TemplateId; categoryId: string; by: string; at: string; from?: CatalogProduct }): CatalogProduct {
-  const src = p.from
-  return {
-    id: p.id,
-    name: p.name,
-    templateId: p.templateId,
-    categoryId: p.categoryId,
-    status: 'draft',
-    calculator: false,
-    params: src ? src.params.map((x) => ({ ...structuredClone(x), id: pid() })) : emptyParams(p.templateId),
-    custom: structuredClone(src?.custom ?? CUSTOM_DEFAULT),
-    tech: structuredClone(src?.tech ?? TECH_EMPTY),
-    updatedAt: p.at,
-    updatedBy: p.by,
-  }
 }
 
 const day = (d: number, h = 12) => new Date(2026, 10, d, h, 0).toISOString()

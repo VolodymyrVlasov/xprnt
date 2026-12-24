@@ -125,7 +125,7 @@ interface Bound {
   finishing: Finishing | null
 }
 
-/** Where nomenclature binds an option of a machine (groups, item exceptions) and constructor products using it as default. */
+/** Where nomenclature binds an option of a machine (groups, item exceptions) and constructor products that offer it. */
 export function optionUsage<G extends Bound & { id: string; name: string }, I extends Bound & { id: number; name: string }>(
   groups: G[],
   items: I[],
@@ -141,11 +141,10 @@ export function optionUsage<G extends Bound & { id: string; name: string }, I ex
   }
 }
 
-/** A deleted option disappears from every group and item binding and from constructor defaults (mutates). */
-export function removeOptionEverywhere(groups: Bound[], items: Bound[], modeUsage: ModeUsage[], equipmentId: string, optionId: string) {
+/** A deleted option disappears from every group and item binding (mutates). Products follow (mocks/products.ts). */
+export function removeOptionEverywhere(groups: Bound[], items: Bound[], equipmentId: string, optionId: string) {
   for (const g of groups) removeOptionFromFinishing(g.finishing, equipmentId, optionId)
   for (const i of items) removeOptionFromFinishing(i.finishing, equipmentId, optionId)
-  for (let k = modeUsage.length - 1; k >= 0; k--) if (modeUsage[k].equipmentId === equipmentId && modeUsage[k].modeId === optionId) modeUsage.splice(k, 1)
 }
 
 export const equipmentState: EquipmentState = createEquipmentState()

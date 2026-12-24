@@ -1,0 +1,267 @@
+import { http, HttpResponse } from 'msw'
+
+import { checkExample, validateProduct } from '@/features/constructor/model/validate'
+import { runProduct } from '@/features/constructor/model/inputs'
+import type { CalcValues, Preview, Product, ProductDetail, ProductRow, ProductStatus, TemplateKey, ValidationResult } from '@/features/constructor/types'
+import type { User } from '@/types'
+
+import { PRODUCT_AUTHOR, productTemplates } from '../data/products'
+import { db, saveDb } from '../db'
+import { productSources, sourceIndex } from '../products'
+import { API, cursorPage, error, handle } from './utils'
+
+// Конструктор виробів (docs/admin-design/specs/16-cnst.md). Mock contract — names invented here are listed in the PR.
+// Products persist in localStorage (db.cnstProducts); uploaded photos live only as object URLs until reload.
+const P = `${API}/products`
+
+const files = new Map<string, string>()
+const now = () => new Date().toISOString()
+
+const denied = (user: User) => (user.role.role === 'admin' ? null : error(403, 'Конструктор виробів доступний лише адміністратору'))
+const list = (url: URL, k: string) => (url.searchParams.get(k) ?? '').split(',').filter(Boolean)
+const author = (user: User) => (user.lastname ? `${user.name.slice(0, 1)}. ${user.lastname}` : user.name) || PRODUCT_AUTHOR
+
+function detail(p: Product): ProductDetail {
+  return { ...p, imageUrl: p.imageId ? (files.get(p.imageId) ?? null) : null }
+}
+
+function row(p: Product): ProductRow {
+  return {
+    id: p.id,
+    name: p.name,
+    templateKey: p.templateKey ?? 'sheet',
+    categoryId: p.categoryId,
+    status: p.status,
+    icon: p.icon,
+    imageUrl: p.imageId ? (files.get(p.imageId) ?? null) : null,
+    paramsCount: p.params.length,
+    updatedAt: p.updatedAt,
+    updatedBy: p.updatedBy,
+  }
+}
+
+function filtered(url: URL, skip?: 'status') {
+  const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+  const templates = list(url, 'template')
+  const categories = list(url, 'category')
+  const statuses = list(url, 'status') as ProductStatus[]
+  const calc = url.searchParams.get('calculator')
+  const from = url.searchParams.get('from')
+  const to = url.searchParams.get('to')
+  return db.cnstProducts.filter((p) => {
+    if (q && !p.name.toLowerCase().includes(q)) return false
+    if (templates.length && !templates.includes(p.templateKey ?? '')) return false
+    if (categories.length && !categories.includes(p.categoryId ?? '')) return false
+    if (skip !== 'status' && statuses.length && !statuses.includes(p.status)) return false
+    if (calc === 'on' && p.status !== 'enabled') return false
+    if (calc === 'off' && p.status === 'enabled') return false
+    const d = p.updatedAt.slice(0, 10)
+    if (from && d < from) return false
+    if (to && d > to) return false
+    return true
+  })
+}
+
+const SORTS: Record<string, (a: Product, b: Product) => number> = {
+  updated: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  name: (a, b) => a.name.localeCompare(b.name, 'uk'),
+}
+
+/** name is required and unique within the category */
+function checkMain(p: Pick<Product, 'id' | 'name' | 'categoryId' | 'templateKey'>): Response | null {
+  if (!p.name.trim()) return error(422, 'Вкажіть назву')
+  if (!p.categoryId) return error(422, 'Виберіть категорію')
+  if (!p.templateKey) return error(422, 'Виберіть шаблон')
+  if (db.cnstProducts.some((x) => x.id !== p.id && x.categoryId === p.categoryId && x.name.trim().toLowerCase() === p.name.trim().toLowerCase())) return error(409, 'Виріб з такою назвою вже є в цій категорії')
+  return null
+}
+
+const validate = (p: Product): ValidationResult => validateProduct(p, sourceIndex())
+
+function nextId() {
+  const n = db.cnstProducts.reduce((m, p) => Math.max(m, Number(p.id.replace(/\D/g, '')) || 0), 0) + 1
+  return `pr-${String(n).padStart(3, '0')}`
+}
+
+export const productHandlers = [
+  http.get(
+    `${API}/product-templates`,
+    handle(({ user }) => denied(user) ?? HttpResponse.json(productTemplates())),
+  ),
+  http.get(
+    P,
+    handle(({ url, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const sort = SORTS[url.searchParams.get('sort') ?? 'updated'] ?? SORTS.updated
+      return HttpResponse.json(cursorPage(url, [...filtered(url)].sort(sort).map(row)))
+    }),
+  ),
+  http.get(
+    `${P}/facets`,
+    handle(({ url, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const rows = filtered(url, 'status')
+      const status = { draft: 0, enabled: 0, disabled: 0 } as Record<ProductStatus, number>
+      for (const p of rows) status[p.status]++
+      return HttpResponse.json({ status, total: db.cnstProducts.length })
+    }),
+  ),
+  // the nomenclature + equipment snapshot the editor derives its lists from (invented: GET /products/sources)
+  http.get(
+    `${P}/sources`,
+    handle(({ user }) => denied(user) ?? HttpResponse.json(productSources())),
+  ),
+  http.post(
+    `${P}/files`,
+    handle(async ({ request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const form = await request.formData()
+      const file = form.get('file')
+      if (!(file instanceof File)) return error(422, 'Файл не передано')
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return error(422, 'Лише JPG, PNG або WebP')
+      if (file.size > 5 * 1024 * 1024) return error(422, 'Файл більший за 5 МБ')
+      const id = `img-${crypto.randomUUID()}`
+      const url = URL.createObjectURL(file)
+      files.set(id, url)
+      return HttpResponse.json({ id, url }, { status: 201 })
+    }),
+  ),
+  http.post(
+    P,
+    handle(async ({ request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const b = (await request.json()) as Omit<Product, 'id' | 'updatedAt' | 'updatedBy'>
+      const t = productTemplates().find((x) => x.key === b.templateKey)
+      const p: Product = {
+        id: nextId(),
+        name: (b.name ?? '').trim(),
+        categoryId: b.categoryId ?? null,
+        templateKey: (b.templateKey ?? null) as TemplateKey | null,
+        description: (b.description ?? '').slice(0, 1000),
+        // a new product is always a draft: it is enabled after the first save
+        status: 'draft',
+        imageId: b.imageId ?? null,
+        icon: b.icon ?? null,
+        params: b.params ?? t?.params ?? [],
+        calculation: b.calculation ?? t?.calculation ?? { code: '', isDefault: true, extras: [], examples: [] },
+        tech: b.tech ?? t!.tech,
+        updatedAt: now(),
+        updatedBy: author(user),
+      }
+      const bad = checkMain(p)
+      if (bad) return bad
+      db.cnstProducts.unshift(p)
+      saveDb()
+      return HttpResponse.json({ product: detail(p), validation: null }, { status: 201 })
+    }),
+  ),
+  http.get(
+    `${P}/:id`,
+    handle(({ params, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const p = db.cnstProducts.find((x) => x.id === params.id)
+      return p ? HttpResponse.json(detail(p)) : error(404, 'Виріб не знайдено')
+    }),
+  ),
+  // save everything; enabling goes through validation — with errors the changes are saved, the status stays
+  http.put(
+    `${P}/:id`,
+    handle(async ({ params, request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const i = db.cnstProducts.findIndex((x) => x.id === params.id)
+      if (i < 0) return error(404, 'Виріб не знайдено')
+      const old = db.cnstProducts[i]
+      const b = (await request.json()) as Product
+      const next: Product = { ...b, id: old.id, templateKey: old.templateKey ?? b.templateKey, description: (b.description ?? '').slice(0, 1000), updatedAt: now(), updatedBy: author(user) }
+      const bad = checkMain(next)
+      if (bad) return bad
+      let validation: ValidationResult | null = null
+      if (next.status === 'enabled') {
+        validation = validate(next)
+        if (validation.errors.length) next.status = old.status === 'enabled' ? 'disabled' : old.status
+      }
+      db.cnstProducts[i] = next
+      saveDb()
+      return HttpResponse.json({ product: detail(next), validation })
+    }),
+  ),
+  http.post(
+    `${P}/:id/duplicate`,
+    handle(({ params, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const src = db.cnstProducts.find((x) => x.id === params.id)
+      if (!src) return error(404, 'Виріб не знайдено')
+      const taken = (n: string) => db.cnstProducts.some((x) => x.categoryId === src.categoryId && x.name === n)
+      let name = `${src.name} (копія)`
+      for (let k = 2; taken(name); k++) name = `${src.name} (копія ${k})`
+      const p: Product = { ...structuredClone(src), id: nextId(), name, status: 'draft', updatedAt: now(), updatedBy: author(user) }
+      db.cnstProducts.unshift(p)
+      saveDb()
+      return HttpResponse.json(detail(p), { status: 201 })
+    }),
+  ),
+  // the journal switch «Калькулятор»: on = enabled (validated), off = disabled
+  http.put(
+    `${P}/:id/status`,
+    handle(async ({ params, request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const p = db.cnstProducts.find((x) => x.id === params.id)
+      if (!p) return error(404, 'Виріб не знайдено')
+      const { status } = (await request.json()) as { status: ProductStatus }
+      if (status === 'enabled') {
+        const v = validate(p)
+        if (v.errors.length) return HttpResponse.json({ detail: `Виріб не можна ввімкнути — ${v.errors.length} ${v.errors.length === 1 ? 'помилка' : v.errors.length < 5 ? 'помилки' : 'помилок'}`, ...v }, { status: 422 })
+      }
+      p.status = status
+      p.updatedAt = now()
+      p.updatedBy = author(user)
+      saveDb()
+      return HttpResponse.json(detail(p))
+    }),
+  ),
+  // validation of the stored product, or of the draft sent in the body
+  http.post(
+    `${P}/:id/validate`,
+    handle(async ({ params, request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const body = (await request.json().catch(() => null)) as { product?: Product } | null
+      const p = body?.product ?? db.cnstProducts.find((x) => x.id === params.id)
+      if (!p) return error(404, 'Виріб не знайдено')
+      return HttpResponse.json(validate(p))
+    }),
+  ),
+  // the code on the test values; works for /products/new — the draft product comes in the body
+  http.post(
+    `${P}/:id/calculation/preview`,
+    handle(
+      async ({ request, user }) => {
+        const no = denied(user)
+        if (no) return no
+        const { product, values } = (await request.json()) as { product: Product; values: CalcValues }
+        const ix = sourceIndex()
+        const out = runProduct(product, values, ix)
+        const preview: Preview = {
+          result: out.error ? null : out.result,
+          lines: out.lines,
+          rows: out.rows,
+          total: out.total,
+          perItem: out.perItem,
+          errors: out.error ? [out.error] : [],
+          examples: out.error ? [] : product.calculation.examples.map((ex) => checkExample(product, ex, ix)),
+          units: out.units,
+        }
+        return HttpResponse.json(preview)
+      },
+      { failable: false },
+    ),
+  ),
+]

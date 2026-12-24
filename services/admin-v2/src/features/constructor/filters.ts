@@ -3,8 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 import type { ProductFilters } from './api'
 
-/** Default: everything except «Архів» (Cnst-List chip «Стан 3»). */
-export const defaultProductFilters = (): ProductFilters => ({ templates: [], categories: [], statuses: ['draft', 'enabled', 'disabled'], calculator: 'all', from: null, to: null })
+/** Default: no filters (there is no archive: Чернетка / Увімкнено / Вимкнено). */
+export const defaultProductFilters = (): ProductFilters => ({ templates: [], categories: [], statuses: [], calculator: 'all', from: null, to: null })
 
 interface State {
   filters: ProductFilters
@@ -19,6 +19,6 @@ export const useProductFilters = create<State>()(
       set: (p) => set((s) => ({ filters: { ...s.filters, ...p } })),
       reset: () => set({ filters: defaultProductFilters() }),
     }),
-    { name: 'xprnt-constructor-filters', storage: createJSONStorage(() => sessionStorage) },
+    { name: 'xprnt-constructor-filters-v2', storage: createJSONStorage(() => sessionStorage) },
   ),
 )

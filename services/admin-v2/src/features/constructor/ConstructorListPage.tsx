@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { columnVisibilityFeature, createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
-import { Archive, CircleHelp, Copy, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
+import { CircleHelp, Copy, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -12,33 +12,29 @@ import { RailStack } from '@/components/shared/RightRail'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSelection } from '@/features/orders/useSelection'
 import { ApiError } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
-import { TEMPLATE_ICON } from '@/lib/templateIcons'
 import { useUiStore } from '@/lib/uiStore'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { cn } from '@/lib/utils'
-import type { ProductListItem, ProductStatus, TemplateId, ValidationIssue } from '@/types/catalog'
-
-import { archiveProduct, duplicateProduct, setCalculator, STATUS_LABEL, useCategories, useProductFacets, useProducts, useTemplates } from './api'
+import { duplicateProduct, productKeys, setProductStatus, useCategories, useProductFacets, useProducts, useTemplates } from './api'
 import { changedText } from './changed'
+import { useProductFilters } from './filters'
+import { productIcon, STATUS_LABEL, STATUSES } from './labels'
 import { StatusPill } from './StatusPill'
-import { defaultProductFilters, useProductFilters } from './filters'
-import { NewProductDialog } from './NewProductDialog'
+import type { Issue, ProductRow, TemplateKey } from './types'
 
 const ROW_H = 46
 const THEAD = 40
-const STATUSES: ProductStatus[] = ['draft', 'enabled', 'disabled', 'archived']
 
 const features = tableFeatures({ columnVisibilityFeature })
-const helper = createColumnHelper<typeof features, ProductListItem>()
-const EMPTY: ProductListItem[] = []
+const helper = createColumnHelper<typeof features, ProductRow>()
+const EMPTY: ProductRow[] = []
 
 /** Spacer rows around the rendered window of a virtualized table body. */
 const virtualRows = (rows: React.ReactNode[], v: { padTop: number; padBottom: number }) => (
@@ -60,7 +56,6 @@ export function ConstructorListPage() {
   const q = useProducts(filters)
   const facets = useProductFacets(filters)
   const [panel, setPanel] = useState<string | null>(null)
-  const [newOpen, setNewOpen] = useState(false)
 
   const first = q.data?.pages[0]
   const items = useMemo(() => q.data?.pages.flatMap((pg) => pg.items) ?? EMPTY, [q.data])
@@ -74,18 +69,21 @@ export function ConstructorListPage() {
   const sel = useSelection(ids)
   const selected = items.filter((p) => sel.selected.includes(p.id))
 
-  const tplName = (id: TemplateId) => templates.data?.find((t) => t.id === id)?.name ?? id
-  const catName = (id: string) => categories.data?.find((c) => c.id === id)?.name ?? '—'
-  const refresh = () => qc.invalidateQueries({ queryKey: ['catalog'] })
+  const tplName = (key: TemplateKey) => templates.data?.find((t) => t.key === key)?.name ?? key
+  const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? '—'
+  const refresh = () => qc.invalidateQueries({ queryKey: productKeys.all })
+  const create = () => navigate('/catalog/constructor/new')
 
-  const toggleCalc = async (p: ProductListItem, on: boolean) => {
+  // «Калькулятор» and «Стан» are one field: on = Увімкнено (validated), off = Вимкнено
+  const toggleCalc = async (p: ProductRow, on: boolean) => {
     try {
-      await setCalculator(p.id, on)
+      await setProductStatus(p.id, on ? 'enabled' : 'disabled')
       toast.success(on ? `Калькулятор «${p.name}» увімкнено` : `Калькулятор «${p.name}» вимкнено`, { description: on ? 'Виріб зʼявився в калькуляторі «+ Додати»' : undefined })
       await refresh()
     } catch (e) {
-      const errs = e instanceof ApiError ? ((e.data as { errors?: ValidationIssue[] })?.errors ?? []) : []
-      toast.error(`Калькулятор не можна ввімкнути — ${errs.length} ${plural(errs.length, ['помилка', 'помилки', 'помилок'])}`, {
+      const errs = e instanceof ApiError ? ((e.data as { errors?: Issue[] } | null)?.errors ?? []) : []
+      if (!errs.length) return void toast.error('Не вдалося змінити стан', { description: e instanceof ApiError ? e.detail : undefined })
+      toast.error(`Виріб не можна ввімкнути — ${errs.length} ${plural(errs.length, ['помилка', 'помилки', 'помилок'])}`, {
         description: errs[0]?.text,
         action: { label: 'Відкрити', onClick: () => navigate(`/catalog/constructor/${p.id}?validate=1`) },
       })
@@ -100,18 +98,22 @@ export function ConstructorListPage() {
           header: 'Виріб',
           cell: ({ row }) => {
             const p = row.original
-            const Icon = TEMPLATE_ICON[p.templateId]
+            const Icon = productIcon(p.icon, p.templateKey)
             return (
               <span className="flex min-w-0 items-center gap-2.5">
-                <span className={cn('grid size-7 flex-none place-items-center rounded-lg', p.status === 'enabled' ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground')}>
-                  <Icon className="size-4" />
-                </span>
+                {p.imageUrl ? (
+                  <img src={p.imageUrl} alt="" className="size-7 flex-none rounded-lg object-cover" />
+                ) : (
+                  <span className={cn('grid size-7 flex-none place-items-center rounded-lg', p.status === 'enabled' ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground')}>
+                    <Icon className="size-4" />
+                  </span>
+                )}
                 <span className="truncate font-medium">{p.name}</span>
               </span>
             )
           },
         }),
-        helper.display({ id: 'template', header: 'Шаблон', cell: ({ row }) => tplName(row.original.templateId) }),
+        helper.display({ id: 'template', header: 'Шаблон', cell: ({ row }) => tplName(row.original.templateKey) }),
         helper.display({ id: 'category', header: 'Категорія', cell: ({ row }) => <span className="truncate">{catName(row.original.categoryId)}</span> }),
         helper.display({ id: 'params', header: 'Параметрів', cell: ({ row }) => <span className="num">{row.original.paramsCount}</span> }),
         helper.display({
@@ -119,24 +121,13 @@ export function ConstructorListPage() {
           header: 'Калькулятор',
           cell: ({ row }) => {
             const p = row.original
-            const sw = (
+            return (
               <Switch
-                checked={p.calculator}
-                disabled={p.status === 'draft' || p.status === 'archived'}
+                checked={p.status === 'enabled'}
                 aria-label="Калькулятор"
                 onClick={(e) => e.stopPropagation()}
                 onCheckedChange={(v) => toggleCalc(p, v)}
               />
-            )
-            return p.status === 'draft' ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span onClick={(e) => e.stopPropagation()}>{sw}</span>
-                </TooltipTrigger>
-                <TooltipContent>Чернетку вмикають у редакторі — після перевірки</TooltipContent>
-              </Tooltip>
-            ) : (
-              sw
             )
           },
         }),
@@ -149,15 +140,14 @@ export function ConstructorListPage() {
   )
   const table = useTable({ features, columns, data: items, getRowId: (p) => p.id })
 
-  const defaults = defaultProductFilters()
   const groups = [filters.templates.length > 0, filters.categories.length > 0, filters.statuses.length > 0, filters.calculator !== 'all', Boolean(filters.from || filters.to)].filter(Boolean).length
-  const noProducts = first && first.all_total === 0
+  const noProducts = facets.data?.total === 0
   const empty = first && first.total === 0
 
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={() => setNewOpen(true)}>
+        <Button onClick={create}>
           <Plus />
           Новий виріб
         </Button>
@@ -170,10 +160,10 @@ export function ConstructorListPage() {
           </div>
           <h2 className="m-0 text-xl leading-7 font-semibold">Ще немає жодного виробу</h2>
           <p className="m-0 max-w-[460px] text-muted-foreground">
-            Виріб — це набір параметрів на основі шаблону: матеріал, друк, покриття, розміри, кількість. Значення підтягуються з номенклатури автоматично.
+            Виріб — це набір параметрів і код розрахунку на основі шаблону. Варіанти параметрів беруться з груп номенклатури; друк, порізка й покриття — з вибраних матеріалів.
           </p>
           <div className="flex gap-2">
-            <Button onClick={() => setNewOpen(true)}>
+            <Button onClick={create}>
               <Plus />
               Створити перший виріб
             </Button>
@@ -259,7 +249,7 @@ export function ConstructorListPage() {
                           <RefreshCw />
                           Скинути фільтри
                         </Button>
-                        <Button onClick={() => setNewOpen(true)}>
+                        <Button onClick={create}>
                           <Plus />
                           Новий виріб
                         </Button>
@@ -289,6 +279,7 @@ export function ConstructorListPage() {
                   onSelect={async () => {
                     const c = await duplicateProduct(selected[0].id)
                     toast.success(`Створено «${c.name}»`, { description: 'Чернетка — увімкніть калькулятор після перевірки' })
+                    sel.clear()
                     await refresh()
                   }}
                 >
@@ -297,25 +288,9 @@ export function ConstructorListPage() {
                 </ContextMenuItem>
               </>
             )}
-            <ContextMenuItem
-              disabled={selected.some((p) => p.status === 'draft' || p.status === 'archived')}
-              onSelect={() => selected.forEach((p) => toggleCalc(p, !p.calculator))}
-            >
+            <ContextMenuItem disabled={!selected.length} onSelect={() => selected.forEach((p) => toggleCalc(p, p.status !== 'enabled'))}>
               <Power />
-              {selected.length === 1 && selected[0].calculator ? 'Вимкнути калькулятор' : 'Увімкнути калькулятор'}
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              disabled={selected.every((p) => p.status === 'archived')}
-              onSelect={async () => {
-                for (const p of selected) await archiveProduct(p.id)
-                toast.success(selected.length === 1 ? `«${selected[0].name}» перенесено в архів` : `${selected.length} вироби перенесено в архів`)
-                sel.clear()
-                await refresh()
-              }}
-            >
-              <Archive />
-              В архів
+              {selected.length === 1 && selected[0].status === 'enabled' ? 'Вимкнути калькулятор' : 'Увімкнути калькулятор'}
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>
@@ -335,8 +310,8 @@ export function ConstructorListPage() {
       >
         <FilterSection value="template" title="Шаблон" summary={filters.templates.length ? filters.templates.map(tplName).join(', ') : 'усі'} changed={filters.templates.length > 0}>
           {(templates.data ?? []).map((t) => (
-            <label key={t.id} className="flex min-h-7 cursor-pointer items-center gap-2.5 text-[13px]">
-              <Checkbox checked={filters.templates.includes(t.id)} onCheckedChange={(v) => set({ templates: v ? [...filters.templates, t.id] : filters.templates.filter((x) => x !== t.id) })} />
+            <label key={t.key} className="flex min-h-7 cursor-pointer items-center gap-2.5 text-[13px]">
+              <Checkbox checked={filters.templates.includes(t.key)} onCheckedChange={(v) => set({ templates: v ? [...filters.templates, t.key] : filters.templates.filter((x) => x !== t.key) })} />
               {t.name}
             </label>
           ))}
@@ -348,7 +323,7 @@ export function ConstructorListPage() {
           value="status"
           title="Стан"
           summary={filters.statuses.length ? filters.statuses.map((s) => STATUS_LABEL[s]).join(', ') : 'усі'}
-          changed={JSON.stringify(filters.statuses) !== JSON.stringify(defaults.statuses)}
+          changed={filters.statuses.length > 0}
         >
           {STATUSES.map((s) => (
             <label key={s} className="flex min-h-7 cursor-pointer items-center gap-2.5 text-[13px]">
@@ -379,16 +354,6 @@ export function ConstructorListPage() {
         </FilterSection>
       </FilterPanel>
 
-      <NewProductDialog
-        open={newOpen}
-        onOpenChange={setNewOpen}
-        onCreated={(p) => {
-          setNewOpen(false)
-          void refresh()
-          toast.success(`Виріб «${p.name}» створено`, { description: 'Чернетка · налаштуйте параметри й увімкніть калькулятор' })
-          navigate(`/catalog/constructor/${p.id}`)
-        }}
-      />
     </>
   )
 }

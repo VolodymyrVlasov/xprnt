@@ -16,13 +16,15 @@ import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, Orde
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { CatalogProduct } from '@/types/catalog'
+import type { Product as ConstructorProduct } from '@/features/constructor/types'
 
 import { buildClientModel } from './data/clients'
 import { seedProducts } from './data/catalog'
+import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 13
+const VERSION = 14
 const SEED = 20261125
 
 export interface MockCategory {
@@ -71,8 +73,10 @@ export interface MockDb {
   pricing?: ProductPricing
   /** access matrix overrides «section:role» → on (Permissions) */
   permissions?: Record<string, boolean>
-  /** product constructor (catalog) */
+  /** products of the OLD model — used only by the order calculator (/catalog/*, /calculator/*) */
   catalog: CatalogProduct[]
+  /** product constructor (specs/16-cnst.md) — /products */
+  cnstProducts: ConstructorProduct[]
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -471,6 +475,7 @@ function seed(): MockDb {
     orderTabs: {},
     ...clientModel(clients, orders),
     catalog: seedProducts(),
+    cnstProducts: seedConstructorProducts(new Date()),
   }
 }
 
