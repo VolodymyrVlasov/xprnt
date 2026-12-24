@@ -193,3 +193,38 @@ describe('interpreter: errors and limits', () => {
     expect(errorOf('const result = {};\nfor (let i = 0; i < 50; i++) {}', { limits: { steps: 100 } }).message).toMatch(/ліміт обчислень/)
   })
 })
+
+describe('interpreter: values that grow without end', () => {
+  it('stops a string that doubles', () => {
+    const e = errorOf("const result = { a: 0 };\nlet s = 'ab';\nfor (let i = 0; i < 60; i++) {\n  s = s + s;\n}")
+    expect(e.message).toMatch(/Рядок довший/)
+    expect(e.line).toBe(4)
+  })
+  it('stops a template that doubles', () => {
+    expect(errorOf("const result = { a: 0 };\nlet s = 'ab';\nfor (let i = 0; i < 60; i++) { s = `${s}${s}`; }").message).toMatch(/Рядок довший/)
+  })
+  it('rejects a result that contains itself', () => {
+    const e = errorOf('const result = { a: 0 };\nresult.a = result;')
+    expect(e.message).toMatch(/result\.a.*сам себе/)
+    expect(e.line).toBe(2)
+  })
+  it('rejects a deeply nested result', () => {
+    expect(errorOf('const result = { a: 0 };\nlet a = [];\nfor (let i = 0; i < 9000; i++) { a = [a]; }\nresult.a = a;').message).toMatch(/вкладеність/)
+  })
+  it('rejects a result of shared arrays that unfolds into millions of values', () => {
+    const code = `const result = { a: 0 };
+let a = [1];
+for (let k = 0; k < 5; k++) {
+  const next = [];
+  for (let i = 0; i < 100; i++) { next.push(a); }
+  a = next;
+}
+result.a = a;`
+    expect(errorOf(code).message).toMatch(/забагато значень/)
+  })
+  it('reports code nested deeper than the stack', () => {
+    const code = `const result = { a: ${'('.repeat(20000)}1${')'.repeat(20000)} };`
+    expect(errorOf(code).message).toMatch(/Код занадто складний/)
+    expect(checkCode(code, base())?.message).toMatch(/Код занадто складний/)
+  })
+})
