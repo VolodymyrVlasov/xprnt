@@ -201,7 +201,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
       const v = r.validation
       if (v?.errors.length) {
         setValidation(v)
-        toast.error(errorsTitle(v.errors.length), { description: 'Зміни збережено, стан виробу не змінено' })
+        toast.error(errorsTitle(v.errors.length), { description: base?.status === 'enabled' ? 'Зміни збережено, виріб вимкнено' : 'Зміни збережено, стан виробу не змінено' })
       } else {
         setValidation(v?.warnings.length ? v : null)
         toast.success('Виріб збережено', { description: 'Зміни не впливають на вже створені замовлення' })

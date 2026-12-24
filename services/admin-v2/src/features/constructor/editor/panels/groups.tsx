@@ -10,20 +10,14 @@ import { formatInt } from '@/lib/format'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
-import { available, coatingRows, groupItems, optionRows, type SourceIndex, unitOf } from '../../model/sources'
+import { available, coatingRows, groupItems, isWorkGroup, optionRows, type SourceIndex, unitOf } from '../../model/sources'
 import type { CoatingConfig, GroupRef, MaterialConfig, OptionsConfig, Per, SourceItem, WorkGroup } from '../../types'
-import { CountOf, DefaultSlot, DragHandle, GroupPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
+import { CountOf, DefaultName, DragHandle, GroupPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
 
 const NONE = '__none'
 const hasFormat = (i: SourceItem) => i.sizes.length > 0 || i.rollWidths.length > 0
 /** materials: groups of items with a sheet format or a roll width */
 const isMaterialGroup = (ix: SourceIndex) => (id: string) => groupItems(ix, id).some(hasFormat)
-/** post-press / customisation: works and services — no format */
-const isWorkGroup = (ix: SourceIndex) => (id: string) => {
-  const items = groupItems(ix, id)
-  return items.length > 0 && !items.some(hasFormat) && !(ix.groups.get(id)?.attributes.length ?? 0)
-}
-
 /** a group header row: ⋮⋮ · chevron · name · «5 з 6» · ✕ */
 function GroupRow({ name, on, total, open, onToggle, onRemove, handle, extra }: { name: string; on: number; total: number; open: boolean; onToggle: () => void; onRemove: () => void; handle: React.ReactNode; extra?: React.ReactNode }) {
   return (
@@ -185,7 +179,7 @@ export function OptionsSection({ ix, kind, materials, value, onChange, showRequi
       {showRequired && (
         <Section title="У калькуляторі">
           <Pad>
-            <SwitchRow label="Обовʼязковий вибір" hint={value.required ? undefined : 'Менеджер може зняти вибір'} checked={value.required} onChange={(required) => onChange({ ...value, required })} />
+            <SwitchRow label="Обовʼязковий вибір" checked={value.required} onChange={(required) => onChange({ ...value, required })} />
           </Pad>
         </Section>
       )}
@@ -253,7 +247,6 @@ export function CoatingSection({ ix, materials, value, onChange }: { ix: SourceI
           </Field>
           <SwitchRow
             label="Різні плівки на сторонах"
-            hint="Лише дозвіл: для 1+1 у калькуляторі зʼявляться «Лице» і «Зворот» із замком між ними"
             checked={value.allowDifferentSides}
             onChange={(allowDifferentSides) => onChange({ ...value, allowDifferentSides })}
           />
@@ -289,8 +282,7 @@ export function WorkPanel({ ix, groups, onChange, custom }: { ix: SourceIndex; g
           const enabled = !g.excludedItemIds.includes(i.id)
           return (
             <>
-              <span className={cn('min-w-0 flex-1 truncate', !enabled && 'text-muted-foreground')}>{i.name}</span>
-              <DefaultSlot on={g.defaultItemId === i.id} label={i.name} onClick={() => patch(g.groupId, { defaultItemId: g.defaultItemId === i.id ? null : i.id })} />
+              <DefaultName name={i.name} on={g.defaultItemId === i.id} enabled={enabled} className="font-normal" onClick={() => patch(g.groupId, { defaultItemId: g.defaultItemId === i.id ? null : i.id })} />
             </>
           )
         }}
@@ -310,14 +302,14 @@ export function WorkPanel({ ix, groups, onChange, custom }: { ix: SourceIndex; g
                 </SelectContent>
               </Select>
             </Field>
-            <SwitchRow label="Вказувати кількість" hint={g.askCount ? undefined : 'У коді count = 1'} checked={g.askCount} onChange={(askCount) => patch(g.groupId, { askCount })} />
+            <SwitchRow label="Вказувати кількість" checked={g.askCount} onChange={(askCount) => patch(g.groupId, { askCount })} />
             {g.askCount && (
               <div className="grid grid-cols-2 gap-3">
                 <NumInput label="Макс" unit="шт" value={g.maxCount} min={1} onChange={(maxCount) => patch(g.groupId, { maxCount: Math.round(maxCount) })} invalid={g.defaultCount > g.maxCount} />
                 <NumInput label="За замовчуванням" unit="шт" value={g.defaultCount} min={1} onChange={(defaultCount) => patch(g.groupId, { defaultCount: Math.round(defaultCount) })} invalid={g.defaultCount > g.maxCount} />
               </div>
             )}
-            {custom && <SwitchRow label="Файл даних" hint="CSV / XLSX на кроці «Макети»; записів має бути стільки, скільки тираж" checked={g.dataFile} onChange={(dataFile) => patch(g.groupId, { dataFile })} />}
+            {custom && <SwitchRow label="Файл даних CSV / XLSX" checked={g.dataFile} onChange={(dataFile) => patch(g.groupId, { dataFile })} />}
           </div>
         )}
       />

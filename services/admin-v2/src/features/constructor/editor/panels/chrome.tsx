@@ -84,13 +84,10 @@ export function Pad({ children, className }: { children: React.ReactNode; classN
   return <div className={cn('flex flex-col gap-3 px-5 py-4', className)}>{children}</div>
 }
 
-export function SwitchRow({ label, hint, checked, onChange, disabled }: { label: React.ReactNode; hint?: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+export function SwitchRow({ label, checked, onChange, disabled }: { label: React.ReactNode; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
   return (
     <label className={cn('flex min-h-9 items-center gap-3 text-sm', disabled ? 'opacity-60' : 'cursor-pointer')}>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span>{label}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </span>
+      <span className="min-w-0 flex-1">{label}</span>
       <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} aria-label={typeof label === 'string' ? label : undefined} />
     </label>
   )
@@ -148,12 +145,69 @@ export function DragHandle(props: React.ComponentProps<'button'>) {
   )
 }
 
-/** clickable «default» mark place: a ✓ when it is the default, an empty slot otherwise */
-export function DefaultSlot({ on, onClick, label }: { on: boolean; onClick?: () => void; label: string }) {
+/** the name of a variant with ✓ next to it; a click makes it the default */
+export function DefaultName({ name, on, enabled, onClick, className }: { name: string; on: boolean; enabled: boolean; onClick: () => void; className?: string }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} aria-label={`За замовчуванням: ${label}`} title="За замовчуванням" className="grid size-5 flex-none cursor-pointer place-items-center rounded-sm border-none bg-transparent p-0 hover:bg-accent">
-      {on ? <DefaultMark /> : <span className="size-3.5" />}
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={!enabled}
+      aria-pressed={on}
+      title={enabled ? 'Клік — за замовчуванням' : undefined}
+      className={cn('flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-none bg-transparent p-0 py-2 text-left disabled:cursor-default', enabled ? 'font-medium' : 'text-muted-foreground', className)}
+    >
+      <span className="truncate">{name}</span>
+      {on && <DefaultMark />}
     </button>
+  )
+}
+
+/** «+ Позиція»: single items of the nomenclature, by group, with search */
+export function ItemPicker({ ix, taken, accept, onPick }: { ix: SourceIndex; taken: number[]; accept?: (groupId: string) => boolean; onPick: (itemId: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+  const groups = ix.src.groups
+    .filter((g) => accept?.(g.id) ?? true)
+    .map((g) => ({ id: g.id, name: g.name, items: (ix.byGroup.get(g.id) ?? []).filter((i) => !taken.includes(i.id) && `${g.name} ${i.name}`.toLowerCase().includes(needle)) }))
+    .filter((g) => g.items.length > 0)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="sm">
+          <Plus />
+          Позиція
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-0">
+        <div className="relative border-b p-2">
+          <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук у номенклатурі" aria-label="Пошук позиції" className="h-8 pl-8" autoFocus />
+        </div>
+        <div className="max-h-80 overflow-y-auto py-1">
+          {groups.length === 0 && <p className="m-0 px-3 py-2 text-sm text-muted-foreground">Нічого не знайдено</p>}
+          {groups.map((g) => (
+            <div key={g.id}>
+              <div className="px-3 pt-2 pb-1 text-xs text-muted-foreground">{g.name}</div>
+              {g.items.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  onClick={() => {
+                    onPick(i.id)
+                    setOpen(false)
+                    setQ('')
+                  }}
+                  className="flex w-full cursor-pointer border-none bg-transparent px-3 py-1.5 text-left text-sm hover:bg-accent"
+                >
+                  {i.name}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 

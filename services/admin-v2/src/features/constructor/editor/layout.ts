@@ -1,6 +1,6 @@
 /** Geometry of the «Розкладка» scheme — the same count as itemsPerSheet() of the calculation. */
 import { itemsOnSheet } from '@/lib/calculation'
-import { formatInt } from '@/lib/format'
+import { formatInt, plural } from '@/lib/format'
 
 import { buildCalc, defaultValues } from '../model/inputs'
 import type { SourceIndex } from '../model/sources'
@@ -19,6 +19,8 @@ export interface SheetLayout {
   gap: number
   round: boolean
   count: number
+  /** a stapled booklet is laid out in spreads of 4 pages */
+  spread: boolean
   /** share of the sheet covered by items (without bleed), 0–1 */
   used: number
 }
@@ -52,7 +54,10 @@ export function productLayout(p: Product, ix: SourceIndex): SheetLayout | RollLa
   const bleed = p.tech.bleedMm
   const stretch = p.params.find((x) => x.type === 'stretch')
   const wrap = stretch && stretch.type === 'stretch' && stretch.default ? stretch.wrapMm : 0
-  const w = (round ? n(inp.diameter) : n(inp.width)) + 2 * bleed + 2 * wrap
+  // the same pieces as countPart() of the booklet code: staple — spreads, glue and spring — single leaves
+  const spread = isObj(inp.binding) && inp.binding.type === 'staple'
+  const netW = n(inp.width) * (spread ? 2 : 1)
+  const w = (round ? n(inp.diameter) : netW) + 2 * bleed + 2 * wrap
   const h = (round ? n(inp.diameter) : n(inp.height)) + 2 * bleed + 2 * wrap
   if (w <= 2 * bleed || h <= 2 * bleed) return { kind: 'none', reason: 'Задайте розмір за замовчуванням' }
   const gap = p.tech.gapMm
@@ -74,13 +79,13 @@ export function productLayout(p: Product, ix: SourceIndex): SheetLayout | RollLa
   const r = { cols: fit(uw, h, gap), rows: fit(uh, w, gap), w: h, h: w }
   const best = p.tech.rotate && r.cols * r.rows > a.cols * a.rows ? r : a
   const count = itemsOnSheet(w, h, sheetW, sheetH, gap, margin, p.tech.rotate)
-  const net = (round ? Math.PI * (n(inp.diameter) / 2) ** 2 : n(inp.width) * n(inp.height)) * count
-  return { kind: 'sheet', sheetW, sheetH, margin, ...best, gap, round, count, used: sheetW * sheetH > 0 ? net / (sheetW * sheetH) : 0 }
+  const net = (round ? Math.PI * (n(inp.diameter) / 2) ** 2 : netW * n(inp.height)) * count
+  return { kind: 'sheet', sheetW, sheetH, margin, ...best, gap, round, count, spread, used: sheetW * sheetH > 0 ? net / (sheetW * sheetH) : 0 }
 }
 
 /** header of the «Розкладка» card */
 export function layoutCaption(layout: SheetLayout | RollLayout | NoLayout): string {
-  if (layout.kind === 'sheet') return layout.count ? `${layout.count} на аркуші · ${formatInt(layout.sheetW)} × ${formatInt(layout.sheetH)} мм · ${Math.round(layout.used * 100)} % площі` : `Не вміщується на аркуш ${formatInt(layout.sheetW)} × ${formatInt(layout.sheetH)} мм`
+  if (layout.kind === 'sheet') return layout.count ? `${layout.count}${layout.spread ? ` ${plural(layout.count, ['розворот', 'розвороти', 'розворотів'])}` : ''} на аркуші · ${formatInt(layout.sheetW)} × ${formatInt(layout.sheetH)} мм · ${Math.round(layout.used * 100)} % площі` : `Не вміщується на аркуш ${formatInt(layout.sheetW)} × ${formatInt(layout.sheetH)} мм`
   if (layout.kind === 'roll') return `рулон ${formatInt(layout.rollW)} мм · ${layout.across} в ряд`
   return ''
 }

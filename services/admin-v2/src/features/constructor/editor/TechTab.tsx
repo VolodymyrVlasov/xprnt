@@ -74,7 +74,7 @@ export function TechTab({ product, ix, onChange }: { product: Product; ix: Sourc
             <NumInput label="Мін. роздільність" unit="dpi" min={1} value={t.minDpi} onChange={(minDpi) => set({ minDpi: Math.round(minDpi) })} />
             <NumInput label="Сумарне покриття (TAC)" unit="%" min={1} value={t.tacMax} onChange={(tacMax) => set({ tacMax: Math.round(tacMax) })} />
             <ListSelect label="Шрифти" value={t.fonts} labels={FONTS_LABEL} onChange={(fonts) => set({ fonts })} />
-            <ListSelect label="Орієнтація" value={t.orientation} labels={ORIENTATION_LABEL} onChange={(orientation) => set({ orientation })} hint={item?.round ? 'Для круглих виробів не перевіряється' : undefined} />
+            <ListSelect label="Орієнтація" value={t.orientation} labels={ORIENTATION_LABEL} onChange={(orientation) => set({ orientation })} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <Chips label="Колірна модель" labels={COLOR_LABEL} value={t.colorModels} onToggle={(v: ColorModel) => set({ colorModels: toggle(t.colorModels, v) })} />
@@ -149,9 +149,9 @@ function Card({ title, caption, children }: { title: string; caption: string; ch
   )
 }
 
-function ListSelect<T extends string>({ label, value, labels, onChange, hint }: { label: string; value: T; labels: Record<T, string>; onChange: (v: T) => void; hint?: string }) {
+function ListSelect<T extends string>({ label, value, labels, onChange }: { label: string; value: T; labels: Record<T, string>; onChange: (v: T) => void }) {
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label}>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
         <SelectTrigger className="w-full" aria-label={label}>
           <SelectValue />
