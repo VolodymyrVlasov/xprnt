@@ -2,12 +2,15 @@ import { delay, http, HttpResponse } from 'msw'
 
 import { now } from '@/lib/clock'
 import type { Order } from '@/types'
+import type { Product, ProductStatus } from '@/features/constructor/types'
 import type { PurgeRow, PurgeType } from '@/types/purge'
 
 import { db, saveDb } from '../db'
 import { API, error, handle } from './utils'
 
 // System → Видалення обʼєктів (specs/22-purge) — admin only. Mock contract — to be confirmed with the backend.
+
+const PRODUCT_STATUS: Record<ProductStatus, string> = { draft: 'Чернетка', enabled: 'Увімкнено', disabled: 'Вимкнено' }
 
 const admin = (role: string) => (role === 'admin' ? null : error(403, 'Лише для адміністратора'))
 
@@ -39,7 +42,7 @@ function rows(type: PurgeType): PurgeRow[] {
       // deletable candidates first (duplicates / tests), then blocked examples
       return [...db.orders].sort((a, b) => Number(Boolean(orderRow(a).blocked)) - Number(Boolean(orderRow(b).blocked)) || b.created_at.localeCompare(a.created_at)).map(orderRow)
     case 'products':
-      return db.catalog.map((p) => ({ id: p.id, number: p.name, title: p.status === 'archived' ? 'в архіві' : p.status, created_at: p.updatedAt, status: null, links: p.calculator ? 'увімкнено в калькуляторі' : '—', blocked: p.calculator ? 'Використовується в калькуляторі' : null, removes: ['параметри виробу', 'тех. вимоги'] }))
+      return db.cnstProducts.map((p) => ({ id: p.id, number: p.name, title: PRODUCT_STATUS[p.status], created_at: p.updatedAt, status: null, links: p.status === 'enabled' ? 'увімкнено в калькуляторі' : '—', blocked: p.status === 'enabled' ? 'Використовується в калькуляторі' : null, removes: ['параметри виробу', 'код розрахунку', 'тех. вимоги'] }))
     case 'clients':
       return db.contacts.map((c) => ({ id: c.id, number: c.name, title: c.points.find((p) => p.kind === 'phone')?.value ?? '', created_at: new Date(2025, 0, 1).toISOString(), status: null, links: c.orders_count ? `${c.orders_count} замовлень` : '—', blocked: c.orders_count ? 'Клієнт із замовленнями' : null, removes: ['контактні дані', 'адреси доставки'] }))
     case 'employees':
@@ -83,9 +86,9 @@ export const purgeHandlers = [
       await delay(600)
       const by = `${user.name} ${user.lastname ?? ''}`.trim()
       for (const r of rs) {
-        const snapshot = b.type === 'orders' ? db.orders.find((o) => o.id === r.id) : null
+        const snapshot = b.type === 'orders' ? db.orders.find((o) => o.id === r.id) : b.type === 'products' ? db.cnstProducts.find((p) => p.id === r.id) : null
         if (b.type === 'orders') db.orders = db.orders.filter((o) => o.id !== r.id)
-        if (b.type === 'products') db.catalog = db.catalog.filter((p) => p.id !== r.id)
+        if (b.type === 'products') db.cnstProducts = db.cnstProducts.filter((p) => p.id !== r.id)
         if (b.type === 'clients') db.contacts = db.contacts.filter((c) => c.id !== r.id)
         db.trash.unshift({ id: r.id, type: b.type, number: r.number, title: r.title, deleted_at: now().toISOString(), by, reason: b.reason, snapshot: snapshot ?? null })
         db.purgeLog.unshift({ at: now().toISOString(), by, action: 'trash', type: b.type, number: r.number, reason: b.reason })
@@ -103,6 +106,7 @@ export const purgeHandlers = [
       const by = `${user.name} ${user.lastname ?? ''}`.trim()
       for (const t of db.trash.filter((x) => ids.includes(x.id))) {
         if (t.type === 'orders' && t.snapshot) db.orders.unshift(t.snapshot as Order)
+        if (t.type === 'products' && t.snapshot) db.cnstProducts.unshift(t.snapshot as Product)
         db.purgeLog.unshift({ at: now().toISOString(), by, action: 'restore', type: t.type, number: t.number, reason: '' })
       }
       db.trash = db.trash.filter((x) => !ids.includes(x.id))

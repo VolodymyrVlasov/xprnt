@@ -3,8 +3,10 @@ import { http, HttpResponse } from 'msw'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
 import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, Movement, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
 
-import { FX, MODE_USAGE, PRICE_HISTORY_STEPS, seedGroups, seedItems, seedMovements, seedRolls, seedTree, SUPPLIERS } from '../data/nomenclature'
+import { FX, PRICE_HISTORY_STEPS, SUPPLIERS } from '../data/nomenclature'
 import { equipmentState, nomenclatureEquipment, optionUsage, removeOptionEverywhere } from '../equipmentStore'
+import { nomState } from '../nomenclatureStore'
+import { productModeUsage, productsRemoveOption } from '../products'
 import { API, cursorPage, error, handle } from './utils'
 
 // Номенклатура (docs/admin-design, specs/25-nomenclature.md). In-memory: edits live until the page is reloaded.
@@ -14,28 +16,7 @@ const now = () => new Date()
 
 const N = `${API}/nomenclature`
 
-interface State {
-  nodes: NomNode[]
-  groups: Group[]
-  items: Item[]
-  rolls: Record<number, Roll[]>
-  movements: Record<number, Movement[]>
-}
-
-function seed(): State {
-  const items = seedItems()
-  const groups = seedGroups()
-  // a coating binding without variants = all variants of that coating group
-  const fill = (fin: Finishing | null) =>
-    fin?.coatings.forEach((c) => {
-      if (!c.variants.length) c.variants = items.filter((i) => i.groupId === c.groupId).map((i) => i.id)
-    })
-  groups.forEach((g) => fill(g.finishing))
-  items.forEach((i) => fill(i.finishing))
-  return { nodes: seedTree(), groups, items, rolls: seedRolls(), movements: seedMovements() }
-}
-
-const s: State = seed()
+const s = nomState
 
 // ---------------------------------------------------------------- helpers
 const groupOf = (id: string) => s.groups.find((g) => g.id === id)
@@ -278,14 +259,17 @@ function bulkAssign(body: BulkAssign): number {
 
 // ---------------------------------------------------------------- equipment option usage (used by the equipment mocks)
 
-export const nomOptionUsage = (equipmentId: string, optionId: string) => optionUsage(s.groups, s.items, MODE_USAGE, equipmentId, optionId)
-export const nomRemoveOption = (equipmentId: string, optionId: string) => removeOptionEverywhere(s.groups, s.items, MODE_USAGE, equipmentId, optionId)
+export const nomOptionUsage = (equipmentId: string, optionId: string) => optionUsage(s.groups, s.items, productModeUsage(), equipmentId, optionId)
+export function nomRemoveOption(equipmentId: string, optionId: string) {
+  removeOptionEverywhere(s.groups, s.items, equipmentId, optionId)
+  productsRemoveOption()
+}
 
 // ---------------------------------------------------------------- handlers
 export const nomenclatureHandlers = [
   http.get(`${API}/settings/fx`, handle(() => HttpResponse.json(FX))),
   http.get(`${API}/suppliers`, handle(() => HttpResponse.json(SUPPLIERS))),
-  http.get(`${N}/mode-usage`, handle(() => HttpResponse.json(MODE_USAGE))),
+  http.get(`${N}/mode-usage`, handle(() => HttpResponse.json(productModeUsage()))),
 
   http.get(`${N}/tree`, handle(() => HttpResponse.json(tree()))),
 
