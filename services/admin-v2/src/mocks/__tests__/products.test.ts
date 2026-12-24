@@ -2,7 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { defaultValues, runProduct } from '@/features/constructor/model/inputs'
 import { optionRows } from '@/features/constructor/model/sources'
-import { validateProduct } from '@/features/constructor/model/validate'
+import { checkExample, validateProduct } from '@/features/constructor/model/validate'
+import { indexSources } from '@/features/constructor/model/sources'
 import { getParam } from '@/features/constructor/model/params'
 import { enabledItems } from '@/features/constructor/model/sources'
 import type { Product } from '@/features/constructor/types'
@@ -30,6 +31,35 @@ const product = (key: Product['templateKey']): Product => {
   const t = productTemplates().find((x) => x.key === key)!
   return { id: 'new', name: 'Тест', categoryId: 'cat-sheet', templateKey: key, description: '', status: 'draft', imageId: null, icon: null, params: t.params, calculation: t.calculation, tech: t.tech, updatedAt: '', updatedBy: '' }
 }
+
+describe('control examples', () => {
+  const withExample = (ix: ReturnType<typeof store.sourceIndex>, expected: (total: number) => number) => {
+    const p = product('sheet')
+    const values = { ...defaultValues(p, ix), quantity: 1000 }
+    const first = checkExample(p, { id: 'e1', label: '', values, expected: null, prices: {} }, ix)
+    const ex = { id: 'e1', label: '1000 шт', values, expected: expected(first.total!), prices: first.prices }
+    return { ...p, calculation: { ...p.calculation, examples: [ex] } }
+  }
+
+  it('a match is ✓, another price blocks enabling', () => {
+    const ix = store.sourceIndex()
+    expect(checkExample(withExample(ix, (t) => t), withExample(ix, (t) => t).calculation.examples[0], ix).status).toBe('ok')
+    const bad = withExample(ix, (t) => t + 5)
+    expect(checkExample(bad, bad.calculation.examples[0], ix).status).toBe('mismatch')
+    expect(validateProduct(bad, ix).errors.some((e) => e.text.includes('приклад'))).toBe(true)
+  })
+
+  it('changed nomenclature prices mark «ціни змінились» and do not block', () => {
+    const ix = store.sourceIndex()
+    const p = withExample(ix, (t) => t)
+    const src = store.productSources()
+    const dearer = indexSources({ ...src, items: src.items.map((i) => ({ ...i, prices: i.prices.map((x) => x * 1.3) })) })
+    const r = checkExample(p, p.calculation.examples[0], dearer)
+    expect(r.status).toBe('prices')
+    expect(r.total).not.toBeCloseTo(p.calculation.examples[0].expected!, 2)
+    expect(validateProduct(p, dearer).errors).toEqual([])
+  })
+})
 
 describe('constructor mocks', () => {
   it('builds sources from nomenclature and equipment with unique item ids', () => {

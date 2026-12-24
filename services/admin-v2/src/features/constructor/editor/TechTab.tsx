@@ -16,6 +16,7 @@ import { layoutCaption, productLayout } from './layout'
 import { NumInput, Pad, PanelShell } from './panels/chrome'
 import { COLOR_LABEL, FONTS_LABEL, FORMAT_LABEL, LEVEL_LABEL, optionKeyName, ORIENTATION_LABEL, REQUIREMENT_LABEL, REQUIREMENT_UNIT, REQUIREMENT_VALUES, REQUIREMENTS, ruleOptions, ruleText } from './rules'
 import { ItemScheme, SheetScheme } from './schemes'
+import { presetLabel } from './summary'
 
 const NO_LAYOUT = new Set(['tshirt', 'cup'])
 const SHEET_TEMPLATES = new Set(['sheet', 'booklet', 'sticker'])
@@ -196,8 +197,8 @@ function itemSize(p: Product, ix: SourceIndex): { width: number; height: number;
     const height = round ? v.diameter : v.height
     if (width <= 0 || height <= 0) return null
     const preset = v.preset !== null ? size.presets[v.preset] : null
-    const dims = round ? `Ø ${formatInt(width)} мм` : `${formatInt(width)} × ${formatInt(height)} мм`
-    return { width, height, round, caption: preset?.name ? `${preset.name} · ${dims}` : dims }
+    const label = presetLabel(preset ?? { name: '', width, height, diameter: round ? width : 0 })
+    return { width, height, round, caption: `${label} мм` }
   }
   const places = getParam(p, 'places')
   const preset = places?.presets[places.defaultPreset ?? 0]
