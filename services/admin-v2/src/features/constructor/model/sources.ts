@@ -188,9 +188,3 @@ export function variantItems(ix: SourceIndex, p: VariantsParam): SourceItem[] {
   return enabledItems(ix, p.groups).filter((i) => p.attributes.every((a) => !a.disabledValues.includes(i.attributes[a.key])))
 }
 
-/** print / cut options of an item, all of them, for rules and summaries */
-export function allOptionKeys(ix: SourceIndex, kind: 'print' | 'cut', materials: SourceItem[]): string[] {
-  const keys: string[] = []
-  for (const m of materials) for (const o of optionsOf(ix, kind, m)) if (!keys.includes(o.key)) keys.push(o.key)
-  return keys
-}

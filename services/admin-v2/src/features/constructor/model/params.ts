@@ -26,9 +26,6 @@ export const PARAM_LABEL: Record<ParamType, string> = {
 /** the booklet calls «sets» «Тираж» */
 export const paramLabel = (type: ParamType, template: TemplateKey | null) => (type === 'sets' && template === 'booklet' ? 'Тираж' : PARAM_LABEL[type])
 
-/** all parameter types — the «+ Додати параметр» menu offers the ones a product does not have */
-export const PARAM_TYPES: ParamType[] = ['size', 'material', 'print', 'cut', 'coating', 'post', 'custom', 'quantity', 'sets', 'cover', 'block', 'insert', 'binding', 'shirt', 'places', 'stretch', 'fixing', 'cup']
-
 /** variables a parameter gives the code */
 export const PARAM_VARS: Record<ParamType, string[]> = {
   size: ['width', 'height', 'diameter', 'radius'],
@@ -59,11 +56,7 @@ export const SIZE_LABEL: Record<SizeKey, string> = { width: 'Ширина', heig
 /** every name the code cannot redeclare (besides the methods and Math) */
 export const ALL_VARS = [...new Set(Object.values(PARAM_VARS).flat()), ...TECH_VARS]
 
-/** variable → parameter type */
-export const VAR_PARAM: Record<string, ParamType> = Object.fromEntries(Object.entries(PARAM_VARS).flatMap(([t, vs]) => vs.map((v) => [v, t as ParamType])))
-
 export const PART_KEYS: PartKey[] = ['cover', 'block', 'insert']
-export const isPart = (t: ParamType): t is PartKey => (PART_KEYS as string[]).includes(t)
 
 export function getParam<T extends ParamType>(p: Pick<Product, 'params'>, type: T): ParamOf<T> | undefined {
   return p.params.find((x) => x.type === type) as ParamOf<T> | undefined

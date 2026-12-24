@@ -15,7 +15,6 @@ import {
   coatingSides,
   defaultOption,
   enabledItems,
-  groupItems,
   type ResolvedOption,
   type SourceIndex,
   unitOf,
@@ -442,6 +441,5 @@ export function valuesLabel(p: Pick<Product, 'params'>, v: CalcValues, ix: Sourc
 }
 
 /** all items of the groups (the panels also show excluded ones) */
-export const allGroupItems = (ix: SourceIndex, groupIds: string[]) => groupIds.flatMap((g) => groupItems(ix, g))
 
 export type { PartKey }
