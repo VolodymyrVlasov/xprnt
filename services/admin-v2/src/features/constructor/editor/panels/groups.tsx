@@ -59,7 +59,7 @@ function GroupList<G extends GroupRef>({
   renderItem?: (item: SourceItem, g: G) => React.ReactNode
   renderFooter?: (g: G) => React.ReactNode
 }) {
-  const [open, setOpen] = useState<string[]>(groups.length === 1 ? [groups[0].groupId] : [])
+  const [open, setOpen] = useState<string[]>(groups.length ? [groups[0].groupId] : [])
   const sortable = useSortableList<string>({
     ids: groups.map((g) => g.groupId),
     label: (id) => ix.groups.get(id)?.name ?? id,
