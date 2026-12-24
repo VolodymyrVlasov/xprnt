@@ -1,11 +1,15 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 
-import { api } from '@/lib/api'
+import { useAuthStore } from '@/features/auth/authStore'
+import { api, API_BASE, ApiError } from '@/lib/api'
 import type { CursorPage } from '@/types'
-import type { CatalogCategory, CatalogProduct, CatalogTemplate, ProductListItem, ProductStatus, TemplateId, ValidationResult } from '@/types/catalog'
+
+import { indexSources } from './model/sources'
+import type { CalcValues, Category, Preview, Product, ProductDetail, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
 
 export interface ProductFilters {
-  templates: TemplateId[]
+  templates: TemplateKey[]
   categories: string[]
   statuses: ProductStatus[]
   calculator: 'all' | 'on' | 'off'
@@ -24,18 +28,33 @@ export function filtersQuery(f: ProductFilters) {
   }
 }
 
-export const useTemplates = () =>
-  useQuery({ queryKey: ['catalog', 'templates'], queryFn: ({ signal }) => api.get<CatalogTemplate[]>('/catalog/templates', undefined, signal), staleTime: Infinity })
+export const productKeys = {
+  all: ['products'] as const,
+  list: (q: object) => ['products', 'list', q] as const,
+  facets: (q: object) => ['products', 'facets', q] as const,
+  one: (id: string) => ['products', 'one', id] as const,
+}
 
-export const useCategories = () =>
-  useQuery({ queryKey: ['catalog', 'categories'], queryFn: ({ signal }) => api.get<CatalogCategory[]>('/catalog/categories', undefined, signal), staleTime: Infinity })
+const REF = { staleTime: 5 * 60_000 }
+
+export const useTemplates = () => useQuery({ queryKey: ['product-templates'], queryFn: ({ signal }) => api.get<ProductTemplate[]>('/product-templates', undefined, signal), staleTime: Infinity })
+
+/** the categories dictionary (shared with the order calculator) */
+export const useCategories = () => useQuery({ queryKey: ['catalog', 'categories'], queryFn: ({ signal }) => api.get<Category[]>('/catalog/categories', undefined, signal), staleTime: Infinity })
+
+/** nomenclature + equipment snapshot; refetched when the editor opens so new items show up enabled */
+export function useSources() {
+  const q = useQuery({ queryKey: ['products', 'sources'], queryFn: ({ signal }) => api.get<Sources>('/products/sources', undefined, signal), ...REF, refetchOnMount: 'always' })
+  const ix = useMemo(() => (q.data ? indexSources(q.data) : null), [q.data])
+  return { ...q, ix }
+}
 
 /** Product journal: portions of 50 with a cursor («Завантажити ще» + auto-load on scroll). */
 export function useProducts(f: ProductFilters) {
   const q = { ...filtersQuery(f), limit: 50 }
   return useInfiniteQuery({
-    queryKey: ['catalog', 'products', q],
-    queryFn: ({ signal, pageParam }) => api.get<CursorPage<ProductListItem> & { all_total: number }>('/catalog/products', { ...q, cursor: pageParam }, signal),
+    queryKey: productKeys.list(q),
+    queryFn: ({ signal, pageParam }) => api.get<CursorPage<ProductRow>>('/products', { ...q, cursor: pageParam }, signal),
     initialPageParam: '0',
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: keepPreviousData,
@@ -44,22 +63,36 @@ export function useProducts(f: ProductFilters) {
 
 export function useProductFacets(f: ProductFilters) {
   const q = filtersQuery(f)
-  return useQuery({
-    queryKey: ['catalog', 'facets', q],
-    queryFn: ({ signal }) => api.get<{ status: Record<ProductStatus, number>; total: number }>('/catalog/products/facets', q, signal),
-    placeholderData: keepPreviousData,
-  })
+  return useQuery({ queryKey: productKeys.facets(q), queryFn: ({ signal }) => api.get<ProductFacets>('/products/facets', q, signal), placeholderData: keepPreviousData })
 }
 
 export function useProduct(id: string) {
-  return useQuery({ queryKey: ['catalog', 'product', id], queryFn: ({ signal }) => api.get<CatalogProduct>(`/catalog/products/${id}`, undefined, signal) })
+  return useQuery({ queryKey: productKeys.one(id), queryFn: ({ signal }) => api.get<ProductDetail>(`/products/${id}`, undefined, signal), enabled: id !== 'new' })
 }
 
-export const createProduct = (b: { name: string; templateId: TemplateId; categoryId: string; copyFromId: string | null }) => api.post<CatalogProduct>('/catalog/products', b)
-export const saveProduct = (p: CatalogProduct) => api.put<CatalogProduct>(`/catalog/products/${p.id}`, p)
-export const setCalculator = (id: string, enabled: boolean, product?: CatalogProduct) =>
-  api.put<{ product: CatalogProduct; warnings: ValidationResult['warnings'] }>(`/catalog/products/${id}/calculator`, { enabled, product })
-export const duplicateProduct = (id: string) => api.post<CatalogProduct>(`/catalog/products/${id}/duplicate`)
-export const archiveProduct = (id: string) => api.post<CatalogProduct>(`/catalog/products/${id}/archive`)
+/** save result: with validation errors the changes are saved, the status stays */
+export interface SaveResult {
+  product: ProductDetail
+  validation: ValidationResult | null
+}
 
-export const STATUS_LABEL: Record<ProductStatus, string> = { draft: 'Чернетка', enabled: 'Увімкнено', disabled: 'Вимкнено', archived: 'Архів' }
+export type ProductInput = Omit<Product, 'id' | 'updatedAt' | 'updatedBy'>
+
+export const createProduct = (p: ProductInput) => api.post<SaveResult>('/products', p)
+export const saveProduct = (p: Product) => api.put<SaveResult>(`/products/${p.id}`, p)
+export const setProductStatus = (id: string, status: ProductStatus) => api.put<ProductDetail>(`/products/${id}/status`, { status })
+export const duplicateProduct = (id: string) => api.post<ProductDetail>(`/products/${id}/duplicate`)
+export const validateProduct = (id: string, product?: Product) => api.post<ValidationResult>(`/products/${id}/validate`, product ? { product } : {})
+export const previewCalculation = (id: string, product: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>, values: CalcValues, signal?: AbortSignal) =>
+  api.post<Preview>(`/products/${id}/calculation/preview`, { product, values }, signal)
+
+/** POST /products/files (multipart): product photo, JPG / PNG / WebP up to 5 МБ */
+export async function uploadProductImage(file: File): Promise<{ id: string; url: string }> {
+  const form = new FormData()
+  form.append('file', file)
+  const token = useAuthStore.getState().token
+  const res = await fetch(`${API_BASE}/products/files`, { method: 'POST', body: form, headers: token ? { Authorization: `Bearer ${token}` } : undefined })
+  const data = (await res.json().catch(() => null)) as ({ id: string; url: string } & { detail?: string }) | null
+  if (!res.ok || !data) throw new ApiError(res.status, data?.detail ?? `Помилка сервера (${res.status})`, data)
+  return data
+}

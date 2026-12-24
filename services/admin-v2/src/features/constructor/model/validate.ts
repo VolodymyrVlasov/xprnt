@@ -14,6 +14,16 @@ const EXTRA_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 const money = (x: number) => x.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
+const RESERVED = new Set<string>([...ALL_VARS, ...METHOD_NAMES, 'Math', 'result'])
+
+/** name of an extra-nomenclature variable: Latin, unique, not reserved; null — OK */
+export function extraNameError(name: string, others: string[]): string | null {
+  if (!EXTRA_NAME.test(name)) return 'Лише латиниця, цифри й _'
+  if (RESERVED.has(name)) return 'Імʼя зарезервоване'
+  if (others.includes(name)) return 'Імʼя вже зайняте'
+  return null
+}
+
 /** recalculation of one control example: ✓ matches, «ціни змінились» (stored prices match), ✕ otherwise */
 export function checkExample(p: Product, ex: Example, ix: SourceIndex, code = p.calculation.code): ExampleResult {
   const out = runProduct(p, ex.values, ix, code)
@@ -190,13 +200,11 @@ export function validateProduct(p: Product, ix: SourceIndex): ValidationResult {
   const values: CalcValues = defaultValues(p, ix)
   const out = runProduct(p, values, ix)
   if (out.error) err(`Розрахунок · рядок ${out.error.line}: ${lowerFirst(out.error.message)}`, 'calc', { line: out.error.line })
-  const reserved = new Set([...ALL_VARS, ...METHOD_NAMES, 'Math', 'result'])
-  const names = new Set<string>()
+  const names: string[] = []
   for (const e of p.calculation.extras) {
-    if (!EXTRA_NAME.test(e.name)) err(`Розрахунок · додаткова номенклатура: імʼя «${e.name}» — лише латиниця, цифри й _`, 'calc')
-    else if (reserved.has(e.name)) err(`Розрахунок · додаткова номенклатура: імʼя «${e.name}» зарезервоване`, 'calc')
-    else if (names.has(e.name)) err(`Розрахунок · додаткова номенклатура: імʼя «${e.name}» повторюється`, 'calc')
-    names.add(e.name)
+    const bad = extraNameError(e.name, names)
+    if (bad) err(`Розрахунок · додаткова номенклатура «${e.name}»: ${lowerFirst(bad)}`, 'calc')
+    names.push(e.name)
     if (e.itemId == null) err(`Розрахунок · додаткова номенклатура «${e.name}»: виберіть позицію`, 'calc')
     else {
       const item = ix.items.get(e.itemId)
