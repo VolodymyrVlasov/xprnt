@@ -56,9 +56,10 @@ export interface Limits {
   steps: number
   depth: number
   arrayLength: number
+  stringLength: number
 }
 
-export const DEFAULT_LIMITS: Limits = { steps: 100_000, depth: 50, arrayLength: 10_000 }
+export const DEFAULT_LIMITS: Limits = { steps: 100_000, depth: 50, arrayLength: 10_000, stringLength: 10_000 }
 
 export interface RunOptions {
   /** read-only variables (parameters, tech requirements, extra nomenclature) */
@@ -204,6 +205,7 @@ export function parseCode(code: string): Node {
   try {
     return parse(code, { ecmaVersion: 2022, sourceType: 'script', locations: true, allowReturnOutsideFunction: false }) as unknown as Node
   } catch (e) {
+    if (e instanceof RangeError || /not enough stack/i.test(String((e as Error).message))) throw new RangeError('parse')
     const err = e as SyntaxError & { loc?: { line: number; column: number } }
     throw new CalcError(syntaxMessage(err.message), err.loc?.line ?? 1, err.loc?.column ?? 0)
   }
@@ -426,14 +428,15 @@ function typeName(v: Value): string {
   return typeof v === 'number' ? 'число' : typeof v === 'string' ? 'рядок' : 'логічне значення'
 }
 
-/** JSON-safe copy for the line values and the result */
-export function plain(v: Value, depth = 0): unknown {
+/** JSON-safe copy for the line values and the result; `budget` bounds the size of shared or nested values */
+export function plain(v: Value, depth = 0, budget = { left: 20_000 }): unknown {
   if (isFn(v)) return 'ƒ'
-  if (Array.isArray(v)) return depth > 4 ? '[…]' : v.slice(0, 200).map((x) => plain(x, depth + 1))
+  if (--budget.left < 0) return '…'
+  if (Array.isArray(v)) return depth > 4 ? '[…]' : v.slice(0, 200).map((x) => plain(x, depth + 1, budget))
   if (isObj(v)) {
     if (depth > 4) return '{…}'
     const o: Record<string, unknown> = {}
-    for (const k of Object.keys(v)) o[k] = plain(v[k], depth + 1)
+    for (const k of Object.keys(v)) o[k] = plain(v[k], depth + 1, budget)
     return o
   }
   return v === undefined ? null : v
@@ -504,7 +507,7 @@ class Interpreter {
   }
 
   record(line: number, v: Value) {
-    this.lines[line] = plain(v)
+    this.lines[line] = plain(v, 0, { left: 500 })
   }
 
   // ---- statements
@@ -618,7 +621,8 @@ class Interpreter {
         let s = ''
         quasis.forEach((q, i) => {
           s += String((q.value as { cooked: string }).cooked)
-          if (i < exprs.length) s += this.str(this.eval(exprs[i], env))
+          if (i < exprs.length) s += this.str(this.eval(exprs[i], env), node)
+          this.checkString(s, node)
         })
         return s
       }
@@ -690,9 +694,21 @@ class Interpreter {
     }
   }
 
-  str(v: Value): string {
+  checkString(s: string, node: Node): string {
+    if (s.length > this.limits.stringLength) fail(node, `Рядок довший за ${this.limits.stringLength.toLocaleString('uk-UA')} символів`)
+    return s
+  }
+
+  str(v: Value, node: Node, depth = 0): string {
     if (typeof v === 'number') return String(Math.round(v * 1e9) / 1e9)
-    if (Array.isArray(v)) return v.map((x) => this.str(x)).join(', ')
+    if (Array.isArray(v)) {
+      if (depth > 4) return '[…]'
+      let s = ''
+      v.forEach((x, i) => {
+        s = this.checkString(s + (i ? ', ' : '') + this.str(x, node, depth + 1), node)
+      })
+      return s
+    }
     if (isObj(v)) return '[обʼєкт]'
     if (isFn(v)) return '[функція]'
     return String(v)
@@ -720,7 +736,7 @@ class Interpreter {
       case '!=':
         return l !== r
       case '+':
-        if (typeof l === 'string' || typeof r === 'string') return this.str(l) + this.str(r)
+        if (typeof l === 'string' || typeof r === 'string') return this.checkString(this.str(l, node) + this.str(r, node), node)
         return this.arith(l, n(node.left)) + this.arith(r, n(node.right ?? node.left))
     }
     if (['<', '>', '<=', '>='].includes(op) && typeof l === 'string' && typeof r === 'string') {
@@ -903,10 +919,32 @@ class Interpreter {
   }
 }
 
+/** The result goes into the price rows and the order: a plain tree of a sane size, no value nested into itself. */
+function checkShape(result: Obj, fieldLines: Record<string, number>) {
+  let nodes = 0
+  const walk = (v: Value, field: string, depth: number) => {
+    if (++nodes > 10_000) throw new CalcError(`result.${field}: забагато значень`, fieldLines[field] ?? 1)
+    if (!Array.isArray(v) && !isObj(v)) return
+    if (depth > 8) throw new CalcError(`result.${field}: завелика вкладеність або обʼєкт містить сам себе`, fieldLines[field] ?? 1)
+    for (const x of Array.isArray(v) ? v : Object.values(v)) walk(x, field, depth + 1)
+  }
+  for (const k of Object.keys(result)) walk(result[k], k, 1)
+}
+
+/** Code nested deeper than the stack allows is a problem of the code, not a crash. */
+function guard<T>(f: () => T): T {
+  try {
+    return f()
+  } catch (e) {
+    if (e instanceof RangeError) throw new CalcError('Код занадто складний: завелика вкладеність', 1, 0)
+    throw e
+  }
+}
+
 /** Static checks only (syntax, forbidden constructs and names) — null when the code is fine. */
 export function checkCode(code: string, opts: RunOptions): CalcError | null {
   try {
-    checkProgram(parseCode(code), opts)
+    guard(() => checkProgram(parseCode(code), opts))
     return null
   } catch (e) {
     if (e instanceof CalcError) return e
@@ -916,11 +954,14 @@ export function checkCode(code: string, opts: RunOptions): CalcError | null {
 
 /** Checks and runs the code. Throws CalcError. */
 export function runCode(code: string, opts: RunOptions): RunResult {
-  const program = parseCode(code)
-  checkProgram(program, opts)
-  const it = new Interpreter(code, opts)
-  const result = it.run(program)
-  return { result, lines: it.lines, fieldLines: it.fieldLines }
+  return guard(() => {
+    const program = parseCode(code)
+    checkProgram(program, opts)
+    const it = new Interpreter(code, opts)
+    const result = it.run(program)
+    checkShape(result, it.fieldLines)
+    return { result, lines: it.lines, fieldLines: it.fieldLines }
+  })
 }
 
 export { isObj }

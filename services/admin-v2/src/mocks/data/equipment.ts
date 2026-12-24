@@ -276,7 +276,7 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       carrier: 'roll',
       rollMinW: 100,
       rollMaxW: 1250,
-      unit: 'рез',
+      unit: 'м',
       options: [opt({ id: 'format', name: 'Різка рулону', cost: 1, currency: 'UAH' })],
     }),
     machine({

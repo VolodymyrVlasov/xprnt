@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-24 · scanned from feat/admin-v2-constructor (based on develop bb92784)_
+_Last updated: 2026-12-24 · updated in fix/admin-v2-constructor-polish (based on develop 53bc71a)_
 
 ## Service overview
 | Item | Value |
@@ -10,9 +10,9 @@ _Last updated: 2026-12-24 · scanned from feat/admin-v2-constructor (based on de
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 23.12.2026 (розділ 16), xprnt.css v37; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 177 екранів: 154 ✅, 22 ⚠️ (панелі параметрів і «Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 177 екранів: 171 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 11 файлів, 137 тестів — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 11 файлів, 146 тестів — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | 304 tracked files, ≈45 500 рядків TS/TSX у src/ |
 
 ## Run
@@ -55,7 +55,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), catalog.ts + templateIcons.ts (стара модель калькулятора), useVirtualRows, useSortableList… |
-| lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами, значення рядків), `methods.ts` (itemsPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
+| lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 14; `cnstProducts` — вироби конструктора), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (16 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), calc/ (фейкове ціноутворення старого калькулятора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
@@ -109,7 +109,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - `model/`: `sources.ts` (індекс знімка `/products/sources`, опції матеріалу, покриття, «X з Y»), `params.ts` (підписи, змінні параметрів, `derivationItems`, `configsOf`), `inputs.ts` (тестові значення за замовчуванням, `buildCalc` → входи коду, `runProduct`), `validate.ts` (перевірка для ввімкнення: варіанти, типові значення, межі, ціни, код, контрольні приклади з допуском 0,01 ₴ і станом «ціни змінились», тех. вимоги; імена додаткової номенклатури).
 - `editor/`: MainTab, ParamsTab + `panels/` (ParamPanel і 17 панелей; зміни лише після «Застосувати»), CalcTab (CodeEditor на CodeMirror 6 — lazy-чанк; `code/reference.ts` — довідник і підказки; `code/format.ts` — значення рядків; TestValues; приклади; результат), TechTab (`layout.ts` — розкладка тим самим `itemsOnSheet`, `schemes.tsx` — SVG-схеми, `rules.ts` — вимоги за опцією), `summary.ts` (чипи списку параметрів).
 - `ConstructorEditPage.tsx`: одна чернетка на всі вкладки, вкладка в `?tab=`, банер перевірки з посиланнями (панель параметра / рядок коду), захист незбережених змін, заміна шаблону до першого збереження з підтвердженням.
-- Журнал (`ConstructorListPage.tsx`): перемикач «Калькулятор» = стан; увімкнення з помилками — тост «Відкрити» → `?validate=1`.
+- Журнал (`ConstructorListPage.tsx`): перемикач «Калькулятор» = стан; увімкнення з помилками — тост «Відкрити» → `?validate=1`. Збереження увімкненого виробу з помилками переводить його у «Вимкнено» (рішення 24.12.2026).
 - Рушій `lib/calculation` рахує і в моках (preview, перевірка), і в UI (синтаксис без запиту). Цей самий код має виконувати бекенд калькулятора.
 - Дизайн: docs/admin-design/specs/16-cnst.md, 16-cnst-formulas.md, 16-cnst-vectors.json, screens/Cnst-*, Help-Constructor.
 
@@ -133,7 +133,6 @@ npm run lint · npx tsc -b · npm test · npm run build
 | mocks (номенклатура, обладнання) | Стан у памʼяті сторінки: перезавантаження скидає зміни; файли й фото (зокрема фото виробів) — object URL, не зберігаються |
 | features/calculator | Калькулятор замовлення лишається на старій моделі `/catalog/*` і `/calculator/*`; вироби конструктора в ньому не зʼявляються, доки калькулятор не переробять (розділ 14) |
 | features/constructor | Режими «Десктоп» / «Мобільний» — неактивні кнопки; «Хронологія змін виробу» — заглушка; резерв позицій у моках = 0 |
-| mocks/handlers/products.ts | Збереження увімкненого виробу з помилками перевірки переводить його у «Вимкнено» (SPEC: «стан лишається попереднім» — для чернетки й вимкненого так і є) |
 | features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
 

@@ -61,7 +61,6 @@ export function SizePanel({ value, onChange }: { value: SizeParam; onChange: (v:
               <Switch className="ml-auto" checked={f[k].enabled} onCheckedChange={(v) => toggle(k, v)} aria-label={SIZE_LABEL[k]} />
             </label>
             {f[k].enabled && <RangeFields unit="мм" value={f[k]} onChange={(r) => onChange({ ...value, fields: { ...f, [k]: { ...f[k], ...r } } })} />}
-            {k === 'radius' && f[k].enabled && <span className="-mt-1 text-xs text-muted-foreground">Лише заокруглення кутів прямокутника; 0 — без заокруглення</span>}
           </div>
         ))}
       </Section>
@@ -96,7 +95,7 @@ export function SizePanel({ value, onChange }: { value: SizeParam; onChange: (v:
       </Section>
       <Section title="У калькуляторі">
         <Pad>
-          <SwitchRow label="Довільний розмір" hint={value.allowCustom ? undefined : 'Менеджер вибирає лише з частих розмірів'} checked={value.allowCustom} onChange={(allowCustom) => onChange({ ...value, allowCustom })} />
+          <SwitchRow label="Довільний розмір" checked={value.allowCustom} onChange={(allowCustom) => onChange({ ...value, allowCustom })} />
         </Pad>
       </Section>
     </>
@@ -112,10 +111,9 @@ export function QuantityPanel({ value, onChange, setsOnly }: { value: QuantityPa
   const badDefault = !fits(value.default)
   if (setsOnly)
     return (
-      <Section title="Комплекти">
+      <Section title="Введення">
         <Pad>
-          <NumInput label="За замовчуванням" unit="шт" value={value.default} min={1} onChange={(d) => onChange({ ...value, default: Math.max(1, Math.round(d)) })} className="max-w-[240px]" />
-          <span className="text-xs text-muted-foreground">Кількість різних макетів. Верхньої межі немає, крок — 1. Разом виробів = кількість × комплекти.</span>
+          <NumInput label="За замовчуванням" unit="макет" value={value.default} min={1} onChange={(d) => onChange({ ...value, default: Math.max(1, Math.round(d)) })} />
         </Pad>
       </Section>
     )

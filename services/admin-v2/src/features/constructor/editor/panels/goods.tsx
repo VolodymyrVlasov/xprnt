@@ -5,15 +5,16 @@ import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { DefaultMark, Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { plural } from '@/lib/format'
+import { formatInt, plural } from '@/lib/format'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
-import { attributeValues, enabledItems, groupItems, type SourceIndex } from '../../model/sources'
+import { attributeValues, available, groupItems, isWorkGroup, type SourceIndex, unitOf } from '../../model/sources'
 import type { FixingParam, GroupRef, Placement, PlacesParam, StretchParam, ToggleItem, VariantsParam } from '../../types'
 import { PLACE_LABEL } from '../summary'
-import { CountOf, DefaultSlot, DragHandle, GroupPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
+import { CountOf, DefaultName, DragHandle, GroupPicker, ItemPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
 import { parseNum } from './num'
 
 const PLACEMENT: { value: Placement; label: string }[] = [
@@ -82,8 +83,10 @@ export function VariantsPanel({ ix, value, onChange }: { ix: SourceIndex; value:
                           checked={enabled}
                           onChange={(e) => onChange({ ...value, groups: value.groups.map((x) => (x.groupId === g.groupId ? { ...x, excludedItemIds: e.target.checked ? x.excludedItemIds.filter((id) => id !== i.id) : [...x.excludedItemIds, i.id] } : x)) })}
                         />
-                        <span className={cn('min-w-0 flex-1 truncate', !enabled && 'text-muted-foreground')}>{i.name}</span>
-                        {cup && <DefaultSlot on={value.defaultItemId === i.id} label={i.name} onClick={() => onChange({ ...value, defaultItemId: i.id })} />}
+                        {cup ? <DefaultName name={i.name} on={value.defaultItemId === i.id} enabled={enabled} className="font-normal" onClick={() => onChange({ ...value, defaultItemId: i.id })} /> : <span className={cn('min-w-0 flex-1 truncate', !enabled && 'text-muted-foreground')}>{i.name}</span>}
+                        <span className={cn('num flex-none text-[13px]', available(i) === 0 && 'text-muted-foreground')}>
+                          {formatInt(available(i))} {unitOf(ix, i)}
+                        </span>
                       </label>
                     )
                   })}
@@ -94,12 +97,11 @@ export function VariantsPanel({ ix, value, onChange }: { ix: SourceIndex; value:
         })}
       </Section>
       {cup && value.groups.length > 1 && (
-        <Section title="Поле вибору групи">
+        <Section title="Вибір групи в калькуляторі">
           <Pad>
             <Field label="Назва поля">
               <Input value={value.groupFieldName} onChange={(e) => onChange({ ...value, groupFieldName: e.target.value })} placeholder="Обʼєм" aria-label="Назва поля вибору групи" />
             </Field>
-            <span className="text-xs text-muted-foreground">Варіанти — назви груп; далі менеджер вибирає чашку цієї групи</span>
           </Pad>
         </Section>
       )}
@@ -133,7 +135,6 @@ export function VariantsPanel({ ix, value, onChange }: { ix: SourceIndex; value:
             </Section>
           )
         })}
-      {!cup && <p className="m-0 px-5 py-3 text-xs text-muted-foreground">Калькулятор показує лише комбінації, для яких є позиція. Поріг ціни — за сумою таблиці.</p>}
     </>
   )
 }
@@ -218,7 +219,6 @@ export function PlacesPanel({ value, onChange }: { value: PlacesParam; onChange:
               Додати
             </Button>
           </div>
-          <span className="text-xs text-muted-foreground">У калькуляторі показуються лише формати, що вміщуються в положення</span>
         </Pad>
       </Section>
       <Section title="У калькуляторі">
@@ -230,72 +230,93 @@ export function PlacesPanel({ value, onChange }: { value: PlacesParam; onChange:
   )
 }
 
-/** items of one nomenclature group as switches with a ✓ default (frames, fixings) */
-function ToggleItems({ ix, items, defaultId, onChange, onDefault, allowNone }: { ix: SourceIndex; items: ToggleItem[]; defaultId: number | null; onChange: (i: ToggleItem[]) => void; onDefault: (id: number | null) => void; allowNone?: boolean }) {
+/** single items of the nomenclature as switches; ⋮⋮ order = calculator order (frames, fixings) */
+function ToggleItems({ ix, items, onChange, defaultId, onDefault }: { ix: SourceIndex; items: ToggleItem[]; onChange: (i: ToggleItem[]) => void; defaultId?: number | null; onDefault?: (id: number) => void }) {
+  const nameOf = (id: number) => ix.items.get(id)?.name ?? `Позиція #${id} (видалена)`
+  const sortable = useSortableList<string>({
+    ids: items.map((i) => String(i.itemId)),
+    label: (id) => nameOf(Number(id)),
+    onMove: (id, to) => onChange(moveItem(items, (i) => String(i.itemId) === id, to)),
+  })
+  if (!items.length) return <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Додайте позицію номенклатури</p>
   return (
     <div>
-      {allowNone && (
-        <div className="flex min-h-11 items-center gap-2 border-b px-5 text-sm">
-          <span className="flex-1 text-muted-foreground">Без кріплення</span>
-          <DefaultSlot on={defaultId === null} label="Без кріплення" onClick={() => onDefault(null)} />
-          <span className="w-9" />
-        </div>
-      )}
       {items.map((t) => {
-        const name = ix.items.get(t.itemId)?.name ?? `Позиція #${t.itemId} (видалена)`
+        const id = String(t.itemId)
+        const name = nameOf(t.itemId)
+        const item = ix.items.get(t.itemId)
         return (
-          <div key={t.itemId} className="flex min-h-11 items-center gap-2 border-b px-5 text-sm last:border-b-0">
-            <span className={cn('min-w-0 flex-1 truncate', t.enabled ? 'font-medium' : 'text-muted-foreground')}>{name}</span>
-            <DefaultSlot on={defaultId === t.itemId} label={name} onClick={() => t.enabled && onDefault(t.itemId)} />
-            <Switch
-              checked={t.enabled}
-              aria-label={name}
-              onCheckedChange={(enabled) => {
-                onChange(items.map((x) => (x.itemId === t.itemId ? { ...x, enabled } : x)))
-                if (!enabled && defaultId === t.itemId) onDefault(allowNone ? null : (items.find((x) => x.enabled && x.itemId !== t.itemId)?.itemId ?? null))
-              }}
-            />
+          <div key={id} {...sortable.itemProps(id)} className={cn('flex min-h-11 items-center gap-2 border-b pr-5 pl-3 text-sm last:border-b-0', sortable.isDragging(id) && 'opacity-50', sortable.isOver(id) && 'shadow-[inset_0_2px_0_var(--primary)]')}>
+            <DragHandle {...sortable.handleProps(id)} />
+            {onDefault ? <DefaultName name={name} on={defaultId === t.itemId} enabled={t.enabled} onClick={() => onDefault(t.itemId)} /> : <span className={cn('min-w-0 flex-1 truncate', t.enabled ? 'font-medium' : 'text-muted-foreground')}>{name}</span>}
+            {item && <span className="text-xs text-muted-foreground">{unitOf(ix, item)}</span>}
+            <Switch checked={t.enabled} aria-label={name} onCheckedChange={(enabled) => onChange(items.map((x) => (x.itemId === t.itemId ? { ...x, enabled } : x)))} />
           </div>
         )
       })}
+      <span className="sr-only" aria-live="polite">
+        {sortable.announce}
+      </span>
     </div>
   )
 }
 
-/** add the items of a group that are not in the list yet */
-function addGroup(ix: SourceIndex, items: ToggleItem[], groupId: string): ToggleItem[] {
-  const have = new Set(items.map((i) => i.itemId))
-  return [...items, ...enabledItems(ix, [{ groupId, excludedItemIds: [] }]).filter((i) => !have.has(i.id)).map((i) => ({ itemId: i.id, enabled: true }))]
-}
+/** the default must stay switched on */
+const keepDefault = (items: ToggleItem[], id: number | null, fallback: number | null) => (items.some((i) => i.enabled && i.itemId === id) ? id : fallback)
 
-const groupsOf = (ix: SourceIndex, items: ToggleItem[]) => [...new Set(items.map((i) => ix.items.get(i.itemId)?.groupId).filter((g): g is string => Boolean(g)))]
-const isGoodsGroup = (ix: SourceIndex) => (id: string) => groupItems(ix, id).length > 0 && !groupItems(ix, id).some((i) => i.sizes.length || i.rollWidths.length) && !(ix.groups.get(id)?.attributes.length ?? 0)
-
-/** Cnst-P-Stretch: with / without stretching, wrap, frame profiles */
+/** Cnst-P-Stretch: wrap, frame profiles, with / without stretching by default */
 export function StretchPanel({ ix, value, onChange }: { ix: SourceIndex; value: StretchParam; onChange: (v: StretchParam) => void }) {
+  const setFrames = (frames: ToggleItem[]) => onChange({ ...value, frames, defaultFrameId: keepDefault(frames, value.defaultFrameId, frames.find((f) => f.enabled)?.itemId ?? null) })
   return (
     <>
-      <Section title="Натяжка">
+      <Section title="Підворот">
         <Pad>
-          <SwitchRow label="З натяжкою за замовчуванням" checked={value.default} onChange={(d) => onChange({ ...value, default: d })} />
-          <NumInput label="Підворот · wrap" unit="мм" value={value.wrapMm} min={0} onChange={(wrapMm) => onChange({ ...value, wrapMm })} className="max-w-[240px]" />
-          <span className="text-xs text-muted-foreground">З натяжкою розмір друку більший на підворот з кожного боку; підрамник — периметр у метрах × ціна з номенклатури.</span>
+          <NumInput label="З кожного боку" unit="мм" value={value.wrapMm} min={0} onChange={(wrapMm) => onChange({ ...value, wrapMm })} className="max-w-[240px]" />
         </Pad>
       </Section>
-      <Section title="Підрамник" action={<GroupPicker ix={ix} taken={groupsOf(ix, value.frames)} accept={isGoodsGroup(ix)} onPick={(g) => onChange({ ...value, frames: addGroup(ix, value.frames, g) })} />}>
-        <ToggleItems ix={ix} items={value.frames} defaultId={value.defaultFrameId} onChange={(frames) => onChange({ ...value, frames })} onDefault={(id) => onChange({ ...value, defaultFrameId: id })} />
-        {value.frames.filter((f) => f.enabled).length === 1 && <p className="m-0 px-5 py-3 text-xs text-muted-foreground">Одна позиція — ставиться сама, менеджер не вибирає</p>}
+      <Section title="Підрамник" action={<ItemPicker ix={ix} taken={value.frames.map((i) => i.itemId)} accept={isWorkGroup(ix)} onPick={(itemId) => setFrames([...value.frames, { itemId, enabled: true }])} />}>
+        <ToggleItems ix={ix} items={value.frames} onChange={setFrames} defaultId={value.defaultFrameId} onDefault={(id) => onChange({ ...value, defaultFrameId: id })} />
+      </Section>
+      <Section title="У калькуляторі">
+        <Pad>
+          <SwitchRow label="З натяжкою за замовчуванням" checked={value.default} onChange={(d) => onChange({ ...value, default: d })} />
+        </Pad>
       </Section>
     </>
   )
 }
 
+const NONE = '__none'
+
 /** Cnst-P-Fixing: one variant per piece, only with stretching */
 export function FixingPanel({ ix, value, onChange }: { ix: SourceIndex; value: FixingParam; onChange: (v: FixingParam) => void }) {
+  const setItems = (items: ToggleItem[]) => onChange({ ...value, items, defaultItemId: keepDefault(items, value.defaultItemId, null) })
   return (
-    <Section title="Кріплення" action={<GroupPicker ix={ix} taken={groupsOf(ix, value.items)} accept={isGoodsGroup(ix)} onPick={(g) => onChange({ ...value, items: addGroup(ix, value.items, g) })} />}>
-      <ToggleItems ix={ix} items={value.items} defaultId={value.defaultItemId} allowNone onChange={(items) => onChange({ ...value, items })} onDefault={(id) => onChange({ ...value, defaultItemId: id })} />
-      <p className="m-0 px-5 py-3 text-xs text-muted-foreground">Показується лише з натяжкою; без натяжки значення скидається.</p>
-    </Section>
+    <>
+      <Section title="Позиції номенклатури" action={<ItemPicker ix={ix} taken={value.items.map((i) => i.itemId)} accept={isWorkGroup(ix)} onPick={(itemId) => setItems([...value.items, { itemId, enabled: true }])} />}>
+        <ToggleItems ix={ix} items={value.items} onChange={setItems} />
+      </Section>
+      <Section title="У калькуляторі">
+        <Pad>
+          <Field label="За замовчуванням">
+            <Select value={value.defaultItemId === null ? NONE : String(value.defaultItemId)} onValueChange={(v) => onChange({ ...value, defaultItemId: v === NONE ? null : Number(v) })}>
+              <SelectTrigger className="w-full" aria-label="Кріплення за замовчуванням">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Без кріплення</SelectItem>
+                {value.items
+                  .filter((i) => i.enabled)
+                  .map((i) => (
+                    <SelectItem key={i.itemId} value={String(i.itemId)}>
+                      {ix.items.get(i.itemId)?.name ?? `Позиція #${i.itemId} (видалена)`}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </Pad>
+      </Section>
+    </>
   )
 }

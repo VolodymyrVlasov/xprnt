@@ -38,6 +38,12 @@ export const unitOf = (ix: SourceIndex, item: SourceItem) => UNIT_LABEL[ix.group
 /** stock minus the reserve of orders */
 export const available = (item: SourceItem) => Math.max(0, item.stock - item.reserve)
 
+/** works, services and piece goods — no format, no characteristics */
+export const isWorkGroup = (ix: SourceIndex) => (id: string) => {
+  const items = groupItems(ix, id)
+  return items.length > 0 && !items.some((i) => i.sizes.length > 0 || i.rollWidths.length > 0) && !(ix.groups.get(id)?.attributes.length ?? 0)
+}
+
 /** items of the groups that are not excluded, in group order */
 export function enabledItems(ix: SourceIndex, groups: GroupRef[]): SourceItem[] {
   return groups.flatMap((g) => groupItems(ix, g.groupId).filter((i) => !g.excludedItemIds.includes(i.id)))

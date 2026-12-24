@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { layoutCaption, productLayout } from '@/features/constructor/editor/layout'
+import { parseNum, showNum } from '@/features/constructor/editor/panels/num'
 import { defaultValues, runProduct } from '@/features/constructor/model/inputs'
 import { optionRows } from '@/features/constructor/model/sources'
 import { checkExample, validateProduct } from '@/features/constructor/model/validate'
@@ -81,6 +83,27 @@ describe('constructor mocks', () => {
   it('enabled seed products pass validation', () => {
     const ix = store.sourceIndex()
     for (const p of seedConstructorProducts(new Date()).filter((x) => x.status === 'enabled')) expect(validateProduct(p, ix).errors, p.name).toEqual([])
+  })
+
+  it('the sheet scheme of a stapled booklet shows the spreads of the calculation', () => {
+    const ix = store.sourceIndex()
+    const p = product('booklet')
+    const layout = productLayout(p, ix)
+    const block = runProduct(p, defaultValues(p, ix), ix).result?.block as { perSheet: number }
+    expect(layout.kind === 'sheet' && layout.count).toBe(block.perSheet)
+    expect(layoutCaption(layout)).toContain('розворот')
+  })
+
+  it('wide-format cutting is priced per metre', () => {
+    const ix = store.sourceIndex()
+    const p = product('wide')
+    expect(runProduct(p, defaultValues(p, ix), ix).rows.find((r) => r.field === 'cut')?.unit).toBe('м')
+  })
+
+  it('numbers in panel fields have a thousands separator and read back', () => {
+    expect(showNum(10000)).toBe('10\u00a0000')
+    expect(showNum(1234.5)).toBe('1\u00a0234,5')
+    expect(parseNum(showNum(1234567.25))).toBe(1234567.25)
   })
 
   it('one row per option name over all materials', () => {
