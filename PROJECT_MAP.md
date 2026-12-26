@@ -10,7 +10,7 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 | calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Stub (price 0.00), not deployed |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
 | admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
-| admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor (section 16) — map 2026-12-24 |
+| admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site — map 2026-12-26 |
 
 ## Repository structure
 ```
@@ -21,7 +21,7 @@ xprnt/
 ├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
 ├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
-├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v34, CHANGELOG, IMPLEMENTATION_STATUS)
+├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v46, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
 │   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
@@ -199,7 +199,7 @@ order-service видає JWT HS256: access (30 хв, `{sub, role, type: "access"
 | ЄДР (реєстр компаній) | admin-v2 мок `/edr/:code` | Not implemented |
 
 ## Design package (admin-v2)
-`docs/admin-design/` — єдине місце: README.md (індекс розділів 01–26, «Пакет від 22.12.2026, xprnt.css v34»), screens/<Board>.html|png (SPEC у <head>), specs/NN-<розділ>.md (25 — номенклатура, 26 — обладнання), xprnt.css, CHANGELOG.md, IMPLEMENTATION_STATUS.md. Інших копій у репо немає; `/admin-design/` і `*.zip` у .gitignore.
+`docs/admin-design/` — єдине місце: README.md (індекс розділів 01–26, «Пакет від 26.12.2026, xprnt.css v46»), screens/<Board>.html|png (SPEC у <head>), specs/NN-<розділ>.md (25 — номенклатура, 26 — обладнання), xprnt.css, CHANGELOG.md, IMPLEMENTATION_STATUS.md. Інших копій у репо немає; `/admin-design/` і `*.zip` у .gitignore.
 
 ## What is NOT implemented (global)
 | Feature | Where | Status |
