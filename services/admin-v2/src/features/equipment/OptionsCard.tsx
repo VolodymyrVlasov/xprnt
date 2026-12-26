@@ -151,7 +151,7 @@ export function OptionsCard({
               </div>
               {isOpen && (
                 <div className="flex flex-col gap-2.5 pb-1">
-                  <div className="flex items-end gap-2.5 px-3.5 pt-1.5">
+                  <div className="flex items-end gap-2.5 px-4 pt-1.5">
                     {canSeeFinance && (
                       <>
                         <Field label="Собівартість" error={errors[`opt:${k}:cost`]} className="w-[130px]">
@@ -210,7 +210,7 @@ export function OptionsCard({
         }}
       </SortableRows>
       {canEdit && (
-        <div className="border-t px-3.5 py-2">
+        <div className="border-t px-4 py-2">
           <Button
             variant="ghost"
             size="sm"
@@ -316,7 +316,7 @@ function TierTable({
   const td = 'h-8 px-1 text-center'
   const cellIn = 'h-[26px] w-full rounded-md border border-input-soft bg-background px-1 text-right text-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:text-muted-foreground'
   return (
-    <table className="num w-full table-fixed border-collapse text-[13px]">
+    <table className="tbl tbl-sub num w-full table-fixed border-collapse text-[13px]">
       <colgroup>
         <col className="w-[84px]" />
         {TIERS.map((t) => (
@@ -324,20 +324,20 @@ function TierTable({
         ))}
       </colgroup>
       <thead>
-        <tr className="bg-muted text-muted-foreground">
-          <th className="h-7 pl-3.5 text-left font-normal" />
+        <tr className="text-muted-foreground">
+          <th className="h-7 pl-4 text-left font-normal" />
           {TIERS.map((t, i) => (
-            <th key={t} className={cn('h-7 px-1 text-center font-normal', i === TIERS.length - 1 && 'pr-3.5')}>
+            <th key={t} className={cn('h-7 px-1 text-center font-normal', i === TIERS.length - 1 && 'pr-4')}>
               {t}+
             </th>
           ))}
         </tr>
       </thead>
-      <tbody className="[&>tr>td:last-child]:pr-3.5">
+      <tbody className="[&>tr>td:last-child]:pr-4">
         {showFinance && (
           <>
             <tr className="border-b">
-              <td className="h-8 pl-3.5 text-muted-foreground">Множник</td>
+              <td className="h-8 pl-4 text-muted-foreground">Множник</td>
               {TIERS.map((t, i) => (
                 <td key={t} className={td}>
                   <input aria-label={`Множник ${t}+`} disabled={!editable} aria-invalid={Boolean(errors[`opt:${o.key}:m${i}`])} className={cellIn} value={o.multipliers[i]} onChange={(e) => onTier(i, { m: e.target.value })} />
@@ -345,7 +345,7 @@ function TierTable({
               ))}
             </tr>
             <tr className="border-b">
-              <td className="h-8 pl-3.5 text-muted-foreground">Заокр., ₴</td>
+              <td className="h-8 pl-4 text-muted-foreground">Заокр., ₴</td>
               {TIERS.map((t, i) => (
                 <td key={t} className={td}>
                   <input aria-label={`Заокруглення ${t}+`} disabled={!editable} aria-invalid={Boolean(errors[`opt:${o.key}:r${i}`])} className={cellIn} value={o.rounding[i]} onChange={(e) => onTier(i, { r: e.target.value })} />
@@ -355,7 +355,7 @@ function TierTable({
           </>
         )}
         <tr className={cn(showFinance && 'border-b')}>
-          <td className="h-8 pl-3.5 text-muted-foreground">Ціна, ₴</td>
+          <td className="h-8 pl-4 text-muted-foreground">Ціна, ₴</td>
           {prices.map((p, i) => (
             <td key={i} className={cn(td, 'font-semibold')}>
               {p === null ? '—' : nNum(p, 2)}
@@ -364,7 +364,7 @@ function TierTable({
         </tr>
         {showFinance && (
           <tr>
-            <td className="h-8 pl-3.5 text-muted-foreground">Маржа</td>
+            <td className="h-8 pl-4 text-muted-foreground">Маржа</td>
             {prices.map((p, i) => (
               <td key={i} className={cn(td, 'text-muted-foreground')}>
                 {p === null ? '—' : pct(optionMargin(p, cost, amort))}

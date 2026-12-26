@@ -33,7 +33,7 @@ export function ChannelMega({ value, onChange, editable }: { value: ReqChannel |
               aria-checked={on}
               disabled={!editable}
               onClick={() => onChange(c.id)}
-              className={cn('relative flex cursor-pointer flex-col items-center gap-2 rounded-[10px] border bg-background px-2 py-3', on && 'border-primary text-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_15%,transparent)]')}
+              className={cn('relative flex cursor-pointer flex-col items-center gap-2 rounded-md border bg-background px-2 py-3', on && 'border-primary text-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_15%,transparent)]')}
             >
               <IcoTile tone={on ? 'primary' : 'muted'}>
                 <Icon />

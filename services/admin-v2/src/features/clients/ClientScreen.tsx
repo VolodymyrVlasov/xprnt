@@ -338,7 +338,7 @@ function Screen({
 
       {tab === 'orders' ? (
         <section className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card">
-          <table className="num w-full border-collapse text-sm">
+          <table className="tbl num w-full border-collapse text-sm">
             <thead>
               <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                 <th>Замовлення</th>
@@ -486,7 +486,7 @@ function Screen({
 function Column({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
   return (
     <section className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
-      <header className="flex h-11 flex-none items-center gap-2 border-b bg-muted px-4 text-[14px] font-semibold">
+      <header className="card-head">
         {title}
         {count !== undefined && <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] font-medium text-muted-foreground">{count}</span>}
       </header>

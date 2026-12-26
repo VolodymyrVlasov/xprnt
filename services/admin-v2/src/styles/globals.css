@@ -436,3 +436,46 @@
     animation: none;
   }
 }
+
+/* One rule for cards and tables (design v46, 26.12.2026).
+   card-head — the grey band with the card title: one per card, always the top one, 40 px at least.
+   tbl — edge cells 16 px, no line under the last row, controls centred.
+   tbl-sub — a table inside a titled card: the column header stays white. */
+@utility card-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 3px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  &:has(> button:last-child, > :last-child > button) {
+    padding-right: 8px;
+  }
+}
+.tbl {
+  & > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+    padding-left: 16px;
+  }
+  & > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
+    padding-right: 16px;
+  }
+  & > tbody:last-child > tr:last-child > td {
+    border-bottom: 0;
+  }
+  & > tbody > tr > td > :is([role='switch'], [role='checkbox'], svg) {
+    vertical-align: middle;
+  }
+}
+.tbl-sub > thead > tr > th {
+  height: 36px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}

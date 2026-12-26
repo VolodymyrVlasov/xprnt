@@ -18,8 +18,8 @@ import { TIERS, type PriceVersion, type Roll, type RollStatus } from './types'
 
 const STATUS: Record<RollStatus, string> = { new: 'Новий', open: 'Відкритий', closed: 'Закрито' }
 
-const th = 'h-[26px] bg-muted px-3.5 text-left text-[13px] font-normal whitespace-nowrap text-muted-foreground'
-const td = 'h-[33px] border-t px-3.5 text-[13px] whitespace-nowrap'
+const th = 'px-3 text-left whitespace-nowrap text-muted-foreground'
+const td = 'h-[33px] border-b px-3 text-[13px] whitespace-nowrap'
 
 /** Nom-Roll-Stock: «Рулони» (with «Закрити рулон») + «Рух». */
 export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: number; itemName: string; isRoll: boolean; rollWasteMm: number }) {
@@ -51,11 +51,11 @@ export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: nu
           }
           bodyClassName="p-0 gap-0"
         >
-          <table className="num w-full border-collapse">
+          <table className="tbl tbl-sub num w-full border-collapse">
             <thead>
               <tr>
                 {['Рулон', 'Ширина', 'Прихід, м', 'Залишок, м.п.', 'Залишок, м²', 'Відкрито', 'Стан', ''].map((h) => (
-                  <th key={h} className={cn(th, 'pt-2')}>
+                  <th key={h} className={th}>
                     {h}
                   </th>
                 ))}
@@ -109,11 +109,11 @@ export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: nu
       )}
 
       <NomCard title="Рух" bodyClassName="p-0 gap-0">
-        <table className="num w-full border-collapse">
+        <table className="tbl tbl-sub num w-full border-collapse">
           <thead>
             <tr>
               {['Дата', 'Документ', 'Рулон', 'Зміна, м.п.', 'Залишок рулону', 'Хто'].map((h) => (
-                <th key={h} className={cn(th, 'pt-2')}>
+                <th key={h} className={th}>
                   {h}
                 </th>
               ))}
@@ -222,13 +222,13 @@ function CloseRollDialog({ roll, itemName, defaultCoreMm, onClose }: { roll: Rol
 export function PriceHistory({ versions }: { versions: PriceVersion[] }) {
   return (
     <NomCard title="Історія цін" bodyClassName="p-0 gap-0">
-      <table className="num w-full border-collapse text-[13px]">
+      <table className="tbl tbl-sub num w-full border-collapse text-[13px]">
         <thead>
           <tr>
-            <th className={cn(th, 'pt-2')}>Діє з</th>
-            <th className={cn(th, 'pt-2')}>Собівартість</th>
+            <th className={th}>Діє з</th>
+            <th className={th}>Собівартість</th>
             {TIERS.map((t) => (
-              <th key={t} className={cn(th, 'px-1 pt-2 text-center')}>
+              <th key={t} className={cn(th, 'px-1 text-center')}>
                 {t}+
               </th>
             ))}

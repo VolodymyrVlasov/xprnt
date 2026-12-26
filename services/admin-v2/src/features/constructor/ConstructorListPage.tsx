@@ -102,9 +102,9 @@ export function ConstructorListPage() {
             return (
               <span className="flex min-w-0 items-center gap-2.5">
                 {p.imageUrl ? (
-                  <img src={p.imageUrl} alt="" className="size-7 flex-none rounded-lg object-cover" />
+                  <img src={p.imageUrl} alt="" className="size-7 flex-none rounded-md object-cover" />
                 ) : (
-                  <span className={cn('grid size-7 flex-none place-items-center rounded-lg', p.status === 'enabled' ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground')}>
+                  <span className={cn('grid size-7 flex-none place-items-center rounded-md', p.status === 'enabled' ? 'bg-primary/12 text-primary' : 'bg-muted text-muted-foreground')}>
                     <Icon className="size-4" />
                   </span>
                 )}
@@ -178,7 +178,7 @@ export function ConstructorListPage() {
           <ContextMenuTrigger asChild>
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
               <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-                <table className="num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+                <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                   <colgroup>
                     <col />
                     <col style={{ width: 170 }} />

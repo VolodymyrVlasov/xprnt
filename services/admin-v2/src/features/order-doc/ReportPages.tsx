@@ -104,7 +104,7 @@ export function PreflightPage() {
         </div>
         <div className="flex min-h-0 flex-col">
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="w-full border-collapse text-sm">
+            <table className="tbl w-full border-collapse text-sm">
               <thead>
                 <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                   <th>Перевірка</th>

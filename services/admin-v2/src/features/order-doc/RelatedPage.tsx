@@ -93,7 +93,7 @@ export function RelatedPage() {
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table role="treegrid" aria-label="Повʼязані документи" className="num w-full table-fixed border-collapse text-sm">
+          <table role="treegrid" aria-label="Повʼязані документи" className="tbl num w-full table-fixed border-collapse text-sm">
             <colgroup>
               <col />
               <col style={{ width: 150 }} />

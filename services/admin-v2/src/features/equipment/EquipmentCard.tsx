@@ -50,10 +50,10 @@ export function EquipmentCard() {
   if (!isNew && !q.data)
     return (
       <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[14px]" aria-busy="true">
-        <Skeleton className="h-[520px] rounded-xl" />
+        <Skeleton className="h-[520px] rounded-lg" />
         <div className="flex flex-col gap-[14px]">
-          <Skeleton className="h-[230px] rounded-xl" />
-          <Skeleton className="h-[300px] rounded-xl" />
+          <Skeleton className="h-[230px] rounded-lg" />
+          <Skeleton className="h-[300px] rounded-lg" />
         </div>
       </div>
     )

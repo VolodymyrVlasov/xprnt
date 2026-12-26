@@ -214,7 +214,7 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
 
 function Block({ title, action, onAction, children, options = ACTIONS }: { title: string; action: BulkAction; onAction: (a: BulkAction) => void; children: React.ReactNode; options?: { value: BulkAction; label: string }[] }) {
   return (
-    <section className="flex flex-col gap-3 rounded-[10px] border px-3.5 py-3">
+    <section className="flex flex-col gap-3 rounded-md border px-3.5 py-3">
       <div className="flex items-center justify-between gap-3">
         <h3 className="m-0 text-sm font-semibold">{title}</h3>
         <Segmented ariaLabel={title} value={action} onChange={onAction} options={options} />

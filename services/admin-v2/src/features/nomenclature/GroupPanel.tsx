@@ -495,7 +495,7 @@ function GroupForm({
                     </div>
                   )
                 return (
-                  <div key={b.equipmentId} className="flex flex-col gap-2 rounded-[10px] border px-3 py-2.5">
+                  <div key={b.equipmentId} className="flex flex-col gap-2 rounded-md border px-3 py-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="min-w-0 truncate text-[13px] font-semibold">{label}</span>
                       <Button variant="ghost" size="icon-sm" aria-label="Прибрати обладнання" onClick={() => upFin((f) => ({ ...f, [kind]: f[kind].filter((x) => x.equipmentId !== b.equipmentId) }))}>

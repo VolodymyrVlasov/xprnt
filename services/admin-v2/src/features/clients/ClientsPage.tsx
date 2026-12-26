@@ -139,7 +139,7 @@ export function ClientsPage() {
         <ContextMenuTrigger asChild>
           <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
             <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-              <table className="num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+              <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                 <colgroup>
                   {cols.map((c) => (
                     <col key={c.id} style={c.width ? { width: c.width } : undefined} />

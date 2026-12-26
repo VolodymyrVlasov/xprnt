@@ -109,7 +109,7 @@ export function CalcTab({
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_460px] items-start gap-4">
       <div className="flex min-w-0 flex-col gap-4">
         <section className="flex h-[calc(100dvh-300px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-card">
-          <div className="flex h-12 flex-none items-center gap-1 border-b pr-2 pl-4">
+          <div className="card-head gap-1">
             <h2 className="m-0 flex-1 text-sm font-semibold">Код розрахунку</h2>
             <Button variant="ghost" size="sm" onClick={() => setRefOpen(true)}>
               <BookOpen />
@@ -131,8 +131,8 @@ export function CalcTab({
 
       <div className="flex min-w-0 flex-col gap-4">
         <ExamplesCard product={product} ix={ix} preview={preview} broken={Boolean(error)} values={values} onLoad={onValues} onChange={(examples) => setCalc({ examples })} />
-        <section className="rounded-lg border bg-card">
-          <h2 className="m-0 flex h-12 items-center border-b px-4 text-sm font-semibold">Тестові значення</h2>
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <h2 className="card-head m-0">Тестові значення</h2>
           <div className="p-4" style={{ '--field-bg': 'var(--card)' } as React.CSSProperties}>
             <TestValues product={product} ix={ix} values={values} onChange={onValues} />
           </div>
@@ -170,8 +170,8 @@ export function CalcTab({
 function ExtrasCard({ ix, extras, resultFields, onChange }: { ix: SourceIndex; extras: Extra[]; resultFields: string[] | null; onChange: (e: Extra[]) => void }) {
   const patch = (i: number, p: Partial<Extra>) => onChange(extras.map((e, k) => (k === i ? { ...e, ...p } : e)))
   return (
-    <section className="rounded-lg border bg-card">
-      <div className="flex h-12 items-center border-b pr-2 pl-4">
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <div className="card-head">
         <h2 className="m-0 flex-1 text-sm font-semibold">Додаткова номенклатура</h2>
         <Button variant="ghost" size="sm" onClick={() => onChange([...extras, { name: '', itemId: null }])}>
           <Plus />
@@ -271,8 +271,8 @@ function ExamplesCard({ product, ix, preview, broken, values, onLoad, onChange }
   const res = (id: string) => (broken ? undefined : preview?.examples.find((r) => r.id === id))
   const current = (id: string) => res(id)?.prices ?? {}
   return (
-    <section className="rounded-lg border bg-card">
-      <div className="flex h-12 items-center border-b pr-2 pl-4">
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <div className="card-head">
         <h2 className="m-0 flex-1 text-sm font-semibold">Контрольні приклади</h2>
         <Button variant="ghost" size="sm" onClick={() => onChange([...examples, { id: crypto.randomUUID(), label: valuesLabel(product, values, ix), values: structuredClone(values), expected: null, prices: {} }])}>
           <Plus />З тестових значень
@@ -281,7 +281,7 @@ function ExamplesCard({ product, ix, preview, broken, values, onLoad, onChange }
       {examples.length === 0 ? (
         <p className="m-0 px-4 py-5 text-center text-sm text-muted-foreground">Додайте 2–3 приклади з реальних замовлень: тестові значення й очікувану ціну</p>
       ) : (
-        <table className="num w-full border-collapse text-[13px]">
+        <table className="tbl tbl-sub num w-full border-collapse text-[13px]">
           <thead>
             <tr className="text-xs text-muted-foreground [&>th]:h-9 [&>th]:border-b [&>th]:px-2 [&>th]:font-medium">
               <th className="pl-4 text-left">Приклад</th>
@@ -332,8 +332,8 @@ function ExamplesCard({ product, ix, preview, broken, values, onLoad, onChange }
 
 function ResultCard({ preview, stale, failed, pending }: { preview: Preview | null; stale: boolean; failed: boolean; pending: boolean }) {
   return (
-    <section className="rounded-lg border bg-card">
-      <h2 className="m-0 flex h-12 items-center gap-2 border-b px-4 text-sm font-semibold">
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <h2 className="card-head m-0">
         Результат
         {pending && <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-label="Перераховуємо" />}
       </h2>
@@ -346,7 +346,7 @@ function ResultCard({ preview, stale, failed, pending }: { preview: Preview | nu
         <p className="m-0 py-6 text-center text-sm text-muted-foreground">Немає результату</p>
       ) : (
         <div className={cn(stale && 'opacity-60')}>
-          <table className="num w-full border-collapse text-[13px]">
+          <table className="tbl tbl-sub num w-full border-collapse text-[13px]">
             <thead>
               <tr className="text-xs text-muted-foreground [&>th]:h-9 [&>th]:border-b [&>th]:px-2 [&>th]:font-medium">
                 <th className="pl-4 text-left">Поле</th>

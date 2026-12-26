@@ -87,7 +87,7 @@ export function TechTab({ product, ix, onChange }: { product: Product; ix: Sourc
       </Card>
 
       <section className="overflow-hidden rounded-lg border bg-card">
-        <header className="flex h-11 items-center justify-between border-b pr-2 pl-4">
+        <header className="card-head justify-between">
           <h2 className="m-0 text-sm font-semibold">Вимоги за опцією</h2>
           <Button variant="ghost" size="sm" onClick={() => setRule(blankRule(options))}>
             <Plus /> Вимога
@@ -139,9 +139,9 @@ export function TechTab({ product, ix, onChange }: { product: Product; ix: Sourc
 function Card({ title, caption, children }: { title: string; caption: string; children: [React.ReactNode, React.ReactNode] }) {
   return (
     <section className="overflow-hidden rounded-lg border bg-card">
-      <header className="flex h-11 items-center justify-between gap-4 border-b px-4">
+      <header className="card-head justify-between gap-4">
         <h2 className="m-0 text-sm font-semibold">{title}</h2>
-        <span className="truncate text-xs text-muted-foreground">{caption}</span>
+        <span className="truncate text-xs font-normal text-muted-foreground">{caption}</span>
       </header>
       <div className="grid grid-cols-[minmax(0,1fr)_420px]">
         <div className="p-4">{children[0]}</div>

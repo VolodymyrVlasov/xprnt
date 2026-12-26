@@ -94,7 +94,7 @@ export function ItemsTable({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={state === 'loading' || undefined}>
       <div data-journal-scroll className={cn('relative min-h-0 flex-1', state === 'empty' || state === 'error' ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="num w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
+        <table className="tbl num w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
           <colgroup>
             {cols.map((c) => (
               <col key={c.key} style={c.width ? { width: c.width } : undefined} />

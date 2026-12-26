@@ -63,7 +63,7 @@ export function ParamsTab({
             <span onClick={(e) => e.stopPropagation()}>
               <DragHandle {...sortable.handleProps(p.type)} />
             </span>
-            <span className="grid size-7 flex-none place-items-center rounded-lg bg-muted text-muted-foreground">
+            <span className="grid size-7 flex-none place-items-center rounded-md bg-muted text-muted-foreground">
               <Icon className="size-4" />
             </span>
             <div className="flex w-[190px] flex-none flex-col">

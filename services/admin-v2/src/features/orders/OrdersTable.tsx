@@ -154,7 +154,7 @@ export function OrdersTable(p: OrdersTableProps) {
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={p.state === 'loading' || undefined}>
       <div ref={setScroller} data-journal-scroll className={cn('relative min-h-0 flex-1', showOverlay ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+        <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
           {colgroup}
           <thead>
             <tr>

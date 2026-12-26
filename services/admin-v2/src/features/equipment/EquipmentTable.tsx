@@ -157,7 +157,7 @@ export function EquipmentTable(p: {
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={p.state === 'loading' || undefined}>
       <div data-journal-scroll className={cn('relative min-h-0 flex-1', overlay ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
+        <table className="tbl w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
           <colgroup>
             <col style={{ width: 72 }} />
             <col style={{ width: '30%' }} />

@@ -38,6 +38,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 |---|---|
 | app/ | main.tsx (старт MSW → render), App, providers, router.tsx, lazyPages.ts (усі сторінки — lazy) |
 | components/ui/ | shadcn/ui під токени; `field.tsx` — Field (підпис у розриві обводки), InputWithUnit, DefaultMark |
+| styles/globals.css | Токени теми й спільні класи: `card-head` (сіра шапка картки), `tbl` (крайні клітинки, останній рядок), `tbl-sub` (таблиця в картці з назвою). Нові картки й таблиці — лише через них |
 | components/layout/ | AppLayout (fit-маршрути без прокрутки сторінки), Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
 | components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
 | features/auth | Вхід email / SMS / Google, sessionStore, useIdleTimer, guards (auth + ролі) |

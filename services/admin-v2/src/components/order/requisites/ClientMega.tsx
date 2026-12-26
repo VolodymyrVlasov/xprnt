@@ -284,7 +284,7 @@ function ClientSearch({
                 onClick={() => void pickContact(c.id)}
                 aria-busy={busy === c.id || undefined}
                 className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left',
+                  'flex cursor-pointer items-center gap-3 rounded-md border bg-background px-3 py-2 text-left',
                   (sel || i === active) && 'border-primary bg-primary/5',
                 )}
               >
@@ -315,7 +315,7 @@ function ClientSearch({
                   key={m.contact.id}
                   type="button"
                   onClick={() => void pickContact(m.contact.id, companyId)}
-                  className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left hover:border-primary"
+                  className="flex cursor-pointer items-center gap-3 rounded-md border bg-background px-3 py-2 text-left hover:border-primary"
                 >
                   <Avatar name={m.contact.name} />
                   <span className="flex min-w-0 flex-col">
@@ -334,7 +334,7 @@ function ClientSearch({
                   key={co.id}
                   type="button"
                   onClick={() => setCompanyId(co.id)}
-                  className="flex cursor-pointer items-center gap-3 rounded-lg border bg-background px-3 py-2 text-left hover:border-primary"
+                  className="flex cursor-pointer items-center gap-3 rounded-md border bg-background px-3 py-2 text-left hover:border-primary"
                 >
                   <IcoTile>
                     <Building2 />
@@ -363,9 +363,9 @@ function CreateTile({ children, onClick }: { children: React.ReactNode; onClick:
     <button
       type="button"
       onClick={onClick}
-      className="flex h-12 cursor-pointer items-center gap-3 rounded-lg border border-dashed bg-background px-3 text-left font-medium text-primary hover:bg-primary/5"
+      className="flex h-12 cursor-pointer items-center gap-3 rounded-md border border-dashed bg-background px-3 text-left font-medium text-primary hover:bg-primary/5"
     >
-      <span className="grid size-7 place-items-center rounded-lg bg-primary/10">
+      <span className="grid size-7 place-items-center rounded-md bg-primary/10">
         <Plus className="size-4" />
       </span>
       {children}

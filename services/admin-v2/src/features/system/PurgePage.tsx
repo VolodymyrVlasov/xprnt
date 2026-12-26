@@ -88,7 +88,7 @@ function Purge() {
           </div>
           <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+              <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                 <colgroup>
                   <col />
                   <col style={{ width: 170 }} />
@@ -158,7 +158,7 @@ function Purge() {
 
       {view === 'trash' && (
         <section className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card">
-          <table className="num w-full border-collapse text-sm">
+          <table className="tbl num w-full border-collapse text-sm">
             <thead>
               <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                 <th>Обʼєкт</th>
@@ -214,7 +214,7 @@ function Purge() {
 
       {view === 'log' && (
         <section className="min-h-0 flex-1 overflow-auto rounded-lg border bg-card">
-          <table className="num w-full border-collapse text-sm">
+          <table className="tbl num w-full border-collapse text-sm">
             <thead>
               <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                 <th>Коли</th>
