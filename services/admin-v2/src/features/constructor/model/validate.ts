@@ -225,7 +225,7 @@ export function validateProduct(p: Product, ix: SourceIndex): ValidationResult {
   // ---- tech
   const tech = p.tech
   if (tech.bleedMm < 0 || tech.gapMm < 0 || tech.makeready < 0) err('Тех. вимоги · виліт, відступ і приладка не можуть бути відʼємними', 'tech')
-  if (tech.safeMm < 0 || tech.sizeToleranceMm < 0) err('Тех. вимоги · безпечна зона й допуск не можуть бути відʼємними', 'tech')
+  if (tech.safeMm < 0 || tech.springZoneMm < 0 || tech.sizeToleranceMm < 0) err('Тех. вимоги · безпечна зона й допуск не можуть бути відʼємними', 'tech')
   if (!(tech.minDpi > 0)) err('Тех. вимоги · вкажіть мінімальну роздільність', 'tech')
   if (!(tech.tacMax > 0)) err('Тех. вимоги · вкажіть сумарне покриття (TAC)', 'tech')
   if (!tech.colorModels.length) err('Тех. вимоги · виберіть колірну модель', 'tech')

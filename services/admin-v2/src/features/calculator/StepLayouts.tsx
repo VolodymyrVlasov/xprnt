@@ -102,7 +102,7 @@ export function StepLayouts({
           <Upload className="size-5 text-muted-foreground" />
           <span className="flex flex-col">
             <span>
-              <b>Перетягніть макет</b> або <span className="text-primary underline">виберіть файл</span>
+              <b>Перетягніть макет</b> або <span className="text-primary">виберіть файл</span>
             </span>
             <span className="text-xs text-muted-foreground">{formats.map((f) => (f === 'pdf' ? 'PDF (одна чи кілька сторінок)' : f.toUpperCase())).join(' / ')} · до 200 МБ</span>
           </span>
@@ -198,7 +198,6 @@ export function StepLayouts({
             />
           </>
         )}
-        <span className="text-xs text-muted-foreground">Макет можна додати й пізніше — позиція збережеться з позначкою «Макет ✗».</span>
       </div>
       <Requirements lines={lines} />
     </div>

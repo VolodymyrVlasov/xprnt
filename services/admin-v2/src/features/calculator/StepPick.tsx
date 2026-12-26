@@ -9,16 +9,7 @@ import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
-
-const RECENT_KEY = 'xprnt-calc-recent'
-const loadRecent = (): string[] => {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as string[]
-  } catch {
-    return []
-  }
-}
-export const rememberRecent = (id: string) => localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...loadRecent().filter((x) => x !== id)].slice(0, 4)))
+import { loadRecent } from './recent'
 
 /** ① «Виріб» (Calc-Pick): categories, search, recent products, tiles */
 export function StepPick({ onPick, current, showPrices }: { onPick: (id: string) => void; current: string | null; showPrices: boolean }) {
@@ -47,7 +38,7 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
 
   return (
     <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-5">
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-0.5 border-r pr-3">
         {categories.data.map((c) => {
           const Icon = TEMPLATE_ICON[c.templateKey]
           const n = count(c.id)

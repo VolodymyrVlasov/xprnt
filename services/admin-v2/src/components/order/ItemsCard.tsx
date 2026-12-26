@@ -146,7 +146,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
 
         {panel && (
           // drop-down panel over the items list (Calc-*): the body draws its own card (height by the step)
-          <div className="pointer-events-none absolute -inset-x-px top-0 bottom-0 z-10 flex flex-col" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
+          <div className="pointer-events-none absolute -inset-x-px -top-2 bottom-0 z-10 flex flex-col" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
             {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, locked: panel.locked })}
           </div>
         )}

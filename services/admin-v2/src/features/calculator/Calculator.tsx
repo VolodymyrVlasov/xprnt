@@ -20,9 +20,10 @@ import { cn } from '@/lib/utils'
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
 import { expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from './orderItem'
+import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
 import { StepLayouts } from './StepLayouts'
-import { rememberRecent, StepPick } from './StepPick'
+import { StepPick } from './StepPick'
 import type { Discount, ItemCalcConfig, LayoutFile, VdpFile } from './types'
 
 type Step = 1 | 2 | 3
@@ -69,7 +70,11 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   // until the manager changes anything, the values are the defaults of the product
   const defaults = useMemo(() => (product && ix ? defaultValues(product, ix) : null), [product, ix])
   const values = product && ix ? (edited ?? defaults) : null
-  const calc = useCalculation(productId ?? '', values, 'admin')
+  const live = useCalculation(productId ?? '', values, 'admin')
+  // an order in production shows the prices it was sold for, not today's ones
+  const sold = locked ? ctx.editing : null
+  const snapshot = stored?.calc ?? live.data
+  const calc = sold && snapshot ? { ...live, data: { ...snapshot, ...((values?.sets ?? 1) > 1 ? {} : { quantity: sold.qty }), total: sold.price, perItem: sold.qty ? sold.price / sold.qty : null } } : live
   const failed = calc.isError ? (calc.error instanceof ApiError ? calc.error.detail : 'Не вдалося порахувати') : null
   const ready = Boolean(product && ix && values && calc.data?.total != null && !calc.pending && !failed)
 
@@ -119,7 +124,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       files: { layout: used[0]?.name ?? null, imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
       minutes: r.minutes,
       productId: product.id,
-      config: { values, discount, files: used, vdpFile } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
+      config: { values, discount, files: used, vdpFile, calc: r } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
     }
     ctx.onSubmit(item)
     toast.success(editing ? 'Зміни позиції збережено' : 'Виріб додано до замовлення', { description: `${product.name} · ${formatInt(qty)} шт${showPrices ? ` · ${formatMoney(r.total - off)}` : ''}` })
@@ -127,7 +132,9 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
 
   const okFiles = files.filter((f) => f.preflight?.ok).length
   const s1 = product?.name ?? 'Оберіть виріб'
-  const s2 = product && ix && values ? [itemParams(product, values, ix), calc.data?.quantity ? `${formatInt(itemQty(product, values, calc.data))} шт` : ''].filter(Boolean).join(' · ') : '—'
+  const s2 = sold
+    ? `${sold.params} · ${formatInt(sold.qty)} шт`
+    : product && ix && values ? [itemParams(product, values, ix), calc.data?.quantity ? `${formatInt(itemQty(product, values, calc.data))} шт` : ''].filter(Boolean).join(' · ') : '—'
   const s3 = files.length
     ? `${files.length} ${plural(files.length, ['файл', 'файли', 'файлів'])} · префлайт ${okFiles === files.length ? '✓' : `${files.length - okFiles} з помилками`}${vdpFile ? ` · VDP ${formatInt(vdpFile.records)}` : ''}`
     : product && values && expectedFiles(product, values) > 1
@@ -222,6 +229,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
               ))}
           </div>
           <div className="w-1/3" aria-hidden={step !== 3}>
+            {step === 3 && !(product && ix && values && calc.data) && <Skeleton className="m-4 h-[240px]" />}
             {step === 3 && product && ix && values && calc.data && (
               <>
                 <div className="p-4">

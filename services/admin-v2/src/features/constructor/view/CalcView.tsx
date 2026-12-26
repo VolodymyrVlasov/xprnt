@@ -371,7 +371,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
             none="Без обробки"
             groups={workMenu(groups, (x) => !x.repeatable && others.some((o) => o.groupId === x.groupId))}
             open={row ? undefined : blankPost === 'open'}
-            onOpenChange={row ? undefined : (o) => setBlankPost(o ? 'open' : rows.length ? 'row' : 'closed')}
+            onOpenChange={row ? undefined : (o) => setBlankPost((was) => (o ? 'open' : was === 'open' && rows.length ? 'row' : 'closed'))}
             clearLabel={`Прибрати: ${label.toLowerCase()}`}
             onClear={row || rows.length ? () => (row ? set({ post: others }) : setBlankPost('closed')) : undefined}
             onChange={(v) => {
@@ -643,10 +643,15 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
           <div className="flex min-w-0 flex-col items-center">{column(view.side)}</div>
         </div>
       </div>
-      <div className={cn(breakdown && footer.has('breakdown') && 'bg-muted')}>
+      <div data-breakdown className={cn(breakdown && footer.has('breakdown') && 'bg-muted')}>
         <div className="flex min-h-9 items-center justify-between gap-4 px-4 pt-2 pb-3">
           {footer.has('breakdown') ? (
-            <button type="button" aria-expanded={breakdown} onClick={() => setBreakdown(!breakdown)} className="inline-flex h-9 cursor-pointer items-center gap-2.5 border-none bg-transparent pr-3 pl-0 text-sm font-medium text-foreground">
+            <button type="button" aria-expanded={breakdown} onClick={(e) => {
+                const card = e.currentTarget.closest('[data-breakdown]')
+                setBreakdown(!breakdown)
+                // inside an order the panel scrolls: bring the opened list into view
+                if (!breakdown) setTimeout(() => card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0)
+              }} className="inline-flex h-9 cursor-pointer items-center gap-2.5 border-none bg-transparent pr-3 pl-0 text-sm font-medium text-foreground">
               {breakdown ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               Розрахунок
             </button>

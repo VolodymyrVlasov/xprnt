@@ -1,4 +1,4 @@
-import type { CalcValues } from '@/features/constructor/types'
+import type { CalcValues, CalculateResponse } from '@/features/constructor/types'
 
 /** POST /products/{id}/preflight: the fast check right after the upload */
 export interface PreflightResult {
@@ -30,4 +30,6 @@ export interface ItemCalcConfig {
   discount: Discount
   files: LayoutFile[]
   vdpFile: VdpFile | null
+  /** the calculation the line was sold with: an order in production shows it instead of today's prices */
+  calc?: CalculateResponse
 }
