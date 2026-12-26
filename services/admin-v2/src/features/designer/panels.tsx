@@ -69,7 +69,7 @@ export function Issues({ issues }: { issues: DesignIssue[] }) {
   return issues.map((i) => (
     <div key={i.kind} className="flex items-center gap-2 text-[13px]">
       <TriangleAlert className={cn('size-4 flex-none', i.blocking ? 'text-destructive' : 'text-warning')} />
-      <span className="num">{i.kind === 'dpi' ? `Низька якість: ${i.dpi} dpi` : i.kind === 'outside' ? 'За межею друку, буде обрізано' : 'Замалий текст для друку'}</span>
+      <span className="num">{i.kind === 'dpi' ? `Низька якість: ${i.dpi} dpi` : i.kind === 'outside' ? 'За межею друку, буде обрізано' : i.kind === 'contrast' ? 'Текст зливається з тканиною' : 'Замалий текст для друку'}</span>
     </div>
   ))
 }

@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Trash2, Upload, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Segmented } from '@/components/shared/Segmented'
@@ -33,6 +33,18 @@ export function AdminDesigner({ d, settings, target, sizes, size, onSize, onClos
   const prm = getParam(target.product, 'places')
   const fits = (p: { width: number; height: number }, at: SideGeometry) => p.width <= at.zone.w && p.height <= at.zone.h
   const formats = (prm?.presets ?? []).filter((p) => fits(p, g))
+
+  // the first Esc closes the editor, not the calculator around it
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper]')) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
 
   const put = (next: DesignObject[], key?: string) => d.setSide(side, () => next, key && `${side}:${key}`)
   const open = (k: PlaceKey) => {
@@ -98,63 +110,65 @@ export function AdminDesigner({ d, settings, target, sizes, size, onSize, onClos
         />
       </div>
 
-      <div className="flex min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto p-4">
-        {b && off ? (
-          <>
-            <SizeFields w={b.w} h={b.h} locked={!frame} onChange={(p) => put(fitSide(objects, p), 'size')} />
-            <div className="grid grid-cols-2 gap-2">
-              {g.sleeve ? (
-                <NumField label="Від низу рукава" value={off.bottom} onChange={(v) => put(fitSide(objects, { y: g.bottomMm - v - b.h }), 'top')} />
-              ) : (
-                <NumField label="Від горла" value={off.top} onChange={(y) => put(fitSide(objects, { y }), 'top')} />
-              )}
-              <NumField label="Від лівого краю" value={off.left} onChange={(v) => put(fitSide(objects, { x: v - g.widthMm / 2 }), 'left')} />
-            </div>
-            {formats.length > 0 && (
-              <QuickButtons
-                label="Готовий формат"
-                items={formats.map((p) => ({ value: `${p.width}x${p.height}`, label: p.name || `${p.width} × ${p.height}` }))}
-                on={`${Math.round(b.w)}x${Math.round(b.h)}`}
-                onPick={(v) => {
-                  const [w, h] = v.split('x').map(Number)
-                  // a ready design keeps its proportions and is put inside the format
-                  put(fitSide(objects, frame ? { w, h } : { w: b.w * Math.min(w / b.w, h / b.h) }))
-                }}
-              />
-            )}
-            <Snaps objects={objects} g={g} onChange={(next) => put(next)} />
-            <Issues issues={sideIssues.filter((i, n, all) => all.findIndex((x) => x.kind === i.kind) === n)} />
-            {frame && (
-              <div className="flex gap-2">
-                <Button variant="outline" className="h-10 min-w-0 flex-1 justify-start px-3.5" disabled={uploading} onClick={() => input.current?.click()}>
-                  {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
-                  <span className="truncate">{frame.file?.name ?? 'Додати макет'}</span>
-                </Button>
-                {frame.file && (
-                  <IconButton label="Прибрати макет" className="size-10" onClick={() => put([{ ...frame, file: null }])}>
-                    <X />
-                  </IconButton>
+      <div className="flex min-h-0 min-w-0 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-2">
+          {b && off ? (
+            <>
+              <SizeFields w={b.w} h={b.h} locked={!frame} onChange={(p) => put(fitSide(objects, p), 'size')} />
+              <div className="grid grid-cols-2 gap-2">
+                {g.sleeve ? (
+                  <NumField label="Від низу рукава" value={off.bottom} onChange={(v) => put(fitSide(objects, { y: g.bottomMm - v - b.h }), 'top')} />
+                ) : (
+                  <NumField label="Від горла" value={off.top} onChange={(y) => put(fitSide(objects, { y }), 'top')} />
                 )}
-                <input
-                  ref={input}
-                  type="file"
-                  hidden
-                  aria-label="Файл макета"
-                  accept={settings.files.formats.map((f) => `.${f}`).join(',')}
-                  onChange={(e) => {
-                    void upload(e.target.files?.[0])
-                    e.target.value = ''
+                <NumField label="Від лівого краю" value={off.left} onChange={(v) => put(fitSide(objects, { x: v - g.widthMm / 2 }), 'left')} />
+              </div>
+              {formats.length > 0 && (
+                <QuickButtons
+                  label="Готовий формат"
+                  items={formats.map((p) => ({ value: `${p.width}x${p.height}`, label: p.name || `${p.width} × ${p.height}` }))}
+                  on={`${Math.round(b.w)}x${Math.round(b.h)}`}
+                  onPick={(v) => {
+                    const [w, h] = v.split('x').map(Number)
+                    // a ready design keeps its proportions and is put inside the format
+                    put(fitSide(objects, frame ? { w, h } : { w: b.w * Math.min(w / b.w, h / b.h) }))
                   }}
                 />
-              </div>
-            )}
-          </>
-        ) : (
-          <Button variant="outline" className="h-10" onClick={() => open(side)}>
-            Додати друк
-          </Button>
-        )}
-        <div className="mt-auto flex flex-col gap-3">
+              )}
+              <Snaps objects={objects} g={g} onChange={(next) => put(next)} />
+              <Issues issues={sideIssues.filter((i, n, all) => all.findIndex((x) => x.kind === i.kind) === n)} />
+              {frame && (
+                <div className="flex gap-2">
+                  <Button variant="outline" className="h-10 min-w-0 flex-1 justify-start px-3.5" disabled={uploading} onClick={() => input.current?.click()}>
+                    {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
+                    <span className="truncate">{frame.file?.name ?? 'Додати макет'}</span>
+                  </Button>
+                  {frame.file && (
+                    <IconButton label="Прибрати макет" className="size-10" onClick={() => put([{ ...frame, file: null }])}>
+                      <X />
+                    </IconButton>
+                  )}
+                  <input
+                    ref={input}
+                    type="file"
+                    hidden
+                    aria-label="Файл макета"
+                    accept={settings.files.formats.map((f) => `.${f}`).join(',')}
+                    onChange={(e) => {
+                      void upload(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <Button variant="outline" className="h-10" onClick={() => open(side)}>
+              Додати друк
+            </Button>
+          )}
+        </div>
+        <div className="flex flex-none flex-col gap-2.5 p-4 pt-1">
           <Price calc={d.calc} perItem />
           <div className="grid grid-cols-2 gap-2">
             <Button className="h-10" disabled={busy || d.issues.some((i) => i.blocking)} onClick={onDone}>

@@ -206,7 +206,7 @@ const PRINT_Y = 165
 const SLEEVE = { x: 317, y: 194, angle: -23 }
 
 /** one side of the shirt with the prints on it, or with the largest print while there is none */
-export function ShirtFigure({ side, places, previews, max, width, showMax }: { side: 'front' | 'back'; places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number }; width: number; showMax: boolean }) {
+export function ShirtFigure({ side, places, previews, max, width, showMax }: { side: 'front' | 'back'; places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number; zoneTop?: number }; width: number; showMax: boolean }) {
   const dash = { fill: 'none', stroke: 'var(--muted-foreground)', strokeWidth: 3, strokeDasharray: '12 10' }
   const box = (p: PlaceValue, x: number, y: number, angle = 0) => {
     const src = previews?.[p.key]
@@ -223,7 +223,7 @@ export function ShirtFigure({ side, places, previews, max, width, showMax }: { s
         {side === 'front' && <path d={FRONT} />}
         {side === 'front' && <path d="M-108 6C-86 138 86 138 108 6" fill="none" strokeWidth={4} />}
       </g>
-      {showMax && max && <rect x={-max.maxWidth / 2} y={ZONE_Y} width={max.maxWidth} height={max.maxHeight} {...dash} />}
+      {showMax && max && <rect x={-max.maxWidth / 2} y={max.zoneTop !== undefined ? NECK[side] + max.zoneTop : ZONE_Y} width={max.maxWidth} height={max.maxHeight} {...dash} />}
       {places.map((p) => {
         if (p.key === side) return box(p, (p.dx ?? 0) - p.width / 2, p.top !== undefined ? NECK[side] + p.top : Math.max(NECK[side], Math.min(PRINT_Y, ZONE_Y + (max?.maxHeight ?? p.height) - p.height)))
         if (side === 'back' || p.key === 'back' || p.key === 'front') return null
@@ -234,7 +234,7 @@ export function ShirtFigure({ side, places, previews, max, width, showMax }: { s
   )
 }
 
-export function ShirtSides({ places, previews, max }: { places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number } }) {
+export function ShirtSides({ places, previews, max }: { places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number; zoneTop?: number } }) {
   const empty = places.length === 0
   return (
     <div className="flex flex-col items-center gap-2.5 pt-2">

@@ -17,6 +17,8 @@ export interface DesignerProduct {
   /** «Футболка класична біла M» */
   title: string
   size: string | null
+  /** «Модель · Класична», … for the check before the order */
+  facts: [string, string][]
   color: string | null
   /** the same colour, hex */
   fill: string
@@ -39,7 +41,7 @@ export function useDesigner({ id, initial, settings, target, size, autosave = tr
   const keys = useMemo(() => [...geometry.keys()], [geometry])
 
   const places: PrintPlace[] = useMemo(() => toPlaces(sides).filter((p) => geometry.has(p.key)), [sides, geometry])
-  const issues = useMemo(() => keys.flatMap((k) => sideIssues(k, sides[k], geometry.get(k)!, settings)), [keys, sides, geometry, settings])
+  const issues = useMemo(() => keys.flatMap((k) => sideIssues(k, sides[k], geometry.get(k)!, settings, target.fill)), [keys, sides, geometry, settings, target.fill])
   // the price depends on the sizes only: moving an object asks nothing
   const signature = JSON.stringify(places.map(({ key, width, height }) => ({ key, width, height })))
   const priced = useMemo(() => ({ ...values, places: JSON.parse(signature) as CalcValues['places'] }), [values, signature])

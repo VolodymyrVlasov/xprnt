@@ -95,5 +95,5 @@ export interface DesignSettings {
   halftone: Halftone & { minStepMm: number; maxStepMm: number; minDotMm: number }
   files: { formats: string[]; maxMb: number }
   /** width under the arms and full length of every size */
-  shirt: { defaultSize: string; sizes: Record<string, { widthMm: number; lengthMm: number }>; colors: Record<string, string> }
+  shirt: { defaultSize: string; sizes: Record<string, { widthMm: number; lengthMm: number }> }
 }

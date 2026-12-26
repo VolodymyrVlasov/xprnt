@@ -1,29 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
 import { LoaderCircle } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import type { PlaceKey } from '@/features/constructor/types'
+import { getParam } from '@/features/constructor/model/params'
+import type { DesignRef, PlaceItem, PlaceKey, PlaceValue } from '@/features/constructor/types'
 
 import { AdminDesigner } from './AdminDesigner'
 import { getDesign, saveDesign, useDesignSettings } from './api'
 import { draftKey, draftOf, forgetDraft, rememberDraft } from './drafts'
 import { loadFonts } from './fonts'
-import type { PrintPlace } from './model/objects'
+import { isSleeve, ZONE_TOP_MM } from './model/garment'
 import { drawSide } from './render'
 import { SiteDesigner } from './SiteDesigner'
 import type { DesignSettings, DesignSides } from './types'
 import { type DesignerProduct, useDesigner } from './useDesigner'
 
 export interface DesignResult {
-  places: PrintPlace[]
-  design: { id: string; previews: Partial<Record<PlaceKey, string>> } | null
+  places: PlaceValue[]
+  design: DesignRef | null
 }
 interface Props {
-  target: Omit<DesignerProduct, 'fill'>
+  target: DesignerProduct
   designId: string | null
-  places: PrintPlace[]
+  places: PlaceValue[]
   /** sizes of the order: the manager checks that the print fits every one of them */
   sizes: string[]
   productMenu?: React.ReactNode
@@ -32,8 +33,15 @@ interface Props {
 }
 
 /** the print set by numbers, without a design */
-const framesOf = (places: PrintPlace[]): DesignSides =>
-  Object.fromEntries(places.map((p) => [p.key, [{ id: crypto.randomUUID(), type: 'frame', file: null, x: p.dx, y: p.top + p.height / 2, w: p.width, h: p.height, rot: 0 }]]))
+const framesOf = (places: PlaceValue[], items: PlaceItem[]): DesignSides =>
+  Object.fromEntries(
+    places.map((p) => {
+      const max = items.find((i) => i.key === p.key)?.maxHeight ?? p.height
+      // a print that has no place yet hangs like a new one: 60 mm under the neck, in the middle of a sleeve
+      const top = p.top ?? (isSleeve(p.key) ? (max - p.height) / 2 : (items.find((i) => i.key === p.key)?.zoneTop ?? ZONE_TOP_MM) + Math.max(0, Math.min(38, max - p.height)))
+      return [p.key, [{ id: crypto.randomUUID(), type: 'frame', file: null, x: p.dx ?? 0, y: top + p.height / 2, w: p.width, h: p.height, rot: 0 }]]
+    }),
+  )
 
 /** Product Designer: loads the settings, the fonts and the design, then opens the editor of the audience */
 export default function Designer(p: Props) {
@@ -53,7 +61,7 @@ export default function Designer(p: Props) {
         const d = id && (await getDesign(id, signal).catch(() => null))
         if (d) return { id: id === draft ? d.id : crypto.randomUUID(), sides: d.sides }
       }
-      return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places) }
+      return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places, getParam(p.target.product, 'places')?.items ?? []) }
     },
   })
   if (settings.isError || ready.isError)
@@ -77,12 +85,11 @@ export default function Designer(p: Props) {
   return <Loaded {...p} settings={settings.data} id={ready.data.id} initial={ready.data.sides} storageKey={key} />
 }
 
-function Loaded({ target: t, sizes, productMenu, onClose, onDone, settings, id, initial, storageKey }: Props & { settings: DesignSettings; id: string; initial: DesignSides; storageKey: string }) {
-  const site = t.audience === 'site'
-  const [size, setSize] = useState(t.size)
+function Loaded({ target, sizes, productMenu, onClose, onDone, settings, id, initial, storageKey }: Props & { settings: DesignSettings; id: string; initial: DesignSides; storageKey: string }) {
+  const site = target.audience === 'site'
+  const [size, setSize] = useState(target.size)
   const [busy, setBusy] = useState(false)
-  const target: DesignerProduct = useMemo(() => ({ ...t, fill: settings.shirt.colors[t.color ?? ''] ?? '#ffffff' }), [t, settings])
-  const d = useDesigner({ id, initial, settings, target, size: site ? t.size : size, autosave: site })
+  const d = useDesigner({ id, initial, settings, target, size: site ? target.size : size, autosave: site })
 
   const done = async () => {
     setBusy(true)

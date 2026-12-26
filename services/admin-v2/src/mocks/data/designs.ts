@@ -28,6 +28,5 @@ export const designSettings: DesignSettings = {
       XL: { widthMm: 580, lengthMm: 760 },
       XXL: { widthMm: 610, lengthMm: 780 },
     },
-    colors: { Біла: '#ffffff', Чорна: '#27272a', Кольорова: '#3b6ea8' },
   },
 }

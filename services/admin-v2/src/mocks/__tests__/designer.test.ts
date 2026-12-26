@@ -49,6 +49,19 @@ describe('prints of the board Pd-Shirt', () => {
   })
 })
 
+describe('settings of the product', () => {
+  it('black letters on a black shirt give a warning', () => {
+    expect(sideIssues('front', [text()], front, s, '#1c1c1e')).toMatchObject([{ kind: 'contrast', blocking: false }])
+    expect(sideIssues('front', [text()], front, s, '#fff')).toEqual([])
+  })
+  it('a photo is scaled by the edges of the product', () => {
+    const photo = { imageId: 'p', url: 'u', pxW: 1000, pxH: 1200, left: 0.25, right: 0.75, neck: 0.1 }
+    const g = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450, productWidth: 500, photos: { White: photo } }, M, 'White')
+    expect(g).toMatchObject({ widthMm: 500, photo: { url: 'u', x: -500, w: 1000 } })
+    expect(sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450, photos: { White: photo } }, M, 'Black').photo).toBeUndefined()
+  })
+})
+
 describe('editing', () => {
   it('a rotated object takes the frame around it', () => {
     const b = boundsOf(image({ rot: 90 }))

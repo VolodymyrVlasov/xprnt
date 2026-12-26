@@ -17,6 +17,7 @@ import type { DesignerProduct, DesignerState } from './useDesigner'
 const TEXT: Record<DesignIssue['kind'], { title: (i: DesignIssue) => string; note: string }> = {
   dpi: { title: (i) => `${i.dpi} dpi`, note: 'Зображення може вийти нечітким.' },
   smallText: { title: () => 'замалий текст', note: 'Дрібні літери можуть не надрукуватися.' },
+  contrast: { title: () => 'текст зливається з тканиною', note: 'Виберіть інший колір літер.' },
   outside: { title: () => 'за межею друку', note: 'Частину малюнка буде обрізано.' },
 }
 
@@ -26,8 +27,6 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
   const printed = d.keys.filter((k) => d.sides[k]?.length)
   const blank = d.keys.filter((k) => !d.sides[k]?.length)
   const blocked = d.issues.some((i) => i.blocking)
-  const { choice } = target.values.shirt ?? {}
-  const facts = [...Object.entries(choice ?? {}).filter(([k, v]) => v && k !== 'Розмір'), ...(target.size ? [['Розмір', target.size]] : []), ...(target.values.printKey ? [['Друк', target.values.printKey]] : [])]
   return (
     <div className="grid h-full grid-rows-[64px_minmax(0,1fr)] bg-background">
       <header className="flex items-center gap-3 border-b pr-6 pl-4">
@@ -70,7 +69,7 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
           <div>
             <Caption>Футболка</Caption>
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {facts.map(([k, v]) => (
+              {target.facts.map(([k, v]) => (
                 <li key={k} className="flex justify-between gap-3">
                   <span className="text-muted-foreground">{k}</span>
                   <span>{v}</span>

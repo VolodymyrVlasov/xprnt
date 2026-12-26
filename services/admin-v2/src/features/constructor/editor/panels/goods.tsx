@@ -140,7 +140,7 @@ export function VariantsPanel({ ix, value, onChange }: { ix: SourceIndex; value:
 }
 
 /** Cnst-P-Places: four places with their largest print, ready formats, custom size */
-export function PlacesPanel({ value, onChange }: { value: PlacesParam; onChange: (v: PlacesParam) => void }) {
+export function PlacesPanel({ value, onChange, onZone }: { value: PlacesParam; onChange: (v: PlacesParam) => void; onZone: (key: PlacesParam['items'][number]['key']) => void }) {
   const sortable = useSortableList<string>({
     ids: value.items.map((i) => i.key),
     label: (k) => PLACE_LABEL[k as PlacesParam['items'][number]['key']],
@@ -169,7 +169,10 @@ export function PlacesPanel({ value, onChange }: { value: PlacesParam; onChange:
                 {PLACE_LABEL[i.key]}
                 {value.defaultKeys.includes(i.key) && <DefaultMark />}
               </button>
-              <Switch className="ml-auto" checked={i.enabled} aria-label={PLACE_LABEL[i.key]} onCheckedChange={(enabled) => patch(i.key, { enabled })} />
+              <button type="button" className="ml-auto cursor-pointer border-none bg-transparent px-1 py-0 text-[13px] font-medium text-primary" onClick={() => onZone(i.key)}>
+                Зона на фото
+              </button>
+              <Switch checked={i.enabled} aria-label={PLACE_LABEL[i.key]} onCheckedChange={(enabled) => patch(i.key, { enabled })} />
             </div>
             {i.enabled && (
               <div className="grid grid-cols-2 gap-3 pl-7">

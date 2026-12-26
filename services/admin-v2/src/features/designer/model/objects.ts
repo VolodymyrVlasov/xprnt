@@ -1,6 +1,6 @@
 /** Geometry of a design: frames, positions, what goes to the calculator, what to warn about. Plain TS. */
 import type { DesignObject, DesignSettings, DesignSides, ImageObject, PlaceKey, TextObject } from '../types'
-import type { SideGeometry } from './garment'
+import { rgb, type SideGeometry } from './garment'
 
 export interface Rect {
   x: number
@@ -150,15 +150,19 @@ export function dpiOf(o: DesignObject): number | null {
   return Math.round(Math.min(o.pxW / (o.w / 25.4), o.pxH / (o.h / 25.4)))
 }
 
+/** closer than this the letters are lost on the fabric: black on a black shirt after «Змінити виріб» */
+const SAME_COLOR = 60
+const colorGap = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]))
+
 export interface DesignIssue {
   side: PlaceKey
   objectId: string
-  kind: 'outside' | 'dpi' | 'smallText'
+  kind: 'outside' | 'dpi' | 'smallText' | 'contrast'
   /** the print would be cut: the order is not possible */
   blocking: boolean
   dpi?: number
 }
-export function sideIssues(key: PlaceKey, objects: DesignObject[] | undefined, g: SideGeometry, s: Pick<DesignSettings, 'minDpi' | 'minCapMm'>): DesignIssue[] {
+export function sideIssues(key: PlaceKey, objects: DesignObject[] | undefined, g: SideGeometry, s: Pick<DesignSettings, 'minDpi' | 'minCapMm'>, fill = ''): DesignIssue[] {
   return (objects ?? []).flatMap((o): DesignIssue[] => {
     const out: DesignIssue[] = []
     if (!insideZone(boundsOf(o), g.zone)) out.push({ side: key, objectId: o.id, kind: 'outside', blocking: true })
@@ -166,6 +170,7 @@ export function sideIssues(key: PlaceKey, objects: DesignObject[] | undefined, g
     // the dots of a halftone are drawn anew, the resolution of the file does not matter
     if (dpi !== null && dpi < s.minDpi && !(o.type === 'image' && o.halftone)) out.push({ side: key, objectId: o.id, kind: 'dpi', blocking: false, dpi })
     if (o.type === 'text' && o.capMm < s.minCapMm) out.push({ side: key, objectId: o.id, kind: 'smallText', blocking: false })
+    if (o.type === 'text' && fill && colorGap(o.color, fill) < SAME_COLOR) out.push({ side: key, objectId: o.id, kind: 'contrast', blocking: false })
     return out
   })
 }

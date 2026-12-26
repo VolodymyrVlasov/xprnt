@@ -827,7 +827,9 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
 
   const footer = new Set(view.footer.filter((b) => b.visible).map((b) => b.id))
-  const designer = places && designing && <PrintDesigner product={product} ix={ix} values={values} audience={audience} open onOpenChange={setDesigning} onApply={(next, design) => set({ places: next, design })} />
+  const designer = places && designing && <PrintDesigner product={product} ix={ix} values={values} audience={audience} open onOpenChange={setDesigning} onApply={(next, design) => set({ places: next, design })} onShirt={(shirt) => set({ shirt })} />
+  // the manager sets the print in the same place where the parameters are
+  if (designer && !site) return designer
   const runs = getParam(product, 'quantity')?.multiRun.enabled || getParam(product, 'sets')?.multiRun.enabled
   if (site)
     return (
@@ -841,7 +843,6 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     )
   return (
     <div className="flex flex-col">
-      {designer}
       <div className="grid grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">
         <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 px-4 pt-4 pb-2">
           {column(view.left)}

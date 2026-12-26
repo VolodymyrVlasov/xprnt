@@ -21,25 +21,6 @@ const SLEEVE_WIDTH = 230
 export const ZONE_TOP_MM = 22
 export const SLEEVE_GAP_MM = 40
 
-/** photo of a side in one colour; lines are parts of its width and height: both edges of the product and the neck */
-export interface PlacePhoto {
-  imageId: string
-  url: string
-  pxW: number
-  pxH: number
-  left: number
-  right: number
-  neck: number
-}
-export type ZonePlace = PlaceItem & {
-  /** the top of the zone from the neck; on a sleeve — the gap between the zone and the hem */
-  zoneTop?: number
-  /** width of the product of the default size, mm: the scale of the photo */
-  productWidth?: number
-  /** colour of the product → photo */
-  photos?: Record<string, PlacePhoto>
-}
-
 export interface SideGeometry {
   key: PlaceKey
   sleeve: boolean
@@ -62,7 +43,7 @@ export interface SideGeometry {
 
 export const isSleeve = (key: PlaceKey) => key === 'sleeveLeft' || key === 'sleeveRight'
 
-export function sideGeometry(place: ZonePlace, own: { widthMm: number; lengthMm: number }, color?: string | null, base = own): SideGeometry {
+export function sideGeometry(place: PlaceItem, own: { widthMm: number; lengthMm: number }, color?: string | null, base = own): SideGeometry {
   const { key, maxWidth: w, maxHeight: h } = place
   if (isSleeve(key)) {
     const gap = place.zoneTop ?? SLEEVE_GAP_MM
@@ -112,10 +93,16 @@ export function sideGeometry(place: ZonePlace, own: { widthMm: number; lengthMm:
 
 export const shirtSize = (s: DesignSettings['shirt'], size: string | null | undefined) => s.sizes[size ?? ''] ?? s.sizes[s.defaultSize]
 
+/** «#fff» and «#ffffff» → 0–255 */
+export function rgb(hex: string): [number, number, number] {
+  const full = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join('') : hex.slice(1)
+  const n = parseInt(full, 16)
+  return [n >> 16, (n >> 8) & 255, n & 255]
+}
 /** black or white text on this fabric */
 export function isDark(hex: string): boolean {
-  const n = parseInt(hex.slice(1), 16)
-  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) < 128
+  const [r, g, b] = rgb(hex)
+  return 0.299 * r + 0.587 * g + 0.114 * b < 128
 }
 
 /** everything in mm lives in a group with this transform */

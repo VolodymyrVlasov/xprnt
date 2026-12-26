@@ -6,10 +6,11 @@ import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { uploadProductImage } from '@/features/constructor/api'
+import type { PlaceItem, PlacePhoto } from '@/features/constructor/types'
 
 import { useDesignSettings } from './api'
 import { NumField } from './fields'
-import { shirtSize, SLEEVE_GAP_MM, sideGeometry, ZONE_TOP_MM, type PlacePhoto, type ZonePlace } from './model/garment'
+import { shirtSize, sideGeometry, SLEEVE_GAP_MM, ZONE_TOP_MM } from './model/garment'
 import { mm, SIDE_NAME } from './model/labels'
 import { sideBounds } from './model/objects'
 import { Stage } from './Stage'
@@ -24,9 +25,9 @@ const pixels = (url: string) =>
   })
 
 /** Pd-Zone: photo of the side, its scale and the largest print. Second level of «Положення друку» */
-export function ZonePanel({ place, colors, onChange }: { place: ZonePlace; colors: string[]; onChange: (p: Partial<ZonePlace>) => void }) {
+export function ZonePanel({ place, colors, onChange }: { place: PlaceItem; colors: { name: string; hex: string }[]; onChange: (p: Partial<PlaceItem>) => void }) {
   const q = useDesignSettings()
-  const [color, setColor] = useState(colors[0] ?? '')
+  const [color, setColor] = useState(colors[0]?.name ?? '')
   const [busy, setBusy] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   if (!q.data) return q.isError ? <p className="p-5 text-destructive">Не вдалося завантажити налаштування редактора</p> : <Skeleton className="m-5 h-[440px]" />
@@ -63,7 +64,7 @@ export function ZonePanel({ place, colors, onChange }: { place: ZonePlace; color
       <section className="flex flex-col gap-3 border-b px-5 py-4">
         {!g.sleeve && (
           <div className="flex items-center justify-between gap-2">
-            {colors.length > 0 && <Segmented ariaLabel="Колір футболки" value={color} onChange={setColor} options={colors.map((value) => ({ value, label: value }))} />}
+            {colors.length > 0 && <Segmented ariaLabel="Колір футболки" value={color} onChange={setColor} options={colors.map((c) => ({ value: c.name, label: c.name }))} />}
             <Button variant="outline" className="ml-auto" disabled={busy} onClick={() => input.current?.click()}>
               <Upload />
               {photo ? 'Замінити фото' : 'Додати фото'}
@@ -88,7 +89,7 @@ export function ZonePanel({ place, colors, onChange }: { place: ZonePlace; color
             g={g}
             objects={[zone]}
             settings={settings}
-            fill={settings.shirt.colors[color] ?? '#ffffff'}
+            fill={colors.find((c) => c.name === color)?.hex ?? '#ffffff'}
             label={`${SIDE_NAME[place.key]}: зона друку ${mm(g.zone.w)} × ${mm(g.zone.h)} мм`}
             dims={false}
             selectedId={null}
