@@ -7,12 +7,13 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 import { newInsert } from '../model/change'
+import { changeChoice, setCell, shirtTable } from '../model/goods'
 import { defaultPart, newWork } from '../model/inputs'
-import { getParam, paramLabel } from '../model/params'
+import { getParam, paramLabel, PLACE_LABEL } from '../model/params'
 import { attributeValues, availableCoatings, availableOptions, coatingSides, enabledItems, type SourceIndex, variantItems } from '../model/sources'
 import type { CalcValues, PartKey, PartValues, Product, SourceItem, VariantsParam, WorkValue } from '../types'
 import { NumInput } from './panels/chrome'
-import { PLACE_LABEL, presetLabel } from './summary'
+import { presetLabel } from './summary'
 
 const NONE = '__none'
 const CUSTOM = '__custom'
@@ -283,15 +284,8 @@ function PartFields({ part, product, ix, values, onChange }: { part: PartKey; pr
 
 /** Футболка: «Вибір» chips as selects, the size table (rows × columns) of quantities */
 function ShirtFields({ p, ix, values, onChange }: { p: VariantsParam; ix: SourceIndex; values: CalcValues; onChange: (v: CalcValues) => void }) {
-  const all = variantItems(ix, p)
   const shirt = values.shirt ?? { choice: {}, cells: {} }
-  const choice = p.attributes.filter((a) => a.placement === 'choice')
-  const row = p.attributes.find((a) => a.placement === 'rows')
-  const col = p.attributes.find((a) => a.placement === 'columns')
-  const fixed = all.filter((i) => choice.every((a) => !shirt.choice[a.key] || i.attributes[a.key] === shirt.choice[a.key]))
-  const rows = row ? attributeValues(ix, p.groups, row.key).filter((v) => fixed.some((i) => i.attributes[row.key] === v)) : ['']
-  const cols = col ? attributeValues(ix, p.groups, col.key).filter((v) => fixed.some((i) => i.attributes[col.key] === v)) : ['']
-  const cell = (r: string, c: string) => fixed.find((i) => (!row || i.attributes[row.key] === r) && (!col || i.attributes[col.key] === c))
+  const { all, choice, row, rows, cols, cell } = shirtTable(ix, p, shirt)
   return (
     <>
       {choice.map((a) => (
@@ -302,7 +296,7 @@ function ShirtFields({ p, ix, values, onChange }: { p: VariantsParam; ix: Source
           options={attributeValues(ix, p.groups, a.key)
             .filter((v) => !a.disabledValues.includes(v) && all.some((i) => i.attributes[a.key] === v))
             .map((v) => ({ value: v, label: v }))}
-          onChange={(v) => onChange({ ...values, shirt: { choice: { ...shirt.choice, [a.key]: v ?? '' }, cells: {} } })}
+          onChange={(v) => v && onChange({ ...values, shirt: changeChoice(ix, p, shirt, a.key, v) })}
         />
       ))}
       <div className="col-span-2 overflow-x-auto">
@@ -332,10 +326,7 @@ function ShirtFields({ p, ix, values, onChange }: { p: VariantsParam; ix: Source
                           value={shirt.cells[String(it.id)] ?? ''}
                           onChange={(e) => {
                             const n = Math.max(0, Math.round(Number(e.target.value.replace(/\D/g, '')) || 0))
-                            const cells = { ...shirt.cells }
-                            if (n) cells[String(it.id)] = n
-                            else delete cells[String(it.id)]
-                            onChange({ ...values, shirt: { ...shirt, cells } })
+                            onChange({ ...values, shirt: setCell(shirt, it.id, n) })
                           }}
                           className="h-8 w-full min-w-11 rounded-sm border border-input-soft bg-background px-1.5 text-right"
                         />

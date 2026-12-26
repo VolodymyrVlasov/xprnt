@@ -5,7 +5,7 @@
  */
 import type { CalcIssue, ResultRow } from '@/lib/calculation'
 import type { TemplateKey } from '@/lib/calculation/templates'
-import type { Carrier, Finishing, GroupOption, RollParams, Unit } from '@/features/nomenclature/types'
+import type { Carrier, CupSpec, Finishing, GroupOption, RollParams, Swatches, Unit } from '@/features/nomenclature/types'
 import type { CutType, EquipmentStatus, LengthUnits, Margins } from '@/features/equipment/types'
 
 export type { TemplateKey }
@@ -283,6 +283,20 @@ export interface WorkValue {
   count: number
   options: { optionId: string; paramId: string }[]
 }
+/** one print: the common box of everything on that side. `top` and `dx` are for the workshop, never priced */
+export interface PlaceValue {
+  key: PlaceKey
+  width: number
+  height: number
+  /** from the neck (a sleeve: from the top of its zone) to the top of the box, mm */
+  top?: number
+  /** the centre of the box from the axis of the product, mm; plus — to the right of the viewer */
+  dx?: number
+}
+export interface DesignRef {
+  id: string
+  previews: Partial<Record<PlaceKey, string>>
+}
 export interface CalcValues {
   size?: { preset: number | null; width: number; height: number; diameter: number; radius: number }
   materialId?: number | null
@@ -303,7 +317,9 @@ export interface CalcValues {
   /** «choice» attribute → value; size table: item id → quantity */
   shirt?: { choice: Record<string, string>; cells: Record<string, number> }
   cup?: { groupId: string | null; itemId: number | null }
-  places?: { key: PlaceKey; width: number; height: number }[]
+  places?: PlaceValue[]
+  /** the design made in Product Designer */
+  design?: DesignRef | null
   stretch?: boolean
   frameId?: number | null
   fixingId?: number | null
@@ -380,6 +396,11 @@ export type BlockId =
   | 'custom'
   | 'post'
   | 'fields'
+  | 'goods'
+  | 'sizeTable'
+  | 'places'
+  | 'stretch'
+  | 'fixing'
   | 'numbers'
   | 'presets'
   | 'requirements'
@@ -514,6 +535,8 @@ export interface SourceGroup {
   roll: RollParams | null
   /** characteristics (shirts: Модель, Колір, Стать, Розмір; cups: Колір) */
   attributes: string[]
+  /** colours of the characteristic values */
+  swatches: Swatches
   /** coating groups: 2 = 1+1 (hot), 1 = 1+0 (cold) */
   sides: number | null
   /** group options («Місце», «Напрямок»): asked together with the item, never priced */
@@ -534,6 +557,7 @@ export interface SourceItem {
   /** paper thickness, mm */
   thickness: number | null
   attributes: Record<string, string>
+  cup: CupSpec | null
   /** own finishing (overrides the group's) */
   finishing: Finishing | null
   roll: RollParams | null
@@ -606,7 +630,17 @@ export interface SheetPlan {
   perSheet: number
   sheets: number
 }
-export type ValueField = 'width' | 'height' | 'diameter' | 'radius' | 'quantity' | 'sets' | 'pages' | 'sheet' | 'layout'
+/** the layout on a roll (canvas): rows of one or two orientations along it */
+export interface RollPlan {
+  rollW: number
+  wrap: number
+  /** `w` across the roll, `h` along it */
+  rows: { count: number; perRow: number; w: number; h: number }[]
+  items: number
+  /** metres taken from the roll, with its margins */
+  meters: number
+}
+export type ValueField = 'width' | 'height' | 'diameter' | 'radius' | 'quantity' | 'sets' | 'pages' | 'sheet' | 'layout' | 'places'
 export interface ValueIssue {
   field: ValueField
   /** «cover», «block», «inserts[0]» — the part the field belongs to */
@@ -623,6 +657,7 @@ export interface CalculateResponse {
   minutes: number
   issues: ValueIssue[]
   sheets: SheetPlan[]
+  roll: RollPlan | null
   /** for the admin only */
   rows: ResultRow[]
   result: Record<string, unknown> | null

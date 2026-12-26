@@ -1900,3 +1900,157 @@ a.msg-b { text-decoration: none; cursor: pointer; }
 .menu button.menu-item.sel { background: var(--accent); }
 .nm-compact .eq-body { padding: 10px 16px 8px; }
 .nm-ptbl td:first-child { white-space: nowrap; padding-right: 0; }
+
+/* v47 — Product Designer: редактор дизайну на виробі (Pd-*) */
+.pd { width: 100%; min-height: 900px; display: grid; grid-template-rows: 64px minmax(0, 1fr); background: var(--background); color: var(--foreground); font: 400 14px/20px var(--font-sans); }
+.pd-top { display: flex; align-items: center; gap: 12px; padding: 0 24px 0 16px; border-bottom: 1px solid var(--border); }
+.pd-top h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; }
+.pd-saved { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
+.pd-body { display: grid; grid-template-columns: 256px minmax(0, 1fr) 320px; min-height: 0; }
+.pd-left { padding: 20px 16px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 24px; }
+.pd-add { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pd-add button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 84px; border: 1px solid color-mix(in oklab, var(--input) 72%, var(--background)); border-radius: 8px; background: var(--background); color: var(--foreground); font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.pd-add button:hover { background: var(--accent); }
+.pd-cap { margin: 0 0 8px; font: 600 14px/20px var(--font-sans); }
+.pd-layers { list-style: none; margin: 0 -8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pd-layers li { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px; border-radius: 6px; }
+.pd-layers li.on { background: var(--accent); }
+.pd-layers .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-th { width: 36px; height: 36px; flex: none; border: 1px solid var(--border); border-radius: 4px; background: var(--background); display: grid; place-items: center; overflow: hidden; }
+.pd-mid { display: flex; flex-direction: column; min-width: 0; background: var(--muted); }
+.pd-tools { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 16px; }
+.pd-tools .grow { flex: 1; }
+.pd-dimbtn.on { background: color-mix(in oklab, var(--primary) 12%, var(--background)); color: var(--primary); }
+.pd-stage { flex: 1; min-height: 0; display: grid; place-items: center; }
+.pd-stage svg { display: block; }
+.pd-sides { display: flex; justify-content: center; gap: 8px; padding: 8px 16px 16px; }
+.pd-side { display: flex; align-items: center; gap: 10px; width: 184px; height: 68px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--foreground); text-align: left; font: 500 14px/20px var(--font-sans); cursor: pointer; }
+.pd-side small { display: block; font: 400 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.pd-side:hover { background: color-mix(in oklab, var(--background) 60%, transparent); }
+.pd-side.on { background: var(--background); border-color: var(--primary); }
+.pd-right { border-left: 1px solid var(--border); padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pd-right .field > .input, .pd-right .in-unit { width: 100%; }
+.pd-right .in-unit .input { text-align: left; padding: 0 40px 0 14px; }
+.pd-right .in-unit .u { right: 14px; }
+.pd-hd { display: flex; align-items: center; gap: 2px; }
+.pd-hd b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-wh { display: grid; grid-template-columns: 1fr 28px 1fr; gap: 4px; align-items: end; }
+.pd-wh .lk { height: 40px; display: grid; place-items: center; border: 0; padding: 0; background: none; color: var(--primary); cursor: pointer; }
+.pd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pd-two .field { min-width: 0; }
+.pd-snap { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.pd-snap button { border: 0; padding: 4px 0; background: none; font: 500 13px/16px var(--font-sans); color: var(--muted-foreground); cursor: pointer; }
+.pd-snap button.on { color: var(--primary); }
+.pd-q { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.pd-q .ico { color: var(--success); flex: none; }
+.pd-sum { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.pd-sum ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pd-sum li { display: flex; justify-content: space-between; gap: 12px; }
+.pd-sum li span:last-child { color: var(--muted-foreground); }
+.pd-price span { display: block; font-size: 13px; line-height: 16px; color: var(--muted-foreground); }
+.pd-price b { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -.01em; }
+.pd-sum .btn { width: 100%; height: 44px; }
+.pd-obj { fill: #fff; stroke: #a1a1aa; stroke-width: 1.6; stroke-linejoin: round; }
+.pd-fold { fill: none; stroke: #d4d4d8; stroke-width: 1.6; stroke-linecap: round; }
+.pd-zone { fill: none; stroke: #71717a; stroke-width: 1.3; stroke-dasharray: 7 6; }
+.pd-sel { fill: none; stroke: var(--primary); stroke-width: 2; }
+.pd-hnd { fill: #fff; stroke: var(--primary); stroke-width: 2; }
+.pd-dim { fill: none; stroke: #52525b; stroke-width: 1.2; }
+.pd-dim.p { stroke: var(--primary); stroke-width: 1.8; }
+.pd-ext { fill: none; stroke: #a1a1aa; stroke-width: 1; }
+.pd-dt { font: 500 14.5px var(--font-sans); fill: #3f3f46; text-anchor: middle; }
+.pd-dt.p { fill: var(--primary); font-weight: 600; }
+.pd-dt.s { text-anchor: start; }
+
+/* v48. Чашки й футболки: радіокнопки рядком, чашка з розмірами, друк на виробі списком */
+.kr { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.kr legend { float: left; padding: 0; margin-bottom: 6px; font-size: 13px; line-height: 16px; color: var(--muted-foreground); }
+.kr-l { font-size: 13px; line-height: 16px; color: var(--muted-foreground); }
+.kr legend b { margin-left: 6px; font-weight: 500; color: var(--foreground); }
+.kr-row:has(> .kr-c) { margin-left: -5px; }
+.kr-row { clear: both; display: flex; flex-wrap: wrap; gap: 8px; }
+.seg.kr-seg { clear: both; box-sizing: border-box; height: 40px; }
+.seg.kr-seg > button { flex: 1 1 0; height: 36px; padding: 0 4px; font-size: 14px; }
+.kr-c { position: relative; box-sizing: border-box; width: 32px; height: 32px; padding: 3px; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
+.kr-c i { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent); border-radius: 50%; }
+.kr-c input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kr-c:has(input:checked) { border-color: var(--primary); }
+.kr-c:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.kd-line { fill: none; stroke: var(--muted-foreground); stroke-width: 1; }
+.kd-t { fill: var(--foreground); font: 500 12px/1 var(--font-sans); text-anchor: middle; }
+.kd-f { fill: color-mix(in oklab, var(--primary) 10%, #fff); stroke: var(--primary); stroke-width: 1; stroke-dasharray: 4 3; }
+.kd-h { display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 13px; color: var(--muted-foreground); }
+.kd-h .kp-txt { font-size: 13px; }
+.kd-l { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.kd-l li { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 36px; }
+.kd-l .num { color: var(--muted-foreground); }
+.ks-act { display: flex; align-items: center; gap: 8px; }
+.ks-act .field { width: 84px; }
+.ks-act .field > .input { text-align: center; }
+.kg-sh { display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+.kg-sh svg { display: block; height: auto; }
+.ks-act .btn { padding: 0 13px; }
+
+/* v49 — Product Designer: решта екранів (файл, текст, фон, растр, рукав, перевірка, адмінка, зона друку) */
+.pd { position: relative; }
+.pd-work { display: flex; flex-direction: column; gap: 8px; }
+.pd-work .btn { width: 100%; height: 40px; justify-content: flex-start; padding: 0 14px; }
+.pd-q.bad .ico { color: var(--warning); }
+.pd-mode { display: flex; align-items: center; gap: 8px; padding-top: 4px; }
+.pd-mode b { font-weight: 600; }
+.pd-seg { margin: 0; }
+.pd-right .pd-seg .otab { flex: 1; justify-content: center; padding: 0 8px; }
+.pd-right .select, .pd-right .textarea { width: 100%; }
+.pd-right .field { position: relative; }
+.pd-two { align-items: end; }
+.pd-al { display: flex; gap: 2px; height: 40px; align-items: center; }
+.pd-al .btn.on { background: var(--accent); }
+.pd-col { display: flex; gap: 8px; flex-wrap: wrap; }
+.pd-sw { width: 28px; height: 28px; padding: 0; border: 1px solid var(--input); border-radius: 50%; cursor: pointer; }
+.pd-sw.on { outline: 2px solid var(--primary); outline-offset: 2px; }
+.pd-sw.add { display: grid; place-items: center; background: var(--background); color: var(--foreground); }
+.pd-fonts { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; }
+.pd-fonts .menu-item { width: 100%; justify-content: space-between; font-size: 15px; }
+.pd-tag rect { fill: #18181b; fill-opacity: .78; }
+.pd-tag text { font: 500 13px var(--font-sans); fill: #fff; text-anchor: middle; }
+.pd-dlg { width: 560px; }
+.pd-drop { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 16px; border: 1.5px dashed var(--input); border-radius: 8px; }
+.pd-drop b { font-weight: 600; }
+.pd-files { list-style: none; margin: 0 -8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.pd-files li { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 8px; border-radius: 6px; }
+.pd-files li.on { background: var(--accent); }
+.pd-prog { display: block; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; margin-top: 4px; }
+.pd-prog i { display: block; height: 100%; background: var(--primary); }
+.pd-chk { grid-template-columns: minmax(0, 1fr) 320px; }
+.pd-cks { flex: 1; display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; padding: 24px; min-height: 0; }
+.pd-ck { display: flex; flex-direction: column; background: color-mix(in oklab, var(--foreground) 3%, var(--muted)); border: 1px solid var(--border); border-radius: 8px; min-width: 0; }
+.pd-ck > svg { margin: auto; max-width: 100%; height: auto; }
+.pd-ckh { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; }
+.pd-ckh .btn { margin-left: auto; }
+.pd-none { margin: 0; padding: 0 24px 24px; color: var(--muted-foreground); }
+.pd-kv { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pd-kv li { display: flex; justify-content: space-between; }
+.pd-kv li span:first-child { color: var(--muted-foreground); }
+.pd-warn { display: flex; gap: 10px; padding: 12px; border-radius: 8px; background: var(--warning-soft); }
+.pd-warn > .ico { flex: none; margin-top: 2px; color: var(--warning); }
+.pd-warn b, .pd-warn span { display: block; font-size: 13px; }
+.pd-ag { display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+.pd-ag input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); flex: none; }
+.pd-adm { display: grid; grid-template-columns: 236px minmax(0, 1fr) 292px; padding: 0 !important; }
+.pd-asd { padding: 16px 8px 16px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pd-asr { display: flex; align-items: center; gap: 2px; }
+.pd-asr .pd-side { flex: 1; width: auto; min-width: 0; }
+.pd-asr .pd-side.on { background: color-mix(in oklab, var(--primary) 6%, var(--background)); }
+.pd-adst { background: var(--muted); display: flex; flex-direction: column; align-items: center; padding-bottom: 12px; min-width: 0; }
+.pd-adst .pd-tools { width: 100%; }
+.pd-adst .pd-seg { background: var(--background); }
+.pd-adst .pd-seg .otab.on { background: var(--muted); }
+.pd-adm .pd-right { padding: 16px; border-left: 0; }
+.pd-adm .pd-sum .btn, .pd-adm .pd-right > .btn { height: 40px; }
+.pd-zst { background: var(--muted); border-radius: 8px; display: grid; place-items: center; padding: 12px 0; }
+.rp .pd-two .in-unit { width: 100%; }
+.pd-adm { max-height: none !important; }
+.pd-adst .pd-dt:not([style]) { font-size: 19px; }
+.pd-ck .pd-dt { font-size: 18px; }
+.pd-ck:last-child .pd-dt { font-size: 22px; }
+.cx-r .pd-zl { justify-self: end; margin-left: auto; margin-right: 12px; }

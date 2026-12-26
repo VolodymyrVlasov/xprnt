@@ -1,8 +1,9 @@
 /** A calculated product → a line of the order: the text of the parameters, the materials, the files it needs. Plain TS. */
 import type { OrderItemMaterial } from '@/components/order/types'
 import { bindingOf } from '@/features/constructor/model/change'
+import { shirtTable } from '@/features/constructor/model/goods'
 import { askedOptions } from '@/features/constructor/model/inputs'
-import { getParam } from '@/features/constructor/model/params'
+import { getParam, PLACE_LABEL } from '@/features/constructor/model/params'
 import { sizeText } from '@/features/constructor/model/requirements'
 import { pickOption, type SourceIndex } from '@/features/constructor/model/sources'
 import type { CalculateResponse, CalcValues, PartValues, Product, WorkValue } from '@/features/constructor/types'
@@ -47,7 +48,20 @@ export function itemParams(p: P, v: CalcValues, ix: SourceIndex): string {
     part('блок', v.parts?.block, `${v.parts?.block?.pages} стор.`)
     v.inserts?.forEach((x) => part('вставка', x, `${x.pages} стор. після ${x.afterPage}`))
   }
-  if (v.shirt) out.push(...Object.values(v.shirt.choice).filter(Boolean))
+  if (v.shirt) {
+    out.push(...Object.values(v.shirt.choice).filter(Boolean))
+    // «Чоловіча: S 2, M 5»
+    const { rows, cols, cell } = shirtTable(ix, getParam(p, 'shirt')!, v.shirt)
+    for (const r of rows) {
+      const sizes = cols.flatMap((c) => (v.shirt!.cells[String(cell(r, c)?.id)] ? `${c} ${v.shirt!.cells[String(cell(r, c)!.id)]}`.trim() : []))
+      if (sizes.length) out.push(`${r ? `${r}: ` : ''}${sizes.join(', ')}`)
+    }
+    for (const x of v.places ?? []) out.push(`${PLACE_LABEL[x.key].toLowerCase()} ${x.width} × ${x.height} мм`)
+  }
+  if (getParam(p, 'stretch')) {
+    out.push(v.stretch ? 'з натяжкою' : 'без натяжки')
+    if (v.stretch) out.push(name(ix, v.frameId), name(ix, v.fixingId))
+  }
   for (const w of v.custom ?? []) out.push(workText(p, 'custom', w, ix))
   for (const w of v.post ?? []) out.push(workText(p, 'post', w, ix))
   if ((v.sets ?? 1) > 1 && p.templateKey !== 'booklet') out.push(`${formatInt(v.sets!)} компл.`)
@@ -69,6 +83,7 @@ export function itemMaterials(calc: CalculateResponse): OrderItemMaterial[] {
 
 /** pieces the customer gets */
 export const itemQty = (p: P, v: CalcValues, calc: CalculateResponse) => (calc.quantity ?? 0) * (p.templateKey === 'booklet' ? 1 : Math.max(1, v.sets ?? 1))
-/** layouts of one order line: one per set; a booklet — one PDF and one per insert */
-export const expectedFiles = (p: P, v: CalcValues) => (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
+/** layouts of one order line: one per set; a booklet — one PDF and one per insert; T-shirts — one per place of the print */
+export const expectedFiles = (p: P, v: CalcValues) =>
+  v.shirt ? (v.places?.length ?? 0) : (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
 export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => getParam(p, 'custom')?.groups.find((g) => g.groupId === w.groupId)?.dataFile))

@@ -1,5 +1,5 @@
 /**
- * Default look of the calculator per template (boards Cnst-Desk*, 26.12.2026): the order and visibility of its blocks.
+ * Default look of the calculator per template (boards Cnst-Desk*, 26–27.12.2026): the order and visibility of its blocks.
  * It is stored in the product (`view`), so the future block editor only changes this data.
  */
 import type { AudienceView, BlockId, BlockWidth, ProductView, TemplateKey, ViewBlock } from '@/features/constructor/types'
@@ -35,7 +35,21 @@ export function templateView(key: TemplateKey): ProductView {
         ]),
         site: site([b('binding'), section('cover', [...paper(), b('coating'), b('custom')]), section('block', [...paper(), b('coating')]), section('inserts', [...paper(), b('coating')]), section('whole', [b('post')])]),
       }
-    // no approved look yet (cups, T-shirts, canvases, wide format): plain fields in the order of the parameters
+    case 'cup':
+      return {
+        admin: { left: [b('goods')], main: [b('numbers'), b('requirements')], side: [b('price'), b('productScheme')], footer: FOOTER },
+        site: site([b('goods')]),
+      }
+    case 'tshirt':
+      return {
+        admin: { left: [b('goods'), b('print'), b('places')], main: [b('sizeTable'), b('requirements')], side: [b('price'), b('productScheme')], footer: FOOTER },
+        site: { left: [b('goods'), b('print')], main: [b('productScheme'), b('places'), b('price'), b('requirements')], side: [], footer: [] },
+      }
+    case 'canvas': {
+      const left = [b('material'), b('print'), b('stretch'), b('fixing')]
+      return { admin: admin(left), site: site(left) }
+    }
+    // no approved look yet (wide format): plain fields in the order of the parameters
     default:
       return {
         admin: { left: [b('fields')], main: [b('requirements')], side: [b('price')], footer: FOOTER },

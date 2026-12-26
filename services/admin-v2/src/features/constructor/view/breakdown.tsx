@@ -5,6 +5,7 @@ import { formatInt, formatMinutes, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { showNum } from '../editor/panels/num'
+import { shirtsTotal } from '../model/goods'
 import type { CalculateResponse, CalcValues } from '../types'
 
 const PART: Record<string, string> = { cover: 'Обкладинка', block: 'Блок' }
@@ -16,16 +17,36 @@ const partName = (field: string, inserts: number) => {
 }
 type Figures = Record<string, unknown>
 const isObj = (v: unknown): v is Figures => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** «DTF · DTF» (a machine named as its option) → «DTF» */
+const once = (label: string) => [...new Set(label.split(' · '))].join(' · ')
+/** the words two names start with */
+const commonName = (a: string, b: string) => {
+  const x = a.split(' ')
+  const y = b.split(' ')
+  const end = x.findIndex((w, i) => w !== y[i])
+  return (end < 0 ? x : x.slice(0, end)).join(' ').replace(/[,·]$/, '') || a
+}
 const num = (v: unknown) => (typeof v === 'number' ? v : null)
 
 export function Breakdown({ calc, values, extra, showPrices }: { calc: CalculateResponse; values: CalcValues; extra?: React.ReactNode; showPrices: boolean }) {
   const priced = calc.rows.filter((r) => r.price !== null && (r.qty ?? 0) > 0)
   const twoFilms = (field: string) => priced.some((r) => r.field === field.replace('Front', 'Back')) && field.includes('coating')
   const inserts = values.inserts?.length ?? 0
-  const rows = priced.map((r) => {
+  // sizes of one shirt with the same price are one line: «Футболка біла чоловіча · S, M, L»
+  const merged: typeof priced = []
+  for (const r of priced) {
+    const same = r.field.startsWith('shirts[') ? merged.find((x) => x.field.startsWith('shirts[') && x.price === r.price) : undefined
+    if (!same) merged.push({ ...r })
+    else {
+      same.label = commonName(same.label ?? '', r.label ?? '')
+      same.qty = (same.qty ?? 0) + (r.qty ?? 0)
+      same.cost = (same.cost ?? 0) + (r.cost ?? 0)
+    }
+  }
+  const rows = merged.map((r) => {
     const side = !twoFilms(r.field) ? '' : r.field.endsWith('coatingFront') ? ' · лице' : ' · зворот'
     const part = partName(r.field, inserts)
-    return { key: r.field, label: `${part ? `${part} · ` : ''}${r.label ?? r.field}${side}`, qty: `${showNum(r.qty!)} ${r.unit ?? ''}`.trim(), price: r.price!, cost: r.cost ?? 0 }
+    return { key: r.field, label: `${part ? `${part} · ` : ''}${once(r.label ?? r.field)}${side}`, qty: `${showNum(r.qty!)} ${r.unit ?? ''}`.trim(), price: r.price!, cost: r.cost ?? 0 }
   })
 
   const figures: [string, string][] = []
@@ -53,7 +74,15 @@ export function Breakdown({ calc, values, extra, showPrices }: { calc: Calculate
   ]
   let at = 0
   for (const [f, name, sheet] of parts) if (isObj(f) && num(f.sheets) !== null) sheetFigures(f, name, at++, sheet)
-  if (num(r.items)) figures.push(['Виробів', formatInt(num(r.items)!)])
+  if (values.shirt) {
+    const places = values.places?.length ?? 0
+    figures.push(['Футболок', formatInt(shirtsTotal(values))], ['Положень друку', formatInt(places)])
+    if (num(r.film)) figures.push(['Плівка', `${showNum(Math.round(num(r.film)! * 100) / 100)} м`])
+    if (places) figures.push(['Макетів', formatInt(places)])
+  }
+  if (calc.roll) {
+    figures.push(['Виробів', formatInt(calc.roll.items)], ['У ряд на рулоні', formatInt(Math.min(calc.roll.rows[0].perRow, calc.roll.items))], ['Відріз рулону', `${showNum(Math.round(calc.roll.meters * 100) / 100)} м`])
+  } else if (num(r.items) && !values.shirt) figures.push(['Виробів', formatInt(num(r.items)!)])
   if (num(r.spine)) figures.push(['Корінець', `${showNum(Math.round(num(r.spine)! * 10) / 10)} мм`])
   if (num(r.minCut)) figures.push(['Порізка', 'мінімальна'])
   if (calc.minutes > 0) figures.push(['Час виготовлення', `≈ ${formatMinutes(calc.minutes)}`])

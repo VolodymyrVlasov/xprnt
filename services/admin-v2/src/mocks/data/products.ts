@@ -159,8 +159,8 @@ function templateParams(key: TemplateKey): Param[] {
         {
           type: 'places',
           items: [
-            { key: 'front', enabled: true, maxWidth: 300, maxHeight: 400 },
-            { key: 'back', enabled: true, maxWidth: 300, maxHeight: 400 },
+            { key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 },
+            { key: 'back', enabled: true, maxWidth: 350, maxHeight: 450 },
             { key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 },
             { key: 'sleeveRight', enabled: true, maxWidth: 100, maxHeight: 100 },
           ],
@@ -177,23 +177,25 @@ function templateParams(key: TemplateKey): Param[] {
         {
           type: 'cup',
           groups: [
+            { groupId: 'g-mugs180', excludedItemIds: [] },
             { groupId: 'g-mugs', excludedItemIds: [] },
-            { groupId: 'g-mugs450', excludedItemIds: [] },
+            { groupId: 'g-mugs425', excludedItemIds: [] },
           ],
           attributes: [{ key: 'Колір', placement: 'choice', disabledValues: [], default: null }],
-          defaultItemId: 3066,
+          defaultItemId: 3418,
           groupFieldName: 'Обʼєм',
         },
         { type: 'quantity', ...qty(1, 1000, 1, 10, [10, 50, 100]) },
       ]
     case 'canvas':
       return [
-        size([preset('30 × 40', 300, 400), preset('40 × 60', 400, 600), preset('60 × 90', 600, 900)], {}, 200, 1500),
+        { ...size([preset('', 300, 400), preset('', 400, 600), preset('', 600, 900)], {}, 200, 1500), defaultPreset: 1 },
         { type: 'material', ...mat(['g-canvas'], 3089) },
         { type: 'print', ...opts('Пігментний 4+0') },
         { type: 'stretch', default: true, wrapMm: 40, frames: [{ itemId: 3093, enabled: true }, { itemId: 3094, enabled: true }], defaultFrameId: 3093 },
         { type: 'fixing', items: [{ itemId: 3095, enabled: true }, { itemId: 3096, enabled: true }, { itemId: 3097, enabled: false }], defaultItemId: 3096 },
-        { type: 'quantity', ...qty(1, 100, 1, 1) },
+        { type: 'quantity', ...qty(1, 100, 1, 1, [1, 5, 10]) },
+        { type: 'sets', min: 1, max: 100, step: 1, default: 1, multiRun: { enabled: false, presets: [] } },
       ]
   }
 }
@@ -228,10 +230,11 @@ function templateTech(key: TemplateKey): Tech {
     case 'wide':
       return tech({ makeready: 0, minDpi: 150, sizeToleranceMm: 2 })
     case 'tshirt':
+      return tech({ bleedMm: 0, gapMm: 0, makeready: 0, safeMm: 0, colorModels: ['cmyk'], formats: ['png', 'pdf'] })
     case 'cup':
-      return tech({ bleedMm: 0, gapMm: 0, makeready: 0, safeMm: 0, colorModels: ['rgbToCmyk'], formats: ['pdf', 'png'], minDpi: 200 })
+      return tech({ bleedMm: 0, gapMm: 0, makeready: 0, safeMm: 3, formats: ['pdf', 'jpg'] })
     case 'canvas':
-      return tech({ makeready: 0, minDpi: 150, safeMm: 10 })
+      return tech({ bleedMm: 0, gapMm: 0, makeready: 0, minDpi: 150, safeMm: 10, colorModels: ['cmyk'], formats: ['pdf', 'tiff'] })
     case 'booklet':
       return tech({ formats: ['pdf'], fonts: 'outlined' })
     default:
@@ -289,9 +292,9 @@ const SEEDS: Seed[] = [
   { name: 'Каталоги на скобі', key: 'booklet', categoryId: 'cat-multi', status: 'disabled', ago: 83 },
   { name: 'Постери', key: 'wide', categoryId: 'cat-wide', status: 'enabled', ago: 36 },
   { name: 'Банери з люверсами', key: 'wide', categoryId: 'cat-wide', status: 'enabled', ago: 39 },
-  { name: 'Футболки DTF', key: 'tshirt', categoryId: 'cat-textile', status: 'draft', ago: 1 },
-  { name: 'Чашки 330 мл', key: 'cup', categoryId: 'cat-souvenir', status: 'enabled', ago: 42 },
-  { name: 'Полотно на підрамнику', key: 'canvas', categoryId: 'cat-wide', status: 'disabled', ago: 114 },
+  { name: 'Футболки DTF', key: 'tshirt', categoryId: 'cat-textile', status: 'enabled', ago: 1 },
+  { name: 'Чашки', key: 'cup', categoryId: 'cat-souvenir', status: 'enabled', ago: 42 },
+  { name: 'Полотно на підрамнику', key: 'canvas', categoryId: 'cat-wide', status: 'enabled', ago: 114 },
   { name: 'Флаєри А5', key: 'sheet', categoryId: 'cat-sheet', status: 'enabled', ago: 44 },
   { name: 'Запрошення', key: 'sheet', categoryId: 'cat-sheet', status: 'enabled', ago: 47 },
   { name: 'Сертифікати', key: 'sheet', categoryId: 'cat-sheet', status: 'disabled', ago: 51 },
@@ -338,7 +341,17 @@ const SEEDS: Seed[] = [
   { name: 'Плакати А1', key: 'wide', categoryId: 'cat-wide', status: 'enabled', ago: 66 },
   { name: 'Наліпки на авто', key: 'wide', categoryId: 'cat-wide', status: 'draft', ago: 5 },
   { name: 'Футболки DTG', key: 'tshirt', categoryId: 'cat-textile', status: 'disabled', ago: 70 },
-  { name: 'Чашки 450 мл', key: 'cup', categoryId: 'cat-souvenir', status: 'draft', ago: 6 },
+  {
+    name: 'Чашки 425 мл',
+    key: 'cup',
+    categoryId: 'cat-souvenir',
+    status: 'draft',
+    ago: 6,
+    tweak: (p) => {
+      const cup = p.params.find((x) => x.type === 'cup')
+      if (cup?.type === 'cup') Object.assign(cup, { groups: [{ groupId: 'g-mugs425', excludedItemIds: [] }], defaultItemId: 3421, groupFieldName: '' })
+    },
+  },
   { name: 'Фото на полотні', key: 'canvas', categoryId: 'cat-wide', status: 'enabled', ago: 75 },
   { name: 'Стікери прямокутні', key: 'sticker', categoryId: 'cat-sticker', status: 'enabled', ago: 76, tweak: (p) => stickerShape(p, STICKER_RECT, 500) },
   {
