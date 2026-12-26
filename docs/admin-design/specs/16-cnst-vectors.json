@@ -1,5 +1,5 @@
 {
- "note": "Check `expected` (quantities): they are the contract. `flatTotal` = sum of quantity * unitPrice with flat test prices, WITHOUT tiers, so it differs from the totals drawn on the boards. margin is one number for all four sides; clicksPerSheet = print.sides; rollLength and rollLengthMixed without roll waste, one orientation per layout.",
+ "note": "Check `expected` (quantities): they are the contract. `flatTotal` = sum of quantity * unitPrice with flat test prices, WITHOUT tiers, so it differs from the totals drawn on the boards. margin is one number for all four sides; clicksPerSheet = print.sides; rollLength and rollLengthMixed without roll waste, one orientation per layout. 26.12: inserts[] instead of insert, cut.type (kiss / die / pack), kiss-cut on whole sheets, plotter metres rounded up; case 20 — shared cut lines (gridPerSheet), case 21 — sticker pack.",
  "cases": [
   {
    "template": "sheet",
@@ -214,23 +214,6 @@
      "type": "glue",
      "unitPrice": 15
     },
-    "insert": {
-     "pages": 8,
-     "material": {
-      "id": "ins",
-      "name": "ins",
-      "width": 320,
-      "height": 450,
-      "thickness": 0.1,
-      "unitPrice": 6
-     },
-     "print": {
-      "id": "print",
-      "name": "print",
-      "sides": 2,
-      "unitPrice": 8
-     }
-    },
     "cover": {
      "pages": 4,
      "material": {
@@ -274,7 +257,26 @@
       "sides": 2,
       "unitPrice": 8
      }
-    }
+    },
+    "inserts": [
+     {
+      "pages": 8,
+      "material": {
+       "id": "ins",
+       "name": "ins",
+       "width": 320,
+       "height": 450,
+       "thickness": 0.1,
+       "unitPrice": 6
+      },
+      "print": {
+       "id": "print",
+       "name": "print",
+       "sides": 2,
+       "unitPrice": 8
+      }
+     }
+    ]
    },
    "expected": {
     "items": 20,
@@ -295,17 +297,19 @@
      "coatingFront": 0,
      "coatingBack": 0
     },
-    "insert": {
-     "perSheet": 4,
-     "sheets": 22,
-     "material": 22,
-     "print": 44,
-     "coatingFront": 0,
-     "coatingBack": 0
-    },
     "binding": 20,
     "post": [],
-    "custom": []
+    "custom": [],
+    "inserts": [
+     {
+      "perSheet": 4,
+      "sheets": 22,
+      "material": 22,
+      "print": 44,
+      "coatingFront": 0,
+      "coatingBack": 0
+     }
+    ]
    },
    "flatTotal": 6004
   },
@@ -333,23 +337,6 @@
      "type": "staple",
      "unitPrice": 15
     },
-    "insert": {
-     "pages": 8,
-     "material": {
-      "id": "ins",
-      "name": "ins",
-      "width": 320,
-      "height": 450,
-      "thickness": 0.1,
-      "unitPrice": 6
-     },
-     "print": {
-      "id": "print",
-      "name": "print",
-      "sides": 2,
-      "unitPrice": 8
-     }
-    },
     "cover": {
      "pages": 4,
      "material": {
@@ -393,7 +380,26 @@
       "sides": 2,
       "unitPrice": 8
      }
-    }
+    },
+    "inserts": [
+     {
+      "pages": 8,
+      "material": {
+       "id": "ins",
+       "name": "ins",
+       "width": 320,
+       "height": 450,
+       "thickness": 0.1,
+       "unitPrice": 6
+      },
+      "print": {
+       "id": "print",
+       "name": "print",
+       "sides": 2,
+       "unitPrice": 8
+      }
+     }
+    ]
    },
    "expected": {
     "items": 20,
@@ -414,17 +420,19 @@
      "coatingFront": 0,
      "coatingBack": 0
     },
-    "insert": {
-     "perSheet": 2,
-     "sheets": 22,
-     "material": 22,
-     "print": 44,
-     "coatingFront": 0,
-     "coatingBack": 0
-    },
     "binding": 20,
     "post": [],
-    "custom": []
+    "custom": [],
+    "inserts": [
+     {
+      "perSheet": 2,
+      "sheets": 22,
+      "material": 22,
+      "print": 44,
+      "coatingFront": 0,
+      "coatingBack": 0
+     }
+    ]
    },
    "flatTotal": 6004
   },
@@ -452,7 +460,6 @@
      "type": "spring",
      "unitPrice": 15
     },
-    "insert": null,
     "cover": {
      "pages": 4,
      "material": {
@@ -496,7 +503,8 @@
       "sides": 2,
       "unitPrice": 8
      }
-    }
+    },
+    "inserts": []
    },
    "expected": {
     "items": 20,
@@ -517,10 +525,10 @@
      "coatingFront": 0,
      "coatingBack": 0
     },
-    "insert": {},
     "binding": 20,
     "post": [],
-    "custom": []
+    "custom": [],
+    "inserts": []
    },
    "flatTotal": 5520
   },
@@ -542,7 +550,8 @@
     "cut": {
      "id": "kiss",
      "name": "kiss",
-     "unitPrice": 2.5
+     "unitPrice": 2.5,
+     "type": "kiss"
     },
     "post": [],
     "custom": [],
@@ -568,16 +577,16 @@
    },
    "expected": {
     "perSheet": 35,
-    "sheets": 31,
-    "items": 1000,
-    "material": 31,
-    "print": 31,
+    "sheets": 29,
+    "items": 1015,
+    "material": 29,
+    "print": 29,
     "coatingFront": 0,
-    "cut": 157.07963267948966,
+    "cut": 160,
     "minCut": 0,
     "custom": []
    },
-   "flatTotal": 1477.7
+   "flatTotal": 1415
   },
   {
    "template": "sticker",
@@ -597,7 +606,8 @@
     "cut": {
      "id": "kiss",
      "name": "kiss",
-     "unitPrice": 2.5
+     "unitPrice": 2.5,
+     "type": "kiss"
     },
     "post": [],
     "custom": [],
@@ -623,16 +633,16 @@
    },
    "expected": {
     "perSheet": 35,
-    "sheets": 3,
-    "items": 10,
-    "material": 3,
-    "print": 3,
+    "sheets": 1,
+    "items": 35,
+    "material": 1,
+    "print": 1,
     "coatingFront": 0,
     "cut": 0,
     "minCut": 1,
     "custom": []
    },
-   "flatTotal": 165
+   "flatTotal": 95
   },
   {
    "template": "wide",
@@ -1249,6 +1259,118 @@
     "press": 50
    },
    "flatTotal": 12121.1
+  },
+  {
+   "template": "sticker",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 15,
+    "makeready": 2,
+    "width": 70,
+    "height": 50,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 500,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "kiss",
+     "name": "kiss",
+     "unitPrice": 2.5,
+     "type": "kiss"
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "vinyl",
+     "name": "vinyl",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 27
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 1,
+     "unitPrice": 8
+    },
+    "minCut": {
+     "id": "mincut",
+     "name": "mincut",
+     "unitPrice": 60
+    }
+   },
+   "expected": {
+    "perSheet": 32,
+    "sheets": 16,
+    "items": 512,
+    "material": 16,
+    "print": 16,
+    "coatingFront": 0,
+    "cut": 73,
+    "minCut": 0,
+    "custom": []
+   },
+   "flatTotal": 742.5
+  },
+  {
+   "template": "sticker",
+   "inputs": {
+    "bleed": 2,
+    "gap": 2,
+    "margin": 4,
+    "makeready": 2,
+    "width": 148,
+    "height": 105,
+    "diameter": 0,
+    "radius": 0,
+    "quantity": 100,
+    "sets": 1,
+    "coatingFront": null,
+    "coatingBack": null,
+    "cut": {
+     "id": "pack",
+     "name": "pack",
+     "type": "pack",
+     "unitPrice": 2.5
+    },
+    "post": [],
+    "custom": [],
+    "material": {
+     "id": "vinyl",
+     "name": "vinyl",
+     "width": 320,
+     "height": 450,
+     "thickness": 0.1,
+     "unitPrice": 27
+    },
+    "print": {
+     "id": "print",
+     "name": "print",
+     "sides": 1,
+     "unitPrice": 8
+    },
+    "minCut": {
+     "id": "mincut",
+     "name": "mincut",
+     "unitPrice": 60
+    }
+   },
+   "expected": {
+    "perSheet": 8,
+    "sheets": 13,
+    "items": 100,
+    "material": 13,
+    "print": 13,
+    "coatingFront": 0,
+    "cut": 146,
+    "minCut": 0,
+    "custom": []
+   },
+   "flatTotal": 820
   }
  ]
 }

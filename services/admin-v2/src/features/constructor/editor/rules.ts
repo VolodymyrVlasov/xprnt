@@ -3,9 +3,10 @@ import { configsOf, derivationItems, getParam, PART_KEYS } from '../model/params
 import { coatingRows, groupItems, optionRows, type SourceIndex } from '../model/sources'
 import type { ColorModel, FileFormat, Fonts, Orientation, Product, Requirement, TechRule } from '../types'
 
-export const REQUIREMENTS: Requirement[] = ['safe', 'tolerance', 'dpi', 'tac', 'fonts', 'orientation', 'colorModel', 'formats', 'cutLayer', 'whiteLayer']
+export const REQUIREMENTS: Requirement[] = ['safe', 'tolerance', 'dpi', 'tac', 'fonts', 'orientation', 'colorModel', 'formats', 'cutLayer', 'whiteLayer', 'itemGap']
 
 export const REQUIREMENT_LABEL: Record<Requirement, string> = {
+  itemGap: 'Відстань між стікерами',
   safe: 'Безпечна зона',
   tolerance: 'Допуск розміру',
   dpi: 'Мін. роздільність',
@@ -19,7 +20,7 @@ export const REQUIREMENT_LABEL: Record<Requirement, string> = {
 }
 
 /** numeric requirements carry a unit */
-export const REQUIREMENT_UNIT: Partial<Record<Requirement, string>> = { safe: 'мм', tolerance: 'мм', dpi: 'dpi', tac: '%' }
+export const REQUIREMENT_UNIT: Partial<Record<Requirement, string>> = { itemGap: 'мм', safe: 'мм', tolerance: 'мм', dpi: 'dpi', tac: '%' }
 
 export const FONTS_LABEL: Record<Fonts, string> = { outlinedOrEmbedded: 'Криві або вбудовані', outlined: 'Криві', embedded: 'Вбудовані' }
 export const ORIENTATION_LABEL: Record<Orientation, string> = { any: 'Будь-яка', portrait: 'Книжкова', landscape: 'Альбомна' }

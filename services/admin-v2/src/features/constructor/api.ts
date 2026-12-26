@@ -1,12 +1,12 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { useAuthStore } from '@/features/auth/authStore'
 import { api, API_BASE, ApiError } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
 import { indexSources } from './model/sources'
-import type { CalcValues, Category, Preview, Product, ProductDetail, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
+import type { Audience, CalculateResponse, CalcValues, Category, Preview, Product, ProductDetail, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
 
 export interface ProductFilters {
   templates: TemplateKey[]
@@ -85,6 +85,27 @@ export const duplicateProduct = (id: string) => api.post<ProductDetail>(`/produc
 export const validateProduct = (id: string, product?: Product) => api.post<ValidationResult>(`/products/${id}/validate`, product ? { product } : {})
 export const previewCalculation = (id: string, product: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>, values: CalcValues, signal?: AbortSignal) =>
   api.post<Preview>(`/products/${id}/calculation/preview`, { product, values }, signal)
+
+
+/** price, layouts and wrong values of the calculator; the constructor sends its unsaved product */
+export function useCalculation(id: string, values: CalcValues | null, audience: Audience, draft?: Product) {
+  // typing in a field sends one request, not one per digit
+  const [settled, setSettled] = useState(values)
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(values), 150)
+    return () => window.clearTimeout(t)
+  }, [values])
+  const product = draft ? { params: draft.params, templateKey: draft.templateKey, tech: draft.tech, calculation: draft.calculation } : undefined
+  const q = useQuery({
+    queryKey: ['products', 'calculate', id, audience, settled, product],
+    queryFn: ({ signal }) => api.post<CalculateResponse>(`/products/${id}/calculate`, { values: settled, audience, product }, signal),
+    enabled: settled !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  })
+  return { ...q, pending: settled !== values || q.isPlaceholderData || q.isPending }
+}
 
 /** POST /products/files (multipart): product photo, JPG / PNG / WebP up to 5 МБ */
 export async function uploadProductImage(file: File): Promise<{ id: string; url: string }> {

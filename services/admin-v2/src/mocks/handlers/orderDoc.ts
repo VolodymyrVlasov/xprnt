@@ -1,5 +1,8 @@
 import { delay, http, HttpResponse } from 'msw'
 
+import type { ItemCalcConfig } from '@/features/calculator/types'
+import { defaultValues } from '@/features/constructor/model/inputs'
+import type { CalcValues } from '@/features/constructor/types'
 import { now } from '@/lib/clock'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
@@ -7,6 +10,7 @@ import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderD
 
 import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { db, saveDb } from '../db'
+import { sourceIndex } from '../products'
 import { API, error, handle } from './utils'
 
 // Order document (specs/21-detail, 11-odocs, 18–20 mega-menus). Mock contract — to be confirmed with the backend.
@@ -15,9 +19,26 @@ const findOrder = (ref: string) => db.orders.find((o) => o.id === ref || o.numbe
 const nameOf = (u: User) => `${u.name} ${u.lastname ?? ''}`.trim()
 const ROLE_TITLE: Record<string, string> = { admin: 'адміністратор', manager: 'менеджер', prepress: 'допечатка', postpress: 'післядрук' }
 
+/** the stickers of W-2481 were sold by the calculator: the line keeps its values, so step ② shows them (Calc-Edit, Calc-Locked) */
+function soldStickers(item: DocItem) {
+  const p = db.cnstProducts.find((x) => x.name === 'Наліпки круглі')
+  if (!p) return
+  const ix = sourceIndex()
+  const mat = [...ix.items.values()].find((x) => x.name === 'Мат 30 мкм')?.id ?? null
+  const values: CalcValues = { ...defaultValues(p, ix), size: { preset: 0, width: 50, height: 50, diameter: 50, radius: 0 }, quantity: item.qty, coatingFrontId: mat }
+  item.productId = p.id
+  item.config = {
+    values,
+    discount: { value: 0, reason: '' },
+    files: [{ name: item.files.layout ?? '', size: 1_800_000, preflight: { ok: true, dpi: 300, colorModel: 'CMYK', contour: true, pages: 1, sizeMb: 1.8, dims: '54 × 54 мм', warnings: [] } }],
+    vdpFile: null,
+  } satisfies ItemCalcConfig as unknown as Record<string, unknown>
+}
+
 function itemsOf(o: Order): DocItem[] {
   if (!db.items[o.id]) {
     db.items[o.id] = generateItems(o)
+    if (o.number === 'W-2481') soldStickers(db.items[o.id][0])
     saveDb()
   }
   return db.items[o.id]

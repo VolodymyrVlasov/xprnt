@@ -31,6 +31,7 @@ export function TechTab({ product, ix, onChange }: { product: Product; ix: Sourc
   const layout = useMemo(() => productLayout(product, ix), [product, ix])
   const options = useMemo(() => ruleOptions(product, ix), [product, ix])
   const item = useMemo(() => itemSize(product, ix), [product, ix])
+  const spring = getParam(product, 'binding')?.items.some((i) => i.enabled && i.type === 'spring')
   const focusOn = (key: string) => ({ onFocus: () => setFocus(key), onBlur: () => setFocus(null) })
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -70,6 +71,7 @@ export function TechTab({ product, ix, onChange }: { product: Product; ix: Sourc
             <div {...focusOn('safe')}>
               <NumInput label="Безпечна зона" unit="мм" min={0} value={t.safeMm} onChange={(safeMm) => set({ safeMm })} />
             </div>
+            {spring && <NumInput label="Зона пружини" unit="мм" min={0} value={t.springZoneMm} onChange={(springZoneMm) => set({ springZoneMm })} />}
             <NumInput label="Допуск розміру, ±" unit="мм" min={0} value={t.sizeToleranceMm} onChange={(sizeToleranceMm) => set({ sizeToleranceMm })} />
             <NumInput label="Мін. роздільність" unit="dpi" min={1} value={t.minDpi} onChange={(minDpi) => set({ minDpi: Math.round(minDpi) })} />
             <NumInput label="Сумарне покриття (TAC)" unit="%" min={1} value={t.tacMax} onChange={(tacMax) => set({ tacMax: Math.round(tacMax) })} />

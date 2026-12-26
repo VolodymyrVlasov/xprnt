@@ -1,0 +1,74 @@
+/** A calculated product → a line of the order: the text of the parameters, the materials, the files it needs. Plain TS. */
+import type { OrderItemMaterial } from '@/components/order/types'
+import { bindingOf } from '@/features/constructor/model/change'
+import { askedOptions } from '@/features/constructor/model/inputs'
+import { getParam } from '@/features/constructor/model/params'
+import { sizeText } from '@/features/constructor/model/requirements'
+import { pickOption, type SourceIndex } from '@/features/constructor/model/sources'
+import type { CalculateResponse, CalcValues, PartValues, Product, WorkValue } from '@/features/constructor/types'
+import { formatInt } from '@/lib/format'
+
+type P = Pick<Product, 'params' | 'templateKey'>
+const name = (ix: SourceIndex, id: number | null | undefined) => (id != null ? (ix.items.get(id)?.name ?? '') : '')
+
+/** the main material: of the product, or of the block of a booklet */
+export const mainMaterial = (v: CalcValues, ix: SourceIndex) => name(ix, v.materialId ?? v.parts?.cover?.materialId ?? v.cup?.itemId)
+
+/** «Отвір 5 мм (ліво центр)» — the options are a snapshot text of the order */
+export function workText(p: P, kind: 'post' | 'custom', w: WorkValue, ix: SourceIndex): string {
+  const g = getParam(p, kind)?.groups.find((x) => x.groupId === w.groupId)
+  const item = name(ix, w.itemId)
+  if (!g || !item) return ''
+  const group = ix.groups.get(w.groupId)?.name ?? ''
+  const options = askedOptions(ix, g).flatMap(({ option, params }) => params.find((x) => x.id === w.options.find((o) => o.optionId === option.id)?.paramId)?.name.toLowerCase() ?? [])
+  return `${group && group !== item ? `${group}: ${item.toLowerCase()}` : item}${g.askCount && w.count > 1 ? ` × ${w.count}` : ''}${options.length ? ` (${options.join(', ')})` : ''}`
+}
+
+const coatingText = (front: number | null | undefined, back: number | null | undefined, ix: SourceIndex) => (front == null ? '' : back != null && back !== front ? `${name(ix, front)} / ${name(ix, back)}` : name(ix, front))
+
+/** the short line under the name: «Ø 50 мм · CMYK 4+0 · Kiss-cut · Мат 30 мкм» */
+export function itemParams(p: P, v: CalcValues, ix: SourceIndex): string {
+  const out: string[] = []
+  if (getParam(p, 'size') && v.size) out.push(`${sizeText(v.size)}${v.size.radius > 0 && getParam(p, 'size')!.fields.radius.enabled ? `, R ${v.size.radius}` : ''}`)
+  const print = getParam(p, 'print')
+  /** a machine picked by hand is part of the order */
+  const byHand = (cfg: NonNullable<typeof print>, materialId: number | null | undefined, key: string | null | undefined, machineId: string | null | undefined) =>
+    machineId ? ` на ${pickOption(ix, 'print', materialId != null ? ix.items.get(materialId) : undefined, cfg, key, machineId)?.machine.shortName ?? ''}` : ''
+  if (v.sheet) out.push(`аркуш ${v.sheet.widthMm} × ${v.sheet.heightMm} мм`)
+  if (print && v.printKey) out.push(`${v.printKey}${byHand(print, v.materialId, v.printKey, v.machineId)}`)
+  if (getParam(p, 'cut') && v.cutKey) out.push(v.cutKey)
+  if (getParam(p, 'coating')) out.push(coatingText(v.coatingFrontId, v.coatingBackId, ix))
+  if (getParam(p, 'binding')) {
+    out.push(name(ix, bindingOf(p, v)?.itemId))
+    const part = (title: string, x: PartValues | undefined, pages?: string) => {
+      if (x) out.push([`${title}: ${name(ix, x.materialId)}`, x.printKey ?? '', coatingText(x.coatingFrontId, x.coatingBackId, ix), x.sheet ? `аркуш ${x.sheet.widthMm} × ${x.sheet.heightMm} мм` : '', pages ?? ''].filter(Boolean).join(', '))
+    }
+    part('обкладинка', v.parts?.cover)
+    part('блок', v.parts?.block, `${v.parts?.block?.pages} стор.`)
+    v.inserts?.forEach((x) => part('вставка', x, `${x.pages} стор. після ${x.afterPage}`))
+  }
+  if (v.shirt) out.push(...Object.values(v.shirt.choice).filter(Boolean))
+  for (const w of v.custom ?? []) out.push(workText(p, 'custom', w, ix))
+  for (const w of v.post ?? []) out.push(workText(p, 'post', w, ix))
+  if ((v.sets ?? 1) > 1 && p.templateKey !== 'booklet') out.push(`${formatInt(v.sets!)} компл.`)
+  return out.filter(Boolean).join(' · ')
+}
+
+const STOCK = /(^|\.)(material|coatingFront|coatingBack)$|^(cup|frame|fixing|shirts)/
+
+/** what leaves the stock: the same item in several rows is one line */
+export function itemMaterials(calc: CalculateResponse): OrderItemMaterial[] {
+  const sum = new Map<string, { qty: number; unit: string }>()
+  for (const r of calc.rows) {
+    if (!r.label || !r.qty || r.price === null || !STOCK.test(r.field)) continue
+    const was = sum.get(r.label)
+    sum.set(r.label, { qty: (was?.qty ?? 0) + r.qty, unit: r.unit ?? '' })
+  }
+  return [...sum].map(([n, x]) => ({ name: n, qty: `${x.qty.toLocaleString('uk-UA', { maximumFractionDigits: 2 })} ${x.unit}` }))
+}
+
+/** pieces the customer gets */
+export const itemQty = (p: P, v: CalcValues, calc: CalculateResponse) => (calc.quantity ?? 0) * (p.templateKey === 'booklet' ? 1 : Math.max(1, v.sets ?? 1))
+/** layouts of one order line: one per set; a booklet — one PDF and one per insert */
+export const expectedFiles = (p: P, v: CalcValues) => (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
+export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => getParam(p, 'custom')?.groups.find((g) => g.groupId === w.groupId)?.dataFile))

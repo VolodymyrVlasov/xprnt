@@ -6,12 +6,14 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DefaultMark, Field } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { ToggleChip } from '@/features/nomenclature/parts'
+import type { GroupOption } from '@/features/nomenclature/types'
 import { formatInt } from '@/lib/format'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
 import { available, coatingRows, groupItems, isWorkGroup, optionRows, type SourceIndex, unitOf } from '../../model/sources'
-import type { CoatingConfig, GroupRef, MaterialConfig, OptionsConfig, Per, SourceItem, WorkGroup } from '../../types'
+import type { CoatingConfig, GroupRef, MaterialConfig, OptionsConfig, Per, SourceItem, WorkGroup, WorkOption } from '../../types'
 import { CountOf, DefaultName, DragHandle, GroupPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
 
 const NONE = '__none'
@@ -269,7 +271,7 @@ export function WorkPanel({ ix, groups, onChange, custom }: { ix: SourceIndex; g
           ix={ix}
           taken={groups.map((g) => g.groupId)}
           accept={isWorkGroup(ix)}
-          onPick={(groupId) => onChange([...groups, { groupId, excludedItemIds: [], defaultItemId: null, per: 'item', askCount: false, maxCount: 10, defaultCount: 1, dataFile: false }])}
+          onPick={(groupId) => onChange([...groups, { groupId, excludedItemIds: [], defaultItemId: null, per: 'item', askCount: false, maxCount: 10, defaultCount: 1, dataFile: false, repeatable: false, options: [] }])}
         />
       }
     >
@@ -302,6 +304,7 @@ export function WorkPanel({ ix, groups, onChange, custom }: { ix: SourceIndex; g
                 </SelectContent>
               </Select>
             </Field>
+            <SwitchRow label="Можна додати кілька разів" checked={g.repeatable} onChange={(repeatable) => patch(g.groupId, { repeatable })} />
             <SwitchRow label="Вказувати кількість" checked={g.askCount} onChange={(askCount) => patch(g.groupId, { askCount })} />
             {g.askCount && (
               <div className="grid grid-cols-2 gap-3">
@@ -309,10 +312,72 @@ export function WorkPanel({ ix, groups, onChange, custom }: { ix: SourceIndex; g
                 <NumInput label="За замовчуванням" unit="шт" value={g.defaultCount} min={1} onChange={(defaultCount) => patch(g.groupId, { defaultCount: Math.round(defaultCount) })} invalid={g.defaultCount > g.maxCount} />
               </div>
             )}
+            {(ix.groups.get(g.groupId)?.options ?? []).map((o) => (
+              <OptionFields key={o.id} option={o} value={g.options.find((x) => x.optionId === o.id)} onChange={(v) => patch(g.groupId, { options: [...g.options.filter((x) => x.optionId !== o.id), v] })} />
+            ))}
             {custom && <SwitchRow label="Файл даних CSV / XLSX" checked={g.dataFile} onChange={(dataFile) => patch(g.groupId, { dataFile })} />}
           </div>
         )}
       />
     </Section>
+  )
+}
+
+/** place of the 8 points in the grid, as on the item */
+const POINT_CELL: Record<string, string> = { tl: '1 / 1', t: '1 / 2', tr: '1 / 3', l: '2 / 1', r: '2 / 3', bl: '3 / 1', b: '3 / 2', br: '3 / 3' }
+
+/** an option of the group in this product: on / off, allowed parameters, the default, for a point — the edge offset */
+function OptionFields({ option, value, onChange }: { option: GroupOption; value: WorkOption | undefined; onChange: (v: WorkOption) => void }) {
+  const v: WorkOption = value ?? { optionId: option.id, enabled: false, paramIds: option.params.map((p) => p.id), defaultParamId: option.params[0]?.id ?? null, ...(option.scheme === 'point' ? { edgeMm: 10 } : {}) }
+  const allowed = option.params.filter((p) => v.paramIds.includes(p.id))
+  const point = option.scheme === 'point'
+  const toggle = (id: string) => {
+    const paramIds = option.params.map((p) => p.id).filter((x) => (x === id ? !v.paramIds.includes(id) : v.paramIds.includes(x)))
+    // at least one stays allowed
+    if (paramIds.length) onChange({ ...v, paramIds, defaultParamId: v.defaultParamId && paramIds.includes(v.defaultParamId) ? v.defaultParamId : paramIds[0] })
+  }
+  return (
+    <>
+      <SwitchRow label={option.name} checked={v.enabled} onChange={(enabled) => onChange({ ...v, enabled })} />
+      {v.enabled && (
+        <>
+          <div className={point ? 'grid grid-cols-3 gap-1.5 rounded-md border p-1.5' : 'flex flex-wrap gap-1.5'}>
+            {option.params.map((p) => {
+              const chip = (
+                <ToggleChip on={v.paramIds.includes(p.id)} isDefault={v.defaultParamId === p.id} onClick={() => toggle(p.id)}>
+                  {p.name}
+                </ToggleChip>
+              )
+              return point ? (
+                <span key={p.id} className="grid [&>button]:justify-center" style={{ gridArea: POINT_CELL[p.anchor ?? ''] }}>
+                  {chip}
+                </span>
+              ) : (
+                <span key={p.id} className="contents">
+                  {chip}
+                </span>
+              )
+            })}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <Field label="За замовчуванням">
+              <Select value={v.defaultParamId ?? ''} onValueChange={(defaultParamId) => onChange({ ...v, defaultParamId })}>
+                <SelectTrigger className="w-full" aria-label={`${option.name}: за замовчуванням`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {allowed.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {point && <NumInput label="Відступ від краю" unit="мм" min={0} value={v.edgeMm ?? 10} onChange={(edgeMm) => onChange({ ...v, edgeMm })} />}
+          </div>
+        </>
+      )}
+    </>
   )
 }

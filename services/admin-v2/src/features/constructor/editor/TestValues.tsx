@@ -6,9 +6,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
+import { newInsert } from '../model/change'
+import { defaultPart, newWork } from '../model/inputs'
 import { getParam, paramLabel } from '../model/params'
 import { attributeValues, availableCoatings, availableOptions, coatingSides, enabledItems, type SourceIndex, variantItems } from '../model/sources'
-import type { CalcValues, PartKey, Product, SourceItem, VariantsParam } from '../types'
+import type { CalcValues, PartKey, PartValues, Product, SourceItem, VariantsParam, WorkValue } from '../types'
 import { NumInput } from './panels/chrome'
 import { PLACE_LABEL, presetLabel } from './summary'
 
@@ -136,13 +138,15 @@ export function TestValues({ product, ix, values, onChange }: { product: Product
       }
       case 'post':
       case 'custom': {
-        const cur = values[prm.type] ?? {}
+        const cur = values[prm.type] ?? []
         for (const g of prm.groups) {
-          const v = cur[g.groupId] ?? { itemId: null, count: 1 }
+          const v = cur.find((x) => x.groupId === g.groupId)
+          const others = cur.filter((x) => x !== v)
           const name = ix.groups.get(g.groupId)?.name ?? label
-          fields.push(<Pick key={`${prm.type}-${g.groupId}`} label={prm.groups.length > 1 ? name : label} value={v.itemId != null ? String(v.itemId) : null} none="Без" options={items(enabledItems(ix, [g]))} onChange={(x) => set({ [prm.type]: { ...cur, [g.groupId]: { ...v, itemId: num(x) } } })} />)
-          if (g.askCount && v.itemId != null)
-            fields.push(<NumInput key={`${prm.type}-${g.groupId}-n`} label={`${name} · кількість`} value={v.count} min={1} onChange={(count) => set({ [prm.type]: { ...cur, [g.groupId]: { ...v, count: Math.min(g.maxCount, Math.max(1, Math.round(count))) } } })} />)
+          const put = (w: WorkValue | null) => set({ [prm.type]: w ? [...others, w] : others })
+          fields.push(<Pick key={`${prm.type}-${g.groupId}`} label={prm.groups.length > 1 ? name : label} value={v ? String(v.itemId) : null} none="Без" options={items(enabledItems(ix, [g]))} onChange={(x) => put(x === null ? null : v ? { ...v, itemId: Number(x) } : newWork(ix, g, Number(x), others))} />)
+          if (g.askCount && v)
+            fields.push(<NumInput key={`${prm.type}-${g.groupId}-n`} label={`${name} · кількість`} value={v.count} min={1} onChange={(count) => put({ ...v, count: Math.min(g.maxCount, Math.max(1, Math.round(count))) })} />)
         }
         break
       }
@@ -152,9 +156,11 @@ export function TestValues({ product, ix, values, onChange }: { product: Product
       case 'sets':
         fields.push(<NumInput key="sets" label={label} value={values.sets ?? prm.default} min={1} onChange={(sets) => set({ sets })} />)
         break
+      case 'insert':
+        fields.push(<PartFields key="insert" part="insert" product={product} ix={ix} values={values} onChange={onChange} />)
+        break
       case 'cover':
       case 'block':
-      case 'insert':
         fields.push(<PartFields key={prm.type} part={prm.type} product={product} ix={ix} values={values} onChange={onChange} />)
         break
       case 'binding':
@@ -238,8 +244,15 @@ export function TestValues({ product, ix, values, onChange }: { product: Product
 
 function PartFields({ part, product, ix, values, onChange }: { part: PartKey; product: Product; ix: SourceIndex; values: CalcValues; onChange: (v: CalcValues) => void }) {
   const pp = getParam(product, part)!
-  const v = values.parts?.[part] ?? { enabled: !pp.optional, pages: pp.pages.default, materialId: null, printKey: null, coatingFrontId: null, coatingBackId: null }
-  const set = (p: Partial<typeof v>) => onChange({ ...values, parts: { ...values.parts, [part]: { ...v, ...p } } })
+  const empty: PartValues = { enabled: !pp.optional, pages: pp.pages.default, materialId: null, printKey: null, coatingFrontId: null, coatingBackId: null }
+  const insert = values.inserts?.[0]
+  const v: PartValues = part === 'insert' ? (insert ?? { ...empty, enabled: false }) : (values.parts?.[part] ?? empty)
+  const set = (p: Partial<PartValues>) => {
+    if (part !== 'insert') return onChange({ ...values, parts: { ...values.parts, [part]: { ...v, ...p } } })
+    // the test values edit the first insert; the switch adds and removes it
+    if (p.enabled !== undefined) return onChange({ ...values, inserts: p.enabled ? [newInsert(product, values, defaultPart(pp, ix))] : [] })
+    onChange({ ...values, inserts: (values.inserts ?? []).map((x, i) => (i === 0 ? { ...x, ...p } : x)) })
+  }
   const mat = v.materialId != null ? ix.items.get(v.materialId) : undefined
   const label = paramLabel(part, product.templateKey)
   return (

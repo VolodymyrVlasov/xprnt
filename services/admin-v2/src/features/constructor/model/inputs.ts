@@ -3,11 +3,11 @@
  * the variables of the code, the price map of the system, the forbidden names. Plain TS — the mock
  * backend runs it for preview and validation, the editor uses the default values.
  */
-import { calculate, realMethods, type CalcOutput, type Meta, type PriceMap, type Priceable, type Value } from '@/lib/calculation'
+import { calculate, realMethods, type CalcOutput, type Meta, type PriceGroup, type PriceMap, type Priceable, type Value } from '@/lib/calculation'
 import { METHOD_NAMES } from '@/lib/calculation/methods'
 
-import type { CalcValues, PartKey, PartParam, Product, SourceItem, VariantsParam, WorkGroup, WorkValue } from '../types'
-import { ALL_VARS, getParam, PARAM_LABEL, PARAM_VARS, PART_KEYS, SIZE_LABEL } from './params'
+import type { CalcValues, InsertValues, PartKey, PartParam, PartValues, Product, SheetValue, SourceItem, VariantsParam, WorkGroup, WorkValue } from '../types'
+import { ALL_VARS, getParam, PARAM_LABEL, PARAM_VARS, SIZE_LABEL } from './params'
 import {
   attributeValues,
   availableCoatings,
@@ -15,6 +15,7 @@ import {
   coatingSides,
   defaultOption,
   enabledItems,
+  pickOption,
   type ResolvedOption,
   type SourceIndex,
   unitOf,
@@ -27,16 +28,33 @@ const NO_ROLL = { sideMarginMm: 0, layoutMarginMm: 0, loadMm: 0, rollWasteMm: 0 
 
 const pick = <T>(list: T[], ok: (x: T) => boolean): T | undefined => list.find(ok) ?? list[0]
 
-function defaultWork(groups: WorkGroup[], ix: SourceIndex): Record<string, WorkValue> {
-  const out: Record<string, WorkValue> = {}
-  for (const g of groups) {
-    const items = enabledItems(ix, [g])
-    out[g.groupId] = { itemId: g.defaultItemId != null && items.some((i) => i.id === g.defaultItemId) ? g.defaultItemId : null, count: g.askCount ? Math.max(1, g.defaultCount) : 1 }
-  }
-  return out
+/** options of the group the product asks for, with the allowed parameters in the group order */
+export function askedOptions(ix: SourceIndex, g: WorkGroup) {
+  return (ix.groups.get(g.groupId)?.options ?? []).flatMap((option) => {
+    const cfg = g.options.find((o) => o.optionId === option.id && o.enabled)
+    const params = cfg ? option.params.filter((p) => cfg.paramIds.includes(p.id)) : []
+    return cfg && params.length ? [{ option, cfg, params }] : []
+  })
 }
 
-function defaultPart(pp: PartParam, ix: SourceIndex) {
+/** a new row of «Постобробка»: the item with the default count and options; a taken place gives the next free one */
+export function newWork(ix: SourceIndex, g: WorkGroup, itemId: number, others: WorkValue[] = []): WorkValue {
+  return {
+    groupId: g.groupId,
+    itemId,
+    count: g.askCount ? Math.max(1, g.defaultCount) : 1,
+    options: askedOptions(ix, g).map(({ option, cfg, params }) => {
+      const taken = option.scheme === 'point' ? others.filter((o) => o.groupId === g.groupId).flatMap((o) => o.options.filter((x) => x.optionId === option.id).map((x) => x.paramId)) : []
+      const free = params.filter((p) => !taken.includes(p.id))
+      return { optionId: option.id, paramId: (free.find((p) => p.id === cfg.defaultParamId) ?? free[0] ?? params[0]).id }
+    }),
+  }
+}
+
+const defaultWork = (groups: WorkGroup[], ix: SourceIndex): WorkValue[] =>
+  groups.flatMap((g) => (g.defaultItemId != null && enabledItems(ix, [g]).some((i) => i.id === g.defaultItemId) ? [newWork(ix, g, g.defaultItemId)] : []))
+
+export function defaultPart(pp: PartParam, ix: SourceIndex): PartValues {
   const items = enabledItems(ix, pp.material.groups)
   const mat = pick(items, (i) => i.id === pp.material.defaultItemId)
   const coat = pp.coating && mat ? availableCoatings(ix, mat, pp.coating).find((c) => c.id === pp.coating!.defaultItemId) : undefined
@@ -98,10 +116,12 @@ export function defaultValues(p: Pick<Product, 'params' | 'templateKey'>, ix: So
   if (qty) v.quantity = qty.default
   const sets = getParam(p, 'sets')
   if (sets) v.sets = sets.default
-  for (const k of PART_KEYS) {
+  for (const k of ['cover', 'block'] as const) {
     const pp = getParam(p, k)
     if (pp) v.parts = { ...v.parts, [k]: defaultPart(pp, ix) }
   }
+  const insert = getParam(p, 'insert')
+  if (insert) v.inserts = insert.optional ? [] : [{ ...defaultPart(insert, ix), afterPage: 2 }]
   const binding = getParam(p, 'binding')
   if (binding) v.bindingId = pick(binding.items.filter((i) => i.enabled), (i) => i.itemId === binding.defaultItemId)?.itemId ?? null
   const shirt = getParam(p, 'shirt')
@@ -164,11 +184,13 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
   const priceable = (label: string, unit: string, list: number[]): Priceable => ({ kind: 'item', label, unit, prices: list })
 
   /** a nomenclature item as the code sees it; roll material → the first roll by priority that fits the item */
-  const itemObj = (item: SourceItem | undefined | null, fitW = 0, fitH = 0): Value => {
+  const itemObj = (item: SourceItem | undefined | null, fitW = 0, fitH = 0, own?: SheetValue | null): Value => {
     if (!item) return null
     const group = ix.groups.get(item.groupId)
-    let width = item.sizes[0]?.w ?? 0
-    let height = item.sizes[0]?.h ?? 0
+    // an own sheet size replaces the size of the material: layout, sheets, clicks and the scheme follow it
+    const sheet = item.carrier === 'sheet' ? own : null
+    let width = sheet?.widthMm ?? item.sizes[0]?.w ?? 0
+    let height = sheet?.heightMm ?? item.sizes[0]?.h ?? 0
     const m: Meta = { prices: item.prices }
     if (item.carrier === 'roll' && item.rollWidths.length) {
       const roll = item.roll ?? group?.roll ?? NO_ROLL
@@ -182,15 +204,15 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
     meta.set(o, m)
     return o
   }
-  const itemPrice = (item: SourceItem, label = item.name) => priceable(label, unitOf(ix, item), item.prices)
+  const itemPrice = (item: SourceItem, label = item.name): Priceable => ({ ...priceable(label, unitOf(ix, item), item.prices), key: String(item.id) })
 
   const optionObj = (o: ResolvedOption | null): Value => {
     if (!o) return null
-    const obj = { id: o.key, name: o.name, sides: o.option.sides, isRoll: o.machine.carrier === 'roll', minUnits: o.option.minUnits }
+    const obj = { id: o.key, name: o.name, sides: o.option.sides, isRoll: o.machine.carrier === 'roll', minUnits: o.option.minUnits, type: o.option.cutType ?? '' }
     meta.set(obj, { lengthUnits: o.machine.lengthUnits, prices: o.option.prices })
     return obj
   }
-  const optionPrice = (o: ResolvedOption) => priceable(o.name, o.machine.unit, o.option.prices)
+  const optionPrice = (o: ResolvedOption) => priceable(`${o.name} · ${o.machine.shortName}`, o.machine.unit, o.option.prices)
 
   // ---- size
   const size = getParam(p, 'size')
@@ -222,7 +244,7 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
   const matP = getParam(p, 'material')
   const matItem = matP ? enabledItems(ix, matP.groups).find((i) => i.id === values.materialId) : undefined
   if (matP) {
-    inputs.material = itemObj(matItem, fitW, fitH)
+    inputs.material = itemObj(matItem, fitW, fitH, values.sheet)
     prices.material = matItem ? itemPrice(matItem) : null
     if (matItem) units.material = unitOf(ix, matItem)
   }
@@ -231,7 +253,7 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
   const printP = getParam(p, 'print')
   let printOpt: ResolvedOption | null = null
   if (printP) {
-    printOpt = printBase ? (availableOptions(ix, 'print', printBase, printP).find((o) => o.key === values.printKey) ?? null) : null
+    printOpt = pickOption(ix, 'print', printBase, printP, values.printKey, values.machineId)
     inputs.print = optionObj(printOpt)
     prices.print = printOpt ? optionPrice(printOpt) : null
     if (printOpt) units.print = printOpt.machine.unit
@@ -269,11 +291,11 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
     if (!wp) continue
     const rows: Value[] = []
     const list: Priceable[] = []
-    for (const g of wp.groups) {
-      const sel = values[kind]?.[g.groupId]
-      const item = sel?.itemId != null ? enabledItems(ix, [g]).find((i) => i.id === sel.itemId) : undefined
-      if (!item) continue
-      const count = g.askCount ? Math.max(1, Math.min(g.maxCount || Infinity, Math.round(sel!.count || 1))) : 1
+    for (const sel of values[kind] ?? []) {
+      const g = wp.groups.find((x) => x.groupId === sel.groupId)
+      const item = g ? enabledItems(ix, [g]).find((i) => i.id === sel.itemId) : undefined
+      if (!g || !item) continue
+      const count = g.askCount ? Math.max(1, Math.min(g.maxCount || Infinity, Math.round(sel.count || 1))) : 1
       rows.push({ id: item.id, name: item.name, count, per: g.per })
       list.push(itemPrice(item, `${ix.groups.get(g.groupId)?.name ?? ''} · ${item.name}`))
       units[kind] ??= unitOf(ix, item)
@@ -290,7 +312,30 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
   if (setsP) inputs.sets = Math.max(1, values.sets ?? setsP.default)
 
   // ---- parts of a booklet
-  for (const k of PART_KEYS) {
+  const part = (path: string, pp: PartParam, pv: PartValues): { input: Value; price: PriceGroup } => {
+    const item = enabledItems(ix, pp.material.groups).find((i) => i.id === pv.materialId)
+    const opt = pickOption(ix, 'print', item, pp.print, pv.printKey, pv.machineId)
+    const coats = pp.coating ? availableCoatings(ix, item, pp.coating) : []
+    const front = coats.find((c) => c.id === pv.coatingFrontId)
+    const back = !front || coatingSides(ix, front) < 2 ? undefined : pp.coating?.allowDifferentSides ? (coats.find((c) => c.id === pv.coatingBackId && c.groupId === front.groupId) ?? front) : front
+    const frontObj = itemObj(front)
+    if (item) units[`${path}.material`] = unitOf(ix, item)
+    if (opt) units[`${path}.print`] = opt.machine.unit
+    if (!printOpt && opt) inputs.margin = Math.max(inputs.margin as number, opt.machine.margins.top, opt.machine.margins.bottom, opt.machine.margins.left, opt.machine.margins.right)
+    return {
+      input: { pages: pv.pages, material: itemObj(item, 0, 0, pv.sheet), print: optionObj(opt), coatingFront: frontObj, coatingBack: back === front ? frontObj : itemObj(back) },
+      price: {
+        kind: 'group',
+        fields: {
+          material: item ? itemPrice(item) : null,
+          print: opt ? optionPrice(opt) : null,
+          coatingFront: front ? itemPrice(front) : null,
+          coatingBack: back ? itemPrice(back) : null,
+        },
+      },
+    }
+  }
+  for (const k of ['cover', 'block'] as const) {
     const pp = getParam(p, k)
     if (!pp) continue
     const pv = values.parts?.[k]
@@ -299,26 +344,16 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
       prices[k] = null
       continue
     }
-    const item = enabledItems(ix, pp.material.groups).find((i) => i.id === pv.materialId)
-    const opt = item ? (availableOptions(ix, 'print', item, pp.print).find((o) => o.key === pv.printKey) ?? null) : null
-    const coats = pp.coating ? availableCoatings(ix, item, pp.coating) : []
-    const front = coats.find((c) => c.id === pv.coatingFrontId)
-    const back = !front || coatingSides(ix, front) < 2 ? undefined : pp.coating?.allowDifferentSides ? (coats.find((c) => c.id === pv.coatingBackId && c.groupId === front.groupId) ?? front) : front
-    const frontObj = itemObj(front)
-    inputs[k] = { pages: pv.pages, material: itemObj(item), print: optionObj(opt), coatingFront: frontObj, coatingBack: back === front ? frontObj : itemObj(back) }
-    prices[k] = {
-      kind: 'group',
-      fields: {
-        material: item ? itemPrice(item) : null,
-        print: opt ? optionPrice(opt) : null,
-        coatingFront: front ? itemPrice(front) : null,
-        coatingBack: back ? itemPrice(back) : null,
-      },
-    }
-    if (item) units[`${k}.material`] = unitOf(ix, item)
-    if (opt) units[`${k}.print`] = opt.machine.unit
-    if (!printOpt && opt) inputs.margin = Math.max(opt.machine.margins.top, opt.machine.margins.bottom, opt.machine.margins.left, opt.machine.margins.right)
+    const x = part(k, pp, pv)
+    inputs[k] = x.input
+    prices[k] = x.price
   }
+  const insertP = getParam(p, 'insert')
+  if (insertP) {
+    const list = (values.inserts ?? []).map((v: InsertValues, i) => ({ v, x: part(`inserts[${i}]`, insertP, v) }))
+    inputs.inserts = list.map(({ v, x }) => ({ ...(x.input as Record<string, Value>), afterPage: v.afterPage }))
+    prices.inserts = { kind: 'groups', list: list.map(({ x }) => x.price) }
+  } else if (p.templateKey === 'booklet') inputs.inserts = []
 
   // ---- binding
   const bindP = getParam(p, 'binding')
@@ -394,8 +429,9 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
   return { inputs, prices, forbidden, reserved: [...ALL_VARS, ...METHOD_NAMES], meta, divisor, units }
 }
 
-export function runProduct(product: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>, values: CalcValues, ix: SourceIndex, code = product.calculation.code): CalcOutput & { units: Record<string, string> } {
-  const b = buildCalc(product, values, ix)
+type Calculable = Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>
+
+export function runBuilt(product: Calculable, b: Built, code = product.calculation.code): CalcOutput & { units: Record<string, string> } {
   const out = calculate({
     code,
     inputs: b.inputs,
@@ -405,8 +441,13 @@ export function runProduct(product: Pick<Product, 'params' | 'templateKey' | 'te
     forbidden: b.forbidden,
     divisor: b.divisor,
   })
-  return { ...out, units: b.units }
+  // kiss-cut is handed over on whole sheets: the price of 1 pc is by the pieces the customer really gets
+  const items = out.result?.items
+  const perItem = typeof items === 'number' && items > b.divisor ? Math.round((out.total / items) * 100) / 100 : out.perItem
+  return { ...out, perItem, units: b.units }
 }
+
+export const runProduct = (product: Calculable, values: CalcValues, ix: SourceIndex, code?: string) => runBuilt(product, buildCalc(product, values, ix), code)
 
 /** unit prices of the priced rows — stored with a control example */
 export function rowPrices(out: CalcOutput): Record<string, number> {
@@ -428,6 +469,7 @@ export function valuesLabel(p: Pick<Product, 'params'>, v: CalcValues, ix: Sourc
     parts.push(pr?.name || (v.size.diameter ? `Ø ${v.size.diameter}` : `${v.size.width} × ${v.size.height}`))
   }
   if (v.materialId != null) parts.push(ix.items.get(v.materialId)?.name ?? '')
+  if (v.sheet) parts.push(`аркуш ${v.sheet.widthMm} × ${v.sheet.heightMm}`)
   if (v.printKey) parts.push(v.printKey)
   if (v.shirt) {
     parts.push(...Object.values(v.shirt.choice))

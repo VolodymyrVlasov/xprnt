@@ -56,7 +56,7 @@ describe('GET /equipment for nomenclature', () => {
     expect(c4065).toEqual({
       id: 'eq-4065',
       name: 'Konica Minolta C4065',
-      short: '4065',
+      short: 'KM C4065',
       modes: ['CMYK 4+0', 'CMYK 4+4', 'K 1+0', 'K 1+1'].map((name, i) => ({ id: ['cmyk40', 'cmyk44', 'k10', 'k11'][i], name, required: false, toggleable: true })),
     })
     expect(list.find((e) => e.id === 'eq-tm350')?.modes).toEqual([{ id: 'std', name: 'Пігментний 4+0', required: true, toggleable: false }])

@@ -39,7 +39,7 @@ export const PARAM_VARS: Record<ParamType, string[]> = {
   sets: ['sets'],
   cover: ['cover'],
   block: ['block'],
-  insert: ['insert'],
+  insert: ['inserts'],
   binding: ['binding'],
   shirt: ['shirts'],
   places: ['places'],

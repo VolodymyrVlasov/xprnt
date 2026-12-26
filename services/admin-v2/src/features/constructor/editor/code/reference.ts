@@ -17,6 +17,7 @@ export interface RefSection {
 
 export const METHODS: { sig: string; name: string; text: string }[] = [
   { sig: 'itemsPerSheet(width, height, material, gap, margin)', name: 'itemsPerSheet', text: 'виробів на аркуші, краща з двох орієнтацій' },
+  { sig: 'gridPerSheet(width, height, material, bleed, margin)', name: 'gridPerSheet', text: 'сітка зі спільними лініями різу: columns, rows, width, height' },
   { sig: 'clicksPerSheet(print, material)', name: 'clicksPerSheet', text: 'кліків на аркуш' },
   { sig: 'contourLength(width, height, diameter, radius)', name: 'contourLength', text: 'довжина контуру одного виробу, м' },
   { sig: 'rollLength(material, width, height, amount)', name: 'rollLength', text: 'метри рулону з відходами' },
@@ -36,14 +37,14 @@ export const VAR_INFO: Record<string, string> = {
   sets: 'комплекти (у багатосторінковому — тираж)',
   material: 'вибраний матеріал: id, width, height, thickness',
   print: 'вибраний друк: sides, isRoll, minUnits',
-  cut: 'вибрана порізка',
+  cut: 'вибрана порізка: type (kiss / die / pack)',
   coatingFront: 'плівка на лиці',
   coatingBack: 'плівка на звороті',
   post: 'вибрані позиції постобробки: count, per',
   custom: 'вибрані позиції кастомізації: count, per',
   cover: 'обкладинка: pages, material, print, coatingFront, coatingBack',
   block: 'блок: pages, material, print',
-  insert: 'вставка: pages, material, print (null — вимкнена)',
+  inserts: 'вставки: pages, material, print',
   binding: 'скріплення: type (staple / glue / spring)',
   shirts: 'рядки таблиці розмірів: quantity',
   places: 'положення друку: width, height',
@@ -73,7 +74,7 @@ export function refSections(product: Pick<Product, 'params'>, extras: Extra[]): 
   if (has('coatingFront')) params.push(group(['coatingFront', 'coatingBack'], 'плівка на лиці й звороті'))
   const work = ['post', 'custom'].filter(has)
   if (work.length) params.push({ code: work.map((w) => `${w}[]`).join(', '), text: 'вибрані позиції: count, per', insert: work[0] })
-  for (const v of ['cover', 'block', 'insert', 'binding', 'shirts', 'places', 'cup', 'stretch', 'wrap', 'frame', 'fixing'].filter(has)) params.push({ code: v === 'shirts' || v === 'places' ? `${v}[]` : v, text: VAR_INFO[v], insert: v })
+  for (const v of ['cover', 'block', 'inserts', 'binding', 'shirts', 'places', 'cup', 'stretch', 'wrap', 'frame', 'fixing'].filter(has)) params.push({ code: ['inserts', 'shirts', 'places'].includes(v) ? `${v}[]` : v, text: VAR_INFO[v], insert: v })
   const sections: RefSection[] = [
     { title: 'Методи', entries: [...METHODS.map((m) => ({ code: m.sig, text: m.text, insert: `${m.name}()` })), { code: 'Math.ceil(x)', text: 'округлення вгору; також floor, round, max, min', insert: 'Math.ceil()' }] },
     {

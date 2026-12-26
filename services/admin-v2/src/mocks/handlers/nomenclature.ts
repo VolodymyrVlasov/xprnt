@@ -1,9 +1,11 @@
 import { http, HttpResponse } from 'msw'
 
+import { optionErrors } from '@/features/nomenclature/options'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
 import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, Movement, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
 
 import { FX, PRICE_HISTORY_STEPS, SUPPLIERS } from '../data/nomenclature'
+import { db } from '../db'
 import { equipmentState, nomenclatureEquipment, optionUsage, removeOptionEverywhere } from '../equipmentStore'
 import { nomState } from '../nomenclatureStore'
 import { productModeUsage, productsRemoveOption } from '../products'
@@ -131,6 +133,7 @@ function groupDetail(g: Group) {
     ...g,
     folderPath: folderPath(g.folderId),
     items: items.map((i) => ({ id: i.id, name: i.name, costUah: costUah(i.cost, FX), individual: individualReason(i, g) })),
+    optionProducts: Object.fromEntries(g.options.map((o) => [o.id, db.cnstProducts.filter((p) => p.params.some((x) => (x.type === 'post' || x.type === 'custom') && x.groups.some((w) => w.groupId === g.id && w.options.some((c) => c.optionId === o.id && c.enabled)))).map((p) => p.name)])),
   }
 }
 
@@ -146,6 +149,7 @@ function newGroup(id: string, name: string, folderId: string): Group {
     finishing: { print: [], cut: [], coatings: [] },
     roll: null,
     dryHours: 0,
+    options: [],
   }
 }
 
@@ -339,6 +343,7 @@ export const nomenclatureHandlers = [
       const b = (await request.json()) as GroupSave
       if (!b.name?.trim()) return error(422, 'Вкажіть назву групи')
       if (b.tiers?.length !== 11 || b.tiers.some((t) => !(t.mult > 0) || !(t.round > 0))) return error(422, 'Множники й заокруглення мають бути більші за 0')
+      if (Object.keys(optionErrors(b.options ?? [])).length) return error(422, 'Перевірте опції групи')
       const node = nodeOf(g.id)!
       if (b.folderId !== g.folderId) {
         node.parentId = b.folderId
@@ -354,6 +359,7 @@ export const nomenclatureHandlers = [
         finishing: b.finishing,
         roll: b.unit === 'm2' ? (b.roll ?? null) : null,
         dryHours: Math.max(0, Number(b.dryHours) || 0),
+        options: b.options ?? [],
       })
       node.name = g.name
       node.description = g.description

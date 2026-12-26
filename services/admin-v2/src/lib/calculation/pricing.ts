@@ -3,8 +3,9 @@
  *
  * For every field of `result` whose name is a parameter or an extra-nomenclature name and whose value > 0:
  * tier by the quantity in the item's own unit → unit price on that tier → cost = quantity × price → sum.
- * Arrays (post, custom, shirts) match the selected items by index; cover / block / insert are nested.
- * Rows of one list may share one tier by the sum of the list (shirts of one size table).
+ * Arrays (post, custom, shirts) match the selected items by index; cover / block are nested, inserts — a list of them.
+ * Rows of one list may share one tier by the sum of the list (shirts of one size table); the same item in several
+ * rows of a list (two holes) shares the tier of its own sum.
  * Quantities below 1 use the first tier. Other fields are informational, without a price.
  */
 import { TIERS, tierIndex } from '@/features/equipment/pricing'
@@ -18,6 +19,8 @@ export interface Priceable {
   unit: string
   /** 11 tier prices */
   prices: number[]
+  /** the same item in several rows of a list has the same key */
+  key?: string
 }
 
 export interface PriceList {
@@ -32,11 +35,17 @@ export interface PriceGroup {
   fields: PriceMap
 }
 
+/** a list of nested parts (inserts), matched by index */
+export interface PriceGroups {
+  kind: 'groups'
+  list: PriceGroup[]
+}
+
 /**
  * Field name → what prices it. `null` — the name is a parameter, but nothing is selected (a quantity > 0 is an error).
  * A name that is not in the map is informational.
  */
-export type PriceMap = { [field: string]: Priceable | PriceList | PriceGroup | null }
+export type PriceMap = { [field: string]: Priceable | PriceList | PriceGroup | PriceGroups | null }
 
 export interface ResultRow {
   /** «material», «post[0]», «cover.print» */
@@ -128,7 +137,16 @@ function priceFields(result: Record<string, Value>, map: PriceMap, fieldLines: R
           rows.push(infoRow(`${field}[${i}]`, x))
           return
         }
-        rows.push(itemRow(`${field}[${i}]`, x, item, p.sharedTier ? sum : x))
+        const same = item.key === undefined ? x : nums.reduce((a, y, k) => (p.list[k]?.key === item.key ? a + y : a), 0)
+        rows.push(itemRow(`${field}[${i}]`, x, item, p.sharedTier ? sum : same))
+      })
+    } else if (p.kind === 'groups') {
+      if (!Array.isArray(v)) throw new CalcError(`result.${field} — має бути масивом`, ln)
+      v.forEach((x, i) => {
+        if (!isObj(x)) throw new CalcError(`result.${field}[${i}] — має бути обʼєктом`, ln)
+        const g = p.list[i]
+        if (!g) throw notSelected(`result.${field}[${i}]`, ln)
+        priceFields(x, g.fields, fieldLines, `${field}[${i}].`, rows, ln)
       })
     } else {
       if (!isObj(v)) throw new CalcError(`result.${field} — має бути обʼєктом`, ln)
