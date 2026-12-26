@@ -1,24 +1,27 @@
-import { ChevronDown, ChevronRight, Copy, Layers, Link2, Unlink2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Layers, Link2, Pencil, Unlink2, X } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { useAuthStore } from '@/features/auth/authStore'
-import { formatInt, formatMoney } from '@/lib/format'
+import { formatInt, formatMoney, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { parseNum, showNum } from '../editor/panels/num'
 import { TestValues } from '../editor/TestValues'
 import { bindingOf, insertPlaces, insertStep, nearestPages, newInsert, pagesRule, pickMaterial, pickPaper, setBinding, setPages } from '../model/change'
+import { changeChoice, maxPlace, nameInGroup, pickVariant, setSingleShirt, shirtsTotal, shortNames, singleShirt, swatchesOf, valuesOf } from '../model/goods'
 import { askedOptions, defaultPart, newWork } from '../model/inputs'
-import { getParam } from '../model/params'
+import { getParam, PLACE_LABEL } from '../model/params'
 import { type RequirementLine, requirementLines, requirementsText } from '../model/requirements'
 import { productScheme } from '../model/scheme'
-import { availableCoatings, availableOptions, available, coatingSides, enabledItems, machineOptions, pickOption, type SourceIndex, unitOf } from '../model/sources'
-import type { Audience, BlockId, CalcValues, CalculateResponse, CoatingConfig, InsertValues, MaterialConfig, OptionsConfig, PartValues, Product, SourceItem, ViewBlock, WorkGroup, WorkValue } from '../types'
+import { availableCoatings, availableOptions, available, coatingSides, enabledItems, machineOptions, pickOption, type SourceIndex, unitOf, variantItems } from '../model/sources'
+import type { Audience, BlockId, CalcValues, CalculateResponse, CoatingConfig, InsertValues, MaterialConfig, OptionsConfig, PartValues, Product, SourceItem, VariantsParam, ViewBlock, WorkGroup, WorkValue } from '../types'
 import { Breakdown } from './breakdown'
 import { BigNumber, type MenuGroup, MenuField, TextButton } from './controls'
+import { CountInput, CupCaption, CupScheme, RollScheme, ShirtFigure, ShirtSides, SizeTable, SwatchField, SwitchField } from './goods'
+import { PrintDesigner } from './PrintDesigner'
 import { PlanCaption, ProductScheme, SheetPlanScheme } from './schemes'
 
 const OWN = 'own'
@@ -40,6 +43,8 @@ export interface CalcViewProps {
   /** buttons of the bottom row (admin) or beside the price (site) */
   before?: React.ReactNode
   actions?: React.ReactNode
+  /** site, a product with a ready design: «Додати в кошик» instead of the upload */
+  cart?: React.ReactNode
   onMultiRun?: () => void
   /** discount of an order position, ₴: taken off the price */
   discount?: number
@@ -64,7 +69,7 @@ interface Scope {
  * The calculator of a product: the approved look of 26.12.2026. The same component is used in the constructor («Десктоп»)
  * and in an order. What is drawn and in which order comes from `product.view`; every number comes from the backend.
  */
-export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, onMultiRun, discount = 0, extraRow }: CalcViewProps) {
+export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, cart, onMultiRun, discount = 0, extraRow }: CalcViewProps) {
   const site = audience === 'site'
   const view = product.view[audience]
   const [ownSheet, setOwnSheet] = useState<Record<string, boolean>>({})
@@ -72,8 +77,12 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   const [blankPost, setBlankPost] = useState<'closed' | 'row' | 'open'>('closed')
   const [breakdown, setBreakdown] = useBreakdownOpen()
   const [reqOpen, setReqOpen] = useState(false)
+  const [designing, setDesigning] = useState(false)
   const lines = useMemo(() => requirementLines(product, values, ix), [product, values, ix])
   const scheme = useMemo(() => (site ? productScheme(product, values, ix) : null), [site, product, values, ix])
+  const shirtParam = getParam(product, 'shirt')
+  const cupParam = getParam(product, 'cup')
+  const places = shirtParam && getParam(product, 'places') ? (values.places ?? []) : null
 
   const set = (p: Partial<CalcValues>) => onChange({ ...values, ...p })
   const bad = (field: string, part?: string) => Boolean(calc?.issues.some((i) => i.field === field && i.part === part))
@@ -121,6 +130,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
         return <MenuField label="Матеріал" value={item ? String(item.id) : null} groups={groups} onChange={(v) => v && sc.pick(ix.items.get(Number(v))!)} />
       }
       case 'print': {
+        if (shirtParam && sc.print) return shirtPrint(shirtParam, sc.print)
         if (!sc.print || !item) return null
         const cur = pickOption(ix, 'print', item, sc.print, sc.paper.printKey, sc.paper.machineId)
         const none = sc.print.required === false ? 'Без друку' : undefined
@@ -193,6 +203,18 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
         return post()
       case 'binding':
         return binding()
+      case 'goods':
+        return cupParam ? cupFields(cupParam) : shirtParam ? shirtFields(shirtParam) : null
+      case 'places':
+        return placesList()
+      case 'stretch':
+        return stretch()
+      case 'fixing': {
+        const prm = getParam(product, 'fixing')
+        const list = prm?.items.filter((i) => i.enabled) ?? []
+        if (!list.length || (getParam(product, 'stretch') && !values.stretch)) return null
+        return <MenuField label="Кріплення" value={values.fixingId != null ? String(values.fixingId) : null} none="Без кріплення" groups={[{ items: list.map((i) => ({ value: String(i.itemId), label: nameInGroup(ix, i.itemId) })) }]} onChange={(v) => set({ fixingId: v === null ? null : Number(v) })} />
+      }
       case 'fields':
         return <TestValues product={product as Product} ix={ix} values={values} onChange={onChange} />
       default:
@@ -290,6 +312,153 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
         />
       </div>
     )
+  }
+
+  // ---- goods: cups, T-shirts, canvases
+  const cupOf = () => (cupParam ? enabledItems(ix, cupParam.groups).find((i) => i.id === values.cup?.itemId) : undefined)
+  const volumes = (p: VariantsParam) => {
+    const names = shortNames(p.groups.map((g) => ix.groups.get(g.groupId)?.name ?? ''))
+    return p.groups.map((g, i) => ({ value: g.groupId, label: names[i] }))
+  }
+  /** the select or the switch of one characteristic; colours are swatches, in the admin of T-shirts — dots in the select */
+  const attributeField = (p: VariantsParam, items: SourceItem[], key: string, value: string | null, onPick: (v: string) => void, menu: boolean) => {
+    const list = valuesOf(ix, p, items, key)
+    const colors = swatchesOf(ix, p, key, list)
+    if (!list.length) return null
+    if (menu) return <MenuField key={key} label={key} value={value} groups={[{ items: list.map((v) => ({ value: v, label: v, colors: colors?.[v] })) }]} onChange={(v) => v && onPick(v)} />
+    if (colors) return <SwatchField key={key} label={key} value={value} options={Object.keys(colors).filter((v) => list.includes(v))} colors={colors} onChange={onPick} />
+    return <SwitchField key={key} label={key} value={value} options={list.map((v) => ({ value: v, label: v }))} onChange={onPick} />
+  }
+  const cupFields = (p: VariantsParam) => {
+    const all = variantItems(ix, p)
+    const item = cupOf()
+    const groupId = item?.groupId ?? values.cup?.groupId ?? null
+    const order = p.attributes.map((a) => a.key)
+    const pick = (x: SourceItem | undefined) => x && set({ cup: { groupId: x.groupId, itemId: x.id } })
+    const inGroup = all.filter((i) => i.groupId === groupId)
+    return (
+      <>
+        {p.groups.length > 1 && (
+          <SwitchField
+            label={p.groupFieldName || 'Група'}
+            value={groupId}
+            options={volumes(p)}
+            onChange={(g) => {
+              const next = all.filter((i) => i.groupId === g)
+              // the same colour in another volume, white when it is not made
+              pick(next.find((i) => order.every((k) => i.attributes[k] === item?.attributes[k])) ?? next[0])
+            }}
+          />
+        )}
+        {order.map((k) => attributeField(p, inGroup, k, item?.attributes[k] ?? null, (v) => pick(pickVariant(inGroup, order, item?.attributes ?? {}, k, v)), false))}
+      </>
+    )
+  }
+  const shirtFields = (p: VariantsParam) => {
+    const all = variantItems(ix, p)
+    const order = p.attributes.map((a) => a.key)
+    if (site) {
+      // one shirt: every characteristic is a switch, a value shows only the ones the picked shirt can have
+      const { item, quantity } = singleShirt(ix, p, values.shirt)
+      return (
+        <>
+          {order.map((k, i) => {
+            const fits = all.filter((x) => order.slice(0, i).every((o) => x.attributes[o] === item?.attributes[o]))
+            return attributeField(p, fits, k, item?.attributes[k] ?? null, (v) => {
+              const next = pickVariant(fits, order, item?.attributes ?? {}, k, v)
+              if (next) set({ shirt: setSingleShirt(p, next, quantity) })
+            }, false)
+          })}
+        </>
+      )
+    }
+    const shirt = values.shirt ?? { choice: {}, cells: {} }
+    const fields = p.attributes.filter((a) => a.placement === 'choice')
+    return <div className="grid grid-cols-2 gap-2 *:only:col-span-2">{fields.map((a, i) => attributeField(p, all.filter((x) => fields.slice(0, i).every((o) => x.attributes[o.key] === shirt.choice[o.key])), a.key, shirt.choice[a.key] ?? null, (v) => set({ shirt: changeChoice(ix, p, shirt, a.key, v) }), true))}</div>
+  }
+  const shirtPrint = (p: VariantsParam, cfg: OptionsConfig & { required?: boolean }) => {
+    const picked = variantItems(ix, p).find((i) => String(i.id) in (values.shirt?.cells ?? {})) ?? variantItems(ix, p)[0]
+    const opts = picked ? availableOptions(ix, 'print', picked, cfg).map((o) => ({ value: o.key, label: o.name })) : []
+    if (!opts.length) return null
+    const onChange = (printKey: string | null) => set({ printKey, machineId: null })
+    return site ? <SwitchField label="Друк" value={values.printKey ?? null} options={opts} onChange={onChange} /> : <MenuField label="Друк" value={values.printKey ?? null} groups={[{ items: opts }]} onChange={onChange} />
+  }
+  /** what the design put on the shirt; only the designer changes it */
+  const placesList = () => {
+    if (!places || (site && !places.length)) return null
+    return (
+      <div>
+        <div className="flex min-h-7 items-center justify-between text-[13px] text-muted-foreground">
+          Друк на футболці
+          {!locked && (
+            <TextButton on className="text-[13px]" onClick={() => setDesigning(true)}>
+              {site ? 'Змінити дизайн' : places.length ? 'Змінити' : 'Додати'}
+            </TextButton>
+          )}
+        </div>
+        <ul className="m-0 list-none p-0 text-sm">
+          {places.map((x) => (
+            <li key={x.key} className="flex h-9 items-center justify-between gap-3">
+              {PLACE_LABEL[x.key]}
+              <span className="num text-muted-foreground">
+                {showNum(x.width)} × {showNum(x.height)} мм
+              </span>
+            </li>
+          ))}
+          {!places.length && <li className="flex h-9 items-center text-muted-foreground">Без друку</li>}
+        </ul>
+      </div>
+    )
+  }
+  const stretch = () => {
+    const prm = getParam(product, 'stretch')
+    if (!prm) return null
+    const frames = prm.frames.filter((f) => f.enabled)
+    return (
+      <div className="grid grid-cols-2 gap-2 *:only:col-span-2">
+        <MenuField label="Натяжка" value={values.stretch ? 'on' : 'off'} groups={[{ items: [{ value: 'on', label: 'З натяжкою' }, { value: 'off', label: 'Без натяжки' }] }]} onChange={(v) => set({ stretch: v === 'on' })} />
+        {values.stretch && frames.length > 0 && <MenuField label="Підрамник" value={values.frameId != null ? String(values.frameId) : null} groups={[{ items: frames.map((f) => ({ value: String(f.itemId), label: nameInGroup(ix, f.itemId) })) }]} onChange={(v) => v && set({ frameId: Number(v) })} />}
+      </div>
+    )
+  }
+  /** the drawing of the product; the admin has a small one with a caption */
+  const productPicture = () => {
+    if (cupParam) {
+      const item = cupOf()
+      const p = cupParam.attributes.map((a) => a.key).find((k) => item && swatchesOf(ix, cupParam, k, [item.attributes[k]]))
+      const colors = item && p ? swatchesOf(ix, cupParam, p, [item.attributes[p]])![item.attributes[p]] : ['#ffffff']
+      if (!item?.cup) return null
+      if (site) return <div className="flex justify-center pt-2"><CupScheme item={item} colors={colors} big /></div>
+      return (
+        <div className="mt-2.5 flex flex-col items-center gap-0.5">
+          <CupScheme item={item} colors={colors} big={false} />
+          <span className="h-1.5" />
+          <CupCaption item={item} color={p ? item.attributes[p] : ''} volume={volumes(cupParam).find((x) => x.value === item.groupId)?.label ?? ''} colored={colors.some((c) => c.toLowerCase() !== '#ffffff')} />
+        </div>
+      )
+    }
+    if (shirtParam && places) {
+      const max = maxPlace(product)
+      if (site) return <ShirtSides places={places} previews={values.design?.previews} max={max} />
+      const back = places.some((x) => x.key === 'back')
+      const sides = back ? (places.length > 1 ? (['front', 'back'] as const) : (['back'] as const)) : (['front'] as const)
+      const film = calc?.result?.film
+      return (
+        <div className="mt-2.5 flex flex-col items-center gap-0.5">
+          <button type="button" disabled={locked} aria-label="Змінити друк на футболці" onClick={() => setDesigning(true)} className="flex cursor-pointer gap-1.5 border-none bg-transparent p-0 disabled:cursor-default">
+            {sides.map((side) => (
+              <ShirtFigure key={side} side={side} places={places} previews={values.design?.previews} max={max} width={sides.length > 1 ? 92 : 176} showMax />
+            ))}
+          </button>
+          <span className="h-1.5" />
+          <b className="num text-[13px] font-semibold">
+            {formatInt(shirtsTotal(values))} шт · {places.length ? `${places.length} ${plural(places.length, ['положення', 'положення', 'положень'])}` : 'без друку'}
+          </b>
+          {typeof film === 'number' && film > 0 && <span className="num text-xs text-muted-foreground">Плівка {showNum(Math.round(film * 100) / 100)} м</span>}
+        </div>
+      )
+    }
+    return scheme ? <ProductScheme m={scheme} /> : null
   }
 
   // ---- personalisation and post-press
@@ -533,7 +702,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     const sets = getParam(product, 'sets')
     if (sets) out.push(<BigNumber key="sets" label={book ? 'Тираж' : 'Комплекти'} value={values.sets ?? sets.default} invalid={bad('sets')} onChange={(x) => set({ sets: Math.round(x) })} />)
     return out.length ? (
-      <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${out.length}, minmax(0, 1fr))` }}>
+      <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${out.length === 1 ? 4 : out.length}, minmax(0, 1fr))` }}>
         {out}
       </div>
     ) : null
@@ -561,9 +730,34 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     <div aria-live="polite" aria-busy={pending} className={cn('num flex flex-col text-xs leading-4 text-muted-foreground transition-opacity', site ? 'items-start' : '-mt-1 items-center text-center', pending && 'opacity-60')}>
       <span>Вартість</span>
       <b className="text-3xl leading-[34px] font-bold whitespace-nowrap text-foreground">{total !== null ? formatMoney(total, Number.isInteger(total) ? 0 : 2) : '—'}</b>
-      {problem ? <span className="font-sans text-destructive">{problem}</span> : <span>{perItem !== null ? `${formatMoney(perItem)} / шт` : '\u00a0'}</span>}
+      {problem ? <span className="font-sans text-destructive">{problem}</span> : <span className={cn(site && places && 'font-sans')}>{site && places ? (places.length ? `${formatInt(shirtsTotal(values))} шт, ${places.length} ${plural(places.length, ['положення', 'положення', 'положень'])}` : 'без друку') : perItem !== null ? `${formatMoney(perItem)} / шт` : '\u00a0'}</span>}
     </div>
   )
+
+  /** «Створити дизайн» for goods and canvases; with a ready T-shirt design — the quantity and the cart */
+  const siteActions = () => {
+    if (!cupParam && !shirtParam && !getParam(product, 'stretch')) return actions
+    if (shirtParam && places?.length) {
+      const { item, quantity } = singleShirt(ix, shirtParam, values.shirt)
+      return (
+        <div className="flex items-center gap-2">
+          <Field label="Кількість" className="w-[92px]">
+            <CountInput label="Кількість" min={1} value={quantity} invalid={bad('quantity')} onChange={(q) => item && set({ shirt: setSingleShirt(shirtParam, item, q) })} />
+          </Field>
+          {cart}
+        </div>
+      )
+    }
+    return (
+      <div className="flex items-center gap-2">
+        <Button type="button" className="px-[13px]" {...(shirtParam ? { onClick: () => setDesigning(true) } : { 'aria-disabled': true, title: 'Працюватиме з редактором дизайну' })}>
+          <Pencil />
+          Створити дизайн
+        </Button>
+        {actions}
+      </div>
+    )
+  }
 
   const column = (blocks: ViewBlock[]): React.ReactNode[] => {
     const out: React.ReactNode[] = []
@@ -595,14 +789,27 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
         return site ? (
           <div className="flex items-center justify-between gap-4">
             {price}
-            {actions}
+            {siteActions()}
           </div>
         ) : showPrices || problem ? (
           price
         ) : null
       case 'productScheme':
-        return scheme ? <ProductScheme m={scheme} /> : null
+        return productPicture()
+      case 'sizeTable':
+        return shirtParam ? <SizeTable ix={ix} param={shirtParam} values={values} invalid={bad('quantity')} onChange={(shirt) => set({ shirt })} /> : null
       case 'sheetScheme': {
+        if (calc?.roll)
+          return (
+            <div className="mt-2.5 flex flex-col items-center gap-0.5 text-[13px]">
+              <RollScheme plan={calc.roll} />
+              <span className="h-1.5" />
+              <b className="num font-semibold">{Math.min(calc.roll.rows[0].perRow, calc.roll.items)} шт у ряд</b>
+              <span className="num text-xs text-muted-foreground">
+                Рулон {formatInt(calc.roll.rollW)} мм · відріз {showNum(Math.round(calc.roll.meters * 100) / 100)} м
+              </span>
+            </div>
+          )
         const plans = calc?.sheets.filter((p) => p.cols * p.rows > 0) ?? []
         const many = plans.some((p) => p.title)
         return plans.map((p, i) => (
@@ -620,6 +827,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
 
   const footer = new Set(view.footer.filter((b) => b.visible).map((b) => b.id))
+  const designer = places && designing && <PrintDesigner product={product} ix={ix} values={values} audience={audience} open onOpenChange={setDesigning} onApply={(next, design) => set({ places: next, design })} />
   const runs = getParam(product, 'quantity')?.multiRun.enabled || getParam(product, 'sets')?.multiRun.enabled
   if (site)
     return (
@@ -628,10 +836,12 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
           {column(view.left)}
         </fieldset>
         <div className="flex min-w-0 flex-col gap-3.5 p-4">{column(view.main)}</div>
+        {designer}
       </div>
     )
   return (
     <div className="flex flex-col">
+      {designer}
       <div className="grid grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">
         <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 px-4 pt-4 pb-2">
           {column(view.left)}
@@ -675,7 +885,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   )
 }
 
-const FIELD_BLOCKS = new Set<BlockId>(['material', 'print', 'sheet', 'cut', 'coating', 'custom', 'post', 'binding', 'fields'])
+const FIELD_BLOCKS = new Set<BlockId>(['material', 'print', 'sheet', 'cut', 'coating', 'custom', 'post', 'binding', 'fields', 'goods', 'places', 'stretch', 'fixing'])
 const SECTIONS = new Set<BlockId>(['cover', 'block', 'inserts', 'whole'])
 
 function Section({ title, onRemove, children }: { title: string; onRemove?: () => void; children: React.ReactNode }) {

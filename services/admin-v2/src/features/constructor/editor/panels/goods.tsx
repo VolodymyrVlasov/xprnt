@@ -11,9 +11,9 @@ import { formatInt, plural } from '@/lib/format'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
+import { PLACE_LABEL } from '../../model/params'
 import { attributeValues, available, groupItems, isWorkGroup, type SourceIndex, unitOf } from '../../model/sources'
 import type { FixingParam, GroupRef, Placement, PlacesParam, StretchParam, ToggleItem, VariantsParam } from '../../types'
-import { PLACE_LABEL } from '../summary'
 import { CountOf, DefaultName, DragHandle, GroupPicker, ItemPicker, NumInput, Pad, Section, SwitchRow } from './chrome'
 import { parseNum } from './num'
 

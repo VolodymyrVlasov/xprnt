@@ -909,6 +909,7 @@
     }
    },
    "expected": {
+    "items": 2,
     "meters": 0.68,
     "area": 0.68,
     "material": 0.68,
@@ -951,6 +952,7 @@
     }
    },
    "expected": {
+    "items": 2,
     "meters": 0.6,
     "area": 0.6,
     "material": 0.6,

@@ -12,6 +12,8 @@ import { parseNum, showNum } from '../editor/panels/num'
 export interface MenuItem {
   value: string
   label: string
+  /** colours of the dot before the name */
+  colors?: string[]
   /** grey text on the right: the stock of a material */
   note?: string
   disabled?: boolean
@@ -24,6 +26,10 @@ export interface MenuGroup {
 }
 
 const NONE = '__none'
+
+/** one colour, two halves or a wheel */
+const paint = (c: string[]) => (c.length < 2 ? c[0] : c.length === 2 ? `conic-gradient(${c[0]} 0 50%, ${c[1]} 0)` : `conic-gradient(${[...c, c[0]].join(', ')})`)
+export const Dot = ({ colors, className }: { colors: string[]; className?: string }) => <i aria-hidden className={cn('block flex-none rounded-full border border-foreground/22', className)} style={{ background: paint(colors) }} />
 
 /** «Без покриття», «Без обробки» is the first row when nothing may be selected */
 export function MenuField({
@@ -64,6 +70,7 @@ export function MenuField({
         <Select value={cur ? cur.value : none !== undefined ? NONE : ''} onValueChange={(v) => v && onChange(v === NONE ? null : v)} disabled={disabled} open={open} onOpenChange={onOpenChange}>
           <SelectTrigger aria-label={label} aria-invalid={invalid || undefined} className={cn('w-full disabled:bg-background disabled:text-muted-foreground disabled:opacity-100', big && 'num pr-2.5 text-2xl font-medium data-[size=default]:h-14')}>
             <span className={cn('flex min-w-0 flex-1 items-center gap-2 text-left', big && 'justify-center', onClear && 'pr-8')}>
+              {cur?.colors && <Dot colors={cur.colors} className="size-3.5" />}
               <span className="truncate">{cur?.label ?? none ?? '—'}</span>
               {cur?.isDefault && <DefaultMark className="ml-auto" />}
               {cur?.note && <span className="num ml-auto flex-none text-xs text-muted-foreground">{cur.note}</span>}
@@ -77,6 +84,7 @@ export function MenuField({
                 {g.label && <SelectLabel className="font-medium">{g.label}</SelectLabel>}
                 {g.items.map((o) => (
                   <SelectItem key={o.value} value={o.value} disabled={o.disabled} className="[&>span:last-child]:flex-1">
+                    {o.colors && <Dot colors={o.colors} className="size-3.5" />}
                     <span className="min-w-0 flex-1 truncate">{o.label}</span>
                     {o.isDefault && o.value !== value && <DefaultMark />}
                     {o.note && <span className="num flex-none pl-4 text-xs text-muted-foreground">{o.note}</span>}

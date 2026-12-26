@@ -21,7 +21,9 @@ import { ParamPanel } from './editor/panels/ParamPanel'
 import { ParamsTab } from './editor/ParamsTab'
 import { ProductGlyph } from './editor/ProductGlyph'
 import { TechTab } from './editor/TechTab'
+import { siteValues } from './model/goods'
 import { defaultValues } from './model/inputs'
+import { getParam } from './model/params'
 import { replaceParam } from './model/params'
 import type { SourceIndex } from './model/sources'
 import { StatusPill } from './StatusPill'
@@ -145,8 +147,10 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
 
   // test values: the defaults until a value is changed; a change of the params starts from the defaults again
   const paramsKey = JSON.stringify(draft.params)
+  // the site sells one T-shirt, the admin a table of sizes: each look has its own values
+  const valuesKey = `${paramsKey}|${getParam(draft, 'shirt') && mode === 'desktop' ? audience : ''}`
   const [testValues, setTestValues] = useState<{ key: string; v: CalcValues } | null>(null)
-  const values = useMemo(() => (testValues && testValues.key === paramsKey ? testValues.v : defaultValues(draft, ix)), [testValues, paramsKey, draft, ix])
+  const values = useMemo(() => (testValues && testValues.key === valuesKey ? testValues.v : mode === 'desktop' && audience === 'site' ? siteValues(draft, defaultValues(draft, ix), ix) : defaultValues(draft, ix)), [testValues, valuesKey, mode, audience, draft, ix])
 
   // journal → «Відкрити» after a failed switch: show the errors right away
   const askValidate = search.get('validate') === '1'
@@ -302,7 +306,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
       </div>
 
       {mode === 'desktop' ? (
-        <DesktopView product={draft} ix={ix} audience={audience} values={values} onChange={(v) => setTestValues({ key: paramsKey, v })} />
+        <DesktopView product={draft} ix={ix} audience={audience} values={values} onChange={(v) => setTestValues({ key: valuesKey, v })} />
       ) : (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-6">
         {!isNew && (
@@ -372,7 +376,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         )}
         {tab === 'calc' && (
           <Suspense fallback={<Skeleton className="h-[560px]" />}>
-            <CalcTab product={draft} ix={ix} template={template} values={values} onValues={(v) => setTestValues({ key: paramsKey, v })} onChange={(calculation) => patch({ calculation })} gotoLine={gotoLine} />
+            <CalcTab product={draft} ix={ix} template={template} values={values} onValues={(v) => setTestValues({ key: valuesKey, v })} onChange={(calculation) => patch({ calculation })} gotoLine={gotoLine} />
           </Suspense>
         )}
         {tab === 'tech' && <TechTab product={draft} ix={ix} onChange={(tech) => patch({ tech })} />}
@@ -449,6 +453,7 @@ function ModeButton({ on = false, icon: Icon, label, title, disabled, onClick }:
 /** Cnst-Desk*: the calculator of the unsaved product; its buttons do nothing here */
 function DesktopView({ product, ix, audience, values, onChange }: { product: ProductDetail; ix: SourceIndex; audience: Audience; values: CalcValues; onChange: (v: CalcValues) => void }) {
   const calc = useCalculation(product.id, values, audience, product)
+  const goods = product.templateKey === 'tshirt' || product.templateKey === 'cup' || product.templateKey === 'canvas'
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-6">
       <section aria-label="Калькулятор" className="overflow-hidden rounded-lg border bg-card">
@@ -461,9 +466,14 @@ function DesktopView({ product, ix, audience, values, onChange }: { product: Pro
           pending={calc.pending}
           error={calc.isError ? 'Не вдалося порахувати' : null}
           audience={audience}
+          cart={
+            <Button type="button" aria-disabled title="Працює на сайті">
+              Додати в кошик
+            </Button>
+          }
           actions={
             audience === 'site' ? (
-              <Button type="button" aria-disabled title="Працює на сайті">
+              <Button type="button" variant={goods ? 'outline' : 'default'} className={cn(goods && 'px-[13px]')} aria-disabled title="Працює на сайті">
                 <Upload />
                 Завантажити макет
               </Button>

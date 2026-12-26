@@ -92,6 +92,8 @@ export interface Group {
   dryHours: number
   /** characteristics the items of the group are picked by (shirts: Модель, Колір, Стать, Розмір; cups: Колір) — no UI yet */
   attributes?: string[]
+  /** colours of characteristic values: «Колір» → «Синя» → #hex; two colours — halves, more — a wheel — no UI yet */
+  swatches?: Swatches
   /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) — no UI yet */
   sides?: number
   /** «Опції»: asked in the calculator together with the item; never change the price or the stock */
@@ -151,6 +153,17 @@ export interface Movement {
   who: string
 }
 
+export type Swatches = Record<string, Record<string, string[]>>
+
+/** the real cup: outer size, the largest print and the parts painted in its colour */
+export interface CupSpec {
+  heightMm: number
+  diameterMm: number
+  printWidthMm: number
+  printHeightMm: number
+  colorHandle: boolean
+}
+
 export interface Item {
   /** DB autoincrement, read-only */
   id: number
@@ -176,6 +189,8 @@ export interface Item {
   thickness?: number | null
   /** values of the group characteristics — no UI yet */
   attributes?: Record<string, string>
+  /** cups: what the calculator draws — no UI yet */
+  cup?: CupSpec
   /** «Матеріал замовника»: price 0, only in the admin calculator — no UI yet */
   customerOwned?: boolean
 }
