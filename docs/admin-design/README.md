@@ -2,9 +2,9 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 27.12.2026, xprnt.css v49** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна 27.12.2026)
+**Пакет від 27.12.2026, xprnt.css v49** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer 27.12.2026)
 
-26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Мобільний режим, редактор блоків і Product Designer (секції pd-* в xprnt.css) — у роботі, не реалізовувати за цим пакетом.
+26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
 Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
@@ -152,6 +152,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Equip-List](screens/Equip-List.html) · [Equip-Basis](screens/Equip-Basis.html) · [Equip-Event](screens/Equip-Event.html) · [Equip-Restore](screens/Equip-Restore.html) · [Equip-New](screens/Equip-New.html) · [Equip-New-Icon](screens/Equip-New-Icon.html) · [Equip-Card](screens/Equip-Card.html) · [Equip-Card-Roll](screens/Equip-Card-Roll.html) · [Help-Equipment](screens/Help-Equipment.html)
 
 Обладнання привʼязується до матеріалів лише в номенклатурі. Поломка із замовлення — борди Orders-Basis-Equip і Orders-Breakdown (розділ 09).
+
+### 27. Product Designer: редактор дизайну футболки (сайт, адмінка, зона друку в конструкторі)
+Логіка: [specs/27-designer.md](specs/27-designer.md)  
+[Pd-Shirt](screens/Pd-Shirt.html) · [Pd-Shirt-Empty](screens/Pd-Shirt-Empty.html) · [Pd-Shirt-File](screens/Pd-Shirt-File.html) · [Pd-Shirt-Text-Add](screens/Pd-Shirt-Text-Add.html) · [Pd-Shirt-Text](screens/Pd-Shirt-Text.html) · [Pd-Shirt-Bg](screens/Pd-Shirt-Bg.html) · [Pd-Shirt-Half](screens/Pd-Shirt-Half.html) · [Pd-Shirt-Sleeve](screens/Pd-Shirt-Sleeve.html) · [Pd-Shirt-Check](screens/Pd-Shirt-Check.html) · [Pd-Admin-Shirt](screens/Pd-Admin-Shirt.html) · [Pd-Zone](screens/Pd-Zone.html)
+
+Реалізація: `services/admin-v2/src/features/designer/`, підключення — `features/constructor/view/PrintDesigner.tsx`.
 
 ## Глобальні правила каркаса
 

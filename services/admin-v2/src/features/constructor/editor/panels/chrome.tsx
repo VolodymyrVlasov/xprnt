@@ -1,4 +1,4 @@
-import { GripVertical, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, GripVertical, Plus, Search, X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -22,6 +22,7 @@ export function PanelShell({
   product,
   title,
   onCancel,
+  onBack,
   onApply,
   applyDisabled,
   kicker = 'Параметр',
@@ -32,6 +33,8 @@ export function PanelShell({
   product: string
   title: string
   onCancel: () => void
+  /** a panel of the second level returns to the first one, the changes stay */
+  onBack?: () => void
   onApply: () => void
   applyDisabled?: boolean
   /** the grey line above the title: «{kicker} · {виріб}» */
@@ -43,6 +46,11 @@ export function PanelShell({
     <Sheet open={open} onOpenChange={(v) => !v && onCancel()}>
       <SheetContent side="right" showCloseButton={false} className="gap-0 p-0 sm:max-w-none" style={{ '--field-bg': 'var(--background)', width } as React.CSSProperties}>
         <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">
+          {onBack && (
+            <Button variant="ghost" size="icon-sm" className="-ml-2" aria-label="Назад до положень" onClick={onBack}>
+              <ArrowLeft />
+            </Button>
+          )}
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-xs leading-4 text-muted-foreground">{kicker} · {product || 'новий виріб'}</span>
             <SheetTitle className="truncate text-[15px] leading-5">{title}</SheetTitle>

@@ -103,3 +103,12 @@ export const maxPlace = (p: Pick<Product, 'params'>, key: PlaceKey = 'front'): P
   const items = getParam(p, 'places')?.items.filter((i) => i.enabled) ?? []
   return items.find((i) => i.key === key) ?? (key === 'front' ? items[0] : undefined)
 }
+
+/** the characteristic drawn as swatches: the colour of the product */
+export const colorKeyOf = (ix: SourceIndex, p: VariantsParam) => p.attributes.map((a) => a.key).find((k) => p.groups.some((g) => Object.keys(ix.groups.get(g.groupId)?.swatches[k] ?? {}).length > 0))
+export function colorsOf(ix: SourceIndex, p: VariantsParam): { name: string; hex: string }[] {
+  const key = colorKeyOf(ix, p)
+  if (!key) return []
+  const hex = Object.assign({}, ...p.groups.map((g) => ix.groups.get(g.groupId)?.swatches[key] ?? {})) as Record<string, string[]>
+  return valuesOf(ix, p, variantItems(ix, p), key).flatMap((name) => (hex[name]?.length ? [{ name, hex: hex[name][0] }] : []))
+}

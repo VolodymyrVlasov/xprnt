@@ -74,6 +74,7 @@ docker compose -f docker-compose.dev.yml up admin-v2     # з кореня ре�
 | cmdk | командна палітра / пошук |
 | MSW + @faker-js/faker | моки API в браузері, детерміновані фейкові дані |
 | Inter Variable, JetBrains Mono (@fontsource) | шрифти дизайн-системи, без Google Fonts |
+| Montserrat, Oswald, Lobster (@fontsource) | шрифти редактора дизайну, ліцензія OFL, є кирилиця |
 | oxlint | лінтер, який іде з шаблоном Vite |
 
 ## Структура
@@ -96,6 +97,7 @@ src/
     analytics/    повні звіти до віджетів дашборду
     system/       ціни виробу, права доступу, очищення даних
     help/         зміст довідки з артбордів «Довідка»
+    designer/     Product Designer: редактор дизайну футболки (сайт, адмінка, зона друку)
     constructor/  журнал виробів, редактор (Основне · Параметри · Розрахунок · Тех. вимоги), модель і перевірка
     calculator/   калькулятор у «+ Додати»: ① виріб → ② параметри → ③ макети
   lib/            api.ts (fetch + ApiError), queryClient, format, permissions, clock, catalog (залежні опції), calculation (рушій коду розрахунку),

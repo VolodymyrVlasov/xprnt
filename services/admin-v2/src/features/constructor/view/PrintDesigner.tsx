@@ -1,17 +1,17 @@
-/**
- * Where the calculator opens the design editor. For now it is a plain dialog with the places and sizes of a T-shirt print;
- * Product Designer (features/designer) replaces the content of this file, the props stay.
- */
-import { useState } from 'react'
+/** Where the calculator opens Product Designer: on the whole screen for the site, in place of the parameters for the manager. */
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { lazy, Suspense, useMemo } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-import { NumInput } from '../editor/panels/chrome'
-import { getParam, PLACE_LABEL } from '../model/params'
-import type { SourceIndex } from '../model/sources'
-import type { Audience, CalcValues, DesignRef, PlaceItem, PlaceValue, Product } from '../types'
+import { colorKeyOf, colorsOf, pickVariant, setSingleShirt, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
+import { getParam } from '../model/params'
+import { type SourceIndex, variantItems } from '../model/sources'
+import type { Audience, CalcValues, DesignRef, PlaceValue, Product, SourceItem, VariantsParam } from '../types'
+import { MenuField } from './controls'
+
+const Designer = lazy(() => import('@/features/designer/Designer'))
 
 export interface PrintDesignerProps {
   product: Pick<Product, 'params' | 'templateKey' | 'tech'>
@@ -21,70 +21,91 @@ export interface PrintDesignerProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onApply: (places: PlaceValue[], design: DesignRef | null) => void
+  /** «Змінити виріб»: the same design on another model, colour or size */
+  onShirt: (shirt: ShirtValue) => void
 }
 
-export function PrintDesigner(props: PrintDesignerProps) {
+export function PrintDesigner({ product, ix, values, audience, open, onOpenChange, onApply, onShirt }: PrintDesignerProps) {
+  const site = audience === 'site'
+  const param = getParam(product, 'shirt')
+  const item = param && singleShirt(ix, param, values.shirt).item
+  const target = useMemo(() => {
+    const sizeKey = param?.attributes.find((a) => a.placement === 'columns')?.key
+    const colorKey = param && colorKeyOf(ix, param)
+    const color = colorKey ? (values.shirt?.choice[colorKey] ?? item?.attributes[colorKey] ?? null) : null
+    return {
+      // the calculator passes the whole product, unsaved changes of the constructor included
+      product: product as Product,
+      values,
+      audience,
+      title: item?.name ?? '',
+      size: (sizeKey && item?.attributes[sizeKey]) || null,
+      color,
+      fill: (param && colorsOf(ix, param).find((c) => c.name === color)?.hex) ?? '#ffffff',
+      facts: [...(param?.attributes.flatMap((a): [string, string][] => (item?.attributes[a.key] ? [[a.key, item.attributes[a.key]]] : [])) ?? []), ...(values.printKey ? [['Друк', values.printKey] as [string, string]] : [])],
+    }
+  }, [product, param, item, ix, values, audience])
+  const sizes = useMemo(() => {
+    const key = param?.attributes.find((a) => a.placement === 'columns')?.key
+    if (!param || !key) return []
+    const ordered = variantItems(ix, param).filter((i) => (values.shirt?.cells[String(i.id)] ?? 0) > 0)
+    return valuesOf(ix, param, ordered, key)
+  }, [param, ix, values.shirt])
+
+  const close = () => onOpenChange(false)
+  const editor = (
+    <Suspense fallback={null}>
+      <Designer
+        target={target}
+        designId={values.design?.id ?? null}
+        places={values.places ?? []}
+        sizes={sizes}
+        productMenu={site && param && item && <ProductMenu ix={ix} param={param} item={item} onPick={(i) => onShirt(setSingleShirt(param, i, singleShirt(ix, param, values.shirt).quantity))} />}
+        onClose={close}
+        onDone={(r) => {
+          onApply(r.places, r.design)
+          close()
+        }}
+      />
+    </Suspense>
+  )
+  if (!open) return null
+  if (!site) return <div className="h-[clamp(440px,calc(100vh-452px),600px)]">{editor}</div>
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="w-[520px] sm:max-w-[520px]" showCloseButton={false}>
-        <PlacesForm {...props} />
-      </DialogContent>
-    </Dialog>
+    <DialogPrimitive.Root open onOpenChange={(o) => !o && close()}>
+      <DialogPrimitive.Portal>
+        {/* Esc belongs to the editor: it takes the selection off, the draft must not close by accident */}
+        <DialogPrimitive.Content className="fixed inset-0 z-50 bg-background outline-none" aria-describedby={undefined} onEscapeKeyDown={(e) => e.preventDefault()}>
+          <DialogPrimitive.Title className="sr-only">Редактор дизайну</DialogPrimitive.Title>
+          {editor}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }
 
-function PlacesForm({ product, values, onOpenChange, onApply }: PrintDesignerProps) {
-  const prm = getParam(product, 'places')
-  const [places, setPlaces] = useState<PlaceValue[]>(values.places ?? [])
-  const items = prm?.items.filter((i) => i.enabled) ?? []
-  const first = (i: PlaceItem): PlaceValue => {
-    const p = prm?.presets.find((x) => x.width <= i.maxWidth && x.height <= i.maxHeight)
-    return { key: i.key, width: p?.width ?? i.maxWidth, height: p?.height ?? i.maxHeight }
-  }
-  const tooBig = (x: PlaceValue, i: PlaceItem) => !(x.width > 0 && x.height > 0 && x.width <= i.maxWidth && x.height <= i.maxHeight)
-  const invalid = items.some((i) => places.some((x) => x.key === i.key && tooBig(x, i)))
+function ProductMenu({ ix, param, item, onPick }: { ix: SourceIndex; param: VariantsParam; item: SourceItem; onPick: (i: SourceItem) => void }) {
+  const all = variantItems(ix, param)
+  const order = param.attributes.map((a) => a.key)
   return (
-    <>
-      <DialogTitle className="text-xl leading-7">Друк на футболці</DialogTitle>
-      <DialogDescription>Тимчасове вікно: згодом тут буде редактор дизайну.</DialogDescription>
-      <div className="flex flex-col gap-3">
-        {items.map((i) => {
-          const v = places.find((x) => x.key === i.key)
-          const patch = (p: Partial<PlaceValue>) => setPlaces(places.map((x) => (x.key === i.key ? { ...x, ...p } : x)))
-          return (
-            <div key={i.key} className="grid min-h-10 grid-cols-[150px_1fr_1fr] items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox checked={Boolean(v)} onCheckedChange={(on) => setPlaces(on ? items.flatMap((x) => (x.key === i.key ? [first(i)] : (places.find((p) => p.key === x.key) ?? []))) : places.filter((x) => x.key !== i.key))} />
-                {PLACE_LABEL[i.key]}
-              </label>
-              {v ? (
-                <>
-                  <NumInput label="Ширина" unit="мм" value={v.width} invalid={v.width > i.maxWidth} onChange={(width) => patch({ width })} />
-                  <NumInput label="Висота" unit="мм" value={v.height} invalid={v.height > i.maxHeight} onChange={(height) => patch({ height })} />
-                </>
-              ) : (
-                <span className="num col-span-2 text-sm text-muted-foreground">
-                  до {i.maxWidth} × {i.maxHeight} мм
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      <DialogFooter>
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>
-          Скасувати
-        </Button>
-        <Button
-          disabled={invalid}
-          onClick={() => {
-            onApply(places, null)
-            onOpenChange(false)
-          }}
-        >
-          Готово
-        </Button>
-      </DialogFooter>
-    </>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost">Змінити виріб</Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="flex w-[280px] flex-col gap-2.5" style={{ '--field-bg': 'var(--popover)' } as React.CSSProperties}>
+        {order.map((key) => (
+          <MenuField
+            key={key}
+            label={key}
+            value={item.attributes[key] ?? null}
+            groups={[{ items: valuesOf(ix, param, all, key).map((v) => ({ value: v, label: v })) }]}
+            onChange={(v) => {
+              const next = v && pickVariant(all, order, item.attributes, key, v)
+              if (next) onPick(next)
+            }}
+          />
+        ))}
+      </PopoverContent>
+    </Popover>
   )
 }

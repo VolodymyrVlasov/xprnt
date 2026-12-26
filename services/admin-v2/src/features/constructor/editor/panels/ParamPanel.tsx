@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 
-import { derivationItems, paramLabel, replaceParam } from '../../model/params'
+import { Skeleton } from '@/components/ui/skeleton'
+
+import { colorsOf } from '../../model/goods'
+import { derivationItems, getParam, paramLabel, PLACE_LABEL, replaceParam } from '../../model/params'
 import type { SourceIndex } from '../../model/sources'
-import type { Param, Product } from '../../types'
+import type { Param, PlaceKey, Product } from '../../types'
 import { QuantityPanel, SizePanel } from './basic'
 import { PanelShell } from './chrome'
 import { FixingPanel, PlacesPanel, StretchPanel, VariantsPanel } from './goods'
 import { CoatingSection, MaterialSection, OptionsSection, WorkPanel } from './groups'
 import { BindingPanel, PartPanel } from './parts'
+
+const ZonePanel = lazy(() => import('@/features/designer/ZonePanel').then((m) => ({ default: m.ZonePanel })))
 
 /**
  * The right panel of a parameter. Changes live in a local copy and reach the product only on
@@ -24,14 +29,27 @@ function PanelBody({ param, product, ix, onApply, onClose }: { param: Param | nu
   const title = param ? paramLabel(param.type, product.templateKey) : ''
   // print / cut / coating are derived from the materials as they are in the product
   const view = local ? { ...product, params: replaceParam(product.params, local) } : product
+  // «Зона на фото» is the second level of «Положення друку»
+  const [zone, setZone] = useState<PlaceKey | null>(null)
+  const place = local?.type === 'places' ? local.items.find((i) => i.key === zone) : undefined
+  if (local?.type === 'places' && place) {
+    const shirt = getParam(product, 'shirt')
+    return (
+      <PanelShell open product={product.name} kicker={title} title={PLACE_LABEL[place.key]} onBack={() => setZone(null)} onCancel={onClose} onApply={() => onApply(local)}>
+        <Suspense fallback={<Skeleton className="m-5 h-[440px]" />}>
+          <ZonePanel place={place} colors={shirt ? colorsOf(ix, shirt) : []} onChange={(p) => setLocal({ ...local, items: local.items.map((i) => (i.key === place.key ? { ...i, ...p } : i)) })} />
+        </Suspense>
+      </PanelShell>
+    )
+  }
   return (
     <PanelShell open={param !== null} product={product.name} title={title} onCancel={onClose} onApply={() => local && onApply(local)}>
-      {local && <Body p={local} set={setLocal} product={view} ix={ix} />}
+      {local && <Body p={local} set={setLocal} product={view} ix={ix} onZone={setZone} />}
     </PanelShell>
   )
 }
 
-function Body({ p, set, product, ix }: { p: Param; set: (p: Param) => void; product: Product; ix: SourceIndex }) {
+function Body({ p, set, product, ix, onZone }: { p: Param; set: (p: Param) => void; product: Product; ix: SourceIndex; onZone: (k: PlaceKey) => void }) {
   switch (p.type) {
     case 'size':
       return <SizePanel value={p} onChange={set} />
@@ -59,7 +77,7 @@ function Body({ p, set, product, ix }: { p: Param; set: (p: Param) => void; prod
     case 'cup':
       return <VariantsPanel ix={ix} value={p} onChange={set} />
     case 'places':
-      return <PlacesPanel value={p} onChange={set} />
+      return <PlacesPanel value={p} onChange={set} onZone={onZone} />
     case 'stretch':
       return <StretchPanel ix={ix} value={p} onChange={set} />
     case 'fixing':
