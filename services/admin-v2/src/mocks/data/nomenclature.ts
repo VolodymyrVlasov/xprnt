@@ -2,7 +2,8 @@
  * Seed of the «Номенклатура» section (docs/admin-design/screens/Nom-* boards, 16.12.2026).
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
-import type { Finishing, Group, Item, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
+import { SCHEME_PARAMS } from '@/features/nomenclature/options'
+import type { Finishing, Group, GroupOption, Item, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
@@ -60,7 +61,14 @@ interface GroupSeed {
   attributes?: string[]
   /** coating groups: 2 = 1+1, 1 = 1+0 */
   sides?: number
+  options?: GroupOption[]
 }
+
+// ---- group options (Nom-Group-Options, 26.12.2026)
+const option = (id: string, name: string, scheme: GroupOption['scheme']): GroupOption => ({ id, name, scheme, params: structuredClone(SCHEME_PARAMS[scheme]) })
+const PLACE = option('op-place', 'Місце', 'point')
+const FOLD = option('op-fold', 'Напрямок', 'line')
+const CORNERS = option('op-corners', 'Кути', 'corners')
 
 const SHEET_PRINT: Finishing = {
   print: [{ equipmentId: 'eq-4065', modes: ['cmyk40', 'cmyk44', 'k10'] }],
@@ -115,7 +123,24 @@ const GROUP_SEEDS: GroupSeed[] = [
     folderId: 'f-selfadh',
     unit: 'sheet',
     mult: SHEET_STD,
-    finishing: { print: [{ equipmentId: 'eq-4065', modes: ['cmyk40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die'] }], coatings: [] },
+    finishing: { print: [{ equipmentId: 'eq-4065', modes: ['cmyk40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die', 'pack'] }], coatings: [{ groupId: 'g-stickerlam', variants: [] }] },
+  },
+  {
+    id: 'g-vinyl',
+    name: 'Вініл', dry: 12,
+    folderId: 'f-selfadh',
+    unit: 'sheet',
+    mult: SHEET_STD,
+    finishing: { print: [{ equipmentId: 'eq-4065', modes: ['cmyk40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die', 'pack'] }], coatings: [{ groupId: 'g-stickerlam', variants: [] }] },
+  },
+  {
+    id: 'g-client',
+    name: 'Матеріал замовника',
+    folderId: 'f-paper',
+    unit: 'sheet',
+    mult: SHEET_STD,
+    description: 'Папір, який приніс клієнт: ціна 0, у калькуляторі сайту не показується.',
+    finishing: { ...SHEET_PRINT, coatings: [{ groupId: 'g-hot', variants: [] }] },
   },
   {
     id: 'g-poster',
@@ -144,6 +169,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   { id: 'g-film', name: 'Плівка', folderId: 'f-wide', unit: 'm2', mult: WIDE, roll: POSTER_ROLL, finishing: { print: [{ equipmentId: 'eq-tm350', modes: ['std'] }], cut: [], coatings: [] } },
   { id: 'g-hot', name: 'Гаряча ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 2 },
   { id: 'g-cold', name: 'Холодна ламінація', folderId: 'f-coat', unit: 'm2', mult: POST, dry: 4, sides: 1 },
+  { id: 'g-stickerlam', name: 'Ламінація самоклейки', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 1 },
   { id: 'g-envelope', name: 'Конвертна ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 2 },
   { id: 'g-foil', name: 'Фольга', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 1 },
   { id: 'g-cutformat', name: 'Різка у формат', folderId: 'f-cut', unit: 'op', mult: POST },
@@ -151,10 +177,10 @@ const GROUP_SEEDS: GroupSeed[] = [
   { id: 'g-packs', name: 'Стікерпаки', folderId: 'f-cut', unit: 'pcs', mult: POST },
   { id: 'g-post', name: 'Постдрук', folderId: 'f-post', unit: 'pcs', mult: POST },
   // constructor seeds (23.12.2026): post-press works, customisation, goods with characteristics, DTF, canvas
-  { id: 'g-crease', name: 'Бігування', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-crease', name: 'Бігування', folderId: 'f-post', unit: 'pcs', mult: POST, options: [FOLD] },
   { id: 'g-perf', name: 'Перфорація', folderId: 'f-post', unit: 'pcs', mult: POST },
-  { id: 'g-round', name: 'Заокруглення кутів', folderId: 'f-post', unit: 'pcs', mult: POST },
-  { id: 'g-drill', name: 'Свердління отворів', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-round', name: 'Заокруглення кутів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [CORNERS] },
+  { id: 'g-drill', name: 'Свердління отворів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [PLACE] },
   { id: 'g-binding', name: 'Скріплення', folderId: 'f-post', unit: 'pcs', mult: POST },
   { id: 'g-personal', name: 'Персоналізація', folderId: 'f-custom', unit: 'pcs', mult: POST },
   { id: 'g-numbering', name: 'Нумерація', folderId: 'f-custom', unit: 'pcs', mult: POST },
@@ -199,6 +225,7 @@ export function seedGroups(): Group[] {
     dryHours: g.dry ?? 0,
     ...(g.attributes ? { attributes: [...g.attributes] } : {}),
     ...(g.sides ? { sides: g.sides } : {}),
+    options: structuredClone(g.options ?? []),
   }))
 }
 
@@ -253,6 +280,7 @@ function item(groupId: string, s: ItemSeed): Item {
     // paper thickness ≈ 0.9 µm per g/m² (mock; the card has no field for it yet)
     thickness: s.thickness ?? (/(\d+) г\/м²/.test(s.name) ? Math.round(Number(/(\d+) г\/м²/.exec(s.name)![1]) * 0.9) / 1000 : null),
     ...(s.attributes ? { attributes: s.attributes } : {}),
+    ...(s.customerOwned ? { customerOwned: true } : {}),
   }
 }
 
@@ -514,6 +542,17 @@ function goods(): Item[] {
   )
   add('g-frame', [{ name: 'Підрамник 18 × 40 мм', cost: 55, sizes: piece(0) }, { name: 'Підрамник 38 × 40 мм', cost: 85, sizes: piece(0) }])
   add('g-fixing', [{ name: 'Петля', cost: 6 }, { name: 'Підвіс', cost: 9 }, { name: 'Магнітне кріплення', cost: 28 }])
+
+  // ---- calculator boards of 26.12.2026 (explicit ids: the generated ones above must not move)
+  // with the click of C4065 (9,50 ₴ from 10 pcs) a sheet costs 36 ₴ — as in the real sticker pack order
+  add('g-raflatac', [{ id: 3300, name: 'Паперова самоклейка UPM Raflatac SRA3+', cost: 10, tiers: tiers([4.1, 3.4, 2.65, 2.4, 2.2, 2, 1.9, 1.8, 1.7, 1.7, 1.6], Array(11).fill(0.5)), sizes: [sheet(320, 450, 1240)] }])
+  add('g-vinyl', [
+    { id: 3301, name: 'Вініл білий глянцевий', cost: 12, sizes: [sheet(320, 450, 860)] },
+    { id: 3302, name: 'Вініл білий матовий', cost: 12, sizes: [sheet(320, 450, 410)] },
+    { id: 3303, name: 'Вініл прозорий', cost: 14, sizes: [sheet(320, 450, 220)] },
+  ])
+  add('g-client', ['Матеріал замовника 300 г/м²', 'Матеріал замовника 150 г/м²'].map((name, i) => ({ id: 3310 + i, name, cost: 0, customerOwned: true, sizes: [sheet(320, 450, 0), sheet(297, 420, 0, 1)] })))
+  add('g-stickerlam', [{ id: 3320, name: 'Мат 30 мкм', cost: 4.5, sizes: piece(0) }, { id: 3321, name: 'Глянець 30 мкм', cost: 4.5, sizes: piece(0) }])
   return out
 }
 

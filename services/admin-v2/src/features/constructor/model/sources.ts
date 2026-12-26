@@ -74,8 +74,8 @@ export interface ResolvedOption {
   locked: boolean
 }
 
-/** print or cut options of one material, in nomenclature priority, one per name */
-export function optionsOf(ix: SourceIndex, kind: 'print' | 'cut', item: SourceItem): ResolvedOption[] {
+/** print or cut options of one material, in nomenclature priority: one per name, or one per name and machine (`perMachine`) */
+export function optionsOf(ix: SourceIndex, kind: 'print' | 'cut', item: SourceItem, perMachine = false): ResolvedOption[] {
   const out: ResolvedOption[] = []
   const seen = new Set<string>()
   for (const b of finishingOf(ix, item)[kind]) {
@@ -84,9 +84,10 @@ export function optionsOf(ix: SourceIndex, kind: 'print' | 'cut', item: SourceIt
     const longSide = Math.max(...item.sizes.map((s) => Math.max(s.w, s.h)), 0)
     for (const modeId of b.modes) {
       const o = m.options.find((x) => x.id === modeId)
-      if (!o || seen.has(o.name)) continue
+      const id = o && (perMachine ? `${m.id}/${o.name}` : o.name)
+      if (!o || !id || seen.has(id)) continue
       if (item.carrier === 'sheet' && o.maxLengthMm != null && longSide > o.maxLengthMm) continue
-      seen.add(o.name)
+      seen.add(id)
       out.push({ key: o.name, name: o.name, machine: m, option: o, locked: o.required || !o.toggleable })
     }
   }
@@ -131,6 +132,19 @@ export function availableOptions(ix: SourceIndex, kind: 'print' | 'cut', item: S
     cfg.order,
   )
   return keys.map((k) => opts.find((o) => o.key === k)!)
+}
+
+/** the same options, but every machine that offers one is a separate row (the print menu of the calculator) */
+export function machineOptions(ix: SourceIndex, kind: 'print' | 'cut', item: SourceItem, cfg: OptionsConfig): ResolvedOption[] {
+  const all = optionsOf(ix, kind, item, true)
+  return availableOptions(ix, kind, item, cfg).flatMap((o) => all.filter((x) => x.key === o.key))
+}
+
+/** the option picked by the manager; the machine — picked by hand or the first by priority */
+export function pickOption(ix: SourceIndex, kind: 'print' | 'cut', item: SourceItem | undefined, cfg: OptionsConfig, key: string | null | undefined, machineId?: string | null): ResolvedOption | null {
+  if (!item || !key) return null
+  const list = machineOptions(ix, kind, item, cfg).filter((o) => o.key === key)
+  return list.find((o) => o.machine.id === machineId) ?? list[0] ?? null
 }
 
 /** the default if it is available for the material, otherwise the first available */

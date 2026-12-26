@@ -1,6 +1,6 @@
 # Розрахунок виробу: кількості кодом, ціни системою (чернетка 23.12.2026, версія 4)
 
-Код чорновий. Синтаксис і арифметику перевірено на тестових значеннях із замінниками методів і сталими цінами; «Наліпки» Ø 50, 1 000 шт дали 1 477,70 ₴, як на борді. На реальних замовленнях PaperFox ще не звірено.
+Код чорновий. Синтаксис і арифметику перевірено на тестових значеннях із замінниками методів і сталими цінами; «Наліпки» Ø 50, 1 000 шт дали 1 477,70 ₴, як на борді (до правки 26.12 про округлення метрів). На реальних замовленнях PaperFox ще не звірено.
 
 ## Дві задачі
 1. **Кількість — код калькулятора.** Типові формули з шаблону; користувач може їх змінити. Код записує кількості в поля обʼєкта `result`: `result.material`, `result.print`, `result.cut`…
@@ -14,7 +14,7 @@
 - Оголошується на початку коду з усіма полями; далі код змінює поля.
 - Поле з імʼям параметра або додаткової номенклатури — кількість цієї позиції, система множить її на ціну.
 - Інші поля (perSheet, sheets, items, area, meters, spine…) — довідкові, без ціни; можна додавати свої.
-- Масиви `post`, `custom`, `shirts` — у тому ж порядку, що вибрані позиції. Багатосторінковий: `result.cover`, `result.block`, `result.insert` — вкладені обʼєкти.
+- Масиви `post`, `custom`, `shirts` — у тому ж порядку, що вибрані позиції. Багатосторінковий: `result.cover`, `result.block` — вкладені обʼєкти, `result.inserts` — масив обʼєктів у порядку вставок.
 - Картка «Результат» показує всі поля, зокрема нульові. У замовленні зберігаються і поля, і рядки з цінами.
 - За 1 шт = разом ÷ усі вироби (кількість × комплекти; багатосторінковий — тираж).
 
@@ -37,23 +37,32 @@
 | material, print, cut | вибрані матеріал, друк, порізка |
 | coatingFront, coatingBack | плівка на лиці й звороті; замкнено — однакові; холодна — лише лице |
 | post[], custom[] | вибрані позиції груп постобробки й кастомізації (з групи — одна, напр. «2 згини»): count — 1, якщо кількість не вказують; per (item / sheet / order) |
-| cover, block, insert, binding | частини (pages, material, print, coatingFront, coatingBack); скріплення: type (glue / staple / spring) |
+| cover, block, inserts[], binding | частини (pages, material, print, coatingFront, coatingBack; у вставки ще afterPage — положення, на ціну не впливає); вставок 0 або кілька (рішення 26.12, код після зміни ще не перевірено на бекенді); скріплення: type (glue / staple / spring) |
 | shirts[], places[] | рядки таблиці розмірів (quantity); положення друку (width, height) |
 | cup, stretch, fixing | чашка; натяжка (так / ні); кріплення |
 | bleed, gap, makeready | «Тех. вимоги»: виліт, відступ між виробами, приладка в аркушах |
 | margin | поля аркуша з картки вибраної машини |
 | wrap | підворот полотна, параметр «Натяжка» |
 
-Властивості: .id; material.width, .height, .thickness; print.isRoll, .minUnits.
+Властивості: .id; material.width, .height, .thickness; cut.type (kiss / die / pack; нова властивість 26.12); print.sides (1 або 2 сторони), .isRoll, .minUnits.
 
 ## Перевірені норми
-Порізка листового: стоси по 25 аркушів, безкоштовно до 2 виробів на аркуші. Приладка: 2 аркуші на комплект, у багатосторінковому — на кожну частину. Підтвердив Володимир 23.12.
+Порізка листового: стоси по 25 аркушів, безкоштовно до 2 виробів на аркуші. Підтвердив Володимир 23.12.
+Приладка (задана кількість аркушів на комплект, у багатосторінковому — на кожну частину) додається, лише якщо є хоча б одне: двосторонній друк, покриття, постобробка. Рішення Володимира 24.12.
 Порізка широкоформату — за метр контуру, одиниця опції «м». Підтвердив Володимир 24.12.
+Кількість: поштучні вироби (die-cut, стікерпаки, листівки тощо) — скільки просять, залишок на аркуші йде на брак. Kiss-cut видають аркушами: кількість кратна аркушу, вгору (`result.items`), вона ж у замовленні й у ціні за 1 шт. Рішення Володимира 26.12.
+Метри порізки листового плотера — за повними аркушами без приладки. Для стікерпака звірено з реальним замовленням, на інші наліпки поширено за аналогією.
+Метри порізки на плотері завжди вгору до 1 м, на суму рядка. Рішення Володимира 26.12.
+Стікерпак: метри порізки на пак за сумою сторін, від: 180 — 1,4 (менше теж 1,4); 255 — 1,8; 360 — 2,2; 510 — 2,8; 720 — 3,5. Множник — паки на повних аркушах. Таблиця й приклад від Володимира 26.12.
+Ціна порізки стікерпака, ₴/м, за порогами 1, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000: 6; 6; 4; 4; 4; 3; 2,5; 2,5; 2,5; 2,5; 1. Це продажна ціна: приклад нижче сходиться.
+Контрольний приклад (реальне замовлення): стікерпак 105 × 148, паперова самоклейка UPM Raflatac SRA3+, CMYK, без покриття, 100 шт → 13 аркушів (2 × 4), 104 × 1,4 = 145,6 → 146 м, 833,00 ₴ = 146 × 2,5 + 13 × 36 (матеріал і друк разом).
+Прямокутні kiss-cut (без заокруглення) ріжуться сіткою зі спільною лінією різу: розкладку дає метод `gridPerSheet`. Приклад: 70 × 50 на 320 × 450 → 6 × 6 = 36 шт, 500 шт → 504 шт, 14 повних аркушів, 71 м. У коді з 26.12.
 
 ## Методи
 | Метод | Повертає |
 |---|---|
 | itemsPerSheet(width, height, material, gap, margin) | виробів на аркуші, краща з двох орієнтацій |
+| gridPerSheet(width, height, material, bleed, margin) | сітку впритул зі спільною лінією різу: columns, rows — колонки й рядки; width, height — наліпка, як лежить на аркуші; виліт bleed лише зовні блока |
 | clicksPerSheet(print, material) | кліків на аркуш: сторони × одиниці за довжиною |
 | contourLength(width, height, diameter, radius) | довжину контуру одного виробу, м |
 | rollLength(material, width, height, amount) | метри рулону з відходами |
@@ -85,8 +94,14 @@ const itemWidth = width + bleed * 2;
 const itemHeight = height + bleed * 2;
 result.perSheet = itemsPerSheet(itemWidth, itemHeight, material, gap, margin);
 
+// Приладка, аркуші: лише якщо є двосторонній друк, покриття або постобробка
+let extraSheets = 0;
+if (print.sides === 2 || coatingFront || post.length > 0) {
+  extraSheets = makeready;
+}
+
 // Аркушів і виробів на тираж
-result.sheets = (Math.ceil(quantity / result.perSheet) + makeready) * sets;
+result.sheets = (Math.ceil(quantity / result.perSheet) + extraSheets) * sets;
 result.items = quantity * sets;
 
 // Матеріал, аркуші
@@ -131,7 +146,7 @@ const result = {
   spine: 0,
   cover: {},
   block: {},
-  insert: {},
+  inserts: [],
   binding: 0,
   post: [],
   custom: []
@@ -143,9 +158,9 @@ result.items = sets;
 // Корінець, мм: лише для клею
 if (binding.type === "glue") {
   result.spine = block.pages / 2 * block.material.thickness;
-  if (insert) {
-    result.spine = result.spine + insert.pages / 2 * insert.material.thickness;
-  }
+  inserts.forEach(function (part) {
+    result.spine = result.spine + part.pages / 2 * part.material.thickness;
+  });
 }
 
 // Кількості для однієї частини: матеріал, друк, покриття
@@ -159,7 +174,12 @@ function countPart(part, partWidth, partHeight, pieces) {
     coatingBack: 0
   };
   partResult.perSheet = itemsPerSheet(partWidth + bleed * 2, partHeight + bleed * 2, part.material, gap, margin);
-  partResult.sheets = Math.ceil(pieces / partResult.perSheet) + makeready;
+  // Приладка: лише якщо є двосторонній друк, покриття або постобробка
+  let extraSheets = 0;
+  if (part.print.sides === 2 || part.coatingFront || post.length > 0) {
+    extraSheets = makeready;
+  }
+  partResult.sheets = Math.ceil(pieces / partResult.perSheet) + extraSheets;
   partResult.material = partResult.sheets;
   partResult.print = partResult.sheets * clicksPerSheet(part.print, part.material);
   if (part.coatingFront) {
@@ -187,9 +207,9 @@ if (binding.type === "staple") {
   pagesInPiece = 4;
 }
 result.block = countPart(block, pieceWidth, height, block.pages / pagesInPiece * sets);
-if (insert) {
-  result.insert = countPart(insert, pieceWidth, height, insert.pages / pagesInPiece * sets);
-}
+result.inserts = inserts.map(function (part) {
+  return countPart(part, pieceWidth, height, part.pages / pagesInPiece * sets);
+});
 
 // Скріплення, штуки
 result.binding = sets;
@@ -231,9 +251,27 @@ if (diameter) {
 }
 result.perSheet = itemsPerSheet(itemWidth, itemHeight, material, gap, margin);
 
+// Прямокутні kiss-cut: наліпки впритул, сусідні мають спільну лінію різу
+let grid = null;
+if (cut && cut.type === "kiss" && !diameter && !radius) {
+  grid = gridPerSheet(width, height, material, bleed, margin);
+  result.perSheet = grid.columns * grid.rows;
+}
+
+// Приладка, аркуші: лише якщо є двосторонній друк або покриття
+let extraSheets = 0;
+if (print.sides === 2 || coatingFront) {
+  extraSheets = makeready;
+}
+
 // Аркушів і наліпок на тираж
-result.sheets = (Math.ceil(quantity / result.perSheet) + makeready) * sets;
+result.sheets = (Math.ceil(quantity / result.perSheet) + extraSheets) * sets;
+const printedItems = Math.ceil(quantity / result.perSheet) * result.perSheet * sets;
 result.items = quantity * sets;
+if (cut && cut.type === "kiss") {
+  // Kiss-cut видають аркушами: кількість кратна аркушу, вгору
+  result.items = printedItems;
+}
 
 // Матеріал, аркуші
 result.material = result.sheets;
@@ -248,7 +286,33 @@ if (coatingFront) {
 
 // Порізка, метри контуру: якщо дешевше мінімальної — береться мінімальна
 if (cut) {
-  const cutMeters = contourLength(width, height, diameter, radius) * result.items;
+  let itemMeters = 0;
+  if (cut.type === "pack") {
+    // Стікерпак: метри на пак за сумою сторін
+    const sides = width + height;
+    itemMeters = 1.4;
+    if (sides >= 255) { itemMeters = 1.8; }
+    if (sides >= 360) { itemMeters = 2.2; }
+    if (sides >= 510) { itemMeters = 2.8; }
+    if (sides >= 720) { itemMeters = 3.5; }
+  } else if (grid) {
+    // Лінії сітки виходять за крайні наліпки на 1 мм з кожного боку; метри на одну наліпку
+    const vertical = (grid.columns + 1) * (grid.rows * grid.height + 2);
+    const horizontal = (grid.rows + 1) * (grid.columns * grid.width + 2);
+    itemMeters = (vertical + horizontal) / 1000 / result.perSheet;
+  } else {
+    itemMeters = contourLength(width, height, diameter, radius);
+    if (cut.type === "die") {
+      // Другий контур: підкладка, на 1 мм далі з кожного боку
+      if (diameter) {
+        itemMeters += contourLength(0, 0, diameter + 2, 0);
+      } else {
+        itemMeters += contourLength(width + 2, height + 2, 0, radius ? radius + 1 : 0);
+      }
+    }
+  }
+  // Ріжуться повні аркуші. Вгору до 1 м; round прибирає похибку дробів, щоб рівні 140 м не стали 141
+  const cutMeters = Math.ceil(Math.round(itemMeters * printedItems * 1000) / 1000);
   const cutCost = getPrice(cut, cutMeters) * cutMeters;
   const minCutCost = getPrice(minCut, sets) * sets;
   if (cutCost < minCutCost) {
@@ -294,9 +358,10 @@ if (coatingFront) {
   result.coatingFront = result.area;
 }
 
-// Порізка, метри периметра
+// Порізка, метри периметра: вгору до 1 м
 if (cut) {
-  result.cut = contourLength(width, height, diameter, radius) * result.items;
+  const cutMeters = contourLength(width, height, diameter, radius) * result.items;
+  result.cut = Math.ceil(Math.round(cutMeters * 1000) / 1000);
 }
 ```
 

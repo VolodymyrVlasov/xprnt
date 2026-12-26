@@ -1,5 +1,5 @@
 /**
- * The 19 control cases of docs/admin-design/specs/16-cnst-vectors.json against the template codes.
+ * The 21 control cases of docs/admin-design/specs/16-cnst-vectors.json against the template codes.
  *
  * As the file's `note` says, the cases were produced with simplified methods: margin is one number for all four sides,
  * clicksPerSheet = print.sides, rollLength and rollLengthMixed without roll waste, one orientation per layout,
@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest'
 
 import vectors from '../../../../../../docs/admin-design/specs/16-cnst-vectors.json'
 import { isObj, type Value } from '../interpreter'
-import { contour, itemsOnSheet, type Methods } from '../methods'
-import type { PriceMap, Priceable } from '../pricing'
+import { contour, itemsOnSheet, type Methods, placeGrid } from '../methods'
+import type { PriceGroup, PriceMap, Priceable } from '../pricing'
 import { calculate } from '../run'
 import { TEMPLATE_CODE, type TemplateKey } from '../templates'
 
@@ -32,6 +32,11 @@ const simplified: Methods = {
     const mat = m as Record<string, number>
     return itemsOnSheet(w as number, h as number, mat.width, mat.height, gap as number, margin as number, true)
   },
+  gridPerSheet: (w, h, m, bleed, margin) => {
+    const mat = m as Record<string, number>
+    const g = placeGrid(w as number, h as number, mat.width, mat.height, bleed as number, margin as number, true)
+    return { columns: g.cols, rows: g.rows, width: g.w, height: g.h }
+  },
   clicksPerSheet: (print) => (print as Record<string, number>).sides,
   contourLength: (w, h, d, r) => contour(w as number, h as number, d as number, r as number),
   rollLength: (m, w, h, amount) => simpleRoll((m as Record<string, number>).width, w as number, h as number, amount as number),
@@ -51,21 +56,22 @@ function priceMap(inputs: Inputs): PriceMap {
     const arr = inputs[k]
     if (Array.isArray(arr)) map[k] = { kind: 'list', list: arr.map((x) => flat(x)!), sharedTier: k === 'shirts' }
   }
-  for (const part of ['cover', 'block', 'insert']) {
+  const group = (p: Inputs): PriceGroup => ({ kind: 'group', fields: Object.fromEntries(PART_FIELDS.map((f) => [f, flat(p[f] ?? null)])) })
+  for (const part of ['cover', 'block']) {
     const p = inputs[part]
-    if (isObj(p)) map[part] = { kind: 'group', fields: Object.fromEntries(PART_FIELDS.map((f) => [f, flat(p[f] ?? null)])) }
+    if (isObj(p)) map[part] = group(p as Inputs)
     else if (part in inputs) map[part] = null
   }
+  if (Array.isArray(inputs.inserts)) map.inserts = { kind: 'groups', list: inputs.inserts.map((x) => group(x as Inputs)) }
   return map
 }
 
 /** each part exposes all its fields to the code (coatingFront / coatingBack may be null) */
 function normalize(inputs: Inputs): Inputs {
   const out: Inputs = { ...inputs }
-  for (const part of ['cover', 'block', 'insert']) {
-    const p = out[part]
-    if (isObj(p)) out[part] = { coatingFront: null, coatingBack: null, ...p }
-  }
+  const full = (p: Value): Value => ({ coatingFront: null, coatingBack: null, ...(p as Inputs) })
+  for (const part of ['cover', 'block']) if (isObj(out[part])) out[part] = full(out[part])
+  if (Array.isArray(out.inserts)) out.inserts = out.inserts.map(full)
   if (!('quantity' in out)) out.quantity = 0
   // canvas without stretch: the case omits fixing and frame; in a product they are parameters, null when not selected
   if ('stretch' in out) {
@@ -90,8 +96,8 @@ function expectClose(actual: unknown, expected: unknown, path: string) {
 }
 
 describe('16-cnst-vectors.json', () => {
-  it('has 19 cases', () => {
-    expect(vectors.cases).toHaveLength(19)
+  it('has 21 cases', () => {
+    expect(vectors.cases).toHaveLength(21)
   })
 
   vectors.cases.forEach((c, i) => {

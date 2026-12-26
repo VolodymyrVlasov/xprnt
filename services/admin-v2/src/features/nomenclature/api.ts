@@ -8,6 +8,8 @@ import type { BulkAssign, Equipment, FxRates, Group, GroupSave, Item, ItemsPage,
 export interface GroupDetail extends Group {
   folderPath: string
   items: { id: number; name: string; costUah: number; individual: string | null }[]
+  /** products of the constructor that ask about the option: option id → product names */
+  optionProducts: Record<string, string[]>
 }
 
 export interface ItemDetail extends Item {

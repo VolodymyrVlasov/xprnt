@@ -1,8 +1,10 @@
 import { http, HttpResponse } from 'msw'
 
 import { checkExample, validateProduct } from '@/features/constructor/model/validate'
-import { runProduct } from '@/features/constructor/model/inputs'
-import type { CalcValues, Preview, Product, ProductDetail, ProductRow, ProductStatus, TemplateKey, ValidationResult } from '@/features/constructor/types'
+import { defaultValues, runProduct } from '@/features/constructor/model/inputs'
+import { getParam } from '@/features/constructor/model/params'
+import { respond } from '@/features/constructor/model/plan'
+import type { Audience, CalcValues, Preview, Product, ProductDetail, ProductRow, ProductStatus, TemplateKey, ValidationResult } from '@/features/constructor/types'
 import type { User } from '@/types'
 
 import { PRODUCT_AUTHOR, productTemplates } from '../data/products'
@@ -18,6 +20,8 @@ const files = new Map<string, string>()
 const now = () => new Date().toISOString()
 
 const denied = (user: User) => (user.role.role === 'admin' ? null : error(403, 'Конструктор виробів доступний лише адміністратору'))
+/** managers read the enabled products: the calculator of an order is built from them */
+const readable = (user: User, p: Pick<Product, 'status'>) => user.role.role === 'admin' || p.status === 'enabled'
 const list = (url: URL, k: string) => (url.searchParams.get(k) ?? '').split(',').filter(Boolean)
 const author = (user: User) => (user.lastname ? `${user.name.slice(0, 1)}. ${user.lastname}` : user.name) || PRODUCT_AUTHOR
 
@@ -38,6 +42,14 @@ function row(p: Product): ProductRow {
     updatedAt: p.updatedAt,
     updatedBy: p.updatedBy,
   }
+}
+
+/** «від … ₴/шт»: the default values at the largest quantity of the multi-run */
+function fromPrice(p: Product): number | null {
+  const ix = sourceIndex()
+  const values = defaultValues(p, ix)
+  const top = (r: { multiRun: { presets: number[] }; default: number } | undefined) => (r ? Math.max(r.default, ...r.multiRun.presets) : undefined)
+  return respond(p, { ...values, quantity: top(getParam(p, 'quantity')), sets: p.templateKey === 'booklet' ? top(getParam(p, 'sets')) : values.sets }, ix, 'site', () => 0).perItem
 }
 
 function filtered(url: URL, skip?: 'status') {
@@ -78,6 +90,14 @@ function checkMain(p: Pick<Product, 'id' | 'name' | 'categoryId' | 'templateKey'
 
 const validate = (p: Product): ValidationResult => validateProduct(p, sourceIndex())
 
+/** production norm of the mock: 10 min per order + 0,12 min per sheet + 0,4 min per metre of the plotter */
+function productionMinutes(result: Record<string, unknown>): number {
+  const sheets = (r: unknown): number => (typeof r === 'object' && r !== null && 'sheets' in r && typeof r.sheets === 'number' ? r.sheets : 0)
+  const all = sheets(result) + sheets(result.cover) + sheets(result.block) + (Array.isArray(result.inserts) ? result.inserts.reduce((a: number, x) => a + sheets(x), 0) : 0)
+  const metres = typeof result.cut === 'number' && 'minCut' in result ? result.cut : 0
+  return Math.ceil(10 + all * 0.12 + metres * 0.4)
+}
+
 function nextId() {
   const n = db.cnstProducts.reduce((m, p) => Math.max(m, Number(p.id.replace(/\D/g, '')) || 0), 0) + 1
   return `pr-${String(n).padStart(3, '0')}`
@@ -91,10 +111,8 @@ export const productHandlers = [
   http.get(
     P,
     handle(({ url, user }) => {
-      const no = denied(user)
-      if (no) return no
       const sort = SORTS[url.searchParams.get('sort') ?? 'updated'] ?? SORTS.updated
-      return HttpResponse.json(cursorPage(url, [...filtered(url)].sort(sort).map(row)))
+      return HttpResponse.json(cursorPage(url, filtered(url).filter((p) => readable(user, p)).sort(sort).map((p) => (url.searchParams.get('calculator') === 'on' ? { ...row(p), fromPrice: fromPrice(p) } : row(p)))))
     }),
   ),
   http.get(
@@ -111,7 +129,7 @@ export const productHandlers = [
   // the nomenclature + equipment snapshot the editor derives its lists from (invented: GET /products/sources)
   http.get(
     `${P}/sources`,
-    handle(({ user }) => denied(user) ?? HttpResponse.json(productSources())),
+    handle(() => HttpResponse.json(productSources())),
   ),
   http.post(
     `${P}/files`,
@@ -149,6 +167,7 @@ export const productHandlers = [
         params: b.params ?? t?.params ?? [],
         calculation: b.calculation ?? t?.calculation ?? { code: '', isDefault: true, extras: [], examples: [] },
         tech: b.tech ?? t!.tech,
+        view: b.view ?? t!.view,
         updatedAt: now(),
         updatedBy: author(user),
       }
@@ -162,9 +181,7 @@ export const productHandlers = [
   http.get(
     `${P}/:id`,
     handle(({ params, user }) => {
-      const no = denied(user)
-      if (no) return no
-      const p = db.cnstProducts.find((x) => x.id === params.id)
+      const p = db.cnstProducts.find((x) => x.id === params.id && readable(user, x))
       return p ? HttpResponse.json(detail(p)) : error(404, 'Виріб не знайдено')
     }),
   ),
@@ -238,6 +255,22 @@ export const productHandlers = [
       if (!p) return error(404, 'Виріб не знайдено')
       return HttpResponse.json(validate(p))
     }),
+  ),
+  // the calculator: price, layouts and wrong values. An admin may send the unsaved product of the constructor in the body.
+  // audience=site — the answer of the public site: no rows of the price and no result fields
+  http.post(
+    `${P}/:id/calculate`,
+    handle(
+      async ({ params, request, user }) => {
+        const body = (await request.json()) as { values: CalcValues; audience?: Audience; product?: Product }
+        const no = body.product ? denied(user) : null
+        if (no) return no
+        const p = body.product ?? db.cnstProducts.find((x) => x.id === params.id && readable(user, x))
+        if (!p) return error(404, 'Виріб не знайдено')
+        return HttpResponse.json(respond(p, body.values, sourceIndex(), body.audience ?? 'admin', productionMinutes))
+      },
+      { failable: false },
+    ),
   ),
   // the code on the test values; works for /products/new — the draft product comes in the body
   http.post(

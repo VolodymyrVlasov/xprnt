@@ -47,13 +47,30 @@ const obj = (v: Value, method: string, arg: string): Obj => {
 /** items along one side: n items and n − 1 gaps fit into `usable` */
 const fit = (usable: number, size: number, gap: number) => (size > 0 && usable >= size ? Math.floor((usable + gap) / (size + gap)) : 0)
 
-/** Items per sheet: the better of the two orientations (only the given one when rotating is not allowed). */
-export function itemsOnSheet(w: number, h: number, sheetW: number, sheetH: number, gap: number, margin: number, rotate: boolean): number {
+/** Items on a sheet: columns × rows, w × h — the item as it lies on the sheet (may be turned by 90°). */
+export interface Placement {
+  cols: number
+  rows: number
+  w: number
+  h: number
+}
+
+/** The better of the two orientations (only the given one when rotating is not allowed). */
+export function placeOnSheet(w: number, h: number, sheetW: number, sheetH: number, gap: number, margin: number, rotate: boolean): Placement {
   const uw = sheetW - 2 * margin
   const uh = sheetH - 2 * margin
-  const a = fit(uw, w, gap) * fit(uh, h, gap)
+  const a: Placement = { cols: fit(uw, w, gap), rows: fit(uh, h, gap), w, h }
   if (!rotate) return a
-  return Math.max(a, fit(uw, h, gap) * fit(uh, w, gap))
+  const b: Placement = { cols: fit(uw, h, gap), rows: fit(uh, w, gap), w: h, h: w }
+  return b.cols * b.rows > a.cols * a.rows ? b : a
+}
+
+/** A solid grid: items side by side share one cut line, the bleed is only around the whole block. */
+export const placeGrid = (w: number, h: number, sheetW: number, sheetH: number, bleed: number, margin: number, rotate: boolean): Placement => placeOnSheet(w, h, sheetW, sheetH, 0, margin + bleed, rotate)
+
+export function itemsOnSheet(w: number, h: number, sheetW: number, sheetH: number, gap: number, margin: number, rotate: boolean): number {
+  const p = placeOnSheet(w, h, sheetW, sheetH, gap, margin, rotate)
+  return p.cols * p.rows
 }
 
 /** Contour of one item, m: a circle by the diameter, otherwise a rectangle with rounded corners. */
@@ -96,6 +113,19 @@ export function realMethods(ctx: MethodContext): Methods {
         num(margin, 'itemsPerSheet', 'margin'),
         ctx.rotate,
       )
+    },
+    gridPerSheet(width, height, material, bleed, margin) {
+      const m = obj(material, 'gridPerSheet', 'матеріал')
+      const g = placeGrid(
+        num(width, 'gridPerSheet', 'ширина'),
+        num(height, 'gridPerSheet', 'висота'),
+        num(m.width, 'gridPerSheet', 'material.width'),
+        num(m.height, 'gridPerSheet', 'material.height'),
+        num(bleed, 'gridPerSheet', 'bleed'),
+        num(margin, 'gridPerSheet', 'margin'),
+        ctx.rotate,
+      )
+      return { columns: g.cols, rows: g.rows, width: g.w, height: g.h }
     },
     clicksPerSheet(print, material) {
       const p = obj(print, 'clicksPerSheet', 'друк')
@@ -143,4 +173,4 @@ export function realMethods(ctx: MethodContext): Methods {
 }
 
 /** names of the methods — reserved in the code */
-export const METHOD_NAMES = ['itemsPerSheet', 'clicksPerSheet', 'contourLength', 'rollLength', 'rollLengthMixed', 'getPrice'] as const
+export const METHOD_NAMES = ['itemsPerSheet', 'gridPerSheet', 'clicksPerSheet', 'contourLength', 'rollLength', 'rollLengthMixed', 'getPrice'] as const

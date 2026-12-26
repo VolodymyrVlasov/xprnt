@@ -81,12 +81,13 @@ export function validateProduct(p: Product, ix: SourceIndex): ValidationResult {
       }
     }
   }
-  const noPrice = (item: SourceItem) => item.prices.every((x) => !(x > 0))
+  // the client's own paper costs nothing on purpose
+  const noPrice = (item: SourceItem) => !item.customerOwned && item.prices.every((x) => !(x > 0))
   const materialIssues = (label: string, items: SourceItem[], defaultId: number | null, type: Issue['paramType']) => {
     if (!items.length) err(`${label}: немає жодної увімкненої позиції`, 'params', { paramType: type })
     if (defaultId != null && !items.some((i) => i.id === defaultId)) err(`${label}: позиція за замовчуванням вимкнена`, 'params', { paramType: type })
     for (const i of items.filter(noPrice)) err(`${label}: немає ціни для «${i.name}»`, 'params', { paramType: type })
-    for (const i of items.filter((x) => available(x) === 0)) warn(`«${i.name}»: залишок 0`, 'params', { paramType: type })
+    for (const i of items.filter((x) => available(x) === 0 && !x.customerOwned)) warn(`«${i.name}»: залишок 0`, 'params', { paramType: type })
   }
   const workIssues = (label: string, groups: WorkGroup[], type: Issue['paramType']) => {
     for (const g of groups) {

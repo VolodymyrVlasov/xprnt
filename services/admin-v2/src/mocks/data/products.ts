@@ -3,6 +3,7 @@
  * Templates give the starting params, code and tech of a new product; products copy them.
  * Group and item ids are the nomenclature seed's (mocks/data/nomenclature.ts).
  */
+import { templateView } from './calcViews'
 import { TEMPLATE_CODE } from '@/lib/calculation/templates'
 import type {
   Calculation,
@@ -20,6 +21,7 @@ import type {
   Tech,
   TemplateKey,
   WorkGroup,
+  WorkOption,
 } from '@/features/constructor/types'
 
 export const TEMPLATE_NAME: Record<TemplateKey, string> = {
@@ -38,7 +40,8 @@ const preset = (name: string, width: number, height: number, diameter = 0, radiu
 const mat = (groupIds: string[], defaultItemId: number | null): MaterialConfig => ({ groups: groupIds.map((groupId) => ({ groupId, excludedItemIds: [] })), defaultItemId, onlyInStock: false, showStock: true })
 const opts = (defaultOptionKey: string | null, required = true): OptionsConfig => ({ disabledOptionKeys: [], order: [], defaultOptionKey, required })
 const coat = (allowDifferentSides = true): CoatingConfig => ({ disabledItemIds: [], order: [], allowDifferentSides, defaultItemId: null })
-const work = (groupId: string, w: Partial<WorkGroup> = {}): WorkGroup => ({ groupId, excludedItemIds: [], defaultItemId: null, per: 'item', askCount: false, maxCount: 10, defaultCount: 1, dataFile: false, ...w })
+const work = (groupId: string, w: Partial<WorkGroup> = {}): WorkGroup => ({ groupId, excludedItemIds: [], defaultItemId: null, per: 'item', askCount: false, maxCount: 10, defaultCount: 1, dataFile: false, repeatable: false, options: [], ...w })
+const ask = (optionId: string, paramIds: string[], w: Partial<WorkOption> = {}): WorkOption => ({ optionId, enabled: true, paramIds, defaultParamId: paramIds[0] ?? null, ...w })
 const qty = (min: number, max: number, step: number, def: number, presets: number[] = []) => ({ min, max, step, default: def, multiRun: { enabled: presets.length > 0, presets } })
 
 function size(presets: SizePreset[], f: Partial<SizeParam['fields']>, min = 50, max = 440): SizeParam {
@@ -59,7 +62,7 @@ function tech(t: Partial<Tech> = {}): Tech {
     gapMm: 2,
     makeready: 2,
     rotate: true,
-    safeMm: 3,
+    safeMm: 2,
     sizeToleranceMm: 1,
     minDpi: 300,
     tacMax: 300,
@@ -67,6 +70,7 @@ function tech(t: Partial<Tech> = {}): Tech {
     orientation: 'any',
     colorModels: ['cmyk', 'rgbToCmyk'],
     formats: ['pdf', 'tiff', 'jpg', 'png'],
+    springZoneMm: 10,
     rules: [],
     ...t,
   }
@@ -74,15 +78,22 @@ function tech(t: Partial<Tech> = {}): Tech {
 
 // ---------------------------------------------------------------- template params
 const SHEET_PRESETS = [preset('A6', 148, 105), preset('A5', 210, 148), preset('Єврофлаєр', 210, 99), preset('Візитка', 90, 50)]
-const POST = () => ({ type: 'post' as const, groups: [work('g-crease'), work('g-perf'), work('g-round'), work('g-drill', { askCount: true, maxCount: 10, defaultCount: 1 })] })
+const POST = () => ({ type: 'post' as const, groups: [
+    work('g-crease', { options: [ask('op-fold', ['v'])] }),
+    work('g-perf'),
+    work('g-round', { options: [ask('op-corners', ['all'])] }),
+    // each hole is a separate row with its own place (26.12.2026)
+    work('g-drill', { repeatable: true, options: [ask('op-place', ['tl', 't', 'tr', 'r', 'b', 'l'], { defaultParamId: 'l', edgeMm: 10 })] }),
+  ],
+})
 const CUSTOM = () => ({ type: 'custom' as const, groups: [work('g-personal', { dataFile: true }), work('g-numbering', { dataFile: true }), work('g-handwork', { per: 'order', askCount: true, maxCount: 8, defaultCount: 1 })] })
 
 function templateParams(key: TemplateKey): Param[] {
   switch (key) {
     case 'sheet':
       return [
-        size(SHEET_PRESETS, { radius: field(true, 0, 10) }),
-        { type: 'material', ...mat(['g-mondi', 'g-design'], 1843) },
+        size(SHEET_PRESETS, {}),
+        { type: 'material', ...mat(['g-mondi', 'g-design', 'g-client'], 1843) },
         { type: 'print', ...opts('CMYK 4+4') },
         { type: 'cut', ...opts('Різка у формат') },
         { type: 'coating', ...coat() },
@@ -94,9 +105,9 @@ function templateParams(key: TemplateKey): Param[] {
     case 'sticker':
       return [
         size([preset('Ø 50', 0, 0, 50), preset('Ø 70', 0, 0, 70), preset('Ø 100', 0, 0, 100)], { width: field(false, 20, 300), height: field(false, 20, 300), diameter: field(true, 20, 300) }, 20, 300),
-        { type: 'material', ...mat(['g-oracal', 'g-raflatac'], null) },
-        { type: 'print', ...opts('W+CMY 4+0') },
-        { type: 'cut', ...opts('Kiss-cut') },
+        { type: 'material', ...mat(['g-vinyl', 'g-raflatac', 'g-oracal'], 3301) },
+        { type: 'print', ...opts('CMYK 4+0') },
+        { type: 'cut', ...opts('Kiss-cut'), disabledOptionKeys: ['Стікерпак'] },
         { type: 'coating', ...coat(false) },
         CUSTOM(),
         { type: 'quantity', ...qty(10, 100000, 10, 1000, [500, 1000, 2000]) },
@@ -114,15 +125,15 @@ function templateParams(key: TemplateKey): Param[] {
       ]
     case 'booklet':
       return [
-        size([preset('A5', 148, 210), preset('A4', 210, 297)], {}, 100, 320),
+        size([preset('A5', 148, 210), preset('A4', 210, 297), preset('Квадрат', 210, 210)], {}, 100, 320),
         part('cover', { optional: false, pages: { min: 4, max: 4, step: 4, default: 4 }, material: mat(['g-mondi', 'g-design'], 1843), print: opts('CMYK 4+4'), coating: coat() }),
-        part('block', { optional: false, pages: { min: 8, max: 200, step: 4, default: 16 }, material: mat(['g-mondi'], 1839), print: opts('CMYK 4+4'), coating: null }),
+        part('block', { optional: false, pages: { min: 8, max: 300, step: 2, default: 32 }, material: mat(['g-mondi'], 1839), print: opts('CMYK 4+4'), coating: coat() }),
         part('insert', { optional: true, pages: { min: 2, max: 16, step: 2, default: 4 }, material: mat(['g-mondi', 'g-design'], 1842), print: opts('CMYK 4+4'), coating: null }),
         {
           type: 'binding',
           items: [
             { itemId: 3080, enabled: true, type: 'staple', minPages: 8, maxPages: 64, multiple: 4 },
-            { itemId: 3081, enabled: true, type: 'spring', minPages: 8, maxPages: 240, multiple: 2 },
+            { itemId: 3081, enabled: true, type: 'spring', minPages: 8, maxPages: 300, multiple: 2 },
             { itemId: 3082, enabled: true, type: 'glue', minPages: 24, maxPages: 400, multiple: 2 },
           ],
           defaultItemId: 3080,
@@ -204,11 +215,14 @@ function templateTech(key: TemplateKey): Tech {
   switch (key) {
     case 'sticker':
       return tech({
+        formats: ['pdf'],
+        fonts: 'outlined',
         rules: [
           { id: 'r1', optionKey: 'cut:Kiss-cut', requirement: 'cutLayer', value: 'CutContour', level: 'error' },
           { id: 'r2', optionKey: 'cut:Die-cut', requirement: 'cutLayer', value: 'CutContour', level: 'error' },
           { id: 'r3', optionKey: 'cut:Стікерпак', requirement: 'cutLayer', value: 'CutContour', level: 'error' },
           { id: 'r4', optionKey: 'print:W+CMY 4+0', requirement: 'whiteLayer', value: 'White', level: 'error' },
+          { id: 'r5', optionKey: 'cut:Стікерпак', requirement: 'itemGap', value: '3', level: 'warning' },
         ],
       })
     case 'wide':
@@ -218,8 +232,10 @@ function templateTech(key: TemplateKey): Tech {
       return tech({ bleedMm: 0, gapMm: 0, makeready: 0, safeMm: 0, colorModels: ['rgbToCmyk'], formats: ['pdf', 'png'], minDpi: 200 })
     case 'canvas':
       return tech({ makeready: 0, minDpi: 150, safeMm: 10 })
+    case 'booklet':
+      return tech({ formats: ['pdf'], fonts: 'outlined' })
     default:
-      return tech()
+      return tech({ formats: ['pdf', 'jpg'], fonts: 'outlined' })
   }
 }
 
@@ -230,7 +246,7 @@ export function templateCalculation(key: TemplateKey): Calculation {
 }
 
 export function productTemplates(): ProductTemplate[] {
-  return TEMPLATE_KEYS.map((key) => ({ key, name: TEMPLATE_NAME[key], params: templateParams(key), calculation: templateCalculation(key), tech: templateTech(key) }))
+  return TEMPLATE_KEYS.map((key) => ({ key, name: TEMPLATE_NAME[key], params: templateParams(key), calculation: templateCalculation(key), tech: templateTech(key), view: templateView(key) }))
 }
 
 // ---------------------------------------------------------------- products of Cnst-List
@@ -242,6 +258,16 @@ interface Seed {
   /** days before today */
   ago: number
   tweak?: (p: Product) => void
+}
+
+const STICKER_RECT = [preset('70 × 50', 70, 50), preset('50 × 50', 50, 50), preset('90 × 50', 90, 50), preset('100 × 70', 100, 70)]
+/** a sticker shape is a separate product: width × height instead of the diameter of the template */
+function stickerShape(p: Product, presets: SizePreset[], quantity: number, rounded = false) {
+  p.params = p.params.map((x) => {
+    if (x.type === 'size') return size(presets, { radius: field(rounded, 1, 50) }, 20, 420)
+    if (x.type === 'quantity') return { ...x, default: quantity, multiRun: { enabled: true, presets: [100, 500, 1000] } }
+    return x
+  })
 }
 
 const SEEDS: Seed[] = [
@@ -272,13 +298,63 @@ const SEEDS: Seed[] = [
   { name: 'Меню', key: 'sheet', categoryId: 'cat-sheet', status: 'draft', ago: 2 },
   { name: 'Бирки', key: 'sheet', categoryId: 'cat-sheet', status: 'enabled', ago: 55 },
   { name: 'Стікери фігурні', key: 'sticker', categoryId: 'cat-sticker', status: 'enabled', ago: 58 },
-  { name: 'Стікерпаки', key: 'sticker', categoryId: 'cat-sticker', status: 'disabled', ago: 62 },
-  { name: 'Брошури на пружині', key: 'booklet', categoryId: 'cat-multi', status: 'draft', ago: 3 },
+  {
+    name: 'Стікерпаки',
+    key: 'sticker',
+    categoryId: 'cat-sticker',
+    status: 'enabled',
+    ago: 62,
+    tweak: (p) => {
+      stickerShape(p, [preset('A6', 105, 148), preset('A5', 148, 210), preset('A4', 210, 297)], 100)
+      const cut = p.params.find((x) => x.type === 'cut')
+      if (cut?.type === 'cut') Object.assign(cut, { disabledOptionKeys: ['Kiss-cut', 'Die-cut'], defaultOptionKey: 'Стікерпак' })
+      const material = p.params.find((x) => x.type === 'material')
+      if (material?.type === 'material') Object.assign(material, mat(['g-raflatac'], 3300))
+      // a real order (26.12.2026): A6, 100 pcs → 13 sheets, 146 m, 833 ₴
+      p.calculation.examples = [
+        {
+          id: 'ex-pack-a6',
+          label: 'A6 · 100 шт',
+          values: { size: { preset: 0, width: 105, height: 148, diameter: 0, radius: 0 }, materialId: 3300, printKey: 'CMYK 4+0', cutKey: 'Стікерпак', coatingFrontId: null, coatingBackId: null, custom: [], quantity: 100, sets: 1 },
+          expected: 833,
+          prices: {},
+        },
+      ]
+    },
+  },
+  {
+    name: 'Брошури на пружині',
+    key: 'booklet',
+    categoryId: 'cat-multi',
+    status: 'enabled',
+    ago: 3,
+    tweak: (p) => {
+      for (const x of p.params) {
+        if (x.type === 'binding') x.defaultItemId = 3081
+        if (x.type === 'block') x.pages.default = 48
+      }
+    },
+  },
   { name: 'Плакати А1', key: 'wide', categoryId: 'cat-wide', status: 'enabled', ago: 66 },
   { name: 'Наліпки на авто', key: 'wide', categoryId: 'cat-wide', status: 'draft', ago: 5 },
   { name: 'Футболки DTG', key: 'tshirt', categoryId: 'cat-textile', status: 'disabled', ago: 70 },
   { name: 'Чашки 450 мл', key: 'cup', categoryId: 'cat-souvenir', status: 'draft', ago: 6 },
   { name: 'Фото на полотні', key: 'canvas', categoryId: 'cat-wide', status: 'enabled', ago: 75 },
+  { name: 'Стікери прямокутні', key: 'sticker', categoryId: 'cat-sticker', status: 'enabled', ago: 76, tweak: (p) => stickerShape(p, STICKER_RECT, 500) },
+  {
+    name: 'Стікери заокруглені',
+    key: 'sticker',
+    categoryId: 'cat-sticker',
+    status: 'enabled',
+    ago: 77,
+    tweak: (p) =>
+      stickerShape(
+        p,
+        STICKER_RECT.map((x) => ({ ...x, radius: 5 })),
+        500,
+        true,
+      ),
+  },
 ]
 
 export const PRODUCT_AUTHOR = 'О. Литвин'
@@ -300,6 +376,7 @@ export function seedConstructorProducts(today: Date): Product[] {
       params: structuredClone(t.params),
       calculation: structuredClone(t.calculation),
       tech: structuredClone(t.tech),
+      view: structuredClone(t.view),
       updatedAt: at.toISOString(),
       updatedBy: PRODUCT_AUTHOR,
     }

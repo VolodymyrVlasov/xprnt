@@ -5,8 +5,8 @@
  */
 import type { CalcIssue, ResultRow } from '@/lib/calculation'
 import type { TemplateKey } from '@/lib/calculation/templates'
-import type { Carrier, Finishing, RollParams, Unit } from '@/features/nomenclature/types'
-import type { EquipmentStatus, LengthUnits, Margins } from '@/features/equipment/types'
+import type { Carrier, Finishing, GroupOption, RollParams, Unit } from '@/features/nomenclature/types'
+import type { CutType, EquipmentStatus, LengthUnits, Margins } from '@/features/equipment/types'
 
 export type { TemplateKey }
 
@@ -105,6 +105,16 @@ export interface CoatingParam extends CoatingConfig {
 }
 
 export type Per = 'item' | 'sheet' | 'order'
+/** an option of the nomenclature group («Місце») the calculator asks for; it never changes the price */
+export interface WorkOption {
+  optionId: string
+  enabled: boolean
+  /** allowed parameters, at least one */
+  paramIds: string[]
+  defaultParamId: string | null
+  /** scheme «Точка»: from the edge to the centre of the point, mm */
+  edgeMm?: number
+}
 export interface WorkGroup extends GroupRef {
   defaultItemId: number | null
   per: Per
@@ -113,6 +123,9 @@ export interface WorkGroup extends GroupRef {
   defaultCount: number
   /** customisation: CSV / XLSX data file on the «Макети» step */
   dataFile: boolean
+  /** «Можна додати кілька разів»: each hole is a separate row */
+  repeatable: boolean
+  options: WorkOption[]
 }
 export interface PostParam {
   type: 'post'
@@ -250,10 +263,25 @@ export interface PartValues {
   printKey: string | null
   coatingFrontId: number | null
   coatingBackId: number | null
+  machineId?: string | null
+  /** own sheet size; null — the size of the material */
+  sheet?: SheetValue | null
 }
+/** an insert of the booklet: other paper inside the block */
+export interface InsertValues extends PartValues {
+  /** even page of the block the insert goes after */
+  afterPage: number
+}
+export interface SheetValue {
+  widthMm: number
+  heightMm: number
+}
+/** one selected work: a row of «Постобробка» / «Персоналізація» */
 export interface WorkValue {
-  itemId: number | null
+  groupId: string
+  itemId: number
   count: number
+  options: { optionId: string; paramId: string }[]
 }
 export interface CalcValues {
   size?: { preset: number | null; width: number; height: number; diameter: number; radius: number }
@@ -262,12 +290,15 @@ export interface CalcValues {
   cutKey?: string | null
   coatingFrontId?: number | null
   coatingBackId?: number | null
-  /** group id → selected item */
-  post?: Record<string, WorkValue>
-  custom?: Record<string, WorkValue>
+  sheet?: SheetValue | null
+  /** print machine picked by hand when several offer the option; null — by the nomenclature priority */
+  machineId?: string | null
+  post?: WorkValue[]
+  custom?: WorkValue[]
   quantity?: number
   sets?: number
-  parts?: Partial<Record<PartKey, PartValues>>
+  parts?: Partial<Record<'cover' | 'block', PartValues>>
+  inserts?: InsertValues[]
   bindingId?: number | null
   /** «choice» attribute → value; size table: item id → quantity */
   shirt?: { choice: Record<string, string>; cells: Record<string, number> }
@@ -305,7 +336,7 @@ export type Fonts = 'outlinedOrEmbedded' | 'outlined' | 'embedded'
 export type Orientation = 'any' | 'portrait' | 'landscape'
 export type ColorModel = 'cmyk' | 'rgbToCmyk' | 'spot'
 export type FileFormat = 'pdf' | 'tiff' | 'jpg' | 'png'
-export type Requirement = 'safe' | 'tolerance' | 'dpi' | 'tac' | 'fonts' | 'orientation' | 'colorModel' | 'formats' | 'cutLayer' | 'whiteLayer'
+export type Requirement = 'itemGap' | 'safe' | 'tolerance' | 'dpi' | 'tac' | 'fonts' | 'orientation' | 'colorModel' | 'formats' | 'cutLayer' | 'whiteLayer'
 export interface TechRule {
   id: string
   /** «print:CMYK 4+4», «cut:Kiss-cut», «coating:1950», «post:2101», «custom:2120» */
@@ -327,8 +358,49 @@ export interface Tech {
   orientation: Orientation
   colorModels: ColorModel[]
   formats: FileFormat[]
+  /** spring binding: the strip along the spine without text, mm */
+  springZoneMm: number
   rules: TechRule[]
 }
+
+// ---------------------------------------------------------------- calculator view
+/** who sees the calculator: the same component with another set of blocks */
+export type Audience = 'admin' | 'site'
+export type BlockId =
+  | 'binding'
+  | 'cover'
+  | 'block'
+  | 'inserts'
+  | 'whole'
+  | 'material'
+  | 'print'
+  | 'sheet'
+  | 'cut'
+  | 'coating'
+  | 'custom'
+  | 'post'
+  | 'fields'
+  | 'numbers'
+  | 'presets'
+  | 'requirements'
+  | 'price'
+  | 'sheetScheme'
+  | 'productScheme'
+  | 'breakdown'
+  | 'multiRun'
+/** neighbours share a row: half + half, wide + narrow; a block without its neighbour takes the whole row */
+export type BlockWidth = 'full' | 'half' | 'wide' | 'narrow'
+export interface ViewBlock {
+  id: BlockId
+  visible: boolean
+  width?: BlockWidth
+  /** sections (Обкладинка, Блок, Вставка, Уся брошура) hold their own blocks */
+  blocks?: ViewBlock[]
+}
+export type ColumnKey = 'left' | 'main' | 'side' | 'footer'
+/** array order = order on the screen; a block whose parameter the product does not have is not drawn */
+export type AudienceView = Record<ColumnKey, ViewBlock[]>
+export type ProductView = Record<Audience, AudienceView>
 
 // ---------------------------------------------------------------- product
 export interface Product {
@@ -345,6 +417,7 @@ export interface Product {
   params: Param[]
   calculation: Calculation
   tech: Tech
+  view: ProductView
   updatedAt: string
   updatedBy: string
 }
@@ -363,6 +436,8 @@ export interface ProductRow {
   icon: string | null
   imageUrl: string | null
   paramsCount: number
+  /** «від … ₴/шт» of the order calculator: only with ?calculator=on */
+  fromPrice?: number | null
   updatedAt: string
   updatedBy: string
 }
@@ -379,11 +454,14 @@ export interface ProductTemplate {
   params: Param[]
   calculation: Calculation
   tech: Tech
+  view: ProductView
 }
 
 export interface Category {
   id: string
   name: string
+  /** the icon of the category */
+  templateKey: TemplateKey
 }
 
 // ---------------------------------------------------------------- validation
@@ -438,6 +516,8 @@ export interface SourceGroup {
   attributes: string[]
   /** coating groups: 2 = 1+1 (hot), 1 = 1+0 (cold) */
   sides: number | null
+  /** group options («Місце», «Напрямок»): asked together with the item, never priced */
+  options: GroupOption[]
 }
 export interface SourceItem {
   id: number
@@ -459,6 +539,8 @@ export interface SourceItem {
   roll: RollParams | null
   /** 11 tier prices, ₴ */
   prices: number[]
+  /** «Матеріал замовника»: price 0, not offered on the site */
+  customerOwned: boolean
 }
 export interface SourceOption {
   id: string
@@ -470,6 +552,8 @@ export interface SourceOption {
   sides: number
   /** minimal quantity (DTF film metres) */
   minUnits: number
+  /** what the plotter cuts: on the backing, through it, or a sticker pack */
+  cutType: CutType | null
   prices: number[]
 }
 export interface SourceMachine {
@@ -494,4 +578,52 @@ export interface Sources {
   groups: SourceGroup[]
   items: SourceItem[]
   machines: SourceMachine[]
+}
+
+// ---------------------------------------------------------------- calculation for the calculator (POST /products/{id}/calculate)
+export type LayoutShape = 'rect' | 'round' | 'rounded'
+/** the layout of one part on the sheet — for the scheme */
+export interface SheetPlan {
+  /** «Обкладинка», «Блок», «Вставка 1»; null — the product has one part */
+  title: string | null
+  sheetW: number
+  sheetH: number
+  cols: number
+  rows: number
+  /** the item as it lies on the sheet, without bleed */
+  itemW: number
+  itemH: number
+  bleed: number
+  gap: number
+  shape: LayoutShape
+  radius: number
+  /** items share the cut line (rectangular kiss-cut) */
+  grid: boolean
+  /** die-cut: the second contour, mm outside; 0 — none */
+  backing: number
+  /** stapled booklet: the fold of the spread, across the width or the height as it lies */
+  fold: 'v' | 'h' | null
+  perSheet: number
+  sheets: number
+}
+export type ValueField = 'width' | 'height' | 'diameter' | 'radius' | 'quantity' | 'sets' | 'pages' | 'sheet' | 'layout'
+export interface ValueIssue {
+  field: ValueField
+  /** «cover», «block», «inserts[0]» — the part the field belongs to */
+  part?: string
+  message: string
+}
+export interface CalculateResponse {
+  /** null while the values do not give a price (`issues`) */
+  total: number | null
+  perItem: number | null
+  /** quantity of one set the customer gets: kiss-cut — whole sheets, up */
+  quantity: number | null
+  /** production time by the norms, minutes */
+  minutes: number
+  issues: ValueIssue[]
+  sheets: SheetPlan[]
+  /** for the admin only */
+  rows: ResultRow[]
+  result: Record<string, unknown> | null
 }

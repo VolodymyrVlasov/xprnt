@@ -27,7 +27,7 @@ export function productSources(): Sources {
   const groupNode = (id: string) => s.nodes.find((n) => n.id === id)
   const groups = s.groups
     .filter((g) => groupNode(g.id))
-    .map((g) => ({ id: g.id, name: g.name, folderId: g.folderId, path: path(g.folderId), unit: g.unit, finishing: g.finishing, roll: g.roll, attributes: g.attributes ?? [], sides: g.sides ?? null }))
+    .map((g) => ({ id: g.id, name: g.name, folderId: g.folderId, path: path(g.folderId), unit: g.unit, finishing: g.finishing, roll: g.roll, attributes: g.attributes ?? [], sides: g.sides ?? null, options: g.options }))
   const groupOf = (id: string) => s.groups.find((g) => g.id === id)
   const items: SourceItem[] = s.items
     .filter((i) => groupOf(i.groupId))
@@ -50,6 +50,7 @@ export function productSources(): Sources {
         finishing: i.finishing,
         roll: i.roll,
         prices: tierPrices(costUah(i.cost, FX), i.tiers ?? g.tiers),
+        customerOwned: i.customerOwned ?? false,
       }
     })
   const machines = equipmentState.items.map((raw) => {
@@ -70,7 +71,7 @@ export function productSources(): Sources {
       lengthUnits: e.lengthUnits,
       unit: e.unit,
       status: e.status,
-      options: e.options.map((o) => ({ id: o.id, name: o.name, required: o.required, toggleable: o.toggleable, maxLengthMm: o.maxLengthMm, sides: o.sides ?? 1, minUnits: o.minUnits ?? 0, prices: optionPrices(o, amort, FX) })),
+      options: e.options.map((o) => ({ id: o.id, name: o.name, required: o.required, toggleable: o.toggleable, maxLengthMm: o.maxLengthMm, sides: o.sides ?? 1, minUnits: o.minUnits ?? 0, cutType: o.cutType ?? null, prices: optionPrices(o, amort, FX) })),
     }
   })
   return { folders: folders.map((f) => ({ id: f.id, name: f.name, parentId: f.parentId })), groups, items, machines }

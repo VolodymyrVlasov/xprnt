@@ -58,6 +58,24 @@ export interface Finishing {
   coatings: CoatingBinding[]
 }
 
+/** how the option is drawn on the product scheme */
+export type OptionScheme = 'none' | 'point' | 'line' | 'corners'
+export type PointAnchor = 'tl' | 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l'
+export type OptionAnchor = PointAnchor | 'v' | 'h' | 'all' | 'top' | 'bottom'
+export interface OptionParam {
+  id: string
+  name: string
+  /** place on the scheme; none for «Не показувати» */
+  anchor?: OptionAnchor
+}
+/** array order = order in the calculator menu */
+export interface GroupOption {
+  id: string
+  name: string
+  scheme: OptionScheme
+  params: OptionParam[]
+}
+
 export interface Group {
   id: string
   name: string
@@ -76,6 +94,8 @@ export interface Group {
   attributes?: string[]
   /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) — no UI yet */
   sides?: number
+  /** «Опції»: asked in the calculator together with the item; never change the price or the stock */
+  options: GroupOption[]
 }
 
 export interface Cost {
@@ -156,6 +176,8 @@ export interface Item {
   thickness?: number | null
   /** values of the group characteristics — no UI yet */
   attributes?: Record<string, string>
+  /** «Матеріал замовника»: price 0, only in the admin calculator — no UI yet */
+  customerOwned?: boolean
 }
 
 /** Journal row: the item with everything resolved for the table. */

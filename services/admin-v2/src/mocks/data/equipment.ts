@@ -107,7 +107,7 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
     machine({
       id: 'eq-c3070',
       name: 'Konica Minolta C3070',
-      shortName: '3070',
+      shortName: 'KM C3070',
       description: 'Резервна машина цифрового друку SRA3.', // mock
       folderId: 'ef-print',
       icon: 'printer',
@@ -129,7 +129,7 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
     machine({
       id: 'eq-4065',
       name: 'Konica Minolta C4065',
-      shortName: '4065',
+      shortName: 'KM C4065',
       description: 'Основна машина для цифрового друку SRA3 до 350 г/м².',
       folderId: 'ef-print',
       icon: 'printer',
@@ -222,9 +222,10 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
       unit: 'м',
       options: [
         opt({ id: 'marks', name: 'Приводка за мітками', required: true, toggleable: false, cost: 1, currency: 'UAH' }),
-        opt({ id: 'kiss', name: 'Kiss-cut', cost: 3, currency: 'UAH' }),
-        opt({ id: 'die', name: 'Die-cut', cost: 4, currency: 'UAH' }),
-        opt({ id: 'pack', name: 'Стікерпак', cost: 5, currency: 'UAH' }),
+        opt({ id: 'kiss', name: 'Kiss-cut', cutType: 'kiss', cost: 3, currency: 'UAH' }),
+        opt({ id: 'die', name: 'Die-cut', cutType: 'die', cost: 4, currency: 'UAH' }),
+        // prices of the real sticker pack order, ₴/m: 6 · 6 · 4 · 4 · 4 · 3 · 2,5 · 2,5 · 2,5 · 2,5 · 1
+        opt({ id: 'pack', name: 'Стікерпак', cutType: 'pack', cost: 1, currency: 'UAH', multipliers: [6, 6, 4, 4, 4, 3, 2.5, 2.5, 2.5, 2.5, 1], rounding: Array(11).fill(0.5) }),
       ],
     }),
     // ---- textile (mock): DTF prints on a film roll, DTG on a garment table

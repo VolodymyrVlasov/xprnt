@@ -31,7 +31,7 @@ beforeAll(async () => {
 
 const product = (key: Product['templateKey']): Product => {
   const t = productTemplates().find((x) => x.key === key)!
-  return { id: 'new', name: 'Тест', categoryId: 'cat-sheet', templateKey: key, description: '', status: 'draft', imageId: null, icon: null, params: t.params, calculation: t.calculation, tech: t.tech, updatedAt: '', updatedBy: '' }
+  return { id: 'new', name: 'Тест', categoryId: 'cat-sheet', templateKey: key, description: '', status: 'draft', imageId: null, icon: null, params: t.params, calculation: t.calculation, tech: t.tech, view: t.view, updatedAt: '', updatedBy: '' }
 }
 
 describe('control examples', () => {

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Check, CircleAlert, Columns3, Copy, History, LoaderCircle, Smartphone, SlidersHorizontal, TriangleAlert } from 'lucide-react'
+import { Check, CircleAlert, Columns3, Copy, History, LoaderCircle, Plus, Smartphone, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -15,7 +15,7 @@ import { notImplemented } from '@/lib/notImplemented'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
-import { createProduct, duplicateProduct, type ProductInput, productKeys, saveProduct, useCategories, useProduct, useSources, useTemplates, validateProduct } from './api'
+import { createProduct, duplicateProduct, type ProductInput, productKeys, saveProduct, useCalculation, useCategories, useProduct, useSources, useTemplates, validateProduct } from './api'
 import { MainTab } from './editor/MainTab'
 import { ParamPanel } from './editor/panels/ParamPanel'
 import { ParamsTab } from './editor/ParamsTab'
@@ -25,7 +25,8 @@ import { defaultValues } from './model/inputs'
 import { replaceParam } from './model/params'
 import type { SourceIndex } from './model/sources'
 import { StatusPill } from './StatusPill'
-import type { CalcValues, Category, EditorTab, Issue, Param, ParamType, Product, ProductDetail, ProductTemplate, TemplateKey, ValidationResult } from './types'
+import type { Audience, CalcValues, Category, EditorTab, Issue, Param, ParamType, Product, ProductDetail, ProductTemplate, TemplateKey, ValidationResult } from './types'
+import { CalcView } from './view/CalcView'
 
 // the code editor (CodeMirror) is loaded only with the «Розрахунок» tab
 const CalcTab = lazy(() => import('./editor/CalcTab').then((m) => ({ default: m.CalcTab })))
@@ -51,12 +52,13 @@ const NEW_PRODUCT: ProductDetail = {
   icon: null,
   params: [],
   calculation: { code: '', isDefault: true, extras: [], examples: [] },
-  tech: { bleedMm: 2, gapMm: 2, makeready: 2, rotate: true, safeMm: 3, sizeToleranceMm: 1, minDpi: 300, tacMax: 300, fonts: 'outlinedOrEmbedded', orientation: 'any', colorModels: ['cmyk'], formats: ['pdf'], rules: [] },
+  tech: { bleedMm: 2, gapMm: 2, makeready: 2, rotate: true, safeMm: 3, sizeToleranceMm: 1, minDpi: 300, tacMax: 300, fonts: 'outlinedOrEmbedded', orientation: 'any', colorModels: ['cmyk'], formats: ['pdf'], springZoneMm: 10, rules: [] },
+  view: { admin: { left: [], main: [], side: [], footer: [] }, site: { left: [], main: [], side: [], footer: [] } },
   updatedAt: '',
   updatedBy: '',
 }
 
-const toInput = ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech }: Product): ProductInput => ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech })
+const toInput = ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech, view }: Product): ProductInput => ({ name, categoryId, templateKey, description, status, imageId, icon, params, calculation, tech, view })
 
 const errorsTitle = (n: number) => `Виріб не можна ввімкнути — ${n} ${plural(n, ['помилка', 'помилки', 'помилок'])}`
 
@@ -91,6 +93,8 @@ export function ConstructorEditPage() {
   return <Editor key={id} initial={initial} ix={sources.ix} templates={templates.data} categories={categories.data} />
 }
 
+type Mode = 'constructor' | 'desktop'
+
 function Editor({ initial, ix, templates, categories }: { initial: ProductDetail; ix: SourceIndex; templates: ProductTemplate[]; categories: Category[] }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -119,6 +123,19 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         const n = new URLSearchParams(s)
         n.set('tab', t)
         n.delete('validate')
+        return n
+      },
+      { replace: true },
+    )
+  // «Десктоп»: the calculator as the manager and the client see it, on the unsaved product
+  const mode: Mode = search.get('mode') === 'desktop' && hasTemplate ? 'desktop' : 'constructor'
+  const audience: Audience = search.get('view') === 'site' ? 'site' : 'admin'
+  const setParam = (k: string, v: string | null) =>
+    setSearch(
+      (s) => {
+        const n = new URLSearchParams(s)
+        if (v) n.set(k, v)
+        else n.delete(k)
         return n
       },
       { replace: true },
@@ -161,7 +178,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
   const applyTemplate = (key: TemplateKey) => {
     const t = templates.find((x) => x.key === key)
     if (!t) return
-    setDraft((d) => ({ ...d, templateKey: key, params: structuredClone(t.params), calculation: structuredClone(t.calculation), tech: structuredClone(t.tech) }))
+    setDraft((d) => ({ ...d, templateKey: key, params: structuredClone(t.params), calculation: structuredClone(t.calculation), tech: structuredClone(t.tech), view: structuredClone(t.view) }))
     setTestValues(null)
     setValidation(null)
   }
@@ -261,10 +278,16 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
           Скасувати
         </Button>
         <div role="radiogroup" aria-label="Режим редактора" className="ml-2 inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
-          <ModeButton on icon={SlidersHorizontal} label="Конструктор" />
-          <ModeButton icon={Columns3} label="Десктоп" title="Режим «Десктоп» ще в роботі" />
-          <ModeButton icon={Smartphone} label="Мобільний" title="Режим «Мобільний» ще в роботі" />
+          <ModeButton on={mode === 'constructor'} icon={SlidersHorizontal} label="Конструктор" onClick={() => setParam('mode', null)} />
+          <ModeButton on={mode === 'desktop'} icon={Columns3} label="Десктоп" disabled={!hasTemplate} onClick={() => setParam('mode', 'desktop')} />
+          <ModeButton icon={Smartphone} label="Мобільний" disabled title="Режим «Мобільний» ще в роботі" />
         </div>
+        {mode === 'desktop' && (
+          <div role="radiogroup" aria-label="Вигляд калькулятора" className="ml-2 inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
+            <ModeButton on={audience === 'admin'} label="Адмінка" onClick={() => setParam('view', null)} />
+            <ModeButton on={audience === 'site'} label="Сайт" onClick={() => setParam('view', 'site')} />
+          </div>
+        )}
         <span className="ml-4">
           <StatusPill s={base.status} />
         </span>
@@ -278,6 +301,9 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         </div>
       </div>
 
+      {mode === 'desktop' ? (
+        <DesktopView product={draft} ix={ix} audience={audience} values={values} onChange={(v) => setTestValues({ key: paramsKey, v })} />
+      ) : (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-6">
         {!isNew && (
           <div className="flex items-center gap-3">
@@ -351,6 +377,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         )}
         {tab === 'tech' && <TechTab product={draft} ix={ix} onChange={(tech) => patch({ tech })} />}
       </div>
+      )}
 
       <ParamPanel
         param={tab === 'params' ? panelParam : null}
@@ -402,12 +429,54 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
   )
 }
 
-function ModeButton({ on, icon: Icon, label, title }: { on?: boolean; icon: typeof Check; label: string; title?: string }) {
+function ModeButton({ on = false, icon: Icon, label, title, disabled, onClick }: { on?: boolean; icon?: typeof Check; label: string; title?: string; disabled?: boolean; onClick?: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={Boolean(on)} disabled={!on} title={title} className={cn('inline-flex h-[30px] items-center gap-1.5 rounded-md border-none px-3 text-[13px] font-medium [&_svg]:size-4', on ? 'bg-background text-foreground shadow-xs' : 'cursor-default bg-transparent text-muted-foreground opacity-60')}>
-      <Icon />
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      disabled={disabled}
+      title={title}
+      onClick={onClick}
+      className={cn('inline-flex h-[30px] items-center gap-1.5 rounded-md border-none px-3 text-[13px] font-medium [&_svg]:size-4', on ? 'bg-background text-foreground shadow-xs' : 'bg-transparent text-muted-foreground', disabled ? 'cursor-default opacity-60' : 'cursor-pointer hover:text-foreground')}
+    >
+      {Icon && <Icon />}
       {label}
     </button>
+  )
+}
+
+/** Cnst-Desk*: the calculator of the unsaved product; its buttons do nothing here */
+function DesktopView({ product, ix, audience, values, onChange }: { product: ProductDetail; ix: SourceIndex; audience: Audience; values: CalcValues; onChange: (v: CalcValues) => void }) {
+  const calc = useCalculation(product.id, values, audience, product)
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+      <section aria-label="Калькулятор" className="overflow-hidden rounded-lg border bg-card">
+        <CalcView
+          product={product}
+          ix={ix}
+          values={values}
+          onChange={onChange}
+          calc={calc.data}
+          pending={calc.pending}
+          error={calc.isError ? 'Не вдалося порахувати' : null}
+          audience={audience}
+          actions={
+            audience === 'site' ? (
+              <Button type="button" aria-disabled title="Працює на сайті">
+                <Upload />
+                Завантажити макет
+              </Button>
+            ) : (
+              <Button type="button" aria-disabled title="Працює в замовленні">
+                <Plus />
+                Додати в замовлення
+              </Button>
+            )
+          }
+        />
+      </section>
+    </div>
   )
 }
 

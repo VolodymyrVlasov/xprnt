@@ -24,6 +24,9 @@ export interface LengthUnits {
 }
 
 /** One option of a machine (print mode, cut type, post-press operation). Array order = priority; the first is the default. */
+/** kiss — the sticker only, die — also the backing, pack — a sticker pack */
+export type CutType = 'kiss' | 'die' | 'pack'
+
 export interface EquipmentOption {
   id: string
   name: string
@@ -44,6 +47,8 @@ export interface EquipmentOption {
   minUnits?: number
   /** printed sides of a print option (4+0 → 1, 4+4 → 2) — no UI yet */
   sides?: number
+  /** what a plotter option cuts — no UI yet; the sticker formula depends on it */
+  cutType?: CutType
 }
 
 export interface TrainingMaterial {

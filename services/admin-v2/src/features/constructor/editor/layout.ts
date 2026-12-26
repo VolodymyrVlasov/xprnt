@@ -47,7 +47,7 @@ const n = (v: unknown) => (typeof v === 'number' ? v : 0)
 export function productLayout(p: Product, ix: SourceIndex): SheetLayout | RollLayout | NoLayout {
   const b = buildCalc(p, defaultValues(p, ix), ix)
   const inp = b.inputs as Obj
-  const part = ['block', 'cover', 'insert'].map((k) => inp[k]).find(isObj)
+  const part = [inp.block, inp.cover, ...(Array.isArray(inp.inserts) ? inp.inserts : [])].find(isObj)
   const material = isObj(inp.material) ? inp.material : part && isObj(part.material) ? part.material : null
   if (!material) return { kind: 'none', reason: 'Виберіть матеріал у «Параметрах»' }
   const round = n(inp.diameter) > 0

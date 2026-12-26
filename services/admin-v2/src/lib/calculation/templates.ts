@@ -1,6 +1,6 @@
 /**
  * Default calculation code of the 7 templates — copied verbatim from docs/admin-design/specs/16-cnst-formulas.md
- * (чернетка 23.12.2026, версія 4). Do not edit by hand: a template change never changes existing products.
+ * (версія від 26.12.2026). Do not edit by hand: a template change never changes existing products.
  */
 export type TemplateKey = 'sheet' | 'booklet' | 'sticker' | 'wide' | 'tshirt' | 'cup' | 'canvas'
 
@@ -24,8 +24,14 @@ const itemWidth = width + bleed * 2;
 const itemHeight = height + bleed * 2;
 result.perSheet = itemsPerSheet(itemWidth, itemHeight, material, gap, margin);
 
+// Приладка, аркуші: лише якщо є двосторонній друк, покриття або постобробка
+let extraSheets = 0;
+if (print.sides === 2 || coatingFront || post.length > 0) {
+  extraSheets = makeready;
+}
+
 // Аркушів і виробів на тираж
-result.sheets = (Math.ceil(quantity / result.perSheet) + makeready) * sets;
+result.sheets = (Math.ceil(quantity / result.perSheet) + extraSheets) * sets;
 result.items = quantity * sets;
 
 // Матеріал, аркуші
@@ -67,7 +73,7 @@ const result = {
   spine: 0,
   cover: {},
   block: {},
-  insert: {},
+  inserts: [],
   binding: 0,
   post: [],
   custom: []
@@ -79,9 +85,9 @@ result.items = sets;
 // Корінець, мм: лише для клею
 if (binding.type === "glue") {
   result.spine = block.pages / 2 * block.material.thickness;
-  if (insert) {
-    result.spine = result.spine + insert.pages / 2 * insert.material.thickness;
-  }
+  inserts.forEach(function (part) {
+    result.spine = result.spine + part.pages / 2 * part.material.thickness;
+  });
 }
 
 // Кількості для однієї частини: матеріал, друк, покриття
@@ -95,7 +101,12 @@ function countPart(part, partWidth, partHeight, pieces) {
     coatingBack: 0
   };
   partResult.perSheet = itemsPerSheet(partWidth + bleed * 2, partHeight + bleed * 2, part.material, gap, margin);
-  partResult.sheets = Math.ceil(pieces / partResult.perSheet) + makeready;
+  // Приладка: лише якщо є двосторонній друк, покриття або постобробка
+  let extraSheets = 0;
+  if (part.print.sides === 2 || part.coatingFront || post.length > 0) {
+    extraSheets = makeready;
+  }
+  partResult.sheets = Math.ceil(pieces / partResult.perSheet) + extraSheets;
   partResult.material = partResult.sheets;
   partResult.print = partResult.sheets * clicksPerSheet(part.print, part.material);
   if (part.coatingFront) {
@@ -123,9 +134,9 @@ if (binding.type === "staple") {
   pagesInPiece = 4;
 }
 result.block = countPart(block, pieceWidth, height, block.pages / pagesInPiece * sets);
-if (insert) {
-  result.insert = countPart(insert, pieceWidth, height, insert.pages / pagesInPiece * sets);
-}
+result.inserts = inserts.map(function (part) {
+  return countPart(part, pieceWidth, height, part.pages / pagesInPiece * sets);
+});
 
 // Скріплення, штуки
 result.binding = sets;
@@ -164,9 +175,27 @@ if (diameter) {
 }
 result.perSheet = itemsPerSheet(itemWidth, itemHeight, material, gap, margin);
 
+// Прямокутні kiss-cut: наліпки впритул, сусідні мають спільну лінію різу
+let grid = null;
+if (cut && cut.type === "kiss" && !diameter && !radius) {
+  grid = gridPerSheet(width, height, material, bleed, margin);
+  result.perSheet = grid.columns * grid.rows;
+}
+
+// Приладка, аркуші: лише якщо є двосторонній друк або покриття
+let extraSheets = 0;
+if (print.sides === 2 || coatingFront) {
+  extraSheets = makeready;
+}
+
 // Аркушів і наліпок на тираж
-result.sheets = (Math.ceil(quantity / result.perSheet) + makeready) * sets;
+result.sheets = (Math.ceil(quantity / result.perSheet) + extraSheets) * sets;
+const printedItems = Math.ceil(quantity / result.perSheet) * result.perSheet * sets;
 result.items = quantity * sets;
+if (cut && cut.type === "kiss") {
+  // Kiss-cut видають аркушами: кількість кратна аркушу, вгору
+  result.items = printedItems;
+}
 
 // Матеріал, аркуші
 result.material = result.sheets;
@@ -181,7 +210,33 @@ if (coatingFront) {
 
 // Порізка, метри контуру: якщо дешевше мінімальної — береться мінімальна
 if (cut) {
-  const cutMeters = contourLength(width, height, diameter, radius) * result.items;
+  let itemMeters = 0;
+  if (cut.type === "pack") {
+    // Стікерпак: метри на пак за сумою сторін
+    const sides = width + height;
+    itemMeters = 1.4;
+    if (sides >= 255) { itemMeters = 1.8; }
+    if (sides >= 360) { itemMeters = 2.2; }
+    if (sides >= 510) { itemMeters = 2.8; }
+    if (sides >= 720) { itemMeters = 3.5; }
+  } else if (grid) {
+    // Лінії сітки виходять за крайні наліпки на 1 мм з кожного боку; метри на одну наліпку
+    const vertical = (grid.columns + 1) * (grid.rows * grid.height + 2);
+    const horizontal = (grid.rows + 1) * (grid.columns * grid.width + 2);
+    itemMeters = (vertical + horizontal) / 1000 / result.perSheet;
+  } else {
+    itemMeters = contourLength(width, height, diameter, radius);
+    if (cut.type === "die") {
+      // Другий контур: підкладка, на 1 мм далі з кожного боку
+      if (diameter) {
+        itemMeters += contourLength(0, 0, diameter + 2, 0);
+      } else {
+        itemMeters += contourLength(width + 2, height + 2, 0, radius ? radius + 1 : 0);
+      }
+    }
+  }
+  // Ріжуться повні аркуші. Вгору до 1 м; round прибирає похибку дробів, щоб рівні 140 м не стали 141
+  const cutMeters = Math.ceil(Math.round(itemMeters * printedItems * 1000) / 1000);
   const cutCost = getPrice(cut, cutMeters) * cutMeters;
   const minCutCost = getPrice(minCut, sets) * sets;
   if (cutCost < minCutCost) {
@@ -224,9 +279,10 @@ if (coatingFront) {
   result.coatingFront = result.area;
 }
 
-// Порізка, метри периметра
+// Порізка, метри периметра: вгору до 1 м
 if (cut) {
-  result.cut = contourLength(width, height, diameter, radius) * result.items;
+  const cutMeters = contourLength(width, height, diameter, radius) * result.items;
+  result.cut = Math.ceil(Math.round(cutMeters * 1000) / 1000);
 }
 `,
   tshirt: `// Результат розрахунку: усі поля видно в картці «Результат»

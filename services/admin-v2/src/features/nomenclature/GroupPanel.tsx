@@ -22,6 +22,8 @@ import { type GroupDetail, useCreateNode, useEquipment, useGroup, usePatchNode, 
 import { UNIT_LABEL } from './filters'
 import { dmy, nNum, parseNum, tomorrowIso, uah, uah2 } from './format'
 import { coatingGroupsOf, equipmentSummary, folderOptions, getOpenSections, SELECT_TRIGGER, setOpenSections } from './helpers'
+import { GroupOptionsEdit, GroupOptionsView } from './GroupOptions'
+import { optionErrors } from './options'
 import { KV, RemovableChip, ToggleChip, ValueChip } from './parts'
 import { tierPrice } from './pricing'
 import { TIERS, type CoatingBinding, type EquipmentBinding, type Finishing, type Group, type NomNode, type RollParams, type Unit } from './types'
@@ -179,6 +181,7 @@ function blankGroup(folderId: string): Omit<Group, 'id'> {
     finishing: { print: [], cut: [], coatings: [] },
     roll: null,
     dryHours: 0,
+    options: [],
   }
 }
 
@@ -278,10 +281,13 @@ function GroupForm({
       if (!(t.mult > 0)) e[`m${i}`] = '!'
       if (!(t.round > 0)) e[`r${i}`] = '!'
     })
+    const bad = optionErrors(draft.options)
+    for (const [id, text] of Object.entries(bad)) e[`o:${id}`] = text
     setErrors(e)
     if (Object.keys(e).length) {
       if (e.name && !open.includes('params')) toggle('params')
-      else if (!e.name && !open.includes('price')) toggle('price')
+      else if (!e.name && Object.keys(e).some((k) => /^[mr]\d/.test(k)) && !open.includes('price')) toggle('price')
+      else if (Object.keys(bad).length && !open.includes('options')) toggle('options')
     }
     return Object.keys(e).length === 0
   }
@@ -298,6 +304,7 @@ function GroupForm({
       finishing: draft.finishing,
       roll: draft.unit === 'm2' ? (draft.roll ?? DEFAULT_ROLL) : null,
       dryHours: draft.dryHours,
+      options: draft.options.map((o) => ({ ...o, name: o.name.trim() })),
       applyToItems: draft.applyToItems,
       keepIndividual: keep,
     }
@@ -556,6 +563,22 @@ function GroupForm({
             </label>
           )}
         </Section>
+
+        {/* 4 — Опції: an empty section is not shown in the view mode */}
+        {(edit || draft.options.length > 0) && (
+          <Section id="options" open={open.includes('options')} onToggle={toggle} title="Опції" summary={draft.options.map((o) => o.name).filter(Boolean).join(' · ') || 'немає'}>
+            {edit ? (
+              <GroupOptionsEdit
+                options={draft.options}
+                onChange={(options) => up({ options })}
+                errors={Object.fromEntries(Object.entries(errors).flatMap(([k, v]) => (k.startsWith('o:') ? [[k.slice(2), v]] : [])))}
+                usage={detail?.optionProducts ?? {}}
+              />
+            ) : (
+              <GroupOptionsView options={draft.options} />
+            )}
+          </Section>
+        )}
       </div>
       {edit && <PanelFoot onCancel={() => (requestLeave(newFolder ? 'close' : 'view') ? onClose() : undefined)} onApply={apply} busy={save.isPending || create.isPending} />}
 
