@@ -186,7 +186,7 @@ export function TreeCard(p: TreeCardProps) {
 
   return (
     <section className="flex w-[236px] min-h-0 flex-none flex-col overflow-hidden rounded-lg border bg-card" aria-label="Папки й групи">
-      <div className="flex h-10 flex-none items-center justify-between border-b bg-muted pr-1.5 pl-3 text-[13px] leading-[18px] font-medium text-muted-foreground">
+      <div className="card-head justify-between">
         <span>Папки й групи</span>
         <span className="flex items-center">
           <HeadIcon label="Нова папка" onClick={() => p.onNewFolder(null)}>

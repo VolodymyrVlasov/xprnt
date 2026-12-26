@@ -64,7 +64,7 @@ export function PaymentMega({
                   disabled={!editable}
                   onClick={() => onChange({ method: m })}
                   className={cn(
-                    'flex cursor-pointer items-center gap-2.5 rounded-[10px] border bg-background p-3 text-left disabled:cursor-default',
+                    'flex cursor-pointer items-center gap-2.5 rounded-md border bg-background p-3 text-left disabled:cursor-default',
                     on && 'border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_15%,transparent)]',
                   )}
                 >

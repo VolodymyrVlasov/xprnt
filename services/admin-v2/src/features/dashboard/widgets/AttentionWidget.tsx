@@ -30,8 +30,8 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
       ) : !q.data ? (
         <WidgetSkeleton rows={5} height={24} />
       ) : (
-        <div className="-mx-5 -mt-4 -mb-5 overflow-x-auto">
-          <table className="num w-full border-collapse text-[13px] leading-[18px]">
+        <div className="-m-4 overflow-x-auto">
+          <table className="tbl tbl-sub num w-full border-collapse text-[13px] leading-[18px]">
             <thead>
               <tr className="[&>th]:h-8 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground">
                 <th>Номер</th>

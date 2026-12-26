@@ -77,10 +77,10 @@ export function ItemPage() {
 function ItemSkeleton() {
   return (
     <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[14px]" aria-busy="true">
-      <Skeleton className="h-[540px] rounded-xl" />
+      <Skeleton className="h-[540px] rounded-lg" />
       <div className="flex flex-col gap-[14px]">
-        <Skeleton className="h-[230px] rounded-xl" />
-        <Skeleton className="h-[220px] rounded-xl" />
+        <Skeleton className="h-[230px] rounded-lg" />
+        <Skeleton className="h-[220px] rounded-lg" />
       </div>
     </div>
   )
@@ -551,7 +551,7 @@ function PriceTable({
   const cellIn = 'h-[26px] w-full rounded-md border border-input-soft bg-background px-1 text-right text-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive'
   const td = 'h-[26px] px-1 text-center'
   return (
-    <table className="num w-full table-fixed border-collapse text-[13px]">
+    <table className="tbl tbl-sub num w-full table-fixed border-collapse text-[13px]">
       <colgroup>
         <col className="w-[84px]" />
         {TIERS.map((t) => (
@@ -559,7 +559,7 @@ function PriceTable({
         ))}
       </colgroup>
       <thead>
-        <tr className="bg-muted text-muted-foreground">
+        <tr className="text-muted-foreground">
           <th className="h-[26px] pl-4 text-left font-normal">{unitLabel}</th>
           {TIERS.map((t) => (
             <th key={t} className="h-[26px] px-1 text-center font-normal">
@@ -642,7 +642,7 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
           ]}
         />
       }
-      bodyClassName="gap-2 px-3.5 py-2.5"
+      bodyClassName="gap-2 px-4 py-2.5"
     >
       {tab === 'coat' ? (
         <div className="flex flex-wrap items-center gap-1.5 py-1">
@@ -689,7 +689,7 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
             </span>
           </div>
           {m && active ? (
-            <div className="-mx-3.5 flex flex-col">
+            <div className="-mx-4 flex flex-col">
               <SortableRows ids={rowIds} onReorder={(ids) => setModes(ids.filter((id) => active.modes.includes(id)))} rowClassName="border-b last:border-b-0">
                 {(id, h) => {
                   const mode = m.modes.find((x) => x.id === id)
@@ -698,7 +698,7 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
                   const on = active.modes.includes(id) || locked
                   const name = mode?.name ?? id
                   return (
-                    <div className="flex h-7 items-center gap-2 px-3.5 text-[13px]">
+                    <div className="flex h-7 items-center gap-2 px-4 text-[13px]">
                       <Grip h={h} label={`Перемістити «${name}»`} />
                       <span className={cn('flex min-w-0 flex-1 items-center gap-1 truncate', !on && 'text-muted-foreground')}>
                         {name}

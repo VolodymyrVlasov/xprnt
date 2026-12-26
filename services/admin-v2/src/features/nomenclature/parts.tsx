@@ -9,12 +9,12 @@ import { cn } from '@/lib/utils'
 /** Card of the section: grey header row (full width) + body (Nom-Material «Назва і облік», «Ціна», «Оздоблення»). */
 export function NomCard({ title, actions, children, className, bodyClassName }: { title: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string }) {
   return (
-    <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card', className)}>
-      <header className="flex min-h-[34px] flex-none items-center gap-2 border-b bg-muted px-4 py-1.5">
+    <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card', className)}>
+      <header className="card-head">
         <h2 className="m-0 flex min-w-0 flex-1 items-center gap-2 truncate text-sm leading-5 font-semibold">{title}</h2>
         {actions}
       </header>
-      <div className={cn('flex flex-col gap-2.5 px-4 pt-3 pb-4', bodyClassName)}>{children}</div>
+      <div className={cn('flex flex-col gap-2.5 p-4', bodyClassName)}>{children}</div>
     </section>
   )
 }

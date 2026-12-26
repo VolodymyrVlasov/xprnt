@@ -57,20 +57,20 @@ export function WidgetCard({
       draggable={editing || undefined}
       {...(editing ? edit?.dragHandlers : {})}
       className={cn(
-        'flex min-w-0 flex-col rounded-lg border bg-card text-card-foreground',
+        'flex min-w-0 flex-col overflow-hidden rounded-lg border bg-card text-card-foreground',
         SPAN[w],
         editing && 'outline-2 outline-offset-4 outline-input outline-dashed',
         edit?.dragging && 'opacity-50',
       )}
     >
-      <div className="flex min-h-14 flex-wrap items-center gap-2 border-b py-3 pr-3 pl-5">
+      <div className="card-head flex-wrap">
         {editing && (
           <span className="grid cursor-grab place-items-center text-muted-foreground" title="Перетягнути">
             <GripVertical className="size-4" />
           </span>
         )}
         <Icon className="size-4 flex-none" />
-        <h2 id={titleId} className="m-0 min-w-0 flex-1 text-base leading-6 font-semibold whitespace-nowrap">
+        <h2 id={titleId} className="m-0 min-w-0 flex-1 text-sm leading-5 font-semibold whitespace-nowrap">
           <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-inherit hover:underline" onClick={openReport}>
             {title}
           </button>
@@ -88,14 +88,13 @@ export function WidgetCard({
           </span>
         ) : (
           action && (
-            <Button variant="ghost" size="sm" onClick={openReport}>
-              {action}
+            <Button variant="ghost" size="icon-sm" aria-label={action} title={action} onClick={openReport}>
               <ArrowRight />
             </Button>
           )
         )}
       </div>
-      <div className={cn('flex flex-1 flex-col gap-3.5 px-5 pt-4 pb-5', bodyClassName)}>{children}</div>
+      <div className={cn('flex flex-1 flex-col gap-3.5 p-4', bodyClassName)}>{children}</div>
     </section>
   )
 }

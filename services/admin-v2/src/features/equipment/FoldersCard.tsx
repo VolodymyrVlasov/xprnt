@@ -46,7 +46,7 @@ export function FoldersCard({ folders, total, selected, onSelect, canEdit }: { f
 
   return (
     <section className="flex min-h-0 w-[236px] flex-none flex-col overflow-hidden rounded-lg border bg-card" aria-label="Папки">
-      <div className="flex h-10 flex-none items-center justify-between border-b bg-muted pr-1.5 pl-3 text-[13px] leading-[18px] font-medium text-muted-foreground">
+      <div className="card-head justify-between">
         <span>Папки</span>
         {canEdit && (
           <Tooltip>

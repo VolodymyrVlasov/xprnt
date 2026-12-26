@@ -32,7 +32,7 @@ export function ClientAvatar({ name, company, duplicate }: { name: string; compa
   return (
     <span className="relative flex-none">
       {company ? (
-        <span className="grid size-8 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <span className="grid size-8 place-items-center rounded-md bg-muted text-muted-foreground">
           <Building2 className="size-4" />
         </span>
       ) : (

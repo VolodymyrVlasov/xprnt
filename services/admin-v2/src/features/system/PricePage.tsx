@@ -89,12 +89,12 @@ function Price() {
             <Kpi label="Базовий множник" value={`× ${num(cur.multipliers[0])}`} sub={`округлення до ${cur.rounding} ₴`} />
           </div>
           <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start gap-4">
-            <section className="rounded-lg border bg-card">
-              <header className="flex flex-col border-b px-6 py-4">
-                <span className="text-base font-semibold">Цінові пороги</span>
-                <span className="text-xs text-muted-foreground">Ціна за одиницю залежно від кількості в замовленні</span>
+            <section className="overflow-hidden rounded-lg border bg-card">
+              <header className="card-head gap-2.5">
+                <span className="flex-none">Цінові пороги</span>
+                <span className="truncate text-xs font-normal text-muted-foreground">Ціна за одиницю залежно від кількості в замовленні</span>
               </header>
-              <table className="num w-full border-collapse text-sm">
+              <table className="tbl tbl-sub num w-full border-collapse text-sm">
                 <thead>
                   <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                     <th className="text-left">Поріг</th>
@@ -123,12 +123,12 @@ function Price() {
                 </tbody>
               </table>
             </section>
-            <section className="rounded-lg border bg-card">
-              <header className="flex items-center justify-between border-b px-6 py-4">
-                <span className="text-base font-semibold">Історія цін</span>
-                <span className="text-xs text-muted-foreground">{p.sheets.length} періоди</span>
+            <section className="overflow-hidden rounded-lg border bg-card">
+              <header className="card-head justify-between">
+                <span>Історія цін</span>
+                <span className="text-xs font-normal text-muted-foreground">{p.sheets.length} періоди</span>
               </header>
-              <ol className="m-0 flex list-none flex-col gap-4 px-6 py-5">
+              <ol className="m-0 flex list-none flex-col gap-4 p-4">
                 {p.sheets.map((s, i) => (
                   <li key={s.id} className="relative flex gap-3 pl-1">
                     <span className={cn('mt-1.5 size-2.5 flex-none rounded-full', i === 0 ? 'bg-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_20%,transparent)]' : 'bg-muted-foreground')} />
@@ -156,7 +156,7 @@ function Price() {
 
 function Kpi({ label, value, sub, icon }: { label: string; value: string; sub: string; icon?: boolean }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border bg-card px-6 py-5">
+    <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
       <span className="flex items-center justify-between text-[13px] text-muted-foreground">
         {label}
         {icon && <Calculator className="size-4" />}
@@ -190,7 +190,7 @@ function NewPriceSheet({ p, cur, onClose }: { p: ProductPricing; cur: PriceSheet
             {p.name} · <span className="mono">{p.article}</span>
           </SheetDescription>
         </SheetHeader>
-        <div className="flex flex-col gap-4 px-6 py-5">
+        <div className="flex flex-col gap-4 p-4">
           <div className="grid grid-cols-2 gap-4">
             <Field label="Діє з" hint={`Поточна ціна діятиме до ${format(addDays(new Date(from), -1), 'dd.MM.yyyy')} включно`}>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Діє з" />
@@ -220,7 +220,7 @@ function NewPriceSheet({ p, cur, onClose }: { p: ProductPricing; cur: PriceSheet
             <span className="font-semibold">Попередній розрахунок</span>
             <span className="text-xs text-muted-foreground">оновлюється під час введення</span>
           </div>
-          <table className="num w-full border-collapse overflow-hidden rounded-md border text-sm">
+          <table className="tbl tbl-sub num w-full border-collapse overflow-hidden rounded-md border text-sm">
             <thead>
               <tr className="[&>th]:h-9 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
                 <th className="text-left">Поріг</th>

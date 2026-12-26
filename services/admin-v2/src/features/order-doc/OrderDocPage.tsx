@@ -352,7 +352,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                   </span>
                 )}
                 footer={
-                  <div className="mt-1 grid grid-cols-3 gap-2 rounded-lg bg-muted px-3 py-2.5">
+                  <div className="mt-1 grid grid-cols-3 gap-2 rounded-md bg-muted px-3 py-2.5">
                     <Stat label="До сплати" value={formatMoney(total)} strong />
                     <Stat label="Надійшло" value={formatMoney(0)} />
                     <Stat label="Фіскалізовано" value={formatMoney(0)} />

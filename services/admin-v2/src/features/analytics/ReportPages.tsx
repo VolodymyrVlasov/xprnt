@@ -28,14 +28,14 @@ const monthPeriod = () => customPeriod(startOfMonth(now()), now())
 
 function Card({ title, sub, right, children, className }: { title?: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn('flex flex-col rounded-lg border bg-card', className)}>
+    <section className={cn('flex flex-col overflow-hidden rounded-lg border bg-card', className)}>
       {title && (
-        <header className="flex items-start justify-between gap-4 border-b px-6 py-4">
-          <div className="flex flex-col">
-            <span className="text-base font-semibold">{title}</span>
-            {sub && <span className="text-xs text-muted-foreground">{sub}</span>}
+        <header className="card-head justify-between gap-4">
+          <div className="flex min-w-0 items-baseline gap-2.5">
+            <span className="flex-none">{title}</span>
+            {sub && <span className="truncate text-xs font-normal text-muted-foreground">{sub}</span>}
           </div>
-          {right}
+          {right && <div className="flex-none font-normal">{right}</div>}
         </header>
       )}
       {children}
@@ -60,7 +60,7 @@ function Delta({ cur, prev, vs }: { cur: number; prev: number; vs: string }) {
 
 function Kpi({ label, icon: Icon, value, children }: { label: string; icon: typeof Receipt; value: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border bg-card px-6 py-5">
+    <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
       <span className="flex items-center justify-between text-[13px] text-muted-foreground">
         {label}
         <Icon className="size-4" />
@@ -158,7 +158,7 @@ export function ReportFinance() {
           </span>
         }
       >
-        <div className="px-6 py-4">
+        <div className="p-4">
           <ChartContainer config={config} className="aspect-auto h-[240px] w-full">
             <BarChart data={data} barCategoryGap={14}>
               <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} />
@@ -172,7 +172,7 @@ export function ReportFinance() {
         </div>
       </Card>
       <Card title="За компаніями" right={<span className="text-xs text-muted-foreground">юрособи з Система → Компанії</span>}>
-        <table className="num w-full border-collapse text-sm">
+        <table className="tbl tbl-sub num w-full border-collapse text-sm">
           <TableHead cols={[['Компанія', 'left'], ['Виручка', 'right'], ['Частка', 'right'], ['Замовлення', 'right'], ['Середній чек', 'right'], ['Запити на розрахунок', 'right'], ['Неоплачено', 'right'], ['', 'right']]} />
           <tbody>
             {companies.map((c) => (
@@ -247,7 +247,7 @@ export function ReportRevenue() {
             </span>
           }
         >
-          <div className="px-6 py-4">
+          <div className="p-4">
             <ChartContainer config={{ revenue: { label: 'Дохід' } }} className="aspect-auto h-[270px] w-full">
               <BarChart data={data} barCategoryGap={3}>
                 <YAxis width={40} axisLine={false} tickLine={false} domain={[0, yMax]} ticks={[0, yMax / 3, (2 * yMax) / 3, yMax]} tickFormatter={(v: number) => formatCompact(v)} tick={{ fontSize: 12 }} />
@@ -273,7 +273,7 @@ export function ReportRevenue() {
           }
         >
           {plan.data && (
-            <div className="flex flex-col gap-3 px-6 py-4">
+            <div className="flex flex-col gap-3 p-4">
               <span className="flex justify-between text-[13px]">
                 <span>
                   План {format(n, 'LLLL', { locale: uk })} <b className="num">{formatMoney(plan.data.amount, 0)}</b>
@@ -310,7 +310,7 @@ export function ReportRevenue() {
         </Card>
       </div>
       <Card title="Останні 10 днів" right={<span className="text-xs text-muted-foreground">натисніть день, щоб відкрити замовлення за дату</span>}>
-        <table className="num w-full border-collapse text-sm">
+        <table className="tbl tbl-sub num w-full border-collapse text-sm">
           <TableHead cols={[['Дата', 'left'], ['День', 'left'], ['Дохід', 'right'], ['План', 'right'], ['Виконання', 'left'], ['Замовлень', 'right']]} />
           <tbody>
             {data.slice(-10).map((d) => (
@@ -365,7 +365,7 @@ export function ReportCategories() {
           title="Категорії"
           right={<Segmented ariaLabel="Метрика" value={metric} onChange={setMetric} options={[{ value: 'revenue', label: 'Виручка' }, { value: 'qty', label: 'К-сть' }, { value: 'orders', label: 'Замовлення' }]} />}
         >
-          <table className="num w-full border-collapse text-sm">
+          <table className="tbl tbl-sub num w-full border-collapse text-sm">
             <TableHead cols={[['#', 'left'], ['Категорія', 'left'], ['Виручка', 'right'], ['Замовлень', 'right'], ['Частка', 'right'], ['', 'right']]} />
             <tbody>
               {(cats.data ?? []).map((c, i) => (
@@ -403,7 +403,7 @@ export function ReportCategories() {
               </Button>
             }
           >
-            <table className="num w-full border-collapse text-sm">
+            <table className="tbl tbl-sub num w-full border-collapse text-sm">
               <TableHead cols={[['#', 'left'], ['Товар', 'left'], ['Виручка', 'right'], ['Замовлень', 'right'], ['Від лідера', 'left']]} />
               <tbody>
                 {(products.data ?? []).map((p, i) => (
@@ -421,7 +421,7 @@ export function ReportCategories() {
                 ))}
               </tbody>
             </table>
-            <span className="px-6 py-4 text-xs text-muted-foreground">
+            <span className="p-4 text-xs text-muted-foreground">
               {cat.name} — {formatMoney(cat.revenue, 0)}, {formatPercent((cat.revenue / Math.max(1, total)) * 100)} виручки періоду · середній чек {formatMoney(Math.round(cat.revenue / Math.max(1, cat.qty)), 0)}
             </span>
           </Card>
@@ -460,7 +460,7 @@ export function ReportChannels() {
           const r = rows.find((x) => x.channel === k)
           const I = CHANNEL[k].icon
           return (
-            <div key={k} className="flex flex-col gap-1.5 rounded-lg border bg-card px-6 py-5">
+            <div key={k} className="flex flex-col gap-1.5 rounded-lg border bg-card p-4">
               <span className="flex items-center justify-between text-[13px] text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <span className="size-2.5 rounded-[2px]" style={{ background: COLORS[i] }} />
@@ -475,7 +475,7 @@ export function ReportChannels() {
         })}
       </div>
       <Card title="Замовлення по тижнях за каналами" right={<span className="text-xs text-muted-foreground">останні 8 тижнів · поточний тиждень неповний</span>}>
-        <div className="px-6 py-4">
+        <div className="p-4">
           <ChartContainer config={config} className="aspect-auto h-[220px] w-full">
             <BarChart data={(weekly.data?.weeks ?? []).map((w) => ({ ...w, label: format(new Date(w.week), 'dd.MM') }))} barCategoryGap={40}>
               <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} />
@@ -489,7 +489,7 @@ export function ReportChannels() {
         </div>
       </Card>
       <Card title="Порівняння каналів">
-        <table className="num w-full border-collapse text-sm">
+        <table className="tbl tbl-sub num w-full border-collapse text-sm">
           <TableHead cols={[['Канал', 'left'], ['Замовлень', 'right'], ['Виручка', 'right'], ['Середній чек', 'right'], ['Нових клієнтів', 'right'], ['Конверсія звернень', 'right'], ['До минулого місяця', 'right']]} />
           <tbody>
             {keys.map((k, i) => {
@@ -571,14 +571,14 @@ export function ReportSchedule() {
               </div>
             }
           >
-            <div className="flex flex-col gap-3 px-6 py-4">
+            <div className="flex flex-col gap-3 p-4">
               {day.data ? <DayGrid data={day.data} date={date} onBusy={(n) => navigate(`/orders/${n}`)} /> : <Skeleton className="h-[300px]" />}
             </div>
           </Card>
         )}
         <div className="flex flex-col gap-4">
           <Card title={`Тиждень ${week.data ? '' : ''}${format(addDays(new Date(date), -((new Date(date).getDay() + 6) % 7)), 'dd')}–${format(addDays(new Date(date), 4 - ((new Date(date).getDay() + 6) % 7)), 'dd.MM.yyyy')}`} sub="години 10–19">
-            <div className="px-6 py-4">{week.data ? <WeekGrid data={week.data} /> : <Skeleton className="h-[160px]" />}</div>
+            <div className="p-4">{week.data ? <WeekGrid data={week.data} /> : <Skeleton className="h-[160px]" />}</div>
           </Card>
           {scope === 'day' && (
             <Card
@@ -590,7 +590,7 @@ export function ReportSchedule() {
                 </Button>
               }
             >
-              <table className="num w-full border-collapse text-sm">
+              <table className="tbl tbl-sub num w-full border-collapse text-sm">
                 <TableHead cols={[['Час', 'left'], ['Замовлення', 'left'], ['Операція', 'left'], ['Тривалість', 'right']]} />
                 <tbody>
                   {jobs.map((j) => (

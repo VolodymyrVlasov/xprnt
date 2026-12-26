@@ -156,8 +156,8 @@ function Permissions() {
         </div>
       )}
       <section className="overflow-hidden rounded-lg border bg-card">
-        <p className="m-0 border-b px-6 py-3 text-[13px] text-muted-foreground">Перемикач — доступ до розділу. Змінені клітинки підсвічено до збереження.</p>
-        <table className="w-full border-collapse text-sm">
+        <p className="m-0 border-b px-4 py-3 text-[13px] text-muted-foreground">Перемикач — доступ до розділу. Змінені клітинки підсвічено до збереження.</p>
+        <table className="tbl w-full border-collapse text-sm">
           <thead>
             <tr className="[&>th]:h-12 [&>th]:border-b [&>th]:bg-muted [&>th]:px-4 [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
               <th className="text-left">Розділ / віджет</th>

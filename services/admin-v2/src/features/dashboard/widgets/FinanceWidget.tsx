@@ -55,7 +55,7 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
         <>
           <div className={cn('grid gap-3', w === 1 ? 'grid-cols-2' : 'grid-cols-4')}>
             {KPIS.map((k) => (
-              <div key={k.key} className="flex flex-col gap-0.5 rounded-lg border px-3.5 py-3">
+              <div key={k.key} className="flex flex-col gap-0.5 rounded-md border px-3.5 py-3">
                 <span className="text-xs leading-4 text-muted-foreground">{k.label}</span>
                 <span className="num text-[22px] leading-[30px] font-semibold tracking-[-0.015em]">
                   {k.money ? formatMoney(q.data.total[k.key], 0) : formatInt(q.data.total[k.key])}
@@ -64,8 +64,8 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
               </div>
             ))}
           </div>
-          <div className="overflow-x-auto rounded-lg border">
-            <table className="num w-full border-collapse text-[13px] leading-[18px]">
+          <div className="overflow-x-auto rounded-md border">
+            <table className="tbl tbl-sub num w-full border-collapse text-[13px] leading-[18px]">
               <thead>
                 <tr className="[&>th]:h-8 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground">
                   <th className="text-left">Компанія</th>

@@ -71,7 +71,7 @@ export function GroupOptionsEdit({ options, onChange, errors, usage }: { options
   return (
     <>
       {options.map((o) => (
-        <div key={o.id} {...sortable.itemProps(o.id)} className="flex flex-col gap-2 rounded-lg border px-3 pt-2.5 pb-2.5">
+        <div key={o.id} {...sortable.itemProps(o.id)} className="flex flex-col gap-2 rounded-md border px-3 pt-2.5 pb-2.5">
           <div className="grid grid-cols-[14px_minmax(0,1fr)_minmax(0,1fr)_36px] items-start gap-2.5">
             <button type="button" {...sortable.handleProps(o.id)} aria-label={`Перемістити опцію «${o.name || 'без назви'}»`} className="mt-2 grid h-10 cursor-grab place-items-center border-none bg-transparent p-0 text-muted-foreground">
               <GripVertical className="size-4" />

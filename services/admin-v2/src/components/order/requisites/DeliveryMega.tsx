@@ -167,7 +167,7 @@ export function DeliveryMega({
               <span className="text-xs leading-4 text-muted-foreground">ТТН Нової Пошти</span>
               <span className="text-[19px] leading-7 font-semibold text-muted-foreground">ТТН ще не створено</span>
               <Stages steps={[{ label: 'Створено' }, { label: 'Відправлено' }, { label: 'У дорозі' }, { label: 'Прибуло' }, { label: 'Отримано' }]} />
-              <div className="mt-2 flex flex-col gap-2 rounded-lg border border-dashed p-3">
+              <div className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3">
                 <span className="flex items-center gap-2 text-[13px]">
                   <IcoTile tone="primary">
                     <Sparkles />
