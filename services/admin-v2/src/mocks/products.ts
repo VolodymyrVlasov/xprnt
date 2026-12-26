@@ -27,7 +27,7 @@ export function productSources(): Sources {
   const groupNode = (id: string) => s.nodes.find((n) => n.id === id)
   const groups = s.groups
     .filter((g) => groupNode(g.id))
-    .map((g) => ({ id: g.id, name: g.name, folderId: g.folderId, path: path(g.folderId), unit: g.unit, finishing: g.finishing, roll: g.roll, attributes: g.attributes ?? [], sides: g.sides ?? null, options: g.options }))
+    .map((g) => ({ id: g.id, name: g.name, folderId: g.folderId, path: path(g.folderId), unit: g.unit, finishing: g.finishing, roll: g.roll, attributes: g.attributes ?? [], swatches: g.swatches ?? {}, sides: g.sides ?? null, options: g.options }))
   const groupOf = (id: string) => s.groups.find((g) => g.id === id)
   const items: SourceItem[] = s.items
     .filter((i) => groupOf(i.groupId))
@@ -47,6 +47,7 @@ export function productSources(): Sources {
         reserve: 0,
         thickness: i.thickness ?? null,
         attributes: i.attributes ?? {},
+        cup: i.cup ?? null,
         finishing: i.finishing,
         roll: i.roll,
         prices: tierPrices(costUah(i.cost, FX), i.tiers ?? g.tiers),

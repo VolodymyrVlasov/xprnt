@@ -302,8 +302,10 @@ result.items = shirts.reduce(function (sum, row) {
   return sum + row.quantity;
 }, 0);
 
-// Друк
-if (print.isRoll) {
+// Друк: без жодного положення футболка без друку
+if (places.length === 0) {
+  result.print = 0;
+} else if (print.isRoll) {
   // DTF: метри плівки, не менше мінімуму обладнання
   const meters = rollLengthMixed(film, places, result.items);
   result.film = Math.max(meters, print.minUnits);
@@ -328,6 +330,7 @@ result.cup = quantity;
 `,
   canvas: `// Результат розрахунку: усі поля видно в картці «Результат»
 const result = {
+  items: 0,
   meters: 0,
   area: 0,
   material: 0,
@@ -343,7 +346,8 @@ if (stretch) {
   printWidth = width + wrap * 2;
   printHeight = height + wrap * 2;
 }
-result.meters = rollLength(material, printWidth, printHeight, quantity);
+result.items = quantity * sets;
+result.meters = rollLength(material, printWidth, printHeight, result.items);
 result.area = result.meters * material.width / 1000;
 
 // Полотно, м²
@@ -354,9 +358,9 @@ result.print = result.area;
 
 // Підрамник (метри) і кріплення (штуки): лише з натяжкою
 if (stretch) {
-  result.frame = (width + height) * 2 / 1000 * quantity;
+  result.frame = (width + height) * 2 / 1000 * result.items;
   if (fixing) {
-    result.fixing = quantity;
+    result.fixing = result.items;
   }
 }
 `,

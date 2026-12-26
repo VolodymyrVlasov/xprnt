@@ -1,5 +1,5 @@
 /** Parameters: names, variables of the calculation code, lookup helpers. Plain TS. */
-import type { CoatingConfig, MaterialConfig, OptionsConfig, Param, ParamOf, ParamType, PartKey, Product, SizeKey, SourceItem, TemplateKey } from '../types'
+import type { CoatingConfig, MaterialConfig, OptionsConfig, Param, ParamOf, ParamType, PartKey, PlaceKey, Product, SizeKey, SourceItem, TemplateKey } from '../types'
 import { enabledItems, variantItems, type SourceIndex } from './sources'
 
 export const PARAM_LABEL: Record<ParamType, string> = {
@@ -88,3 +88,6 @@ export function configsOf(p: Pick<Product, 'params'>, part?: PartKey): { materia
 export function replaceParam(params: Param[], next: Param): Param[] {
   return params.map((x) => (x.type === next.type ? next : x))
 }
+
+/** left and right are of the person who wears it */
+export const PLACE_LABEL: Record<PlaceKey, string> = { front: 'Перед', back: 'Спина', sleeveLeft: 'Рукав лівий', sleeveRight: 'Рукав правий' }

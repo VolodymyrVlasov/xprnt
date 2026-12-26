@@ -3,7 +3,7 @@
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
 import { SCHEME_PARAMS } from '@/features/nomenclature/options'
-import type { Finishing, Group, GroupOption, Item, Movement, NomNode, Roll, RollParams, Supplier, Tier, Unit } from '@/features/nomenclature/types'
+import type { Finishing, Group, GroupOption, Item, Movement, NomNode, Roll, RollParams, Supplier, Swatches, Tier, Unit } from '@/features/nomenclature/types'
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
@@ -59,10 +59,30 @@ interface GroupSeed {
   dry?: number
   /** characteristics of the items (constructor: shirts, cups) */
   attributes?: string[]
+  swatches?: Swatches
   /** coating groups: 2 = 1+1, 1 = 1+0 */
   sides?: number
   options?: GroupOption[]
 }
+
+// ---- goods (boards Cnst-Desk-Cup, Cnst-Desk-Shirt, 26.12.2026): cup colours, print fields and prices are of paperfox.com.ua/mug-print
+const CUP_COLORS: Record<string, string[]> = {
+  Біла: ['#ffffff'],
+  Жовта: ['#f6c915'],
+  Рожева: ['#ee7fae'],
+  Чорна: ['#1f1f22'],
+  Бордо: ['#6b1530'],
+  Помаранчева: ['#f07f1a'],
+  Блакитна: ['#5fb8e6'],
+  Зелена: ['#1d7a3e'],
+  Червона: ['#cf1f2b'],
+  Синя: ['#1b2a78'],
+  Салатова: ['#77bd2b'],
+  Хамелеон: ['#1f1f22', '#ffffff'],
+}
+const SHIRT_COLORS: Record<string, string[]> = { Біла: ['#ffffff'], Чорна: ['#1f1f22'], Кольорова: ['#cf1f2b', '#f6c915', '#1d7a3e', '#1b2a78'] }
+const cups = (id: string, ml: number): GroupSeed => ({ id, name: `Чашки ${ml} мл`, folderId: 'f-goods', unit: 'pcs', attributes: ['Колір'], swatches: { Колір: CUP_COLORS } })
+const FLAT = Array(11).fill(1.5) as number[]
 
 // ---- group options (Nom-Group-Options, 26.12.2026)
 const option = (id: string, name: string, scheme: GroupOption['scheme']): GroupOption => ({ id, name, scheme, params: structuredClone(SCHEME_PARAMS[scheme]) })
@@ -190,14 +210,16 @@ const GROUP_SEEDS: GroupSeed[] = [
     name: 'Футболки',
     folderId: 'f-goods',
     unit: 'pcs',
-    mult: [2, 1.8, 1.7, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3, 1.3, 1.3],
+    mult: FLAT,
     attributes: ['Модель', 'Колір', 'Стать', 'Розмір'],
+    swatches: { Колір: SHIRT_COLORS },
     finishing: { print: [{ equipmentId: 'eq-dtg', modes: ['dtg'] }, { equipmentId: 'eq-dtf', modes: ['dtf'] }], cut: [], coatings: [] },
   },
-  { id: 'g-mugs', name: 'Чашки 330 мл', folderId: 'f-goods', unit: 'pcs', mult: [2.2, 2, 1.8, 1.7, 1.6, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3], attributes: ['Колір'] },
-  { id: 'g-mugs450', name: 'Чашки 450 мл', folderId: 'f-goods', unit: 'pcs', mult: [2.2, 2, 1.8, 1.7, 1.6, 1.6, 1.5, 1.5, 1.4, 1.4, 1.3], attributes: ['Колір'] },
-  { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5], roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 10, rollWasteMm: 0 } },
-  { id: 'g-press', name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: POST },
+  cups('g-mugs180', 180),
+  cups('g-mugs', 310),
+  cups('g-mugs425', 425),
+  { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: FLAT, roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 10, rollWasteMm: 0 } },
+  { id: 'g-press', name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: FLAT },
   {
     id: 'g-canvas',
     name: 'Полотно',
@@ -224,6 +246,7 @@ export function seedGroups(): Group[] {
     roll: g.roll ? { ...g.roll } : null,
     dryHours: g.dry ?? 0,
     ...(g.attributes ? { attributes: [...g.attributes] } : {}),
+    ...(g.swatches ? { swatches: structuredClone(g.swatches) } : {}),
     ...(g.sides ? { sides: g.sides } : {}),
     options: structuredClone(g.options ?? []),
   }))
@@ -280,6 +303,7 @@ function item(groupId: string, s: ItemSeed): Item {
     // paper thickness ≈ 0.9 µm per g/m² (mock; the card has no field for it yet)
     thickness: s.thickness ?? (/(\d+) г\/м²/.test(s.name) ? Math.round(Number(/(\d+) г\/м²/.exec(s.name)![1]) * 0.9) / 1000 : null),
     ...(s.attributes ? { attributes: s.attributes } : {}),
+    ...(s.cup ? { cup: s.cup } : {}),
     ...(s.customerOwned ? { customerOwned: true } : {}),
   }
 }
@@ -502,16 +526,32 @@ function goods(): Item[] {
     for (const size of ['S', 'M', 'L', 'XL', 'XXL', '3XL']) add('g-tshirts', [shirt('Оверсайз', color, 'Унісекс', size, k++)])
   }
 
-  // ---- cups: groups by volume, colour is a characteristic (Cnst-P-Cup)
-  add('g-mugs', [
-    { name: 'Чашка біла 330 мл', cost: 65, sizes: piece(48), attributes: { Колір: 'Біла' } },
-    { name: 'Чашка чорна 330 мл', cost: 72, sizes: piece(12), attributes: { Колір: 'Чорна' } },
-    { name: 'Чашка червона всередині 330 мл', cost: 78, sizes: piece(0), attributes: { Колір: 'Червона всередині' } },
-  ])
-  add('g-mugs450', [
-    { name: 'Чашка біла 450 мл', cost: 82, sizes: piece(20), attributes: { Колір: 'Біла' } },
-    { name: 'Чашка чорна 450 мл', cost: 90, sizes: piece(6), attributes: { Колір: 'Чорна' } },
-  ])
+  // ---- cups: groups by volume, colour is a characteristic (Cnst-P-Cup). Tiers of the site: 1, 5, 10, 20, 50, 100
+  // height and diameter are placeholders until Володимир gives the real ones
+  const CUPS = [
+    { groupId: 'g-mugs180', ml: 180, spec: { heightMm: 80, diameterMm: 72, printWidthMm: 175, printHeightMm: 69, colorHandle: false }, white: [250, 175, 165, 150, 140, 115], color: [260, 210, 195, 180, 165, 140], skip: ['Помаранчева', 'Зелена', 'Хамелеон'] },
+    { groupId: 'g-mugs', ml: 310, spec: { heightMm: 96, diameterMm: 82, printWidthMm: 200, printHeightMm: 90, colorHandle: true }, white: [250, 195, 180, 165, 155, 130], color: [300, 240, 220, 200, 190, 155], skip: [] },
+    { groupId: 'g-mugs425', ml: 425, spec: { heightMm: 118, diameterMm: 86, printWidthMm: 200, printHeightMm: 95, colorHandle: false }, white: [320, 270, 245, 225, 210, 175], color: [380, 325, 300, 275, 255, 215], skip: ['Хамелеон'] },
+  ]
+  const CHAMELEON = [350, 325, 300, 275, 255, 215]
+  // cost 50 ₴ is a placeholder; the multipliers give exactly the prices of the site
+  const cupTiers = ([p1, p5, p10, p20, p50, p100]: number[]) => tiers([p1, p5, p10, p20, p20, p50, p100, p100, p100, p100, p100].map((x) => x / 50))
+  let cupId = 3400
+  for (const c of CUPS)
+    for (const color of Object.keys(CUP_COLORS).filter((x) => !c.skip.includes(x)))
+      add(c.groupId, [
+        {
+          id: cupId++,
+          name: `Чашка ${lower(color)} ${c.ml} мл`,
+          cost: 50,
+          tiers: cupTiers(color === 'Біла' ? c.white : color === 'Хамелеон' ? CHAMELEON : c.color).map((t) => ({ ...t, round: 1 })),
+          sizes: piece((cupId * 7) % 60),
+          attributes: { Колір: color },
+          cup: c.spec,
+        },
+      ])
+  // five cups used to stand here: the ids after them must not move
+  nextId += 5
 
   // ---- works: variants that differ by quantity are separate items (Cnst-P-Post)
   add('g-crease', ['1 згин', '2 згини', '3 згини', '4 згини'].map((name, i) => ({ name, cost: 0.6 + i * 0.3 })))
@@ -522,11 +562,11 @@ function goods(): Item[] {
   add('g-personal', [{ name: 'Персоналізація', cost: 0.25 }])
   add('g-numbering', [{ name: 'Нумерація', cost: 0.2 }])
   add('g-handwork', [{ name: 'Ручні роботи', cost: 150 }])
-  add('g-press', [{ name: 'Прес-принт', cost: 12 }])
+  add('g-press', [{ name: 'Прес-принт', cost: 20 }])
   add('g-plotcut', [{ name: 'Мінімальна порізка', cost: 35 }])
 
   // ---- rolls: DTF film and canvas
-  add('g-dtffilm', [{ name: 'Плівка DTF 58 см', cost: 95, carrier: 'roll', sizes: [], rollWidths: [{ id: 'w580', width: 580, lengthM: 100, restMp: 0 }] }])
+  add('g-dtffilm', [{ name: 'Плівка DTF 58 см', cost: 120, carrier: 'roll', sizes: [], rollWidths: [{ id: 'w580', width: 580, lengthM: 100, restMp: 0 }] }])
   add(
     'g-canvas',
     ['Полотно бавовняне 380 г/м²', 'Полотно поліестер 260 г/м²', 'Полотно матове 340 г/м²', 'Полотно глянцеве 300 г/м²'].map((name, i) => ({

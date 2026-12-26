@@ -4,10 +4,13 @@
  */
 import { placeGrid, placeOnSheet } from '@/lib/calculation'
 
-import type { Audience, CalculateResponse, CalcValues, PartParam, PartValues, Product, SheetPlan, SheetValue, SourceItem, ValueIssue } from '../types'
+import { rollLayout } from '@/features/nomenclature/rollLayout'
+
+import type { Audience, CalculateResponse, CalcValues, PartParam, PartValues, Product, RollPlan, SheetPlan, SheetValue, SourceItem, ValueIssue } from '../types'
 import { type Built, buildCalc, defaultValues, runBuilt } from './inputs'
-import { getParam, SIZE_LABEL } from './params'
+import { getParam, SIZE_LABEL, PLACE_LABEL } from './params'
 import { bindingOf, pagesRule } from './change'
+import { shirtsTotal } from './goods'
 import { enabledItems, pickOption, type ResolvedOption, type SourceIndex } from './sources'
 
 type Calculable = Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>
@@ -85,6 +88,30 @@ export function sheetPlans(p: Calculable, b: Built, result: Record<string, unkno
   })
 }
 
+/** canvas: the pictures with their wrap in rows along the roll, as rollLength() counts them */
+export function rollPlan(p: Calculable, b: Built, result: Record<string, unknown> | null): RollPlan | null {
+  const inp = b.inputs as Obj
+  const m = inp.material
+  const roll = isObj(m) ? b.meta.get(m)?.roll : undefined
+  const items = n(result?.items)
+  if (p.templateKey !== 'canvas' || !isObj(m) || !roll || !items) return null
+  const wrap = inp.stretch === true ? n(inp.wrap) : 0
+  const w = n(inp.width) + 2 * wrap
+  const h = n(inp.height) + 2 * wrap
+  const rollW = n(m.width)
+  const rows: RollPlan['rows'] = []
+  if (p.tech.rotate) {
+    const l = rollLayout({ width: rollW }, { ...roll, layoutMarginMm: 0, loadMm: 0 }, { w, h }, items)
+    if (!l.fits) return null
+    if (l.nB) rows.push({ count: l.nB, perRow: l.perRowB, w: Math.min(w, h), h: Math.max(w, h) })
+    if (l.nA) rows.push({ count: l.nA, perRow: l.perRowA, w: Math.max(w, h), h: Math.min(w, h) })
+  } else {
+    const perRow = Math.floor((rollW - 2 * roll.sideMarginMm) / w)
+    if (perRow > 0) rows.push({ count: Math.ceil(items / perRow), perRow, w, h })
+  }
+  return rows.length ? { rollW, wrap, rows, items, meters: n(result?.meters) } : null
+}
+
 /** own sheet: inside the limits of the machine (either way round) and of the option length */
 function sheetIssue(sheet: SheetValue | null | undefined, option: ResolvedOption | null): string | null {
   if (!sheet) return null
@@ -114,6 +141,11 @@ export function valueIssues(p: Calculable, v: CalcValues, ix: SourceIndex): Valu
   }
   const qty = getParam(p, 'quantity')
   if (qty && !getParam(p, 'shirt')) between('quantity', 'Кількість', v.quantity ?? 0, qty.min, qty.max, ' шт')
+  if (qty && getParam(p, 'shirt')) between('quantity', 'Футболок', shirtsTotal(v), qty.min, qty.max, ' шт')
+  for (const x of v.places ?? []) {
+    const max = getParam(p, 'places')?.items.find((i) => i.enabled && i.key === x.key)
+    if (max && (!(x.width > 0) || !(x.height > 0) || x.width > max.maxWidth || x.height > max.maxHeight)) out.push({ field: 'places', message: `${PLACE_LABEL[x.key]}: друк до ${max.maxWidth} × ${max.maxHeight} мм` })
+  }
   const sets = getParam(p, 'sets')
   if (sets) between('sets', p.templateKey === 'booklet' ? 'Тираж' : 'Комплекти', v.sets ?? 0, sets.min, sets.max, '')
 
@@ -172,6 +204,7 @@ export function respond(p: Calculable, valuesIn: CalcValues, ix: SourceIndex, au
     minutes: ok ? minutes(out.result!) : 0,
     issues,
     sheets,
+    roll: ok ? rollPlan(p, built, out.result) : null,
     rows: ok && audience === 'admin' ? out.rows : [],
     result: ok && audience === 'admin' ? out.result : null,
   }

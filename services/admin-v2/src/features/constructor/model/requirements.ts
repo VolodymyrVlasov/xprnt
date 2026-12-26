@@ -3,7 +3,8 @@ import { formatInt } from '@/lib/format'
 
 import type { CalcValues, FileFormat, Product, TechRule } from '../types'
 import { bindingOf } from './change'
-import { getParam } from './params'
+import { maxPlace } from './goods'
+import { getParam, PLACE_LABEL } from './params'
 import type { SourceIndex } from './sources'
 
 export interface RequirementLine {
@@ -49,6 +50,9 @@ export function requirementLines(p: Pick<Product, 'params' | 'templateKey' | 'te
   const spring = book && bindingOf(p, v)?.type === 'spring'
   const out: RequirementLine[] = []
   const add = (title: string, text: string) => out.push({ title, text })
+
+  const g = p.templateKey
+  if (g === 'cup' || g === 'tshirt' || g === 'canvas') return goodsLines(p, v, ix)
 
   // ---- file
   const formats = (rule('formats')?.split(',') as FileFormat[] | undefined) ?? t.formats
@@ -110,6 +114,46 @@ export function requirementLines(p: Pick<Product, 'params' | 'templateKey' | 'te
   const turn = rule('orientation') ?? t.orientation
   if (turn !== 'any') add('Орієнтація:', turn === 'portrait' ? 'книжкова.' : 'альбомна.')
   if (!sticker) add('Лінія різу:', 'у макеті її не малювати.')
+  return out
+}
+
+/** cups, T-shirts and canvases have no trimming: their own short list (Cnst-Desk-Cup, -Shirt, -Canvas) */
+function goodsLines(p: Pick<Product, 'params' | 'templateKey' | 'tech'>, v: CalcValues, ix: SourceIndex): RequirementLine[] {
+  const t = p.tech
+  const out: RequirementLine[] = []
+  const add = (title: string, text: string) => out.push({ title, text })
+  const files = t.formats.map((f) => FORMAT[f] ?? f).join(' або ')
+  if (p.templateKey === 'cup') {
+    const cup = v.cup?.itemId != null ? ix.items.get(v.cup.itemId)?.cup : null
+    add('Файл:', `${files}, один макет на всю чашку.`)
+    if (cup) add('Розмір макета:', `${mm(cup.printWidthMm, cup.printHeightMm)}, без вильотів.`)
+    if (t.safeMm > 0) add('Безпечне поле:', `тексти, логотипи й важливі деталі — не ближче ${t.safeMm} мм до краю.`)
+    add('Розташування:', 'середина макета — навпроти ручки, краї — біля ручки.')
+    add('Колір:', `${[t.colorModels.includes('cmyk') ? 'CMYK' : '', t.colorModels.includes('rgbToCmyk') ? 'sRGB' : ''].filter(Boolean).join(' або ')}. Білого кольору в друці немає.`)
+    add('Зображення:', `від ${t.minDpi} dpi, з дуже дрібним текстом — від ${t.minDpi * 1.5} dpi.`)
+    return out
+  }
+  if (p.templateKey === 'tshirt') {
+    const places = v.places ?? []
+    const names = places.map((x) => PLACE_LABEL[x.key].toLowerCase())
+    const max = maxPlace(p)
+    if (places.length > 1) add('Файли:', `${places.length} макети — ${names.slice(0, -1).join(', ')} і ${names.at(-1)}, кожен окремим файлом.`)
+    else add('Файл:', places.length ? `один макет — ${names[0]}.` : 'окремий макет на кожне положення друку.')
+    if (places.length) add('Розмір макета:', `дорівнює розміру друку: ${[...new Set(places.map((x) => mm(x.width, x.height)))].join(' і ')}, без вильотів.`)
+    else if (max) add('Розмір макета:', `дорівнює розміру друку, найбільше ${mm(max.maxWidth, max.maxHeight)}, без вильотів.`)
+    add('Фон:', `прозорий, якщо малюнок не прямокутний. ${files}.`)
+    add('Найдрібніші деталі:', 'лінії від 0,5 мм, текст від 6 pt.')
+    add('Колір:', `${t.colorModels.includes('cmyk') ? 'CMYK (FOGRA39)' : 'RGB, переведемо в CMYK'}. Білий під кольором додаємо самі.`)
+    add('Зображення:', `від ${t.minDpi} dpi у розмірі друку.`)
+    return out
+  }
+  const wrap = v.stretch ? (getParam(p, 'stretch')?.wrapMm ?? 0) : 0
+  add('Файл:', `${files}, один файл на картину.`)
+  if (v.size) add('Розмір файлу:', wrap ? `${sizeText(v.size, 2 * wrap)} (лицева сторона ${sizeText(v.size)} і підворот по ${wrap} мм з кожного боку).` : `${sizeText(v.size)}.`)
+  if (wrap) add('Підворот:', 'продовження зображення, видно на торцях картини.')
+  if (v.size && t.safeMm > 0) add('Безпечне поле:', `${sizeText(v.size, -2 * t.safeMm)}. Обличчя, тексти й важливі деталі — всередині нього.`)
+  add('Колір:', `${t.colorModels.includes('cmyk') ? 'CMYK (FOGRA39)' : 'RGB, переведемо в CMYK'}.`)
+  add('Зображення:', `від ${t.minDpi} dpi у розмірі файлу.`)
   return out
 }
 

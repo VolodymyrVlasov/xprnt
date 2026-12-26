@@ -21,7 +21,7 @@ xprnt/
 ├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
 ├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
-├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v46, CHANGELOG, IMPLEMENTATION_STATUS)
+├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v49, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
 │   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
@@ -199,7 +199,7 @@ order-service видає JWT HS256: access (30 хв, `{sub, role, type: "access"
 | ЄДР (реєстр компаній) | admin-v2 мок `/edr/:code` | Not implemented |
 
 ## Design package (admin-v2)
-`docs/admin-design/` — єдине місце: README.md (індекс розділів 01–26, «Пакет від 26.12.2026, xprnt.css v46»), screens/<Board>.html|png (SPEC у <head>), specs/NN-<розділ>.md (25 — номенклатура, 26 — обладнання), xprnt.css, CHANGELOG.md, IMPLEMENTATION_STATUS.md. Інших копій у репо немає; `/admin-design/` і `*.zip` у .gitignore.
+`docs/admin-design/` — єдине місце: README.md (індекс розділів 01–26, «Пакет від 27.12.2026, xprnt.css v49»), screens/<Board>.html|png (SPEC у <head>), specs/NN-<розділ>.md (25 — номенклатура, 26 — обладнання), xprnt.css, CHANGELOG.md, IMPLEMENTATION_STATUS.md. Інших копій у репо немає; `/admin-design/` і `*.zip` у .gitignore.
 
 ## What is NOT implemented (global)
 | Feature | Where | Status |

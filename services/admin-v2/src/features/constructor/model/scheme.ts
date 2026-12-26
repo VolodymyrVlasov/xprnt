@@ -52,13 +52,16 @@ export function productScheme(p: Pick<Product, 'params' | 'templateKey' | 'tech'
   const w = s.diameter || s.width
   const h = s.diameter || s.height
   if (!(w > 0) || !(h > 0)) return null
-  const { bleedMm, safeMm, springZoneMm } = p.tech
+  const { safeMm, springZoneMm } = p.tech
+  const canvas = p.templateKey === 'canvas'
+  // a canvas has a wrap instead of the bleed; without stretching there is none
+  const bleedMm = canvas ? (v.stretch ? (getParam(p, 'stretch')?.wrapMm ?? 0) : 0) : p.tech.bleedMm
   const cut = cutTypeOf(p, v, ix)
   const binding = p.templateKey === 'booklet' ? bindingOf(p, v)?.type : undefined
   const kind: SchemeKind = binding === 'spring' ? 'spring' : binding ? 'staple' : cut === 'pack' ? 'pack' : 'item'
   const book = kind === 'staple' || kind === 'spring'
   const min = book ? MIN_STRIP_BOOK : MIN_STRIP
-  const maxH = p.templateKey === 'sheet' ? 305 : 290
+  const maxH = p.templateKey === 'sheet' ? 305 : canvas ? 313 : 290
   const across = book ? 2 * w : w
   const gaps = kind === 'spring' ? SPRING_GAP : 0
   // the strips are drawn to scale, but not thinner than `min`
@@ -75,9 +78,9 @@ export function productScheme(p: Pick<Product, 'params' | 'templateKey' | 'tech'
   const radius = s.radius * k
 
   const legend: ProductSchemeModel['legend'] = []
-  if (bleedMm > 0) legend.push({ mark: 'bleed', name: 'Вильоти', value: sizeText(s, 2 * bleedMm) })
+  if (bleedMm > 0) legend.push({ mark: 'bleed', name: canvas ? 'Підворот' : 'Вильоти', value: sizeText(s, 2 * bleedMm) })
   const lined = p.templateKey === 'sticker' && cut
-  legend.push({ mark: 'trim', name: kind === 'pack' ? 'Край стікерпака' : cut === 'die' ? 'Контур наліпки' : lined ? 'Лінія порізки' : 'Після обрізки', value: `${sizeText(s)}${s.radius > 0 && !s.diameter ? `, R ${formatInt(s.radius)}` : ''}` })
+  legend.push({ mark: 'trim', name: kind === 'pack' ? 'Край стікерпака' : cut === 'die' ? 'Контур наліпки' : lined ? 'Лінія порізки' : canvas ? 'Лицева сторона' : 'Після обрізки', value: `${sizeText(s)}${s.radius > 0 && !s.diameter ? `, R ${formatInt(s.radius)}` : ''}` })
   if (cut === 'die') legend.push({ mark: 'backing', name: 'Контур підкладки', value: sizeText(s, 2 * BACKING_MM) })
   if (safeMm > 0) {
     const inner = kind === 'spring' ? { width: s.width - Math.max(0, springZoneMm - safeMm), height: s.height, diameter: 0 } : s

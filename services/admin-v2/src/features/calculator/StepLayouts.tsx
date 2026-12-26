@@ -78,7 +78,7 @@ export function StepLayouts({
           </div>
         )}
         <span className="anno">
-          Макет · {book ? `${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}` : `${expected} ${plural(expected, ['комплект', 'комплекти', 'комплектів'])}`}
+          Макет · {book || values.shirt ? `${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}` : `${expected} ${plural(expected, ['комплект', 'комплекти', 'комплектів'])}`}
           {!book && expected > 1 && ` · очікуємо ${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}`}
         </span>
         <div

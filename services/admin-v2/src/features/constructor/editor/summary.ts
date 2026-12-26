@@ -4,9 +4,9 @@
  */
 import { formatInt, plural } from '@/lib/format'
 
-import { derivationItems, getParam, PART_KEYS, paramLabel } from '../model/params'
+import { derivationItems, getParam, PART_KEYS, paramLabel, PLACE_LABEL } from '../model/params'
 import { attributeValues, coatingRows, enabledItems, groupItems, optionRows, type SourceIndex, variantItems } from '../model/sources'
-import type { GroupRef, MaterialConfig, OptionsConfig, Param, PartKey, PlaceKey, Product, QuantityParam, SetsParam, SizeKey, WorkGroup } from '../types'
+import type { GroupRef, MaterialConfig, OptionsConfig, Param, PartKey, Product, QuantityParam, SetsParam, SizeKey, WorkGroup } from '../types'
 
 export interface Chip {
   label: string
@@ -21,7 +21,6 @@ export interface ParamSummary {
   chips: Chip[]
 }
 
-export const PLACE_LABEL: Record<PlaceKey, string> = { front: 'Перед', back: 'Спина', sleeveLeft: 'Рукав лівий', sleeveRight: 'Рукав правий' }
 const SIZE_WORD: Record<SizeKey, string> = { width: 'ширина', height: 'висота', diameter: 'діаметр', radius: 'радіус' }
 
 const n = (x: number) => formatInt(x)
