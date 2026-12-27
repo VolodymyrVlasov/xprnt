@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { cn } from '@/lib/utils'
 
 import { Dimensions, Garment, Objects } from './Art'
+import { GarmentLayer } from './GarmentLayer'
 import { mmTransform, type SideGeometry } from './model/garment'
 import { boundsOf, fitSide, insideZone, isFree, scaleObject, sideBounds } from './model/objects'
 import type { DesignObject, DesignSettings } from './types'
@@ -159,59 +160,61 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
         })
       }
     >
-      <svg viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={label} className="block touch-none select-none" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }} onPointerDown={() => onSelect(null)}>
-        <Garment g={g} fill={fill} />
-        <g ref={mmRef} transform={mmTransform(g)}>
-          <rect
-            x={g.zone.x}
-            y={g.zone.y}
-            width={g.zone.w}
-            height={g.zone.h}
-            fill={over ? 'var(--primary)' : 'none'}
-            fillOpacity={0.08}
-            stroke={outside ? 'var(--destructive)' : over ? 'var(--primary)' : '#71717a'}
-            strokeWidth={(outside || over ? 2 : 1.3) * u}
-            strokeDasharray={`${7 * u} ${6 * u}`}
-          />
-          {!objects.length && empty && <g transform={`translate(0 ${g.zone.y + g.zone.h * 0.45}) scale(${u})`}>{empty}</g>}
-          {objects.map((o) => (
-            <g key={o.id} data-object={o.id} onPointerDown={(e) => drag(e, o)} className={frozen ? undefined : 'cursor-move'}>
-              <Objects objects={[o]} settings={settings} />
-              <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`translate(${o.x} ${o.y}) rotate(${o.rot})`} fill="transparent" />
-            </g>
-          ))}
-          {overlay}
-          {axis && <path d={`M0 ${g.zone.y}v${g.zone.h}`} stroke="var(--primary)" strokeWidth={1.2 * u} strokeDasharray={`${4 * u} ${4 * u}`} />}
-        </g>
-        {guides}
-        {dims && all && <Dimensions g={g} b={all} fill={fill} font={dimFont} />}
-        {frame && (
-          <g transform={`${mmTransform(g)} translate(${frame.x} ${frame.y}) rotate(${frame.rot})`} stroke="var(--primary)" strokeWidth={2 * u}>
-            <rect x={-frame.w / 2} y={-frame.h / 2} width={frame.w} height={frame.h} fill="none" pointerEvents="none" />
-            {!frozen && !whole && (
-              <>
-                <path d={`M0 ${-frame.h / 2}v${-22 * u}`} />
-                <circle cy={-frame.h / 2 - 28 * u} r={7 * u} fill="#fff" className="cursor-grab" data-handle="rotate" onPointerDown={(e) => rotate(e, frame)} />
-              </>
-            )}
-            {!frozen &&
-              CORNERS.map((c) => (
-                <rect
-                  key={c.join()}
-                  data-handle={c.join()}
-                  x={(c[0] * frame.w) / 2 - 6 * u}
-                  y={(c[1] * frame.h) / 2 - 6 * u}
-                  width={12 * u}
-                  height={12 * u}
-                  rx={2 * u}
-                  fill="#fff"
-                  className={c[0] === c[1] ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}
-                  onPointerDown={(e) => resize(e, frame, c)}
-                />
-              ))}
+      <div className="relative" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
+        <GarmentLayer g={g} fill={fill} />
+        <svg viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={label} className="absolute inset-0 size-full touch-none select-none" onPointerDown={() => onSelect(null)}>
+          <g ref={mmRef} transform={mmTransform(g)}>
+            <rect
+              x={g.zone.x}
+              y={g.zone.y}
+              width={g.zone.w}
+              height={g.zone.h}
+              fill={over ? 'var(--primary)' : 'none'}
+              fillOpacity={0.08}
+              stroke={outside ? 'var(--destructive)' : over ? 'var(--primary)' : '#71717a'}
+              strokeWidth={(outside || over ? 2 : 1.3) * u}
+              strokeDasharray={`${7 * u} ${6 * u}`}
+            />
+            {!objects.length && empty && <g transform={`translate(0 ${g.zone.y + g.zone.h * 0.45}) scale(${u})`}>{empty}</g>}
+            {objects.map((o) => (
+              <g key={o.id} data-object={o.id} onPointerDown={(e) => drag(e, o)} className={frozen ? undefined : 'cursor-move'}>
+                <Objects objects={[o]} settings={settings} />
+                <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`translate(${o.x} ${o.y}) rotate(${o.rot})`} fill="transparent" />
+              </g>
+            ))}
+            {overlay}
+            {axis && <path d={`M0 ${g.zone.y}v${g.zone.h}`} stroke="var(--primary)" strokeWidth={1.2 * u} strokeDasharray={`${4 * u} ${4 * u}`} />}
           </g>
-        )}
-      </svg>
+          {guides}
+          {dims && all && <Dimensions g={g} b={all} fill={fill} font={dimFont} />}
+          {frame && (
+            <g transform={`${mmTransform(g)} translate(${frame.x} ${frame.y}) rotate(${frame.rot})`} stroke="var(--primary)" strokeWidth={2 * u}>
+              <rect x={-frame.w / 2} y={-frame.h / 2} width={frame.w} height={frame.h} fill="none" pointerEvents="none" />
+              {!frozen && !whole && (
+                <>
+                  <path d={`M0 ${-frame.h / 2}v${-22 * u}`} />
+                  <circle cy={-frame.h / 2 - 28 * u} r={7 * u} fill="#fff" className="cursor-grab" data-handle="rotate" onPointerDown={(e) => rotate(e, frame)} />
+                </>
+              )}
+              {!frozen &&
+                CORNERS.map((c) => (
+                  <rect
+                    key={c.join()}
+                    data-handle={c.join()}
+                    x={(c[0] * frame.w) / 2 - 6 * u}
+                    y={(c[1] * frame.h) / 2 - 6 * u}
+                    width={12 * u}
+                    height={12 * u}
+                    rx={2 * u}
+                    fill="#fff"
+                    className={c[0] === c[1] ? 'cursor-nwse-resize' : 'cursor-nesw-resize'}
+                    onPointerDown={(e) => resize(e, frame, c)}
+                  />
+                ))}
+            </g>
+          )}
+        </svg>
+      </div>
     </div>
   )
 }

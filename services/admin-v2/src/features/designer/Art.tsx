@@ -80,7 +80,7 @@ export function Dimensions({ g, b, fill, font = 14.5 }: { g: SideGeometry; b: Re
   const [x1, x2, y1, y2] = [X(b.x), X(b.x + b.w), Y(b.y), Y(b.y + b.h)]
   const [l, r] = [X(-g.widthMm / 2), X(g.widthMm / 2)]
   const bottom = Y(g.bottomMm)
-  const hy = g.sleeve ? bottom + 51 * u : Math.max(Y(g.zone.y + g.zone.h) + 30 * u, y2 + 24 * u)
+  const hy = g.sleeve ? bottom + 51 * u : Math.max(Math.min(Y(g.zone.y + g.zone.h), bottom - 60 * u) + 30 * u, y2 + 24 * u)
   const vx = Math.max(X(g.zone.x + g.zone.w) + 36 * u, x2 + 30 * u)
   // the numbers lie on the fabric, only the bottom row of a sleeve is beside it
   const dark = isDark(fill)
