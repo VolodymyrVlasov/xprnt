@@ -51,7 +51,7 @@ describe('order line', () => {
   it('T-shirts: sizes and places in the text, one file per place, none without a print', () => {
     const p = named('Футболки DTF')
     const v = defaultValues(p, ix)
-    expect(itemParams(p, v, ix)).toBe('DTF · Класична · Біла · Чоловіча: M 10 · перед 210 × 297 мм')
+    expect(itemParams(p, v, ix)).toBe('DTF · Legacy · Біла · Унісекс: M 10 · перед 210 × 297 мм')
     expect(expectedFiles(p, v)).toBe(1)
     expect(expectedFiles(p, { ...v, places: [] })).toBe(0)
   })

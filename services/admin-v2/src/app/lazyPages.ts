@@ -30,3 +30,5 @@ export const NomenclaturePage = lazy(() => import('@/features/nomenclature/Nomen
 export const NomenclatureItemPage = lazy(() => import('@/features/nomenclature/ItemPage').then((m) => ({ default: m.ItemPage })))
 export const EquipmentPage = lazy(() => import('@/features/equipment/EquipmentPage').then((m) => ({ default: m.EquipmentPage })))
 export const EquipmentCardPage = lazy(() => import('@/features/equipment/EquipmentCard').then((m) => ({ default: m.EquipmentCard })))
+export const ProductsPage = lazy(() => import('@/features/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
+export const ProductCalcPage = lazy(() => import('@/features/products/ProductCalcPage').then((m) => ({ default: m.ProductCalcPage })))

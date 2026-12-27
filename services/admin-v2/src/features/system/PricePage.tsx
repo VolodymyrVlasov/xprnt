@@ -69,7 +69,7 @@ function Price() {
       <Segmented
         ariaLabel="Розділи виробу"
         value={tab}
-        onChange={(v) => (v === 'price' ? setTab(v) : notImplemented('Сторінка «Вироби» буде перемальована'))}
+        onChange={(v) => (v === 'price' ? setTab(v) : notImplemented('Основне, опції та зображення виробу'))}
         className="w-full"
         options={[
           { value: 'main', label: 'Основне' },

@@ -148,9 +148,9 @@ function templateParams(key: TemplateKey): Param[] {
           type: 'shirt',
           groups: [{ groupId: 'g-tshirts', excludedItemIds: [] }],
           attributes: [
-            { key: 'Модель', placement: 'choice', disabledValues: [], default: 'Класична' },
+            { key: 'Модель', placement: 'choice', disabledValues: [], default: 'Legacy' },
             { key: 'Колір', placement: 'choice', disabledValues: [], default: 'Біла' },
-            { key: 'Стать', placement: 'rows', disabledValues: [], default: 'Чоловіча' },
+            { key: 'Стать', placement: 'rows', disabledValues: [], default: 'Унісекс' },
             { key: 'Розмір', placement: 'columns', disabledValues: [], default: 'M' },
           ],
           defaultItemId: null,

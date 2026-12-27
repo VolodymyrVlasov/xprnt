@@ -10,8 +10,9 @@ import { changedText } from '@/features/constructor/changed'
 import { ConstructorTabs } from '@/features/constructor/ConstructorTabs'
 
 import { useGarmentTemplates } from './api'
-import { BASE_SIZE, baseSize, previewColors, SEX_ATTRIBUTE, shapeOf, sizeRange } from './model/template'
-import { ShirtArt } from './ShirtArt'
+import { thumbView } from './model/outline'
+import { BASE_SIZE, baseSize, previewColors, SEX_ATTRIBUTE, garmentShape, sizeRange } from './model/template'
+import { ShirtView } from './ShirtView'
 
 const HEAD = ['Лекало', 'Номенклатура', SEX_ATTRIBUTE, 'Розміри', `${BASE_SIZE}, мм`, 'Змінено']
 const WIDTHS = [undefined, 224, 114, 102, 126, 206]
@@ -78,13 +79,14 @@ export function GarmentListPage() {
                       const group = ix!.groups.get(t.groupId)
                       const colors = previewColors(group?.swatches)
                       const m = baseSize(t)
+                      const garment = garmentShape(t, m)
                       const link = Object.entries(t.attributes).flatMap(([k, v]) => (k === SEX_ATTRIBUTE ? [] : [v]))
                       return (
                         <tr key={t.id} onClick={() => open(t.id)} className="h-20 cursor-pointer hover:[&>td]:bg-accent/60 [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5">
                           <td>
                             <span className="flex min-w-0 items-center gap-3.5">
-                              <svg viewBox="-460 -20 920 790" width={72} height={62} aria-hidden="true" className="flex-none rounded-md bg-muted">
-                                <ShirtArt shape={shapeOf(t, m)} side="front" hex={colors[i % colors.length].hex} />
+                              <svg viewBox={thumbView(garment)} width={72} height={62} aria-hidden="true" className="flex-none rounded-md bg-muted">
+                                <ShirtView thumb garment={garment} side="front" hex={colors[i % colors.length].hex} />
                               </svg>
                               <button type="button" className="cursor-pointer truncate border-none bg-transparent p-0 text-left font-semibold outline-none focus-visible:underline" onClick={(e) => (e.stopPropagation(), open(t.id))}>
                                 {t.name}

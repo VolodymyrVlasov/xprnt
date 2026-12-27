@@ -3,15 +3,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { AddPanelContext } from '@/components/order/ItemsCard'
-import type { OrderItem } from '@/components/order/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCalculation, useProduct, useSources } from '@/features/constructor/api'
-import { shirtFill, shirtItem } from '@/features/constructor/model/goods'
 import { defaultValues } from '@/features/constructor/model/inputs'
-import { getParam } from '@/features/constructor/model/params'
-import { cutTypeOf } from '@/features/constructor/model/requirements'
 import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
 import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
@@ -22,19 +18,16 @@ import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
-import { designFiles, expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from './orderItem'
+import { expectedFiles, itemParams, itemQty, makeItem, storedConfig } from './orderItem'
 import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
 import { StepLayouts } from './StepLayouts'
 import { StepPick } from './StepPick'
-import type { Discount, ItemCalcConfig, LayoutFile, VdpFile } from './types'
+import type { Discount, LayoutFile, VdpFile } from './types'
 
 type Step = 1 | 2 | 3
 
 const NO_DISCOUNT: Discount = { value: 0, reason: '' }
-
-/** a line saved by the calculator of the constructor model; older lines have other parameters and start from the defaults */
-const storedConfig = (item: OrderItem | null): ItemCalcConfig | null => (item?.config && 'values' in item.config ? (item.config as unknown as ItemCalcConfig) : null)
 
 /**
  * Calculator of the «+ Додати» mega panel (boards Calc-Pick, Calc-Params, Calc-Edit, Calc-Layout, Calc-Locked).
@@ -114,34 +107,9 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const submit = (withLayouts: boolean) => {
     const r = calc.data
     if (!product || !ix || !values || !r || r.total === null) return
-    const used = withLayouts && !sides ? files : []
-    const param = getParam(product, 'shirt')
-    const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill: shirtFill(ix, param, values.shirt), shirt: shirtItem(ix, param, values.shirt) } } : values
-    const material = mainMaterial(values, ix)
-    const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
-    const qty = itemQty(product, values, r)
-    const off = Math.min(discount.value, r.total)
-    const item: OrderItem = {
-      id: ctx.editing?.id ?? crypto.randomUUID(),
-      // «Наліпки круглі, вініл білий глянцевий»
-      name: material ? `${product.name}, ${/^[А-ЯІЇЄҐ][а-яіїєґ]/.test(material) ? material.charAt(0).toLowerCase() + material.slice(1) : material}` : product.name,
-      params: itemParams(product, values, ix),
-      qty,
-      unit: 'шт',
-      // line total before the manual line discount (ItemsCard shows price − discount)
-      price: r.total,
-      discount: off,
-      layoutOk: sides ? sides.length > 0 && sides.every(layoutReady) : used.length > 0,
-      preflightOk: sides ? sides.length > 0 && sides.every(layoutOk) : used.length > 0 && used.every((f) => f.preflight?.ok),
-      imposeOk: false,
-      materials: itemMaterials(r),
-      files: { ...(sides ? designFiles(product, values, ix) : { layout: used[0]?.name ?? null }), imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
-      minutes: r.minutes,
-      productId: product.id,
-      config: { values: sold, discount, files: used, vdpFile, calc: r } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
-    }
+    const item = makeItem({ product, ix, values, calc: r, id: ctx.editing?.id, discount, files: withLayouts ? files : [], vdpFile })
     ctx.onSubmit(item)
-    toast.success(editing ? 'Зміни позиції збережено' : 'Виріб додано до замовлення', { description: `${product.name} · ${formatInt(qty)} шт${showPrices ? ` · ${formatMoney(r.total - off)}` : ''}` })
+    toast.success(editing ? 'Зміни позиції збережено' : 'Виріб додано до замовлення', { description: `${product.name} · ${formatInt(item.qty)} шт${showPrices ? ` · ${formatMoney(item.price - item.discount)}` : ''}` })
   }
 
   const okFiles = files.filter((f) => f.preflight?.ok).length

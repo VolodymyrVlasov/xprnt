@@ -341,6 +341,7 @@ export function ReportRevenue() {
 
 /** «Категорії й товари» (Report-Categories): all categories by metric on the left, top products of the chosen one. */
 export function ReportCategories() {
+  const navigate = useNavigate()
   const [period, setPeriod] = useState<Period>(monthPeriod)
   const [metric, setMetric] = useState<'revenue' | 'qty' | 'orders'>('revenue')
   const cats = useQuery({
@@ -397,7 +398,7 @@ export function ReportCategories() {
               </span>
             }
             right={
-              <Button variant="ghost" size="sm" onClick={() => notImplemented('Сторінка «Вироби» (буде перемальовано)')}>
+              <Button variant="ghost" size="sm" onClick={() => navigate(`/catalog/products?q=${encodeURIComponent(cat.name)}`)}>
                 Відкрити у Виробах
                 <ArrowRight />
               </Button>
