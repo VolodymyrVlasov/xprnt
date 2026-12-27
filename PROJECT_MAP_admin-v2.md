@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-27 · updated in claude/project-thread-hkqy1n (one name of the drying field; based on develop 38aeccd)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-xwd0r1 (products section and cart; based on develop 2358ee7)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-27 · updated in claude/project-thread-hkqy1n (one name o
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v53; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 215 екранів: 209 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 18 файлів, 240 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 19 файлів, 243 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -45,14 +45,15 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/dashboard | Віджети, режим налаштування, період |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали) і графік робіт |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
-| features/order-new | Нове замовлення (RHF + zod), чернетка в localStorage, «Контакт · Платник» |
+| features/order-new | Нове замовлення (RHF + zod), чернетка в sessionStorage (`draft.ts`; `startOrderWith(items)` — нове замовлення з готовими рядками), «Контакт · Платник» |
+| features/products | «Вироби»: калькулятори конструктора для швидкого розрахунку — див. «Products module» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/notifications | Дзвіночок, тости, месенджер (тип `breakdown` — поломка обладнання; без замовлення веде в картку машини, `meta.ts` → `notifLink`) |
 | features/constructor | Конструктор виробів (розділ 16) — див. «Constructor module» |
 | features/designer | Product Designer: редактор дизайну футболки — див. «Product Designer module» |
 | features/garments | Лекала футболок: мірки за розмірами, плоский малюнок (SVG) і 3D (WebGL) — див. «Garments module» |
-| features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб → ② `CalcView` конструктора → `StepLayouts` ③ макети; `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
+| features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб (частини вибору — `pickParts.tsx`, спільні з «Виробами») → ② `CalcView` конструктора → `StepLayouts` ③ макети; `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
 | features/equipment | Обладнання: журнал з папками, картка (опції, навчання, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (`orderMachines.ts`), іконки, `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
@@ -79,6 +80,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/constructor/garments, /garments/:id, /garments/new `?from=`, `?group=&Модель=&Стать=` | Лекала: перелік і редактор мірок (лише admin) |
 | /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin) |
 | /workshop/equipment, /workshop/equipment/:id (`new`, `?folderId=`) | Обладнання: усі ролі; редагує admin, решта — перегляд, події й матеріали для навчання |
+| /catalog/products `?q=`, `?category=` | Вироби: калькулятори для швидкого розрахунку |
+| /catalog/products/:id `?line=` | Розрахунок виробу; `line` — рядок кошика, який змінюють |
 | /catalog/products/:sku/price | Ціни виробу |
 | /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels, /production/schedule | Звіти й графік робіт |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
@@ -144,6 +147,12 @@ npm run lint · npx tsc -b · npm test · npm run build
 - У групі номенклатури: `garmentLinks` (пари «модель + стать» із позицій, чого бракує) → `features/nomenclature/GroupGarments.tsx`, `useGroupGarments.ts`; лише перегляд, привʼязка живе в лекалі. `newGarmentQuery` / `linkFromQuery` — заповнена привʼязка нового лекала.
 - Дизайн: docs/admin-design/specs/28-garments.md, screens/Tpl-*, Pd-Shirt-3D.
 
+## Products module (28.12.2026)
+- `ProductsPage.tsx` (пошук за виробом або категорією, «Недавні», плитки за категоріями), `ProductCalcPage.tsx` (`CalcView` конструктора, audience `admin`, без макетів), `CartRail.tsx` (вкладка й панель «Кошик»), `copy.ts` (текст для клієнта в буфер).
+- `cart.ts`: zustand persist `xprnt-cart`, `carts[userId]` = `OrderItem[]` з ціною на мить додавання. «Створити замовлення» → `startOrderWith`; рядки зникають з кошика після `POST /orders` (замовлення або розрахунок) за тими самими id.
+- `features/calculator/orderItem.ts`: `makeItem` (розрахунок → рядок) і `storedConfig` — спільні для калькулятора замовлення й «Виробів».
+- Дизайн: docs/admin-design/specs/30-products.md, screens/Products-*, Help-Products.
+
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).
 - `pricing.ts`: ціна = ceil(costUah × mult / round) × round. `rollLayout.ts`: орієнтації A/B, поля, заправка, kRoll = L/(L−waste). `drying.ts` («Відлежування перед постобробкою», підпис `DRY_LABEL`, дані `dryHours`): пауза = max(відлежування матеріалу й покриттів).
@@ -169,4 +178,4 @@ npm run lint · npx tsc -b · npm test · npm run build
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
 
 ## What is NOT implemented
-Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; сторінка «Вироби» і CSV-імпорт (⛔ за рішенням 07.12.2026); режим «Мобільний» і редактор блоків калькулятора; Product Designer для чашок і полотен («Створити дизайн» неактивна), файли для друку з редактора; вигляд калькулятора широкоформату; вилучення машин у ремонті з планування графіка робіт; мобільна версія.
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; CSV-імпорт (⛔ за рішенням 07.12.2026); кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; Product Designer для чашок і полотен («Створити дизайн» неактивна), файли для друку з редактора; вигляд калькулятора широкоформату; вилучення машин у ремонті з планування графіка робіт; мобільна версія.

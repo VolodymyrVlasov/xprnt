@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v53** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026)
+**Пакет від 28.12.2026, xprnt.css v56** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -16,7 +16,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 - `CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (базова версія = перший прототип). Колонка «Для коду» — що змінити в реалізації.
 - `xprnt.css` — довідка по стилях і токенах, а не готовий CSS для продакшену: компоненти реалізуються на shadcn/ui + Tailwind, візуально 1:1 з макетами.
 
-Не реалізовувати: сторінку «Вироби» зі швидким калькулятором та імпорт CSV — дизайн буде переглянуто (у пакет не включено).
+Не реалізовувати: імпорт CSV — дизайн буде переглянуто (у пакет не включено). Сторінка «Вироби» — розділ 30.
 
 ## Розділи й екрани
 
@@ -165,6 +165,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Tpl-List](screens/Tpl-List.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
 
 Реалізація: `services/admin-v2/src/features/garments/`, перегляд у редакторі — `features/designer/DesignView3D.tsx`. На полотні ці борди робочі; тут — знімок стану.
+
+### 30. Вироби: калькулятори для швидкого розрахунку, кошик
+Логіка: [specs/30-products.md](specs/30-products.md)  
+[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
+
+Реалізація: `services/admin-v2/src/features/products/`.
 
 ## Глобальні правила каркаса
 

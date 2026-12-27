@@ -2128,3 +2128,64 @@ a.gt-row:hover { background: var(--accent); }
 .tpl-file img { object-fit: contain; background: var(--muted); border-radius: 4px; }
 .tpl-file span { display: flex; flex-direction: column; min-width: 0; } .tpl-file b { font-weight: 600; }
 .tpl-file small { font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* v54 — зведені замовлення: журнал, документ, рахунок і надходження (Merged-*) */
+.mz-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 16px; }
+.mz-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.mz-side .card { overflow: hidden; }
+.mz-side .card-body { display: flex; flex-direction: column; gap: 10px; }
+.mz-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; line-height: 20px; }
+.mz-kv > :first-child { color: var(--muted-foreground); }
+.mz-bar { height: 6px; border-radius: 3px; background: var(--muted); overflow: hidden; }
+.mz-bar > i { display: block; height: 100%; border-radius: 3px; background: var(--primary); }
+.mz-bar.ok > i { background: var(--success); }
+.mz-bar.due > i { background: var(--warning); }
+.mz-pay { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.mz-pay:last-child { border-bottom: 0; }
+.mz-steps { flex: 1; min-width: 0; max-width: 360px; margin: 0 auto; }
+.mz-list { border: 1px solid var(--border); border-radius: 6px; overflow: auto; }
+.mz-list > .opt-row { min-height: 44px; box-sizing: border-box; padding: 6px 12px; }
+.mz-list > .opt-row input { flex: none; margin: 0; }
+.mz-sum { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+.mz-req { flex: 1; min-width: 0; }
+.tbl tr.gone td { color: var(--muted-foreground); }
+
+/* v55 — Product Designer: дуга й коло, нанесення, чашка, полотно, налаштування редактора й модулі */
+.pd-field { fill: color-mix(in oklab, var(--primary) 3%, transparent); }
+.pd-app { fill: none; stroke: #52525b; stroke-width: 1.4; }
+.pd-sm .pd-dim { stroke-width: .5; } .pd-sm .pd-dim.p { stroke-width: .8; } .pd-sm .pd-ext { stroke-width: .4; }
+.pd-bend { fill: var(--primary); stroke: #fff; }
+.pd-apps { list-style: none; margin: 0; padding: 0 0 0 12px; display: flex; flex-direction: column; }
+.pd-apps li { display: flex; align-items: center; }
+.pd-apps li > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--foreground); font: 400 13px/16px var(--font-sans); text-align: left; cursor: pointer; }
+.pd-apps li > button.on { background: var(--accent); }
+.pd-apps .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-apps .btn { width: 32px; height: 32px; flex: none; }
+.pd-addapp { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-left: 20px; }
+.pd-lim { font-size: 13px; }
+.pd-set { overflow: hidden; }
+.pd-setb { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.pd-setg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; align-items: start; }
+.pd-g3 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; } .pd-g3 .field:last-child:nth-child(3) { grid-column: 1 / -1; }
+.pd-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pd-set .field, .pd-set .in-unit, .pd-set .select { width: 100%; min-width: 0; }
+.pd-set .in-unit .input { text-align: left; padding: 0 40px 0 14px; }
+.pd-swl { display: flex; align-items: center; gap: 10px; }
+.pd-mods { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.pd-mod { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--border); }
+.card-head + .pd-mod { border-top: 0; }
+.pd-mod.on { background: var(--accent); }
+.pd-mod .ico-tile { flex: none; }
+.pd-mn { flex: 1; min-width: 0; display: flex; flex-direction: column; } .pd-mn b { font-weight: 600; }
+.pd-madr { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.pd-found { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; }
+.pd-found > .ico { flex: none; margin-top: 2px; color: var(--success); }
+.pd-found > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .pd-found b { font-weight: 600; } .pd-found .pd-kv { margin-top: 8px; font-size: 13px; }
+.warn-t { color: var(--warning); }
+
+/* v56 — вироби: швидкий розрахунок і кошик (Products-*) */
+.pr-card { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
+.pr-cats { padding: 12px; overflow: auto; }
+.pr-body { min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 20px; }
+.pr-line { display: flex; flex-direction: column; gap: 4px; padding: 12px 20px; border-bottom: 1px solid var(--border); }
+.rp .pr-foot { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 20px; }
