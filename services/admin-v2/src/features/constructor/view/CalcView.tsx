@@ -11,16 +11,18 @@ import { cn } from '@/lib/utils'
 import { parseNum, showNum } from '../editor/panels/num'
 import { TestValues } from '../editor/TestValues'
 import { bindingOf, insertPlaces, insertStep, nearestPages, newInsert, pagesRule, pickMaterial, pickPaper, setBinding, setPages } from '../model/change'
-import { changeChoice, maxPlace, nameInGroup, pickVariant, setSingleShirt, shirtsTotal, shortNames, singleShirt, swatchesOf, valuesOf } from '../model/goods'
+import { changeChoice, nameInGroup, pickVariant, setSingleShirt, shirtsTotal, shortNames, singleShirt, swatchesOf, valuesOf } from '../model/goods'
 import { askedOptions, defaultPart, newWork } from '../model/inputs'
-import { getParam, PLACE_LABEL } from '../model/params'
+import { getParam } from '../model/params'
+import { cupOf, designOutdated, designScene, isDesignable, placeId, placeName } from '../model/places'
 import { type RequirementLine, requirementLines, requirementsText } from '../model/requirements'
 import { productScheme } from '../model/scheme'
 import { availableCoatings, availableOptions, available, coatingSides, enabledItems, machineOptions, pickOption, type SourceIndex, unitOf, variantItems } from '../model/sources'
 import type { Audience, BlockId, CalcValues, CalculateResponse, CoatingConfig, InsertValues, MaterialConfig, OptionsConfig, PartValues, Product, SourceItem, VariantsParam, ViewBlock, WorkGroup, WorkValue } from '../types'
 import { Breakdown } from './breakdown'
 import { BigNumber, type MenuGroup, MenuField, TextButton } from './controls'
-import { CountInput, CupCaption, CupScheme, RollScheme, ShirtFigure, ShirtSides, SizeTable, SwatchField, SwitchField } from './goods'
+import { CountInput, CupCaption, CupScheme, RollScheme, SizeTable, SwatchField, SwitchField } from './goods'
+import { SheetPicture, ShirtSides } from './DesignPicture'
 import { PrintDesigner } from './PrintDesigner'
 import { PlanCaption, ProductScheme, SheetPlanScheme } from './schemes'
 
@@ -43,10 +45,10 @@ export interface CalcViewProps {
   /** buttons of the bottom row (admin) or beside the price (site) */
   before?: React.ReactNode
   actions?: React.ReactNode
-  /** site, a product with a ready design: «Додати в кошик» instead of the upload */
+  /** site, a product with a ready design: «Додати в кошик» */
   cart?: React.ReactNode
   onMultiRun?: () => void
-  /** a T-shirt: starts with the editor of the prints open */
+  /** starts with the design editor open */
   startDesigning?: boolean
   /** discount of an order position, ₴: taken off the price */
   discount?: number
@@ -81,10 +83,13 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   const [reqOpen, setReqOpen] = useState(false)
   const [designing, setDesigning] = useState(startDesigning)
   const lines = useMemo(() => requirementLines(product, values, ix), [product, values, ix])
+  const scene = useMemo(() => designScene(product, values, ix), [product, values, ix])
   const scheme = useMemo(() => (site ? productScheme(product, values, ix) : null), [site, product, values, ix])
   const shirtParam = getParam(product, 'shirt')
   const cupParam = getParam(product, 'cup')
   const places = shirtParam && getParam(product, 'places') ? (values.places ?? []) : null
+  const designable = isDesignable(product)
+  const outdated = designOutdated(product, values, ix)
 
   const set = (p: Partial<CalcValues>) => onChange({ ...values, ...p })
   const bad = (field: string, part?: string) => Boolean(calc?.issues.some((i) => i.field === field && i.part === part))
@@ -317,7 +322,6 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
 
   // ---- goods: cups, T-shirts, canvases
-  const cupOf = () => (cupParam ? enabledItems(ix, cupParam.groups).find((i) => i.id === values.cup?.itemId) : undefined)
   const volumes = (p: VariantsParam) => {
     const names = shortNames(p.groups.map((g) => ix.groups.get(g.groupId)?.name ?? ''))
     return p.groups.map((g, i) => ({ value: g.groupId, label: names[i] }))
@@ -333,7 +337,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
   const cupFields = (p: VariantsParam) => {
     const all = variantItems(ix, p)
-    const item = cupOf()
+    const item = cupOf(values, ix)
     const groupId = item?.groupId ?? values.cup?.groupId ?? null
     const order = p.attributes.map((a) => a.key)
     const pick = (x: SourceItem | undefined) => x && set({ cup: { groupId: x.groupId, itemId: x.id } })
@@ -392,16 +396,16 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
       <div>
         <div className="flex min-h-7 items-center justify-between text-[13px] text-muted-foreground">
           Друк на футболці
-          {!locked && (
+          {!locked && !site && (
             <TextButton on className="text-[13px]" onClick={() => setDesigning(true)}>
-              {site ? 'Змінити дизайн' : places.length ? 'Змінити' : 'Додати'}
+              {places.length ? 'Змінити' : 'Додати'}
             </TextButton>
           )}
         </div>
         <ul className="m-0 list-none p-0 text-sm">
           {places.map((x) => (
-            <li key={x.key} className="flex h-9 items-center justify-between gap-3">
-              {PLACE_LABEL[x.key]}
+            <li key={placeId(x)} className="flex h-9 items-center justify-between gap-3">
+              {placeName(x, places)}
               <span className="num text-muted-foreground">
                 {showNum(x.width)} × {showNum(x.height)} мм
               </span>
@@ -425,8 +429,17 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
   /** the drawing of the product; the admin has a small one with a caption */
   const productPicture = () => {
+    if (!shirtParam && values.design && !outdated) {
+      const picture = <SheetPicture values={values} small={!site} />
+      if (site) return picture
+      return (
+        <button type="button" disabled={locked} aria-label="Змінити дизайн" onClick={() => setDesigning(true)} className="cursor-pointer border-none bg-transparent p-0 disabled:cursor-default">
+          {picture}
+        </button>
+      )
+    }
     if (cupParam) {
-      const item = cupOf()
+      const item = cupOf(values, ix)
       const p = cupParam.attributes.map((a) => a.key).find((k) => item && swatchesOf(ix, cupParam, k, [item.attributes[k]]))
       const colors = item && p ? swatchesOf(ix, cupParam, p, [item.attributes[p]])![item.attributes[p]] : ['#ffffff']
       if (!item?.cup) return null
@@ -440,21 +453,16 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
       )
     }
     if (shirtParam && places) {
-      const max = maxPlace(product)
-      if (site) return <ShirtSides places={places} previews={values.design?.previews} max={max} />
-      const back = places.some((x) => x.key === 'back')
-      const sides = back ? (places.length > 1 ? (['front', 'back'] as const) : (['back'] as const)) : (['front'] as const)
+      if (site) return <ShirtSides scene={scene} values={values} />
       const film = calc?.result?.film
       return (
         <div className="mt-2.5 flex flex-col items-center gap-0.5">
-          <button type="button" disabled={locked} aria-label="Змінити друк на футболці" onClick={() => setDesigning(true)} className="flex cursor-pointer gap-1.5 border-none bg-transparent p-0 disabled:cursor-default">
-            {sides.map((side) => (
-              <ShirtFigure key={side} side={side} places={places} previews={values.design?.previews} max={max} width={sides.length > 1 ? 92 : 176} showMax />
-            ))}
+          <button type="button" disabled={locked} aria-label="Змінити друк на футболці" onClick={() => setDesigning(true)} className="cursor-pointer border-none bg-transparent p-0 disabled:cursor-default">
+            <ShirtSides scene={scene} values={values} small />
           </button>
           <span className="h-1.5" />
           <b className="num text-[13px] font-semibold">
-            {formatInt(shirtsTotal(values))} шт · {places.length ? `${places.length} ${plural(places.length, ['положення', 'положення', 'положень'])}` : 'без друку'}
+            {formatInt(shirtsTotal(values))} шт · {places.length ? `${places.length} ${plural(places.length, ['нанесення', 'нанесення', 'нанесень'])}` : 'без друку'}
           </b>
           {typeof film === 'number' && film > 0 && <span className="num text-xs text-muted-foreground">Плівка {showNum(Math.round(film * 100) / 100)} м</span>}
         </div>
@@ -725,38 +733,38 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     ) : null
 
   // ---------------------------------------------------------------- price
-  const problem = error ?? calc?.issues[0]?.message ?? null
+  const problem = error ?? calc?.issues[0]?.message ?? (outdated ? 'Розмір змінився, перевірте дизайн' : null)
   const total = calc?.total != null && !error ? Math.max(0, calc.total - discount) : null
   const perItem = total !== null && calc?.perItem != null ? (discount && calc.total ? (calc.perItem * total) / calc.total : calc.perItem) : null
   const price = (
     <div aria-live="polite" aria-busy={pending} className={cn('num flex flex-col text-xs leading-4 text-muted-foreground transition-opacity', site ? 'items-start' : '-mt-1 items-center text-center', pending && 'opacity-60')}>
       <span>Вартість</span>
       <b className="text-3xl leading-[34px] font-bold whitespace-nowrap text-foreground">{total !== null ? formatMoney(total, Number.isInteger(total) ? 0 : 2) : '—'}</b>
-      {problem ? <span className="font-sans text-destructive">{problem}</span> : <span className={cn(site && places && 'font-sans')}>{site && places ? (places.length ? `${formatInt(shirtsTotal(values))} шт, ${places.length} ${plural(places.length, ['положення', 'положення', 'положень'])}` : 'без друку') : perItem !== null ? `${formatMoney(perItem)} / шт` : '\u00a0'}</span>}
+      {problem ? <span className="font-sans text-destructive">{problem}</span> : <span className={cn(site && places && 'font-sans')}>{site && places ? (places.length ? `${formatInt(shirtsTotal(values))} шт, ${places.length} ${plural(places.length, ['нанесення', 'нанесення', 'нанесень'])}` : 'без друку') : perItem !== null ? `${formatMoney(perItem)} / шт` : '\u00a0'}</span>}
     </div>
   )
 
-  /** «Створити дизайн» for goods and canvases; with a ready T-shirt design — the quantity and the cart */
+  /** goods and canvases: one button to the editor, files are uploaded there; with a ready design — the quantity and the cart */
   const siteActions = () => {
-    if (!cupParam && !shirtParam && !getParam(product, 'stretch')) return actions
-    if (shirtParam && places?.length) {
-      const { item, quantity } = singleShirt(ix, shirtParam, values.shirt)
-      return (
-        <div className="flex items-center gap-2">
-          <Field label="Кількість" className="w-[92px]">
-            <CountInput label="Кількість" min={1} value={quantity} invalid={bad('quantity')} onChange={(q) => item && set({ shirt: setSingleShirt(shirtParam, item, q) })} />
-          </Field>
-          {cart}
-        </div>
-      )
-    }
+    if (!designable) return actions
+    const ready = Boolean(shirtParam ? places?.length : values.design) && !outdated
+    const edit = (
+      <Button type="button" variant={ready ? 'outline' : 'default'} className={cn(ready && 'bg-background')} disabled={!scene} onClick={() => setDesigning(true)}>
+        <Pencil />
+        {ready || outdated ? 'Змінити дизайн' : 'Додати дизайн'}
+      </Button>
+    )
+    if (!ready) return edit
+    const one = shirtParam && singleShirt(ix, shirtParam, values.shirt)
     return (
-      <div className="flex items-center gap-2">
-        <Button type="button" className="px-[13px]" {...(shirtParam ? { onClick: () => setDesigning(true) } : { 'aria-disabled': true, title: 'Працюватиме з редактором дизайну' })}>
-          <Pencil />
-          Створити дизайн
-        </Button>
-        {actions}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {edit}
+        {one && (
+          <Field label="Кількість" className="w-[92px]">
+            <CountInput label="Кількість" min={1} value={one.quantity} invalid={bad('quantity')} onChange={(q) => one.item && set({ shirt: setSingleShirt(shirtParam, one.item, q) })} />
+          </Field>
+        )}
+        {cart}
       </div>
     )
   }
@@ -829,7 +837,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   }
 
   const footer = new Set(view.footer.filter((b) => b.visible).map((b) => b.id))
-  const designer = places && designing && <PrintDesigner product={product} ix={ix} values={values} audience={audience} open onOpenChange={setDesigning} onApply={(next, design) => set({ places: next, design })} onShirt={(shirt) => set({ shirt })} />
+  const designer = designable && designing && scene && <PrintDesigner scene={scene} product={product} ix={ix} values={values} audience={audience} open onOpenChange={setDesigning} onApply={(next, design) => set({ places: next, design })} onItem={set} />
   // the manager sets the print in the same place where the parameters are
   if (designer && !site) return designer
   const runs = getParam(product, 'quantity')?.multiRun.enabled || getParam(product, 'sets')?.multiRun.enabled
@@ -873,6 +881,12 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
           )}
           <div className="flex items-center gap-2">
             {before}
+            {designable && !shirtParam && !locked && (
+              <Button type="button" variant="outline" className="bg-background" disabled={!scene} onClick={() => setDesigning(true)}>
+                <Pencil />
+                {values.design ? 'Змінити дизайн' : 'Додати дизайн'}
+              </Button>
+            )}
             {footer.has('multiRun') && runs && !locked && (
               <Button type="button" variant="outline" className="bg-background" onClick={onMultiRun}>
                 <Layers />

@@ -4,6 +4,7 @@ import type { Role } from '@/types'
 
 import { NAV_COUNTERS } from '../data/artboard'
 import { db, resetDb, saveDb, userByRole } from '../db'
+import { settingsStore } from '../settingsStore'
 import { unreadCount } from './notifications'
 import { createSiteOrder } from './orders'
 import { API, error, handle, makeToken } from './utils'
@@ -36,6 +37,7 @@ export const systemHandlers = [
     handle(
       () => {
         resetDb()
+        settingsStore.reset()
         return new HttpResponse(null, { status: 204 })
       },
       { auth: false, failable: false },

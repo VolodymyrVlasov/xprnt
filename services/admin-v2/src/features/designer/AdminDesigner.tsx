@@ -1,145 +1,209 @@
-import { Check, LoaderCircle, Trash2, Upload } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, LoaderCircle, Plus, Trash2, Upload } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { getParam } from '@/features/constructor/model/params'
+import { fitsLimit, limitText } from '@/features/constructor/model/places'
 import { cn } from '@/lib/utils'
 
 import { preflightFile, uploadDesignFile } from './api'
 import { FileCard } from './FileCard'
 import { IconButton, NumField, QuickButtons, SizeFields } from './fields'
 import type { SideGeometry } from './model/garment'
-import { printSize, SIDE_NAME } from './model/labels'
-import { fitSide, offsets, placeImage, putFile, shrinkToDpi, sideBounds } from './model/objects'
-import { Issues, Snaps } from './panels'
-import { SideButton } from './SideButton'
+import { printSize, SIDE_NAME, sizeOf, topLabel } from './model/labels'
+import { boundsOf, bringInside, fitSide, goodDpi, isFree, objectName, offsets, placeBounds, placeImage, placeUnder, putFile, resizeObject, shrinkToDpi, shrinkToLimit, snapTo } from './model/objects'
+import { EdgesField, Issues, Snaps } from './panels'
+import { SideButton, ViewButton } from './SideButton'
+import { SideThumb, SolidThumb } from './SideThumb'
 import { DimsButton } from './SiteDesigner'
+import { Solid3D } from './Solid3D'
 import { Stage } from './Stage'
 import { Price } from './Summary'
-import type { DesignObject, DesignSettings, FrameObject, PlaceKey } from './types'
+import type { DesignFile, DesignObject, DesignSettings, FrameObject, PlaceKey } from './types'
 import type { DesignerProduct, DesignerState } from './useDesigner'
+import { type ProductView, viewsOf } from './views'
+import { useSheet } from './useSheet'
 
-/** Pd-Admin-Shirt: the position and the size of the print, one layout on a side; no texts, layers and effects */
-export function AdminDesigner({ d, settings, target, sizes, size, onSize, onClose, onDone, busy }: { d: DesignerState; settings: DesignSettings; target: DesignerProduct; sizes: string[]; size: string | null; onSize: (s: string) => void; onClose: () => void; onDone: () => void; busy: boolean }) {
+const LAYOUTS: [string, string, string] = ['макет', 'макети', 'макетів']
+
+/** Pd-Admin-Shirt, -Multi, -Cup, -Canvas: position and size of the layouts, each of them is a print of its own; no texts, layers and effects */
+export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDone, busy }: { d: DesignerState; settings: DesignSettings; target: DesignerProduct; size: string | null; onSize: (s: string) => void; onClose: () => void; onDone: () => void; busy: boolean }) {
   const [side, setSide] = useState<PlaceKey>(() => d.places[0]?.key ?? d.keys[0])
+  const g = d.geometry.get(side)!
+  const views = useMemo(() => viewsOf(g), [g])
+  const objects = useMemo(() => d.sides[side] ?? [], [d.sides, side])
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  // something is always selected: a side with one layout needs no click
+  const o = objects.find((x) => x.id === pickedId) ?? objects[0] ?? null
   const [dims, setDims] = useState(true)
   const [uploading, setUploading] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const g = d.geometry.get(side)!
-  const objects = d.sides[side] ?? []
-  const b = sideBounds(objects)
-  const frame = objects.length === 1 && objects[0].type === 'frame' ? objects[0] : null
-  /** the designs of the site keep their layers: the manager only moves them */
-  const canUpload = !objects.length || Boolean(frame)
-  const free = Boolean(frame && !frame.file)
+  /** the frame that gets the chosen file; null — a new one */
+  const replacing = useRef<string | null>(null)
+  const frame = o?.type === 'frame' ? o : null
+  const free = Boolean(o && isFree(o))
   const prm = getParam(target.product, 'places')
-  const fits = (p: { width: number; height: number }, at: SideGeometry) => p.width <= at.zone.w && p.height <= at.zone.h
-  const formats = (prm?.presets ?? []).filter((p) => fits(p, g))
+  const fits = (p: { width: number; height: number }, at: SideGeometry) => p.width <= at.zone.w && p.height <= at.zone.h && fitsLimit(p.width, p.height, at.limit)
+  const formats = g.sheet ? [] : (prm?.presets ?? []).filter((p) => fits(p, g))
+  const sizes = target.scene.kind === 'shirt' ? target.scene.sizes : []
+  const crowdedSizes = new Set(d.issues.flatMap((i) => i.sizes ?? []))
+
+  const [viewId, setViewId] = useState(() => views.find((v) => v.x === 0)?.id)
+  const view = views.find((v) => v.id === viewId) ?? views[0]
+  const sheet = useSheet(g, objects, d.edges, settings, view?.solid ? 1400 : undefined)
+
+  const remove = (id: string) => d.setSide(side, (all) => all.filter((x) => x.id !== id))
 
   // the first Esc closes the editor, not the calculator around it
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper]')) return
+  const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"], [data-radix-popper-content-wrapper]')) return
+    if (e.key === 'Escape') {
       e.preventDefault()
       e.stopImmediatePropagation()
       onClose()
+    } else if (o && (e.key === 'Delete' || e.key === 'Backspace') && !(e.target as HTMLElement).closest('input, textarea')) {
+      e.preventDefault()
+      remove(o.id)
     }
+  }
+  useEffect(() => {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+  })
 
-  const put = (next: DesignObject[], key?: string) => d.setSide(side, () => next, key && `${side}:${key}`)
-  const open = (k: PlaceKey) => {
+  const change = (next: DesignObject, key?: string) => d.setSide(side, (all) => all.map((x) => (x.id === next.id ? next : x)), key && `${next.id}:${key}`)
+  const openSide = (k: PlaceKey) => {
     setSide(k)
-    if (d.sides[k]?.length) return
-    // a new side starts with the default format, or the largest one that fits
-    const at = d.geometry.get(k)!
+    setPickedId(null)
+  }
+  /** a print without a file: the default format, or the largest one that fits */
+  const addFrame = () => {
     const def = prm?.defaultPreset != null ? prm.presets[prm.defaultPreset] : undefined
-    const start = def && fits(def, at) ? def : (prm?.presets.filter((p) => fits(p, at)).sort((x, y) => y.width * y.height - x.width * x.height)[0] ?? { width: at.zone.w * 0.8, height: at.zone.h * 0.8 })
-    const box = placeImage({ w: (start.width / 25.4) * settings.minDpi, h: (start.height / 25.4) * settings.minDpi }, at, settings.minDpi)
-    d.setSide(k, () => [{ id: crypto.randomUUID(), type: 'frame', file: null, ...box } satisfies FrameObject])
+    const start = def && fits(def, g) ? def : (formats.sort((x, y) => y.width * y.height - x.width * x.height)[0] ?? { width: g.zone.w * 0.8, height: g.zone.h * 0.8 })
+    const box = placeImage({ w: (start.width / 25.4) * settings.minDpi, h: (start.height / 25.4) * settings.minDpi }, g, settings.minDpi)
+    add({ id: crypto.randomUUID(), type: 'frame', file: null, ...box })
   }
-  const upload = async (file: File | undefined) => {
-    if (!file || !canUpload) return
+  const add = (next: FrameObject) => {
+    d.setSide(side, (all) => [...all, { ...next, ...(all.length && !g.sheet ? { y: placeUnder(all, next.h, g) } : {}) }])
+    setPickedId(next.id)
+  }
+  const upload = async (files: FileList | null, into: string | null = null) => {
+    if (!files?.length) return
     const at = side
+    // a chosen print, then the prints that wait for a layout, then new ones
+    const frames = objects.filter((x): x is FrameObject => x.type === 'frame')
+    const free = into ? frames.filter((x) => x.id === into) : g.sheet ? frames : frames.filter((x) => !x.file)
     setUploading(true)
-    try {
-      const f = await uploadDesignFile(file, () => undefined)
-      d.setSide(at, (now) => [putFile(now[0]?.type === 'frame' ? now[0] : null, { ...f, preflight: null }, d.geometry.get(at)!, settings.minDpi)])
-      const preflight = await preflightFile(f.id)
-      d.setSide(at, (now) => now.map((o) => (o.type === 'frame' && o.file?.id === f.id ? { ...o, file: { ...o.file, preflight } } : o)))
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setUploading(false)
-    }
+    for (const [n, file] of [...files].slice(0, into || g.sheet ? 1 : undefined).entries())
+      try {
+        const f: DesignFile = await uploadDesignFile(file, () => undefined)
+        const old = free[n]
+        const next = putFile(old ?? null, { ...f, preflight: null }, g, settings.minDpi)
+        if (old) {
+          d.setSide(at, (all) => all.map((x) => (x.id === old.id ? next : x)))
+          setPickedId(old.id)
+        } else add(next)
+        const preflight = await preflightFile(f.id).catch(() => null)
+        d.setSide(at, (all) => all.map((x) => (x.type === 'frame' && x.file?.id === f.id ? { ...x, file: { ...x.file, preflight } } : x)), `preflight-${f.id}`)
+      } catch (e) {
+        toast.error((e as Error).message)
+      }
+    setUploading(false)
   }
-  const sideIssues = d.issues.filter((i) => i.side === side)
+  const pickFile = (into: string | null) => {
+    replacing.current = into
+    input.current?.click()
+  }
+  const openView = (v: ProductView) => setViewId(v.id)
+
+  const issues = d.issues.filter((i) => i.objectId === o?.id)
+  const b = o && boundsOf(o)
   const off = b && offsets(b, g)
-  const addFile = (
-    <Button variant="outline" className="h-10 flex-none" disabled={uploading} onClick={() => input.current?.click()}>
-      {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
-      Додати макет
-    </Button>
-  )
+  /** the design of a customer keeps its layers, a sheet of a cup or a canvas has one layout of the manager */
+  const canAdd = !g.sheet || !objects.some((x) => x.type === 'frame')
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[236px_minmax(0,1fr)_292px] bg-card">
-      <div role="group" aria-label="Сторона виробу" className="flex flex-col gap-1.5 overflow-y-auto py-4 pr-2 pl-3">
-        {d.keys.map((k) => (
-          <div key={k} className="flex items-center gap-0.5">
-            <SideButton className={cn('w-auto min-w-0 flex-1', k === side && 'bg-primary/6 hover:bg-primary/6')} k={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} fill={target.fill} on={k === side} warn={d.issues.some((i) => i.side === k)} onClick={() => open(k)} />
-            {Boolean(d.sides[k]?.length) && (
-              <IconButton label={`Прибрати друк: ${SIDE_NAME[k].toLowerCase()}`} onClick={() => d.setSide(k, () => [])}>
-                <Trash2 />
-              </IconButton>
-            )}
-          </div>
+      <div role="group" aria-label={views.length ? 'Вид виробу' : 'Сторона виробу'} className="flex flex-col gap-1.5 overflow-y-auto py-4 pr-2 pl-3">
+        {views.map((v) => (
+          <ViewButton key={v.id} className={cn('w-auto flex-none', v.id === view?.id && 'bg-primary/6 hover:bg-primary/6')} thumb={g.canvas && !v.solid ? <SideThumb g={g} objects={objects} edges={d.edges} settings={settings} /> : <SolidThumb g={g} sheet={sheet} yaw={v.yaw} />} title={v.title} note={v.note} on={v.id === view?.id} onClick={() => openView(v)} />
         ))}
+        {(views.length ? [side] : d.keys).map((k) => {
+          const at = d.geometry.get(k)!
+          const list = d.sides[k] ?? []
+          return (
+            <div key={k} className="flex flex-none flex-col">
+              {!views.length && <SideButton className={cn('w-auto', k === side && 'bg-primary/6 hover:bg-primary/6')} g={at} objects={list} settings={settings} word={LAYOUTS} on={k === side} warn={d.issues.some((i) => i.side === k)} onClick={() => openSide(k)} />}
+              {k === side && (
+                <ul aria-label="Макети" className="m-0 mt-1 flex list-none flex-col p-0 pl-2">
+                  {list.map((x, i) => (
+                    <li key={x.id} className={cn('flex items-center rounded-md', x === o && 'bg-accent')}>
+                      <button type="button" aria-pressed={x === o} title={objectName(x)} onClick={() => setPickedId(x.id)} className="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 border-none bg-transparent px-2 text-left text-[13px]">
+                        <span className="num text-muted-foreground">{i + 1}</span>
+                        <span className="min-w-0 flex-1 truncate">{x.type === 'frame' && !x.file ? 'Без макета' : objectName(x)}</span>
+                        <span className="num flex-none text-xs text-muted-foreground">{sizeOf(boundsOf(x))}</span>
+                      </button>
+                      <IconButton label={`Прибрати: ${objectName(x)}`} className="size-8" onClick={() => remove(x.id)}>
+                        <Trash2 />
+                      </IconButton>
+                    </li>
+                  ))}
+                  {canAdd && (
+                    <li>
+                      <Button variant="ghost" size="sm" className="text-primary hover:text-primary" disabled={uploading} onClick={() => pickFile(null)}>
+                        {uploading ? <LoaderCircle className="animate-spin" /> : <Plus />}
+                        Додати макет
+                      </Button>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )
+        })}
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col bg-muted pb-3">
         <div className="flex h-[52px] flex-none items-center gap-1 px-4">
-          {sizes.length > 0 && <Segmented ariaLabel="Розмір футболки" className="bg-background [&>[aria-checked=true]]:bg-muted" value={size} onChange={onSize} options={sizes.map((value) => ({ value, label: value }))} />}
+          {sizes.length > 0 && <Segmented ariaLabel="Розмір футболки" className="bg-background [&>[aria-checked=true]]:bg-muted" value={size} onChange={onSize} options={sizes.map((value) => ({ value, label: crowdedSizes.has(value) ? `${value} !` : value }))} />}
           <span className="flex-1" />
           <DimsButton on={dims} onChange={setDims} />
         </div>
-        <Stage
-          whole
-          className="flex-1"
-          g={g}
-          objects={objects}
-          settings={settings}
-          fill={target.fill}
-          label={`${SIDE_NAME[side]}: ${printSize(objects) ?? 'без друку'}`}
-          dims={dims}
-          dimFont={19}
-          selectedId={null}
-          onSelect={() => undefined}
-          onChange={() => undefined}
-          onChangeAll={put}
-          onDropFiles={canUpload && !uploading ? (l) => void upload(l[0]) : undefined}
-        />
+        {view?.solid || (g.cup && view && view.x !== 0) ? (
+          <Solid3D className="min-h-0 flex-1" g={g} sheet={sheet} turnTo={view} onGrab={() => undefined} label={g.cup ? 'Чашка з макетом у 3D' : 'Полотно на стіні у 3D'} />
+        ) : (
+          <Stage
+            className="flex-1"
+            g={g}
+            objects={objects}
+            settings={settings}
+            edges={d.edges}
+            label={`${SIDE_NAME[side]}: ${printSize(objects, g, settings.joinMm, LAYOUTS) ?? 'без друку'}`}
+            dims={dims}
+            dimFont={19}
+            selectedId={o?.id ?? null}
+            onSelect={(id) => id && setPickedId(id)}
+            onChange={change}
+            onDropFiles={uploading ? undefined : (l) => void upload(l)}
+          />
+        )}
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-col">
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-2">
-          {b && off ? (
+          {o && b && off ? (
             <>
-              <SizeFields w={b.w} h={b.h} locked={!free} onChange={(p) => put(fitSide(objects, p), 'size')} />
+              <SizeFields w={o.w} h={o.h} locked={!free} onChange={(p) => change(resizeObject(o, p), 'size')} />
               <div className="grid grid-cols-2 gap-2">
-                {g.sleeve ? (
-                  <NumField label="Від низу рукава" value={off.bottom} onChange={(v) => put(fitSide(objects, { y: g.bottomMm - v - b.h }), 'top')} />
+                {g.kind === 'sleeve' ? (
+                  <NumField label="Від низу рукава" value={off.bottom} onChange={(v) => change(placeBounds(o, { top: g.bottomMm - v - b.h }), 'top')} />
                 ) : (
-                  <NumField label="Від горла" value={off.top} onChange={(y) => put(fitSide(objects, { y }), 'top')} />
+                  <NumField label={topLabel(g)} value={off.top} onChange={(top) => change(placeBounds(o, { top }), 'top')} />
                 )}
-                {g.measured && <NumField label="Від лівого краю" value={off.left} onChange={(v) => put(fitSide(objects, { x: v - g.widthMm / 2 }), 'left')} />}
+                {g.measured && <NumField label="Від лівого краю" value={off.left} onChange={(v) => change(placeBounds(o, { left: v - g.widthMm / 2 }), 'left')} />}
               </div>
-              {frame?.file && (
-                <FileCard o={frame} minDpi={settings.minDpi} uploading={uploading} onReplace={() => input.current?.click()} onRemove={() => put([{ ...frame, file: null }])} onShrink={() => put([shrinkToDpi(frame, settings.minDpi)])} />
-              )}
               {formats.length > 0 && (
                 <QuickButtons
                   label="Готовий формат"
@@ -147,33 +211,54 @@ export function AdminDesigner({ d, settings, target, sizes, size, onSize, onClos
                   on={`${Math.round(b.w)}x${Math.round(b.h)}`}
                   onPick={(v) => {
                     const [w, h] = v.split('x').map(Number)
-                    // a ready design keeps its proportions and is put inside the format
-                    put(fitSide(objects, free ? { w, h } : { w: b.w * Math.min(w / b.w, h / b.h) }))
+                    // a ready layout keeps its proportions and is put inside the format
+                    change(fitSide([o], free ? { w, h } : { w: b.w * Math.min(w / b.w, h / b.h) })[0])
                   }}
                 />
               )}
-              <Snaps objects={objects} g={g} onChange={(next) => put(next)} />
-              <Issues issues={sideIssues.filter((i, n, all) => !(frame && i.kind === 'dpi') && all.findIndex((x) => x.kind === i.kind) === n)} />
-              {free && addFile}
+              <Snaps objects={[o]} g={g} onChange={([next]) => change(next)} />
+              {Boolean(g.canvas?.wrapMm) && <EdgesField value={d.edges} colors={settings.colors} any={settings.anyColor} onChange={d.setEdges} />}
+              {frame?.file && <FileCard o={frame} minDpi={goodDpi(g, settings)} lowDpi={settings.lowDpi} uploading={uploading} onReplace={() => pickFile(frame.id)} onRemove={() => (g.sheet ? remove(frame.id) : change({ ...frame, file: null }))} onShrink={g.sheet ? undefined : () => change(shrinkToDpi(frame, settings.minDpi))} />}
+              <Issues
+                issues={issues.filter((i) => !(frame && i.kind === 'dpi'))}
+                fixes={{
+                  inside: () => change(bringInside(o, g)),
+                  shrink: () => d.setSide(side, (all) => shrinkToLimit(all, o.id, g, settings.joinMm)),
+                  cover: () => change(snapTo([o], 'cover', g)[0]),
+                  mirror: () => d.setEdges({ mode: 'mirror' }),
+                }}
+              />
+              {free && (
+                <Button variant="outline" className="h-10 flex-none" disabled={uploading} onClick={() => pickFile(o.id)}>
+                  {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
+                  Завантажити макет
+                </Button>
+              )}
             </>
           ) : (
             <>
-              <Button variant="outline" className="h-10" onClick={() => open(side)}>
-                Додати друк
+              <Button variant="outline" className="h-10" disabled={uploading} onClick={() => pickFile(null)}>
+                {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
+                Додати макет
               </Button>
-              {addFile}
+              {!g.sheet && (
+                <Button variant="outline" className="h-10" onClick={addFrame}>
+                  Друк без макета
+                </Button>
+              )}
             </>
           )}
+          {g.limit && <span className="num text-[13px] text-muted-foreground">Одне нанесення до {limitText(g.limit)}</span>}
         </div>
         <input
           ref={input}
           type="file"
           hidden
+          multiple={!g.sheet}
           aria-label="Файл макета"
           accept={settings.files.formats.map((f) => `.${f}`).join(',')}
           onChange={(e) => {
-            void upload(e.target.files?.[0])
-            e.target.value = ''
+            void upload(e.target.files, replacing.current).then(() => input.current && (input.current.value = ''))
           }}
         />
         <div className="flex flex-none flex-col gap-2.5 p-4 pt-1">

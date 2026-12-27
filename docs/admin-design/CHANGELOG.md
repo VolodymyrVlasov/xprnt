@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Product Designer: чашки, полотна, нанесення, модулі · Змінено
+- **Борди:** Pd-Shirt-Arc, Pd-Shirt-Circle, Pd-Shirt-Multi, Pd-Cup, Pd-Cup-3D, Pd-Canvas, Pd-Admin-Multi, Pd-Admin-Cup, Pd-Admin-Canvas, Pd-Set-Fonts, Pd-Set-Modules, Pd-Set-Module-Add; змінено Pd-Shirt, -Empty, -File, -Text-Add, -Text, -Bg, -Half, Pd-Admin-Shirt, -File, Pd-Zone, Cnst-P-Places, Cnst-Desk-Shirt-Site, -Cup-Site, -Canvas-Site, Help-Calc, Help-Constructor
+- **Що змінено:** Одна кнопка «Додати дизайн» замість «Створити дизайн» і «Завантажити макет». Редактор для чашок і полотен. Текст по дузі й колу. Поле друку — уся футболка, не ближче 1 см від шва чи згину; одне нанесення обмежене столом DTG, шириною рулону DTF і плитою термопреса; на стороні може бути кілька нанесень. Нові налаштування редактора: шрифти, кольори, якість, файли. Растр, видалення фону, префлайт та імпозинг — модулі
+- **Для коду:** Зроблено на тестових даних: features/designer, features/modules, моки `/designs/settings`, `/designs/fonts`, `/modules`
+
 ## 28.12.2026 · Графік робіт і час готовності · Змінено
 - **Борди:** Report-Schedule, Report-Schedule-Task, Report-Schedule-Machines, Report-Schedule-Week, Report-Schedule-Settings, Widget-Schedule, Help-Schedule, Dashboard-Admin, -Dark, -Customize, -Prepress, Order-New-Mega-Deadline, Order-Detail-Deadline-Overdue, Help-Dashboard, Help-Order-New, Permissions
 - **Що змінено:** Замість сітки вільних клітинок — графік, який складається сам із замовлень, змін і норм часу: хто, на якій машині й коли. Черга показує, які замовлення запізнюються. «Найближчий час готовності» в замовленні рахується з цього графіка

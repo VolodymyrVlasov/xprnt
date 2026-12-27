@@ -5,10 +5,11 @@ import { lazy, Suspense, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-import { pickVariant, setSingleShirt, shirtFill, shirtItem, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
+import { nameInGroup, pickVariant, setSingleShirt, shortNames, singleShirt, valuesOf } from '../model/goods'
 import { getParam } from '../model/params'
+import { cupOf, sceneTitle } from '../model/places'
 import { type SourceIndex, variantItems } from '../model/sources'
-import type { Audience, CalcValues, DesignRef, PlaceValue, Product, SourceItem, VariantsParam } from '../types'
+import type { Audience, CalcValues, DesignRef, DesignScene, PlaceValue, Product, SourceItem, VariantsParam } from '../types'
 import { MenuField } from './controls'
 
 const Designer = lazy(() => import('@/features/designer/Designer'))
@@ -17,38 +18,34 @@ export interface PrintDesignerProps {
   product: Pick<Product, 'params' | 'templateKey' | 'tech'>
   ix: SourceIndex
   values: CalcValues
+  scene: DesignScene
   audience: Audience
   open: boolean
   onOpenChange: (open: boolean) => void
   onApply: (places: PlaceValue[], design: DesignRef | null) => void
   /** «Змінити виріб»: the same design on another model, colour or size */
-  onShirt: (shirt: ShirtValue) => void
+  onItem: (p: Pick<CalcValues, 'shirt' | 'cup'>) => void
 }
 
-export function PrintDesigner({ product, ix, values, audience, open, onOpenChange, onApply, onShirt }: PrintDesignerProps) {
+export function PrintDesigner({ product, ix, values, scene, audience, open, onOpenChange, onApply, onItem }: PrintDesignerProps) {
   const site = audience === 'site'
-  const param = getParam(product, 'shirt')
-  const item = param && singleShirt(ix, param, values.shirt).item
-  const target = useMemo(() => {
-    const sizeKey = param?.attributes.find((a) => a.placement === 'columns')?.key
-    return {
+  const shirt = getParam(product, 'shirt')
+  const cup = getParam(product, 'cup')
+  const param = shirt ?? cup
+  const item = shirt ? singleShirt(ix, shirt, values.shirt).item : cupOf(values, ix)
+  const target = useMemo(
+    () => ({
       // the calculator passes the whole product, unsaved changes of the constructor included
       product: product as Product,
       values,
       audience,
-      title: item?.name ?? '',
-      size: (sizeKey && item?.attributes[sizeKey]) || null,
-      item: shirtItem(ix, param, values.shirt),
-      fill: shirtFill(ix, param, values.shirt),
-      facts: [...(param?.attributes.flatMap((a): [string, string][] => (item?.attributes[a.key] ? [[a.key, item.attributes[a.key]]] : [])) ?? []), ...(values.printKey ? [['Друк', values.printKey] as [string, string]] : [])],
-    }
-  }, [product, param, item, ix, values, audience])
-  const sizes = useMemo(() => {
-    const key = param?.attributes.find((a) => a.placement === 'columns')?.key
-    if (!param || !key) return []
-    const ordered = variantItems(ix, param).filter((i) => (values.shirt?.cells[String(i.id)] ?? 0) > 0)
-    return valuesOf(ix, param, ordered, key)
-  }, [param, ix, values.shirt])
+      title: sceneTitle(product, values, ix, scene),
+      scene,
+      facts: factsOf(product, values, ix, item),
+    }),
+    [product, scene, item, ix, values, audience],
+  )
+  const pick = (i: SourceItem) => onItem(shirt ? { shirt: setSingleShirt(shirt, i, singleShirt(ix, shirt, values.shirt).quantity) } : { cup: { groupId: i.groupId, itemId: i.id } })
 
   const close = () => onOpenChange(false)
   const editor = (
@@ -57,8 +54,7 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
         target={target}
         design={values.design ?? null}
         places={values.places ?? []}
-        sizes={sizes}
-        productMenu={site && param && item && <ProductMenu ix={ix} param={param} item={item} onPick={(i) => onShirt(setSingleShirt(param, i, singleShirt(ix, param, values.shirt).quantity))} />}
+        productMenu={site && param && item && <ProductMenu ix={ix} param={param} item={item} groups={!shirt} onPick={pick} />}
         onClose={close}
         onDone={(r) => {
           onApply(r.places, r.design)
@@ -82,8 +78,26 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
   )
 }
 
-function ProductMenu({ ix, param, item, onPick }: { ix: SourceIndex; param: VariantsParam; item: SourceItem; onPick: (i: SourceItem) => void }) {
-  const all = variantItems(ix, param)
+/** «Модель · Класична», … for the check before the order */
+function factsOf(product: Pick<Product, 'params'>, v: CalcValues, ix: SourceIndex, item: SourceItem | undefined): [string, string][] {
+  const param = getParam(product, 'shirt') ?? getParam(product, 'cup')
+  const out: [string, string][] = []
+  if (getParam(product, 'cup') && item) out.push([param!.groupFieldName || 'Група', groupNames(ix, param!).find((g) => g.value === item.groupId)?.label ?? ''])
+  for (const a of param?.attributes ?? []) if (item?.attributes[a.key]) out.push([a.key, item.attributes[a.key]])
+  if (getParam(product, 'stretch')) {
+    out.push(['Розмір', `${v.size?.width} × ${v.size?.height} мм`], ['Матеріал', ix.items.get(v.materialId ?? -1)?.name ?? ''], ['Натяжка', v.stretch ? 'З натяжкою' : 'Без натяжки'])
+    if (v.stretch && v.frameId != null) out.push(['Підрамник', nameInGroup(ix, v.frameId)])
+  } else if (v.printKey) out.push(['Друк', v.printKey])
+  return out.filter(([, value]) => value)
+}
+const groupNames = (ix: SourceIndex, param: VariantsParam) => {
+  const names = shortNames(param.groups.map((g) => ix.groups.get(g.groupId)?.name ?? ''))
+  return param.groups.map((g, i) => ({ value: g.groupId, label: names[i] }))
+}
+
+function ProductMenu({ ix, param, item, groups, onPick }: { ix: SourceIndex; param: VariantsParam; item: SourceItem; /** cups: a volume is a group */ groups: boolean; onPick: (i: SourceItem) => void }) {
+  const items = variantItems(ix, param)
+  const all = groups ? items.filter((i) => i.groupId === item.groupId) : items
   const order = param.attributes.map((a) => a.key)
   return (
     <Popover>
@@ -91,6 +105,18 @@ function ProductMenu({ ix, param, item, onPick }: { ix: SourceIndex; param: Vari
         <Button variant="ghost">Змінити виріб</Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-[280px] flex-col gap-2.5" style={{ '--field-bg': 'var(--popover)' } as React.CSSProperties}>
+        {groups && param.groups.length > 1 && (
+          <MenuField
+            label={param.groupFieldName || 'Група'}
+            value={item.groupId}
+            groups={[{ items: groupNames(ix, param) }]}
+            onChange={(g) => {
+              const next = items.filter((i) => i.groupId === g)
+              const same = next.find((i) => order.every((k) => i.attributes[k] === item.attributes[k])) ?? next[0]
+              if (same) onPick(same)
+            }}
+          />
+        )}
         {order.map((key) => (
           <MenuField
             key={key}

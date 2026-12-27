@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
-import { expectedFiles, itemParams, itemQty, makeItem, storedConfig } from './orderItem'
+import { designLayouts, expectedFiles, itemParams, itemQty, makeItem, storedConfig } from './orderItem'
 import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
 import { StepLayouts } from './StepLayouts'
@@ -74,8 +74,8 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const snapshot = stored?.calc ?? live.data
   const calc = sold && snapshot ? { ...live, data: { ...snapshot, ...((values?.sets ?? 1) > 1 ? {} : { quantity: sold.qty }), total: sold.price, perItem: sold.qty ? sold.price / sold.qty : null } } : live
   const failed = calc.isError ? (calc.error instanceof ApiError ? calc.error.detail : 'Не вдалося порахувати') : null
-  // the files of a T-shirt are part of its design
-  const sides = product && values?.shirt ? (values.places ?? []).map((p) => values.design?.layouts?.find((l) => l.key === p.key)) : null
+  // the files of goods and canvases are part of their design
+  const sides = product && ix && values && !files.length ? designLayouts(product, values, ix) : null
   const ready = Boolean(product && ix && values && calc.data?.total != null && !calc.pending && !failed)
 
   useEffect(() => {
@@ -125,8 +125,8 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       : sides.length ? `не завантажено · потрібно ${sides.length}` : 'без друку'
     : files.length
     ? `${files.length} ${plural(files.length, ['файл', 'файли', 'файлів'])} · префлайт ${okFiles === files.length ? '✓' : `${files.length - okFiles} з помилками`}${vdpFile ? ` · VDP ${formatInt(vdpFile.records)}` : ''}`
-    : product && values && expectedFiles(product, values) > 1
-      ? `не завантажено · потрібно ${expectedFiles(product, values)}`
+    : product && ix && values && expectedFiles(product, values, ix) > 1
+      ? `не завантажено · потрібно ${expectedFiles(product, values, ix)}`
       : 'не завантажено'
 
   const save = (

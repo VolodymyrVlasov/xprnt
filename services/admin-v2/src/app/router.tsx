@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, EquipmentCardPage, EquipmentPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, EmployeesPage, EmployeeCardPage, ConstructorEditPage, ConstructorListPage, GarmentEditPage, GarmentListPage, MergedDocPage, MergedPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage, ProductCalcPage, ProductsPage } from './lazyPages'
+import { ClientScreen, ClientsPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -47,6 +47,8 @@ export const router = createBrowserRouter([
               { path: '/catalog/products/:id', element: <ProductCalcPage /> },
               { path: '/catalog/products/:sku/price', element: <PricePage /> },
               { path: '/system/settings', element: <PermissionsPage /> },
+              { path: '/system/settings/designer', element: <DesignerSettingsPage /> },
+              { path: '/system/settings/modules', element: <ModulesPage /> },
               { path: '/analytics/finance', element: <ReportFinance /> },
               { path: '/analytics/revenue', element: <ReportRevenue /> },
               { path: '/analytics/categories', element: <ReportCategories /> },

@@ -1,14 +1,16 @@
 import { ArrowLeft, Box, Check, CircleAlert, GripVertical, Image as ImageIcon, LoaderCircle, Minus, MoveHorizontal, Plus, Redo2, Ruler, Type, Undo2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { limitScale } from '@/features/constructor/model/places'
 import type { ShirtTurn } from '@/features/garments/Shirt3D'
 import { has3d } from '@/features/garments/viewer'
+import { BACKGROUND_ID, type DesignEffect, type ModuleValues } from '@/features/modules/types'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
-import { removeBackground, uploadDesignFile } from './api'
+import { removeBackground, runModule, uploadDesignFile } from './api'
 import { ObjectArt } from './Art'
 import { Caption, IconButton } from './fields'
 import { CheckScreen } from './CheckScreen'
@@ -16,20 +18,27 @@ import { DesignView3D } from './DesignView3D'
 import { FileDialog } from './FileDialog'
 import { isDark, SIDE_YAW } from './model/garment'
 import { printSize, SIDE_NAME } from './model/labels'
-import { boundsOf, dropEmpty, objectName, placeImage, placeUnder } from './model/objects'
+import { boundsOf, bringInside, dropEmpty, objectName, placeImage, placeUnder, shrinkToLimit, snapTo } from './model/objects'
 import { fontOf, layoutText } from './model/text'
-import { CutPanel, HalftonePanel, ImagePanel, ObjectHead, TextPanel } from './panels'
-import { SideButton } from './SideButton'
+import { CutPanel, EdgesField, type Fixes, HalftonePanel, ImagePanel, ModulePanel, ObjectHead, TextPanel } from './panels'
+import { SideButton, ViewButton } from './SideButton'
+import { SideThumb, SolidThumb } from './SideThumb'
+import { Solid3D } from './Solid3D'
 import { Stage } from './Stage'
 import { Price, PrintList } from './Summary'
 import type { DesignFile, DesignObject, DesignSettings, Halftone, ImageObject, PlaceKey, TextObject } from './types'
 import type { DesignerProduct, DesignerState, SaveState } from './useDesigner'
+import { type ProductView, viewsOf } from './views'
+import { useSheet } from './useSheet'
 
 const ZOOM = [1, 1.25, 1.5, 2, 3]
 const COPY_SHIFT = 10
+const SOLID_PX = 1600
+/** new letters are lower on a small field: a cup, a sleeve */
+const CAP_SHARE = 0.13
 
 /** an effect being set up: drawn at once, saved with «Застосувати» */
-type Effect = { kind: 'cut'; id: string; cutUrl: string; at: number } | { kind: 'dots'; id: string; value: Halftone }
+type Effect = { kind: 'cut'; id: string; cutUrl: string; at: number } | { kind: 'dots'; id: string; value: Halftone } | { kind: 'module'; id: string; effect: DesignEffect; values: ModuleValues }
 
 export function SaveMark({ state }: { state: SaveState }) {
   return (
@@ -40,7 +49,7 @@ export function SaveMark({ state }: { state: SaveState }) {
   )
 }
 
-/** Boards Pd-Shirt, -Empty, -File, -Text-Add, -Text, -Bg, -Half, -Sleeve, -Check */
+/** Boards Pd-Shirt, -Empty, -File, -Text-Add, -Text, -Arc, -Circle, -Multi, -Bg, -Half, -Sleeve, -Check, Pd-Cup, -3D, Pd-Canvas */
 export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone }: { d: DesignerState; settings: DesignSettings; target: DesignerProduct; productMenu?: React.ReactNode; onClose: () => void; onDone: () => void }) {
   const [side, setSide] = useState<PlaceKey>(d.keys[0])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -48,7 +57,8 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const [zoom, setZoom] = useState(0)
   const [filesOpen, setFilesOpen] = useState(false)
   const [effect, setEffect] = useState<Effect | null>(null)
-  const [cutting, setCutting] = useState<string | null>(null)
+  /** the module at work and the object it works on */
+  const [work, setWork] = useState<{ id: string; moduleId: string } | null>(null)
   const [newText, setNewText] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const [solidOn, setSolidOn] = useState(false)
@@ -64,7 +74,12 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const g = d.geometry.get(side)!
   const objects = d.sides[side] ?? []
   const selected = objects.find((o) => o.id === selectedId) ?? null
-  const { fill } = target
+  const { fill } = g
+  const views = useMemo(() => viewsOf(g), [g])
+  const [viewId, setViewId] = useState(() => views.find((v) => v.x === 0)?.id)
+  const view = views.find((v) => v.id === viewId) ?? views[0]
+  const focusX = view?.x ?? 0
+  const sheet = useSheet(g, objects, d.edges, settings, solid ? SOLID_PX : undefined)
 
   const change = (o: DesignObject, key?: string) => d.setSide(side, (all) => all.map((x) => (x.id === o.id ? o : x)), key && `${o.id}:${key}`)
   const select = (id: string | null) => {
@@ -78,12 +93,22 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
     setEffect(null)
     setSelectedId(null)
     setSide(k)
-    if (solid) setTurnTo({ yaw: SIDE_YAW[k] })
+    if (solid) setTurnTo({ yaw: SIDE_YAW[k] ?? 0 })
   }
   /** the design is only looked at in 3D; the shirt starts from the side being edited */
   const openSolid = (on: boolean) => {
-    setTurnTo(on && side !== 'front' ? { yaw: SIDE_YAW[side] } : null)
+    if (view) {
+      // the views of a canvas are the drawing and the wall, of a cup — the sides it is turned to
+      if (g.canvas) setViewId(views.find((v) => Boolean(v.solid) === on)?.id)
+      else setTurnTo(on ? { yaw: view.yaw } : null)
+    } else setTurnTo(on && side !== 'front' ? { yaw: SIDE_YAW[side] ?? 0 } : null)
     setSolidOn(on)
+  }
+  const openView = (v: ProductView) => {
+    if (effect) return
+    setViewId(v.id)
+    if (g.canvas) setSolidOn(Boolean(v.solid))
+    else if (solid) setTurnTo({ yaw: v.yaw })
   }
   const add = (o: DesignObject) => {
     setSolidOn(false)
@@ -93,7 +118,12 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
 
   const addImage = (f: DesignFile) => {
     setFilesOpen(false)
-    add({ id: crypto.randomUUID(), type: 'image', name: f.name, fileId: f.id, size: f.size, url: f.url, pxW: f.pxW, pxH: f.pxH, keepRatio: true, cutUrl: null, halftone: null, ...placeImage(f.pxW && f.pxH ? { w: f.pxW, h: f.pxH } : null, g, settings.minDpi) })
+    const o: ImageObject = { id: crypto.randomUUID(), type: 'image', name: f.name, fileId: f.id, size: f.size, url: f.url, pxW: f.pxW, pxH: f.pxH, keepRatio: true, cutUrl: null, halftone: null, ...placeImage(f.pxW && f.pxH ? { w: f.pxW, h: f.pxH } : null, g, settings.minDpi) }
+    // the first picture of a canvas and a picture made for the whole cup take the field
+    const near = g.sheet && Math.abs((o.w / o.h) * (g.zone.h / g.zone.w) - 1) < 0.02
+    const first = !objects.some((x) => x.type === 'image')
+    if (first && (g.canvas || near)) return add(snapTo([o], 'cover', g)[0])
+    add({ ...o, x: Math.max(g.zone.x + o.w / 2, Math.min(focusX, g.zone.x + g.zone.w - o.w / 2)) })
   }
   const dropFiles = async (list: FileList) => {
     for (const file of list) {
@@ -109,11 +139,11 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   }
   const addText = () => {
     const font = fontOf(settings.fonts, settings.defaultFontId)
-    const base = { text: 'Ваш текст', align: 'center' as const, capMm: settings.defaultCapMm }
+    const base = { text: 'Ваш текст', align: 'center' as const, capMm: Math.min(settings.defaultCapMm, Math.round(g.zone.h * CAP_SHARE)) }
     let l = layoutText(base, font)
-    const k = Math.min(1, g.zone.w / l.w)
+    const k = Math.min(1, Math.min(g.zone.w, g.widthMm) / l.w, (g.zone.h * 0.6) / l.h, limitScale(l.w, l.h, g.limit))
     l = layoutText({ ...base, capMm: base.capMm * k }, font)
-    const o: TextObject = { id: crypto.randomUUID(), type: 'text', ...base, capMm: base.capMm * k, fontId: font.id, color: isDark(fill) ? '#ffffff' : settings.colors[0], x: 0, y: placeUnder(objects, l.h, g), w: l.w, h: l.h, rot: 0 }
+    const o: TextObject = { id: crypto.randomUUID(), type: 'text', ...base, capMm: base.capMm * k, fontId: font.id, color: isDark(fill) ? '#ffffff' : settings.colors[0], x: Math.max(g.zone.x + l.w / 2, Math.min(focusX, g.zone.x + g.zone.w - l.w / 2)), y: placeUnder(objects, l.h, g), w: l.w, h: l.h, rot: 0 }
     add(o)
     setNewText(o.id)
   }
@@ -124,22 +154,50 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
     setEffect(null)
   }
 
-  const cut = async (o: ImageObject) => {
-    setCutting(o.id)
+  const run = async (o: ImageObject, moduleId: string, job: () => Promise<void>) => {
+    setWork({ id: o.id, moduleId })
     try {
-      const { url } = await removeBackground(o.fileId)
-      if (alive.current) setEffect({ kind: 'cut', id: o.id, cutUrl: url, at: 0 })
+      await job()
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
-      if (alive.current) setCutting(null)
+      if (alive.current) setWork(null)
     }
+  }
+  const cut = (o: ImageObject) =>
+    run(o, BACKGROUND_ID, async () => {
+      const { url } = await removeBackground(o.fileId)
+      if (alive.current) setEffect({ kind: 'cut', id: o.id, cutUrl: url, at: 0 })
+    })
+  /** a connected module works on the original file, its answer replaces the picture */
+  const apply = (o: ImageObject, e: DesignEffect, values: ModuleValues) =>
+    run(o, e.id, async () => {
+      const { url } = await runModule(e.id, o.fileId, values)
+      if (!alive.current) return
+      d.setSide(side, (all) => all.map((x) => (x.id === o.id && x.type === 'image' ? { ...x, made: { moduleId: e.id, name: e.name, url, values } } : x)))
+      setEffect(null)
+    })
+  const openModule = (o: ImageObject, e: DesignEffect) => {
+    if (e.params.length) setEffect({ kind: 'module', id: o.id, effect: e, values: o.made?.moduleId === e.id ? o.made.values : e.values })
+    else void apply(o, e, {})
   }
   const applyEffect = () => {
     if (!effect) return
+    if (effect.kind === 'module') {
+      const o = objects.find((x) => x.id === effect.id)
+      return o?.type === 'image' ? void apply(o, effect.effect, effect.values) : setEffect(null)
+    }
     d.setSide(side, (all) => all.map((o) => (o.id !== effect.id || o.type !== 'image' ? o : effect.kind === 'cut' ? { ...o, cutUrl: effect.cutUrl } : { ...o, halftone: effect.value })))
     setEffect(null)
   }
+  const fixes: Fixes = selected
+    ? {
+        inside: () => change(bringInside(selected, g)),
+        shrink: () => d.setSide(side, (all) => shrinkToLimit(all, selected.id, g, settings.joinMm)),
+        cover: () => change(snapTo([selected], 'cover', g)[0]),
+        mirror: () => d.setEdges({ mode: 'mirror' }),
+      }
+    : {}
 
   // ---- keyboard
   const onKey = (e: KeyboardEvent) => {
@@ -199,7 +257,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
     )
 
   // the object as the effect being set up shows it
-  const shown = effect ? objects.map((o) => (o.id !== effect.id || o.type !== 'image' ? o : effect.kind === 'cut' ? { ...o, cutUrl: effect.cutUrl, halftone: null } : { ...o, halftone: effect.value })) : objects
+  const shown = effect ? objects.map((o) => (o.id !== effect.id || o.type !== 'image' || effect.kind === 'module' ? o : effect.kind === 'cut' ? { ...o, cutUrl: effect.cutUrl, made: null, halftone: null } : { ...o, halftone: effect.value })) : objects
   const cutObject = effect?.kind === 'cut' ? (objects.find((o) => o.id === effect.id) as ImageObject | undefined) : undefined
   const objectIssues = d.issues.filter((i) => i.objectId === selectedId)
   const addButton = 'flex h-[84px] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-input-soft bg-background font-medium hover:bg-accent [&_svg]:size-5'
@@ -279,7 +337,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
                 setDims(on)
               }}
             />
-            {has3d() && <ToolButton icon={Box} label="3D" on={solid} disabled={Boolean(effect)} onChange={openSolid} />}
+            {(g.sheet || has3d()) && <ToolButton icon={Box} label="3D" on={solid} disabled={Boolean(effect)} onChange={openSolid} />}
             <span className="flex-1" />
             <IconButton label="Зменшити" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
               <Minus />
@@ -289,7 +347,9 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               <Plus />
             </IconButton>
           </div>
-          {solid ? (
+          {solid && g.sheet ? (
+            <Solid3D className="min-h-0 flex-1" g={g} sheet={sheet} zoom={ZOOM[zoom]} turnTo={turnTo} onGrab={() => setTurnTo(null)} label={g.cup ? 'Чашка з дизайном у 3D' : 'Полотно на стіні у 3D'} />
+          ) : solid ? (
             <DesignView3D d={d} settings={settings} fill={fill} zoom={ZOOM[zoom]} turnTo={turnTo} onGrab={() => setTurnTo(null)} />
           ) : (
             <Stage
@@ -297,8 +357,8 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               g={g}
               objects={shown}
               settings={settings}
-              fill={fill}
-              label={`${SIDE_NAME[side]}: ${printSize(objects) ?? 'без друку'}`}
+              edges={d.edges}
+              label={`${SIDE_NAME[side]}: ${printSize(objects, g, settings.joinMm) ?? 'без друку'}`}
               dims={dims && !effect}
               zoom={ZOOM[zoom]}
               selectedId={effect ? effect.id : selectedId}
@@ -310,23 +370,30 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               empty={<EmptyHint dark={isDark(fill)} />}
             />
           )}
-          <div role="group" aria-label="Сторона виробу" className="flex flex-none justify-center gap-2 px-4 pt-2 pb-4">
-            {d.keys.map((k) => (
-              <SideButton key={k} k={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} fill={fill} on={solid ? k === side && Boolean(turnTo) : k === side} onClick={() => openSide(k)} />
+          <div role="group" aria-label={views.length ? 'Вид виробу' : 'Сторона виробу'} className="flex flex-none justify-center gap-2 px-4 pt-2 pb-4">
+            {views.map((v) => (
+              <ViewButton key={v.id} thumb={g.canvas && !v.solid ? <SideThumb g={g} objects={objects} edges={d.edges} settings={settings} /> : <SolidThumb g={g} sheet={sheet} yaw={v.yaw} />} title={v.title} note={v.note} on={v.id === view?.id && !(solid && g.cup && !turnTo)} onClick={() => openView(v)} />
+            ))}
+            {!views.length && d.keys.map((k) => (
+              <SideButton key={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} on={solid ? k === side && Boolean(turnTo) : k === side} onClick={() => openSide(k)} />
             ))}
           </div>
         </main>
 
-        <aside className="flex min-h-0 min-w-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-5">
+        <aside className="flex min-h-0 min-w-0 flex-col border-l">
+          <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-5 pb-3">
           {selected && <ObjectHead o={selected} onCopy={effect ? undefined : () => copy(selected)} onRemove={() => remove(selected.id)} />}
           {effect?.kind === 'cut' && <CutPanel onApply={applyEffect} onCancel={() => setEffect(null)} />}
           {effect?.kind === 'dots' && <HalftonePanel value={effect.value} settings={settings} onChange={(value) => setEffect({ ...effect, value })} onApply={applyEffect} onCancel={() => setEffect(null)} />}
+          {effect?.kind === 'module' && <ModulePanel effect={effect.effect} values={effect.values} settings={settings} busy={work !== null} onChange={(values) => setEffect({ ...effect, values })} onApply={applyEffect} onCancel={() => setEffect(null)} />}
           {!effect && selected?.type === 'image' && (
-            <ImagePanel key={selected.id} o={selected} g={g} onChange={change} issues={objectIssues} busy={cutting === selected.id} onCut={() => void cut(selected)} onDots={() => setEffect({ kind: 'dots', id: selected.id, value: selected.halftone ?? { shape: settings.halftone.shape, stepMm: settings.halftone.stepMm, angle: settings.halftone.angle, color: settings.halftone.color } })} />
+            <ImagePanel key={selected.id} o={selected} g={g} settings={settings} onChange={change} issues={objectIssues} fixes={fixes} busy={work?.id === selected.id ? work.moduleId : null} onModule={(e) => openModule(selected, e)} onCut={() => void cut(selected)} onDots={() => setEffect({ kind: 'dots', id: selected.id, value: selected.halftone ?? { shape: settings.halftone.shape, stepMm: settings.halftone.stepMm, angle: settings.halftone.angle, color: settings.halftone.color } })} />
           )}
-          {!effect && selected?.type === 'text' && <TextPanel key={selected.id} o={selected} g={g} settings={settings} onChange={change} issues={objectIssues} focus={newText === selected.id} />}
-          <div className="mt-auto flex flex-col gap-3">
-            <PrintList places={d.places} />
+          {!effect && selected?.type === 'text' && <TextPanel key={selected.id} o={selected} g={g} settings={settings} onChange={change} issues={objectIssues} fixes={fixes} focus={newText === selected.id} />}
+          {!effect && Boolean(g.canvas?.wrapMm) && selected?.type !== 'text' && objects.length > 0 && <EdgesField value={d.edges} colors={settings.colors} any={settings.anyColor} onChange={d.setEdges} />}
+          </div>
+          <div className="flex flex-none flex-col gap-3 px-4 pt-3 pb-5">
+            <PrintList d={d} />
             <Price calc={d.calc} />
             <Button
               className="h-11 w-full"

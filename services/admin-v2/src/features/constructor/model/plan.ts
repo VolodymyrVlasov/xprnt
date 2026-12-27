@@ -8,9 +8,10 @@ import { rollLayout } from '@/features/nomenclature/rollLayout'
 
 import type { Audience, CalculateResponse, CalcValues, PartParam, PartValues, Product, RollPlan, SheetPlan, SheetValue, SourceItem, ValueIssue } from '../types'
 import { type Built, buildCalc, defaultValues, runBuilt } from './inputs'
-import { getParam, SIZE_LABEL, PLACE_LABEL } from './params'
+import { getParam, SIZE_LABEL } from './params'
 import { bindingOf, pagesRule } from './change'
 import { shirtsTotal } from './goods'
+import { fitsLimit, limitText, placeName, printLimit } from './places'
 import { enabledItems, pickOption, type ResolvedOption, type SourceIndex } from './sources'
 
 type Calculable = Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>
@@ -142,9 +143,11 @@ export function valueIssues(p: Calculable, v: CalcValues, ix: SourceIndex): Valu
   const qty = getParam(p, 'quantity')
   if (qty && !getParam(p, 'shirt')) between('quantity', 'Кількість', v.quantity ?? 0, qty.min, qty.max, ' шт')
   if (qty && getParam(p, 'shirt')) between('quantity', 'Футболок', shirtsTotal(v), qty.min, qty.max, ' шт')
+  const limit = printLimit(p, v, ix)
   for (const x of v.places ?? []) {
-    const max = getParam(p, 'places')?.items.find((i) => i.enabled && i.key === x.key)
-    if (max && (!(x.width > 0) || !(x.height > 0) || x.width > max.maxWidth || x.height > max.maxHeight)) out.push({ field: 'places', message: `${PLACE_LABEL[x.key]}: друк до ${max.maxWidth} × ${max.maxHeight} мм` })
+    if (!getParam(p, 'places')?.items.some((i) => i.enabled && i.key === x.key)) continue
+    if (!(x.width > 0) || !(x.height > 0)) out.push({ field: 'places', message: `${placeName(x, v.places!)}: вкажіть розмір друку` })
+    else if (limit && !fitsLimit(x.width, x.height, limit)) out.push({ field: 'places', message: `${placeName(x, v.places!)}: одне нанесення до ${limitText(limit)}` })
   }
   const sets = getParam(p, 'sets')
   if (sets) between('sets', p.templateKey === 'booklet' ? 'Тираж' : 'Комплекти', v.sets ?? 0, sets.min, sets.max, '')

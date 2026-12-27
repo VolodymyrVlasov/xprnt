@@ -197,14 +197,16 @@ export interface VariantsParam {
   groupFieldName: string
 }
 
-export type PlaceKey = 'front' | 'back' | 'sleeveLeft' | 'sleeveRight'
+/** `wrap` — the print around a cup, `face` — a canvas with its folded edges; the others are sides of a shirt */
+export type PlaceKey = 'front' | 'back' | 'sleeveLeft' | 'sleeveRight' | 'wrap' | 'face'
 export interface PlaceItem {
   key: PlaceKey
   enabled: boolean
-  maxWidth: number
-  maxHeight: number
-  /** the top of the largest print from the neck, mm; on a sleeve — from the print to the hem */
-  zoneTop?: number
+}
+/** one print by the machines, mm, either way round; Infinity — a roll has no end */
+export interface PrintLimit {
+  short: number
+  long: number
 }
 export interface PlacePreset {
   name: string
@@ -214,6 +216,10 @@ export interface PlacePreset {
 export interface PlacesParam {
   type: 'places'
   items: PlaceItem[]
+  /** the print field is the whole side, but not closer than this to a seam or a fold */
+  seamGapMm: number
+  /** equipment: the plate of the heat press limits one print together with the printer */
+  pressId: string | null
   presets: PlacePreset[]
   defaultKeys: PlaceKey[]
   defaultPreset: number | null
@@ -286,12 +292,14 @@ export interface WorkValue {
   count: number
   options: { optionId: string; paramId: string }[]
 }
-/** one print: the common box of everything on that side. `top` and `dx` are for the workshop, never priced */
+/** one print, printed and pressed at once. `top` and `dx` are for the workshop, never priced */
 export interface PlaceValue {
   key: PlaceKey
+  /** 2, 3… — one more print on the same side */
+  part?: number
   width: number
   height: number
-  /** from the neck (a sleeve: from the top of its zone) to the top of the box, mm */
+  /** from the neck (a sleeve: from the top of its drawing) to the top of the box, mm */
   top?: number
   /** the centre of the box from the axis of the product, mm; plus — to the right of the viewer */
   dx?: number
@@ -312,25 +320,40 @@ export interface DesignLayoutFile {
   dpi: number | null
   preflight: FilePreflight | null
 }
-/** what the order knows about one printed side */
+/** what the order knows about one print */
 export interface DesignLayout {
   key: PlaceKey
+  part?: number
   files: DesignLayoutFile[]
   /** what was added in the editor and is not in the files: texts, effects */
   extras: string[]
   /** made of several objects: its files are changed only in the editor */
   composed: boolean
 }
+/** the product under the design: enough to draw it again without the calculator */
+export type DesignScene =
+  | {
+      kind: 'shirt'
+      /** colour of the fabric, hex */
+      fill: string
+      /** nomenclature: its template («лекало») gives the outlines */
+      item: { groupId: string; attributes: Record<string, string> } | null
+      size: string | null
+      /** all sizes of the order: the print must fit each of them */
+      sizes: string[]
+      keys: PlaceKey[]
+      seamGapMm: number
+      limit: PrintLimit | null
+    }
+  | { kind: 'cup'; heightMm: number; diameterMm: number; printWidthMm: number; printHeightMm: number; inside: string; handle: string }
+  | { kind: 'canvas'; width: number; height: number; wrapMm: number; safeMm: number }
 /** the instruction (sides, objects) is stored by GET/PUT /designs/{id}; here is what the calculator and the order show */
 export interface DesignRef {
   id: string
-  /** low resolution, exactly the frame of the print */
-  previews: Partial<Record<PlaceKey, string>>
+  /** by placeId: low resolution, exactly the frame of the print */
+  previews: Record<string, string>
   layouts: DesignLayout[]
-  /** colour of the shirt for the pictures */
-  fill?: string
-  /** group and characteristics of the ordered shirt: its template («лекало») gives the outlines */
-  shirt?: { groupId: string; attributes: Record<string, string> } | null
+  scene?: DesignScene
 }
 export interface CalcValues {
   size?: { preset: number | null; width: number; height: number; diameter: number; radius: number }

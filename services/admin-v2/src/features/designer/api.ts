@@ -1,19 +1,29 @@
 import { useQuery } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth/authStore'
+import type { ModuleValues } from '@/features/modules/types'
 import { api, API_BASE, ApiError } from '@/lib/api'
 
-import type { Design, DesignFile, DesignSettings, DesignSides, FilePreflight } from './types'
+import type { Design, DesignBody, DesignFile, DesignFont, DesignSettings, FilePreflight } from './types'
 
 export const designKeys = { settings: ['designs', 'settings'] as const, files: ['designs', 'files'] as const }
 
 export const useDesignSettings = () => useQuery({ queryKey: designKeys.settings, queryFn: ({ signal }) => api.get<DesignSettings>('/designs/settings', undefined, signal), staleTime: Infinity })
+export const saveDesignSettings = (s: DesignSettings) => api.put<DesignSettings>('/designs/settings', s)
+/** reads the name, the style and the letters of the file */
+export const uploadFont = (file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return api.post<DesignFont>('/designs/fonts', form)
+}
 export const useDesignFiles = () => useQuery({ queryKey: designKeys.files, queryFn: ({ signal }) => api.get<DesignFile[]>('/designs/files', undefined, signal) })
 export const getDesign = (id: string, signal?: AbortSignal) => api.get<Design>(`/designs/${id}`, undefined, signal)
 
-export const saveDesign = (id: string, sides: DesignSides) => api.put<Design>(`/designs/${id}`, { sides })
+export const saveDesign = (id: string, body: DesignBody) => api.put<Design>(`/designs/${id}`, body)
 export const preflightFile = (fileId: string) => api.post<FilePreflight>(`/designs/files/${fileId}/preflight`)
 export const removeBackground = (fileId: string) => api.post<{ url: string }>(`/designs/files/${fileId}/remove-background`)
+/** any other connected module: the picture and the parameters go in, a new picture comes back */
+export const runModule = (moduleId: string, fileId: string, values: ModuleValues) => api.post<{ url: string }>(`/modules/${moduleId}/run`, { fileId, values })
 
 /** XHR, not fetch: the dialog shows the progress of the upload */
 export function uploadDesignFile(file: File, onProgress: (percent: number) => void, signal?: AbortSignal): Promise<DesignFile> {

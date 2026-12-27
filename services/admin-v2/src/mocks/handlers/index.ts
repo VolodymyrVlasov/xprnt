@@ -7,6 +7,7 @@ import { employeeHandlers } from './employees'
 import { equipmentHandlers } from './equipment'
 import { financeHandlers } from './finance'
 import { garmentHandlers } from './garments'
+import { moduleHandlers } from './modules'
 import { mergedHandlers } from './merged'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
@@ -35,6 +36,7 @@ export const handlers = [
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,
+  ...moduleHandlers,
   ...garmentHandlers,
   ...nomenclatureHandlers,
   ...equipmentHandlers,

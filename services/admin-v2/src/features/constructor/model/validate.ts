@@ -181,7 +181,7 @@ export function validateProduct(p: Product, ix: SourceIndex): ValidationResult {
       }
       case 'places':
         if (!prm.items.some((i) => i.enabled)) err(`${label}: увімкніть хоча б одне положення`, 'params', { paramType: type })
-        for (const i of prm.items.filter((x) => x.enabled)) if (!(i.maxWidth > 0 && i.maxHeight > 0)) err(`${label}: вкажіть найбільший розмір друку`, 'params', { paramType: type })
+        if (!(prm.seamGapMm >= 0)) err(`${label}: відступ від шва не може бути відʼємним`, 'params', { paramType: type })
         break
       case 'stretch':
         if (prm.wrapMm < 0) err(`${label}: підворот не може бути відʼємним`, 'params', { paramType: type })

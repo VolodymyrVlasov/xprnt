@@ -106,7 +106,7 @@ describe('T-shirts', () => {
   it('an empty table and a print over the maximum give no price', () => {
     const v = defaultValues(p, ix)
     expect(calc(p, { ...v, shirt: { ...v.shirt!, cells: {} } }).issues.map((i) => i.field)).toContain('quantity')
-    expect(calc(p, { ...v, places: [{ key: 'front', width: 360, height: 100 }] }).issues.map((i) => i.field)).toContain('places')
+    expect(calc(p, { ...v, places: [{ key: 'front', width: 320, height: 320 }] }).issues.map((i) => i.field)).toContain('places')
   })
 
   it('files by places', () => {

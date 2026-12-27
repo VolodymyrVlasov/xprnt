@@ -84,6 +84,9 @@ function shirtDefaults(p: VariantsParam, ix: SourceIndex, qty: number) {
   return { choice, cells: cell ? { [String(cell.id)]: qty } : {} }
 }
 
+/** the print of a new T-shirt while the parameter has no ready formats: A4 */
+const DEFAULT_PRINT = { width: 210, height: 297 }
+
 export function defaultValues(p: Pick<Product, 'params' | 'templateKey'>, ix: SourceIndex): CalcValues {
   const v: CalcValues = {}
   const size = getParam(p, 'size')
@@ -134,10 +137,10 @@ export function defaultValues(p: Pick<Product, 'params' | 'templateKey'>, ix: So
   }
   const places = getParam(p, 'places')
   if (places) {
-    const pr = places.defaultPreset != null ? places.presets[places.defaultPreset] : undefined
+    const pr = places.presets[places.defaultPreset ?? 0]
     v.places = places.items
       .filter((i) => i.enabled && places.defaultKeys.includes(i.key))
-      .map((i) => ({ key: i.key, width: pr && pr.width <= i.maxWidth && pr.height <= i.maxHeight ? pr.width : i.maxWidth, height: pr && pr.width <= i.maxWidth && pr.height <= i.maxHeight ? pr.height : i.maxHeight }))
+      .map((i) => ({ key: i.key, width: pr?.width ?? DEFAULT_PRINT.width, height: pr?.height ?? DEFAULT_PRINT.height }))
   }
   const stretch = getParam(p, 'stretch')
   if (stretch) {

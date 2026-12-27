@@ -231,32 +231,47 @@ export function seedEquipment(): Omit<Equipment, 'status'>[] {
     // ---- textile (mock): DTF prints on a film roll, DTG on a garment table
     machine({
       id: 'eq-dtf',
-      name: 'DTF-принтер 60 см',
+      name: 'DTF-принтер',
       shortName: 'DTF',
-      description: 'Друк на плівці для перенесення на текстиль, рулон 580–600 мм.', // mock
+      description: 'Друк на плівці для перенесення на текстиль. Ширина друку 300 мм, після ремонту — 390 мм.',
       folderId: 'ef-print',
       icon: 'printer',
       carrier: 'roll',
       rollMinW: 300,
-      rollMaxW: 600,
-      margins: { top: 0, bottom: 0, left: 10, right: 10 },
+      // Володимир, 27.12.2026: the printable width; 390 after the repair
+      rollMaxW: 300,
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
       unit: 'м',
-      options: [opt({ id: 'dtf', name: 'DTF', sides: 1, minUnits: 1, cost: 120, currency: 'UAH', multipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rounding: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
+      options: [opt({ id: 'dtf', name: 'DTF', sides: 1, minUnits: 1, cost: 60, currency: 'UAH', multipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rounding: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
     }),
     machine({
       id: 'eq-dtg',
       name: 'DTG-принтер',
       shortName: 'DTG',
-      description: 'Прямий друк на текстилі, стіл до 400 × 500 мм.', // mock
+      description: 'Прямий друк на текстилі, стіл 380 × 480 мм.',
       folderId: 'ef-print',
       icon: 'printer',
       carrier: 'sheet',
       minW: 50,
       minH: 50,
-      maxW: 400,
-      maxH: 500,
+      maxW: 380,
+      maxH: 480,
       unit: 'м²',
       options: [opt({ id: 'dtg', name: 'DTG', sides: 1, cost: 600, currency: 'UAH', multipliers: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], rounding: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] })],
+    }),
+    // the plate limits one print of DTF and DTG (Володимир, 27.12.2026)
+    machine({
+      id: 'eq-press',
+      name: 'Термопрес',
+      shortName: 'Термопрес',
+      description: 'Перенесення DTF і закріплення DTG, плита 390 × 490 мм.',
+      folderId: 'ef-post',
+      icon: 'press',
+      carrier: 'sheet',
+      maxW: 390,
+      maxH: 490,
+      unit: 'шт',
+      options: [opt({ id: 'press', name: 'Притискання', cost: 5, currency: 'UAH' })], // mock cost
     }),
     machine({
       id: 'eq-eyelet',

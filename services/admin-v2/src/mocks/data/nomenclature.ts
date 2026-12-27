@@ -218,7 +218,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   cups('g-mugs180', 180),
   cups('g-mugs', 310),
   cups('g-mugs425', 425),
-  { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: FLAT, roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 10, rollWasteMm: 0 } },
+  { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: FLAT, roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 0, rollWasteMm: 0 } },
   { id: 'g-press', name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: FLAT },
   {
     id: 'g-canvas',
@@ -567,8 +567,8 @@ function goods(): Item[] {
   add('g-press', [{ name: 'Прес-принт', cost: 20 }])
   add('g-plotcut', [{ name: 'Мінімальна порізка', cost: 35 }])
 
-  // ---- rolls: DTF film and canvas
-  add('g-dtffilm', [{ name: 'Плівка DTF 58 см', cost: 120, carrier: 'roll', sizes: [], rollWidths: [{ id: 'w580', width: 580, lengthM: 100, restMp: 0 }] }])
+  // ---- rolls: DTF film (300 mm is the printable width of the machine; half the mock price of the former 58 cm) and canvas
+  add('g-dtffilm', [{ name: 'Плівка DTF 30 см', cost: 60, carrier: 'roll', sizes: [], rollWidths: [{ id: 'w300', width: 300, lengthM: 100, restMp: 0 }] }])
   add(
     'g-canvas',
     ['Полотно бавовняне 380 г/м²', 'Полотно поліестер 260 г/м²', 'Полотно матове 340 г/м²', 'Полотно глянцеве 300 г/м²'].map((name, i) => ({
@@ -609,7 +609,7 @@ export function seedRolls(): Record<number, Roll[]> {
     ],
     2211: [{ id: 'r-0440', no: 'R-0440', width: 914, lengthM: 30, restMp: 22.5, openedAt: '2026-12-05', status: 'open' }],
     // DTF film and the first canvas (constructor seeds)
-    3088: [{ id: 'r-0501', no: 'R-0501', width: 580, lengthM: 100, restMp: 64, openedAt: '2026-12-10', status: 'open' }],
+    3088: [{ id: 'r-0501', no: 'R-0501', width: 300, lengthM: 100, restMp: 64, openedAt: '2026-12-10', status: 'open' }],
     3089: [
       { id: 'r-0510', no: 'R-0510', width: 914, lengthM: 30, restMp: 22, openedAt: '2026-12-12', status: 'open' },
       { id: 'r-0511', no: 'R-0511', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
