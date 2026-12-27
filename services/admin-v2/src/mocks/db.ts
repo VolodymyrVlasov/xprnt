@@ -16,13 +16,15 @@ import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, Orde
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { Product as ConstructorProduct } from '@/features/constructor/types'
+import type { GarmentTemplate } from '@/features/garments/types'
 
 import { buildClientModel } from './data/clients'
+import { seedGarments } from './data/garments'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 18
+const VERSION = 20
 const SEED = 20261125
 
 export interface MockCategory {
@@ -73,6 +75,8 @@ export interface MockDb {
   permissions?: Record<string, boolean>
   /** product constructor (specs/16-cnst.md) — /products */
   cnstProducts: ConstructorProduct[]
+  /** measurements of the shirts (specs/28-garments.md) — /garment-templates */
+  garmentTemplates: GarmentTemplate[]
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -471,6 +475,7 @@ function seed(): MockDb {
     orderTabs: {},
     ...clientModel(clients, orders),
     cnstProducts: seedConstructorProducts(new Date()),
+    garmentTemplates: seedGarments(new Date()),
   }
 }
 

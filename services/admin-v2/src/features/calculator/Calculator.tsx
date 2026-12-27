@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCalculation, useProduct, useSources } from '@/features/constructor/api'
-import { shirtFill } from '@/features/constructor/model/goods'
+import { shirtFill, shirtItem } from '@/features/constructor/model/goods'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import { getParam } from '@/features/constructor/model/params'
 import { cutTypeOf } from '@/features/constructor/model/requirements'
@@ -115,8 +115,8 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
     const r = calc.data
     if (!product || !ix || !values || !r || r.total === null) return
     const used = withLayouts && !sides ? files : []
-    const fill = shirtFill(ix, getParam(product, 'shirt'), values.shirt)
-    const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill } } : values
+    const param = getParam(product, 'shirt')
+    const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill: shirtFill(ix, param, values.shirt), shirt: shirtItem(ix, param, values.shirt) } } : values
     const material = mainMaterial(values, ix)
     const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
     const qty = itemQty(product, values, r)

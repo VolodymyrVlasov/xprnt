@@ -1,4 +1,7 @@
 /** Drawing on a canvas: dots of the halftone and the picture of a print for the calculator and the order. */
+import { ART_BODY_MM, ART_SLEEVE_MM } from '@/features/garments/viewer'
+
+import type { SideGeometry } from './model/garment'
 import { halftoneDots, LINE_PART } from './model/halftone'
 import { sideBounds } from './model/objects'
 import { fontOf, layoutText } from './model/text'
@@ -85,6 +88,24 @@ export function halftoneUrl(o: Pick<ImageObject, 'w' | 'h'>, url: string, p: Hal
 export function contain(w: number, h: number, pw: number, ph: number) {
   const k = Math.min(w / pw, h / ph)
   return { w: pw * k, h: ph * k }
+}
+
+const SHEET_PX = 1024
+/** the design of one side as the 3D view wants it: a transparent square around the axis, mm of the flat drawing */
+export async function drawSheet(objects: DesignObject[], g: SideGeometry, s: Pick<DesignSettings, 'fonts' | 'halftone'>): Promise<HTMLCanvasElement> {
+  const wide = g.sleeve ? ART_SLEEVE_MM : ART_BODY_MM
+  const [c, ctx] = canvasOf(SHEET_PX, SHEET_PX)
+  ctx.scale(SHEET_PX / wide, SHEET_PX / wide)
+  // a sleeve is counted from its hem, the body from the shoulder point
+  ctx.translate(wide / 2, g.sleeve ? g.shape.sleeveLength - g.bottomMm : g.originY)
+  for (const o of objects) {
+    ctx.save()
+    ctx.translate(o.x, o.y)
+    ctx.rotate((o.rot * Math.PI) / 180)
+    await drawObject(ctx, o, s)
+    ctx.restore()
+  }
+  return c
 }
 
 /** the print of one side on a transparent background, exactly its common frame */

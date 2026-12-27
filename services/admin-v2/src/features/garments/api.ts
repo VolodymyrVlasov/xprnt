@@ -1,0 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { api } from '@/lib/api'
+
+import type { GarmentInput, GarmentTemplate } from './types'
+
+export const garmentKeys = { all: ['garment-templates'] as const }
+
+/** a few templates per shop: one list for the journal, the editor of a template and the design editor */
+export const useGarmentTemplates = () => useQuery({ queryKey: garmentKeys.all, queryFn: ({ signal }) => api.get<GarmentTemplate[]>('/garment-templates', undefined, signal), staleTime: 60_000 })
+
+export const createGarment = (t: GarmentInput) => api.post<GarmentTemplate>('/garment-templates', t)
+export const saveGarment = (id: string, t: GarmentInput) => api.put<GarmentTemplate>(`/garment-templates/${id}`, t)
+export const deleteGarment = (id: string) => api.delete<void>(`/garment-templates/${id}`)

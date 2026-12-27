@@ -113,6 +113,12 @@ export function colorsOf(ix: SourceIndex, p: VariantsParam): { name: string; hex
   return valuesOf(ix, p, variantItems(ix, p), key).flatMap((name) => (hex[name]?.length ? [{ name, hex: hex[name][0] }] : []))
 }
 
+/** the shirt a template («лекало») is looked up for */
+export function shirtItem(ix: SourceIndex, param: VariantsParam | null | undefined, v: ShirtValue | undefined): Pick<SourceItem, 'groupId' | 'attributes'> | null {
+  const item = param && singleShirt(ix, param, v).item
+  return item ? { groupId: item.groupId, attributes: item.attributes } : null
+}
+
 /** hex of the chosen colour of the shirt */
 export function shirtFill(ix: SourceIndex, param: VariantsParam | null | undefined, v: ShirtValue | undefined): string {
   const key = param && colorKeyOf(ix, param)

@@ -5,6 +5,7 @@ import { clientsHandlers } from './clients'
 import { designHandlers } from './designs'
 import { equipmentHandlers } from './equipment'
 import { financeHandlers } from './finance'
+import { garmentHandlers } from './garments'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
 import { orderDocHandlers } from './orderDoc'
@@ -30,6 +31,7 @@ export const handlers = [
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,
+  ...garmentHandlers,
   ...nomenclatureHandlers,
   ...equipmentHandlers,
   ...clientsHandlers,

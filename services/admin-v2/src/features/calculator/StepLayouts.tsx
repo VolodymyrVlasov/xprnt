@@ -7,7 +7,7 @@ import { cutTypeOf, requirementLines, sizeText } from '@/features/constructor/mo
 import type { SourceIndex } from '@/features/constructor/model/sources'
 import type { CalcValues, Product } from '@/features/constructor/types'
 import { getParam } from '@/features/constructor/model/params'
-import { shirtFill } from '@/features/constructor/model/goods'
+import { shirtFill, shirtItem } from '@/features/constructor/model/goods'
 import { Requirements } from '@/features/constructor/view/CalcView'
 import { formatInt, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -89,7 +89,7 @@ export function StepLayouts({
         )}
         {values.shirt ? (
           <Suspense fallback={null}>
-            <SideLayouts product={product} values={values} fill={shirtFill(ix, getParam(product, 'shirt'), values.shirt)} locked={locked} onChange={onDesign} onPlace={onPlace} />
+            <SideLayouts product={product} values={values} fill={shirtFill(ix, getParam(product, 'shirt'), values.shirt)} shirt={shirtItem(ix, getParam(product, 'shirt'), values.shirt)} locked={locked} onChange={onDesign} onPlace={onPlace} />
           </Suspense>
         ) : (
           <>

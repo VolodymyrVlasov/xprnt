@@ -170,7 +170,7 @@ export function PlacesPanel({ value, onChange, onZone }: { value: PlacesParam; o
                 {value.defaultKeys.includes(i.key) && <DefaultMark />}
               </button>
               <button type="button" className="ml-auto cursor-pointer border-none bg-transparent px-1 py-0 text-[13px] font-medium text-primary" onClick={() => onZone(i.key)}>
-                Зона на фото
+                Зона друку
               </button>
               <Switch checked={i.enabled} aria-label={PLACE_LABEL[i.key]} onCheckedChange={(enabled) => patch(i.key, { enabled })} />
             </div>

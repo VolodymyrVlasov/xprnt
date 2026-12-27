@@ -5,7 +5,10 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { getParam } from '@/features/constructor/model/params'
-import type { CalcValues, DesignLayout, PlaceItem, PlaceKey, PlaceValue, Product } from '@/features/constructor/types'
+import type { CalcValues, DesignLayout, DesignRef, PlaceItem, PlaceKey, PlaceValue, Product } from '@/features/constructor/types'
+import { useGarmentTemplates } from '@/features/garments/api'
+import { shapeOfItem } from '@/features/garments/model/template'
+import type { GarmentTemplate } from '@/features/garments/types'
 import { fileSize, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
@@ -14,7 +17,7 @@ import { getDesign, preflightFile, uploadDesignFile, useDesignSettings } from '.
 import { IconButton } from './fields'
 import { finishDesign } from './finish'
 import { loadFonts } from './fonts'
-import { shirtSize, sideGeometry } from './model/garment'
+import { sideGeometry } from './model/garment'
 import { SIDE_NAME } from './model/labels'
 import { framesOf, layoutReady } from './model/layouts'
 import { PLACE_ORDER, putFile, toPlaces } from './model/objects'
@@ -22,8 +25,9 @@ import { SideThumb } from './Stage'
 import type { DesignSettings, DesignSides } from './types'
 
 /** the picture of a side: the shirt with the low resolution preview of the print */
-function Thumb({ place, item, values, settings, size }: { place: PlaceValue; item: PlaceItem; values: CalcValues; settings: DesignSettings; size: number }) {
-  const g = useMemo(() => sideGeometry(item, shirtSize(settings.shirt, null)), [item, settings])
+function Thumb({ place, item, values, settings, templates, size }: { place: PlaceValue; item: PlaceItem; values: CalcValues; settings: DesignSettings; templates: GarmentTemplate[]; size: number }) {
+  const shirt = values.design?.shirt
+  const g = useMemo(() => sideGeometry(item, shapeOfItem(templates, shirt)), [item, templates, shirt])
   const url = values.design?.previews[place.key]
   const [frame] = useMemo(() => framesOf([place], [item])[place.key]!, [place, item])
   const o = frame.type === 'frame' && url ? { ...frame, file: { id: '', name: '', size: 0, url, pxW: null, pxH: null, wMm: null, hMm: null, preflight: null } } : frame
@@ -33,14 +37,16 @@ function Thumb({ place, item, values, settings, size }: { place: PlaceValue; ite
 /** the picture of an order line: its first printed side */
 export function DesignThumb({ values }: { values: CalcValues }) {
   const settings = useDesignSettings()
+  const templates = useGarmentTemplates()
   const place = PLACE_ORDER.flatMap((k) => values.places?.filter((p) => p.key === k) ?? [])[0]
-  if (!settings.data || !place) return null
-  return <Thumb place={place} item={{ key: place.key, enabled: true, maxWidth: place.width, maxHeight: place.height }} values={values} settings={settings.data} size={48} />
+  if (!settings.data || !templates.data || !place) return null
+  return <Thumb place={place} item={{ key: place.key, enabled: true, maxWidth: place.width, maxHeight: place.height }} values={values} settings={settings.data} templates={templates.data} size={48} />
 }
 
 /** «Макети» of a T-shirt (Calc-Layout-Shirt): a row for every printed side. The same files as in the editor. */
-export default function SideLayouts({ product, values, fill, locked, onChange, onPlace }: { product: Product; values: CalcValues; fill: string; locked?: boolean; onChange: (p: Pick<CalcValues, 'places' | 'design'>) => void; onPlace?: () => void }) {
+export default function SideLayouts({ product, values, fill, shirt, locked, onChange, onPlace }: { product: Product; values: CalcValues; fill: string; shirt: DesignRef['shirt']; locked?: boolean; onChange: (p: Pick<CalcValues, 'places' | 'design'>) => void; onPlace?: () => void }) {
   const settings = useDesignSettings()
+  const templates = useGarmentTemplates().data
   // the fonts of the design are needed to draw its preview again
   const fonts = useQuery({ queryKey: ['designs', 'fonts'], enabled: Boolean(settings.data), staleTime: Infinity, queryFn: () => loadFonts(settings.data!.fonts).then(() => true) })
   const [busy, setBusy] = useState<PlaceKey | null>(null)
@@ -50,7 +56,7 @@ export default function SideLayouts({ product, values, fill, locked, onChange, o
 
   /** the design is taken from the server, one side is changed, the size of the print follows the file */
   const setFile = async (key: PlaceKey, file: File | null) => {
-    if (!s) return
+    if (!s || !templates) return
     setBusy(key)
     try {
       const saved = values.design ? await getDesign(values.design.id).catch(() => null) : null
@@ -60,11 +66,11 @@ export default function SideLayouts({ product, values, fill, locked, onChange, o
       if (file) {
         const up = await uploadDesignFile(file, () => undefined)
         const preflight = await preflightFile(up.id).catch(() => null)
-        const g = sideGeometry(items.find((i) => i.key === key)!, shirtSize(s.shirt, null))
+        const g = sideGeometry(items.find((i) => i.key === key)!, shapeOfItem(templates, shirt))
         sides[key] = [putFile(frame, { ...up, preflight }, g, s.minDpi)]
       } else if (frame) sides[key] = [{ ...frame, file: null }]
       const { design } = await finishDesign(crypto.randomUUID(), sides, s)
-      onChange({ places: toPlaces(sides), design: { ...design, fill } })
+      onChange({ places: toPlaces(sides), design: { ...design, fill, shirt } })
     } catch (e) {
       toast.error((e as Error).message || 'Не вдалося зберегти макет')
     } finally {
@@ -93,13 +99,13 @@ export default function SideLayouts({ product, values, fill, locked, onChange, o
               key={p.key}
               place={p}
               layout={values.design?.layouts?.find((l) => l.key === p.key)}
-              thumb={s && <Thumb place={p} item={item} values={{ ...values, design: values.design && { ...values.design, fill } }} settings={s} size={60} />}
+              thumb={s && templates && <Thumb place={p} item={item} values={{ ...values, design: values.design && { ...values.design, fill, shirt } }} settings={s} templates={templates} size={60} />}
               minDpi={s?.minDpi ?? 0}
               accept={s?.files.formats.map((f) => `.${f}`).join(',')}
               locked={locked}
               busy={busy === p.key}
               // one change at a time: each of them saves the whole design
-              frozen={busy !== null || !fonts.data}
+              frozen={busy !== null || !fonts.data || !templates}
               onFile={(f) => void setFile(p.key, f)}
             />
           )

@@ -1,5 +1,5 @@
 /**
- * Settings of Product Designer. PROVISIONAL numbers: sizes of the shirts, the list of fonts and the defaults of the
+ * Settings of Product Designer. PROVISIONAL numbers: the list of fonts and the defaults of the
  * halftone wait for the shop (docs/admin-design/IMPLEMENTATION_STATUS.md).
  */
 import type { DesignSettings } from '@/features/designer/types'
@@ -18,15 +18,4 @@ export const designSettings: DesignSettings = {
   minCapMm: 2,
   halftone: { shape: 'circle', stepMm: 3, angle: 45, color: '#1f4e46', minStepMm: 1, maxStepMm: 20, minDotMm: 0.5 },
   files: { formats: ['png', 'jpg', 'jpeg', 'pdf'], maxMb: 200 },
-  shirt: {
-    defaultSize: 'M',
-    sizes: {
-      XS: { widthMm: 460, lengthMm: 680 },
-      S: { widthMm: 490, lengthMm: 700 },
-      M: { widthMm: 520, lengthMm: 720 },
-      L: { widthMm: 550, lengthMm: 740 },
-      XL: { widthMm: 580, lengthMm: 760 },
-      XXL: { widthMm: 610, lengthMm: 780 },
-    },
-  },
 }

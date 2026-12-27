@@ -6,6 +6,8 @@ export const OrdersPage = lazy(() => import('@/features/orders/OrdersPage').then
 export const OrderDetailPage = lazy(() => import('@/features/order-doc/OrderDocPage').then((m) => ({ default: m.OrderDocPage })))
 export const OrderNewPage = lazy(() => import('@/features/order-new/OrderNewPage').then((m) => ({ default: m.OrderNewPage })))
 export const ConstructorListPage = lazy(() => import('@/features/constructor/ConstructorListPage').then((m) => ({ default: m.ConstructorListPage })))
+export const GarmentListPage = lazy(() => import('@/features/garments/GarmentListPage').then((m) => ({ default: m.GarmentListPage })))
+export const GarmentEditPage = lazy(() => import('@/features/garments/GarmentEditPage').then((m) => ({ default: m.GarmentEditPage })))
 export const ConstructorEditPage = lazy(() => import('@/features/constructor/ConstructorEditPage').then((m) => ({ default: m.ConstructorEditPage })))
 export const OrderHistoryPage = lazy(() => import('@/features/order-doc/HistoryPage').then((m) => ({ default: m.HistoryPage })))
 export const OrderRelatedPage = lazy(() => import('@/features/order-doc/RelatedPage').then((m) => ({ default: m.RelatedPage })))

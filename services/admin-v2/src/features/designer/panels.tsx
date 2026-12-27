@@ -52,7 +52,7 @@ export function GeometryFields({ o, g, onChange }: Omit<PanelProps<DesignObject>
         ) : (
           <NumField label="Від горла" value={off.top} onChange={(top) => onChange(placeBounds(o, { top }), `top-${o.id}`)} />
         )}
-        <NumField label="Від лівого краю" value={off.left} onChange={(v) => onChange(placeBounds(o, { left: v - g.widthMm / 2 }), `left-${o.id}`)} />
+        {g.measured && <NumField label="Від лівого краю" value={off.left} onChange={(v) => onChange(placeBounds(o, { left: v - g.widthMm / 2 }), `left-${o.id}`)} />}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <NumField label="Кут" unit="°" min={-360} max={360} value={o.rot} onChange={(rot) => onChange({ ...o, rot }, `rot-${o.id}`)} />

@@ -24,6 +24,7 @@ import { useVirtualRows } from '@/lib/useVirtualRows'
 import { cn } from '@/lib/utils'
 import { duplicateProduct, productKeys, setProductStatus, useCategories, useProductFacets, useProducts, useTemplates } from './api'
 import { changedText } from './changed'
+import { ConstructorTabs } from './ConstructorTabs'
 import { useProductFilters } from './filters'
 import { productIcon, STATUS_LABEL, STATUSES } from './labels'
 import { StatusPill } from './StatusPill'
@@ -151,6 +152,7 @@ export function ConstructorListPage() {
           <Plus />
           Новий виріб
         </Button>
+        <ConstructorTabs active="products" />
       </div>
 
       {noProducts ? (

@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getParam } from '@/features/constructor/model/params'
 import type { DesignRef, PlaceValue } from '@/features/constructor/types'
+import { useGarmentTemplates } from '@/features/garments/api'
+import type { GarmentTemplate } from '@/features/garments/types'
 
 import { AdminDesigner } from './AdminDesigner'
 import { getDesign, useDesignSettings } from './api'
@@ -36,6 +38,7 @@ interface Props {
 export default function Designer(p: Props) {
   const site = p.target.audience === 'site'
   const settings = useDesignSettings()
+  const templates = useGarmentTemplates()
   const key = draftKey(p.target.product.id || 'new', p.design?.id ?? null)
   const ready = useQuery({
     queryKey: ['designs', 'open', key],
@@ -53,32 +56,33 @@ export default function Designer(p: Props) {
       return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places, getParam(p.target.product, 'places')?.items ?? [], p.design) }
     },
   })
-  if (settings.isError || ready.isError)
+  const failed = [settings, templates, ready].find((q) => q.isError)
+  if (failed)
     return (
       <div className="grid h-full place-content-center gap-3 bg-background text-center">
         <p className="m-0 text-destructive">Не вдалося відкрити редактор</p>
         <div className="flex justify-center gap-2">
-          <Button onClick={() => void (settings.isError ? settings.refetch() : ready.refetch())}>Спробувати ще раз</Button>
+          <Button onClick={() => void failed.refetch()}>Спробувати ще раз</Button>
           <Button variant="outline" onClick={p.onClose}>
             Закрити
           </Button>
         </div>
       </div>
     )
-  if (!settings.data || !ready.data)
+  if (!settings.data || !templates.data || !ready.data)
     return (
       <div role="status" aria-label="Відкриваємо редактор" className="grid h-full place-items-center bg-background text-muted-foreground">
         <LoaderCircle className="size-6 animate-spin" />
       </div>
     )
-  return <Loaded {...p} settings={settings.data} id={ready.data.id} initial={ready.data.sides} storageKey={key} />
+  return <Loaded {...p} settings={settings.data} templates={templates.data} id={ready.data.id} initial={ready.data.sides} storageKey={key} />
 }
 
-function Loaded({ target, sizes, productMenu, onClose, onDone, settings, id, initial, storageKey }: Props & { settings: DesignSettings; id: string; initial: DesignSides; storageKey: string }) {
+function Loaded({ target, sizes, productMenu, onClose, onDone, settings, templates, id, initial, storageKey }: Props & { settings: DesignSettings; templates: GarmentTemplate[]; id: string; initial: DesignSides; storageKey: string }) {
   const site = target.audience === 'site'
   const [size, setSize] = useState(target.size)
   const [busy, setBusy] = useState(false)
-  const d = useDesigner({ id, initial, settings, target, size: site ? target.size : size, autosave: site })
+  const d = useDesigner({ id, initial, settings, templates, target, size: site ? target.size : size, autosave: site })
 
   const done = async () => {
     setBusy(true)
@@ -88,7 +92,7 @@ function Loaded({ target, sizes, productMenu, onClose, onDone, settings, id, ini
       if (!d.places.length) return onDone({ places: [], design: null })
       const { design } = await finishDesign(id, sides, settings)
       if (site) forgetDraft(storageKey)
-      onDone({ places: d.places, design: { ...design, fill: target.fill } })
+      onDone({ places: d.places, design: { ...design, fill: target.fill, shirt: target.item } })
     } catch (e) {
       toast.error((e as Error).message || 'Не вдалося зберегти дизайн')
     } finally {
