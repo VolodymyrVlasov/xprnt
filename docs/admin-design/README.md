@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v56** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення 28.12.2026)
+**Пакет від 28.12.2026, xprnt.css v57** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники 28.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -48,9 +48,11 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 Логіка: [specs/07-rch.md](specs/07-rch.md)  
 [Report-Channels](screens/Report-Channels.html) · [Widget-Channels](screens/Widget-Channels.html)
 
-### 08. Цех → Графік робіт: сторінка + віджет графіка виробництва
+### 08. Цех → Графік робіт: люди й обладнання, операція, тиждень, налаштування, віджет
 Логіка: [specs/08-rsch.md](specs/08-rsch.md)  
-[Report-Schedule](screens/Report-Schedule.html) · [Widget-Schedule](screens/Widget-Schedule.html)
+[Report-Schedule](screens/Report-Schedule.html) · [Report-Schedule-Task](screens/Report-Schedule-Task.html) · [Report-Schedule-Machines](screens/Report-Schedule-Machines.html) · [Report-Schedule-Week](screens/Report-Schedule-Week.html) · [Report-Schedule-Settings](screens/Report-Schedule-Settings.html) · [Widget-Schedule](screens/Widget-Schedule.html) · [Help-Schedule](screens/Help-Schedule.html)
+
+Реалізація: `services/admin-v2/src/features/production/`.
 
 ### 09. Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
 Логіка: [specs/09-orders.md](specs/09-orders.md)  
@@ -177,6 +179,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
 
 Реалізація: `services/admin-v2/src/features/products/`.
+
+### 31. Система → Працівники: люди, зміни, графіки роботи, операції й норми
+Логіка: [specs/31-employees.md](specs/31-employees.md)  
+[Emp-List](screens/Emp-List.html) · [Emp-Card](screens/Emp-Card.html) · [Emp-Shifts](screens/Emp-Shifts.html) · [Emp-Shifts-Day](screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](screens/Emp-Shifts-Auto.html) · [Emp-Schedules](screens/Emp-Schedules.html) · [Emp-Schedule-Edit](screens/Emp-Schedule-Edit.html) · [Emp-Ops](screens/Emp-Ops.html) · [Help-Employees](screens/Help-Employees.html)
+
+Реалізація: `services/admin-v2/src/features/employees/`.
 
 ## Глобальні правила каркаса
 
