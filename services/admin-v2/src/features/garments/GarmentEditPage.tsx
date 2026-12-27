@@ -1,0 +1,382 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { Check, CircleAlert, Copy, LoaderCircle, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+
+import { Segmented } from '@/components/shared/Segmented'
+import { StateBlock } from '@/components/shared/StateBlock'
+import { Button } from '@/components/ui/button'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useSources } from '@/features/constructor/api'
+import { parseNum } from '@/features/constructor/editor/panels/num'
+import { attributeValues, type SourceIndex } from '@/features/constructor/model/sources'
+import { MenuField } from '@/features/constructor/view/controls'
+import { ApiError } from '@/lib/api'
+import { usePageTitle } from '@/lib/usePageTitle'
+import { cn } from '@/lib/utils'
+
+import { createGarment, deleteGarment, garmentKeys, saveGarment, useGarmentTemplates } from './api'
+import { MeasuredShirt } from './MeasuredShirt'
+import { STANDARD_SHIRT } from './model/shirt'
+import { addSize, BASE_SIZE, baseSize, FIT_LABEL, linkKeys, measureError, MEASURES, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, templateError } from './model/template'
+import { Shirt3D } from './Shirt3D'
+import type { Fit, GarmentInput, GarmentSize, GarmentTemplate, MeasureKey, Neck, ShirtShape } from './types'
+import { has3d } from './viewer'
+
+const LIST = '/catalog/constructor/garments'
+type View = 'front' | 'back' | 'solid'
+
+const toInput = ({ name, groupId, attributes, neck, fit, sizes }: GarmentInput): GarmentInput => ({ name, groupId, attributes, neck, fit, sizes })
+/** groups whose items have sizes */
+const garmentGroups = (ix: SourceIndex) => ix.src.groups.filter((g) => g.attributes.includes(SIZE_ATTRIBUTE))
+const sizesOf = (ix: SourceIndex, groupId: string) => attributeValues(ix, [{ groupId, excludedItemIds: [] }], SIZE_ATTRIBUTE)
+
+function blank(ix: SourceIndex, from: GarmentTemplate | undefined): GarmentInput {
+  // a copy keeps the measurements; the model is chosen again, an item takes only one template
+  if (from) return { ...structuredClone(toInput(from)), name: `${from.name} (копія)`, attributes: {} }
+  const groups = garmentGroups(ix)
+  const { neck, fit, ...m } = STANDARD_SHIRT
+  return { name: '', groupId: groups.length === 1 ? groups[0].id : '', attributes: {}, neck, fit, sizes: [{ size: BASE_SIZE, ...m }] }
+}
+
+/** /catalog/constructor/garments/:id (and /new, ?from= — a copy) — Tpl-Shirt, Tpl-Shirt-3D */
+export function GarmentEditPage() {
+  const { id = 'new' } = useParams()
+  const [search] = useSearchParams()
+  const q = useGarmentTemplates()
+  const sources = useSources()
+  const navigate = useNavigate()
+  const from = search.get('from')
+  if (q.isError || sources.isError || (q.data && id !== 'new' && !q.data.some((t) => t.id === id)))
+    return (
+      <section className="rounded-lg border bg-card">
+        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={q.data && !sources.isError ? 'Лекало не знайдено' : 'Не вдалося завантажити лекало'}>
+          <Button variant="outline" onClick={() => navigate(LIST)}>
+            До переліку лекал
+          </Button>
+        </StateBlock>
+      </section>
+    )
+  if (!q.data || !sources.ix)
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-9 w-[320px]" />
+        <Skeleton className="h-[620px]" />
+      </div>
+    )
+  const saved = q.data.find((t) => t.id === id)
+  return <Editor key={`${id}|${from}`} id={saved ? id : null} initial={saved ? toInput(saved) : blank(sources.ix, q.data.find((t) => t.id === from))} ix={sources.ix} />
+}
+
+function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput; ix: SourceIndex }) {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [base, setBase] = useState(initial)
+  const [draft, setDraft] = useState(initial)
+  const [size, setSize] = useState(() => baseSize(initial).size)
+  const [active, setActive] = useState<MeasureKey>('width')
+  const [view, setView] = useState<View>('front')
+  const [hex, setHex] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const leaving = useRef(false)
+  usePageTitle(`Лекало · ${draft.name.trim() || 'Нове'}`)
+
+  const group = ix.groups.get(draft.groupId)
+  const linked = group ? linkKeys(group) : []
+  const colors = previewColors(group?.swatches)
+  const color = colors.some((c) => c.hex === hex) ? hex! : colors[0].hex
+  const order = sizesOf(ix, draft.groupId)
+  const missing = order.filter((s) => !draft.sizes.some((r) => r.size === s))
+  const row = draft.sizes.find((r) => r.size === size) ?? baseSize(draft)
+  const wrong = templateError(draft, linked)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(base)
+
+  // a half-typed number does not break the picture: the last good row stays
+  const [good, setGood] = useState<GarmentSize>(row)
+  if (row !== good && !rowError(row)) setGood(row)
+  const shape = useStable(shapeOf(draft, good))
+
+  const patch = (p: Partial<GarmentInput>) => setDraft((d) => ({ ...d, ...p }))
+  const setMeasure = (s: string, key: MeasureKey, v: number) => setDraft((d) => ({ ...d, sizes: d.sizes.map((r) => (r.size === s ? { ...r, [key]: v } : r)) }))
+  const removeSize = (s: string) => {
+    const sizes = draft.sizes.filter((r) => r.size !== s)
+    patch({ sizes })
+    if (s === row.size) setSize(baseSize({ sizes }).size)
+  }
+
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search))
+  useEffect(() => {
+    if (!dirty) return
+    const h = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', h)
+    return () => window.removeEventListener('beforeunload', h)
+  }, [dirty])
+
+  const save = async () => {
+    setBusy(true)
+    try {
+      const t = id ? await saveGarment(id, draft) : await createGarment(draft)
+      setBase(toInput(t))
+      setDraft(toInput(t))
+      qc.setQueryData<GarmentTemplate[]>(garmentKeys.all, (all) => all && (id ? all.map((x) => (x.id === t.id ? t : x)) : [...all, t]))
+      toast.success('Лекало збережено')
+      if (!id) {
+        leaving.current = true
+        navigate(`${LIST}/${t.id}`, { replace: true })
+      }
+    } catch (e) {
+      toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
+    } finally {
+      setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await deleteGarment(id!)
+      toast.success(`Лекало «${base.name}» видалено`)
+      leaving.current = true
+      // the page still shows this template while the list is being replaced
+      navigate(LIST)
+      void qc.invalidateQueries({ queryKey: garmentKeys.all })
+    } catch (e) {
+      setDeleting(false)
+      setBusy(false)
+      toast.error('Не вдалося видалити', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+  }
+
+  return (
+    <>
+      <div className="flex min-h-9 flex-none items-center gap-2">
+        <Button onClick={() => void save()} disabled={busy || Boolean(wrong) || (Boolean(id) && !dirty)} title={wrong ?? undefined}>
+          {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
+          Зберегти
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => (id && dirty ? setDraft(base) : navigate(LIST))}>
+          Скасувати
+        </Button>
+        {id && (
+          <div className="ml-auto flex items-center gap-1">
+            <Button variant="ghost" size="icon" aria-label="Дублювати лекало" title="Дублювати лекало" disabled={busy} onClick={() => navigate(`${LIST}/new?from=${id}`)}>
+              <Copy />
+            </Button>
+            <Button variant="ghost" size="icon" aria-label="Видалити лекало" title="Видалити лекало" disabled={busy} onClick={() => setDeleting(true)}>
+              <Trash2 />
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_640px] items-start gap-4">
+          <section aria-label="Малюнок" className="overflow-hidden rounded-lg border bg-card">
+            <div className="flex items-center justify-between gap-2 px-3 py-2">
+              <Segmented<View>
+                ariaLabel="Вигляд"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: 'front', label: 'Перед' },
+                  { value: 'back', label: 'Спина' },
+                  ...(has3d() ? [{ value: 'solid' as const, label: '3D' }] : []),
+                ]}
+              />
+              <Colors colors={colors} value={color} onChange={setHex} />
+            </div>
+            <div className="h-[578px] bg-muted">
+              {view === 'solid' ? <Shirt3D className="size-full" shape={shape} hex={color} label="Футболка у 3D" /> : <MeasuredShirt className="block size-full" shape={shape} side={view} hex={color} active={active} />}
+            </div>
+          </section>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <section aria-label="Лекало" className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-card p-4">
+              <Field label="Назва">
+                <Input aria-label="Назва" value={draft.name} onChange={(e) => patch({ name: e.target.value })} />
+              </Field>
+              <MenuField label="Група номенклатури" value={draft.groupId || null} groups={[{ items: garmentGroups(ix).map((g) => ({ value: g.id, label: g.name })) }]} onChange={(v) => v && v !== draft.groupId && patch({ groupId: v, attributes: {} })} />
+              {linked.map((key) => (
+                <MenuField key={key} label={key} value={draft.attributes[key] ?? null} groups={[{ items: attributeValues(ix, [{ groupId: draft.groupId, excludedItemIds: [] }], key).map((v) => ({ value: v, label: v })) }]} onChange={(v) => v && patch({ attributes: { ...draft.attributes, [key]: v } })} />
+              ))}
+              <Switch2<Neck> label="Горловина" value={draft.neck} labels={NECK_LABEL} onChange={(neck) => patch({ neck })} />
+              <Switch2<Fit> label="Силует" value={draft.fit} labels={FIT_LABEL} onChange={(fit) => patch({ fit })} />
+            </section>
+
+            <section className="overflow-hidden rounded-lg border bg-card">
+              <div className="card-head">
+                <h2 className="m-0 text-sm font-semibold">Мірки, мм</h2>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="ml-auto" disabled={!missing.length}>
+                      <Plus />
+                      Розмір
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {missing.map((s) => (
+                      <DropdownMenuItem
+                        key={s}
+                        onSelect={() => {
+                          patch({ sizes: addSize(draft.sizes, s, order) })
+                          setSize(s)
+                        }}
+                      >
+                        {s}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              <Sizes rows={draft.sizes} size={row.size} active={active} onPick={(s, key) => (setSize(s), key && setActive(key))} onChange={setMeasure} onRemove={removeSize} />
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <Ask open={deleting} title="Видалити лекало?" text={`Вироби лекала «${base.name}» показуватимуться стандартною футболкою без відступів від краю.`} no="Скасувати" yes="Видалити" busy={busy} onNo={() => setDeleting(false)} onYes={() => void remove()} />
+      <Ask open={blocker.state === 'blocked'} title="Вийти без збереження?" text={`Зміни лекала «${draft.name.trim() || 'нове'}» буде втрачено.`} no="Залишитись" yes="Вийти без збереження" onNo={() => blocker.reset?.()} onYes={() => blocker.proceed?.()} />
+    </>
+  )
+}
+
+/** the same object while the values are the same: the picture is not built again */
+function useStable(shape: ShirtShape): ShirtShape {
+  const [kept, setKept] = useState(shape)
+  if (JSON.stringify(kept) === JSON.stringify(shape)) return kept
+  setKept(shape)
+  return shape
+}
+
+const GROUPS = ['Виріб', 'Горло', 'Рукав'] as const
+
+function Sizes({ rows, size, active, onPick, onChange, onRemove }: { rows: GarmentSize[]; size: string; active: MeasureKey; onPick: (size: string, key?: MeasureKey) => void; onChange: (size: string, key: MeasureKey, v: number) => void; onRemove: (size: string) => void }) {
+  const [menu, setMenu] = useState<string | null>(null)
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <table className="tbl w-full table-fixed border-collapse text-sm">
+          <colgroup>
+            <col style={{ width: 76 }} />
+          </colgroup>
+          <thead className="text-xs [&_th]:h-[34px] [&_th]:px-1">
+            <tr>
+              <th rowSpan={2} className="border-b text-left font-medium text-muted-foreground">
+                {SIZE_ATTRIBUTE}
+              </th>
+              {GROUPS.map((g) => (
+                <th key={g} colSpan={MEASURES.filter((c) => c.group === g).length} scope="colgroup" className="font-medium">
+                  {g}
+                </th>
+              ))}
+            </tr>
+            {/* the first cell of a table row has a wide left padding; here it is the second column */}
+            <tr className="[&>th]:pl-1!">
+              {MEASURES.map((c) => (
+                <th key={c.key} className={cn('border-b font-normal', c.key === active ? 'text-primary' : 'text-muted-foreground')}>
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const on = r.size === size
+              return (
+                <tr key={r.size} aria-selected={on} onContextMenu={() => setMenu(r.size)} className={cn('[&>td]:h-[46px] [&>td]:border-b [&>td]:px-1 [&>td]:py-[5px]', on && '[&>td]:bg-muted [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]')}>
+                  <td>
+                    <button type="button" aria-pressed={on} onClick={() => onPick(r.size)} className="-ml-2 h-8 min-w-11 cursor-pointer rounded-md border-none bg-transparent px-2 text-left text-sm font-semibold">
+                      {r.size}
+                    </button>
+                  </td>
+                  {MEASURES.map((c) => (
+                    <td key={c.key}>
+                      <Cell label={`${r.size}, ${c.group.toLowerCase()}, ${c.label.toLowerCase()}`} value={r[c.key]} error={measureError(c, r[c.key])} onFocus={() => onPick(r.size, c.key)} onChange={(v) => onChange(r.size, c.key, v)} />
+                    </td>
+                  ))}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-52">
+        <ContextMenuItem variant="destructive" disabled={rows.length < 2 || !menu} onSelect={() => menu && onRemove(menu)}>
+          <Trash2 />
+          Видалити розмір {menu}
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+/** an empty or broken number is 0: the row turns red and is not saved */
+function Cell({ label, value, error, onFocus, onChange }: { label: string; value: number; error: string | null; onFocus: () => void; onChange: (v: number) => void }) {
+  const [text, setText] = useState<string | null>(null)
+  return (
+    <Input
+      inputMode="numeric"
+      aria-label={label}
+      aria-invalid={Boolean(error) || undefined}
+      title={error ?? undefined}
+      value={text ?? (value ? String(value) : '')}
+      onFocus={(e) => {
+        onFocus()
+        e.currentTarget.select()
+      }}
+      onChange={(e) => {
+        setText(e.target.value)
+        onChange(Math.max(0, Math.round(parseNum(e.target.value) ?? 0)))
+      }}
+      onBlur={() => setText(null)}
+      className="num h-9 px-1 text-center shadow-none"
+    />
+  )
+}
+
+function Colors({ colors, value, onChange }: { colors: { name: string; hex: string }[]; value: string; onChange: (hex: string) => void }) {
+  const name = useId()
+  return (
+    <div role="radiogroup" aria-label="Колір" className="flex">
+      {colors.map((c) => (
+        <label key={c.name} title={c.name} className="relative size-7 cursor-pointer rounded-full border-2 border-transparent p-[3px] has-checked:border-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+          <input type="radio" name={name} aria-label={c.name} checked={c.hex === value} onChange={() => onChange(c.hex)} className="absolute inset-0 m-0 size-full cursor-[inherit] opacity-0" />
+          <i aria-hidden className="block size-full rounded-full border border-foreground/22" style={{ background: c.hex }} />
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function Switch2<T extends string>({ label, value, labels, onChange }: { label: string; value: T; labels: Record<T, string>; onChange: (v: T) => void }) {
+  return (
+    <Field label={label} plain>
+      <Segmented<T> ariaLabel={label} value={value} onChange={onChange} options={(Object.entries(labels) as [T, string][]).map(([v, l]) => ({ value: v, label: l }))} className="flex h-10 [&>button]:h-9 [&>button]:flex-1 [&>button]:justify-center [&>button]:text-sm" />
+    </Field>
+  )
+}
+
+function Ask({ open, title, text, no, yes, busy, onNo, onYes }: { open: boolean; title: string; text: string; no: string; yes: string; busy?: boolean; onNo: () => void; onYes: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onNo()}>
+      <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
+        <DialogTitle className="text-xl leading-7">{title}</DialogTitle>
+        <DialogDescription>{text}</DialogDescription>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onNo} autoFocus>
+            {no}
+          </Button>
+          <Button variant="destructive" disabled={busy} onClick={onYes}>
+            {yes}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

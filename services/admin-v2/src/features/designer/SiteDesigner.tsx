@@ -1,8 +1,10 @@
-import { ArrowLeft, Check, CircleAlert, GripVertical, Image as ImageIcon, LoaderCircle, Minus, MoveHorizontal, Plus, Redo2, Ruler, Type, Undo2 } from 'lucide-react'
+import { ArrowLeft, Box, Check, CircleAlert, GripVertical, Image as ImageIcon, LoaderCircle, Minus, MoveHorizontal, Plus, Redo2, Ruler, Type, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import type { ShirtTurn } from '@/features/garments/Shirt3D'
+import { has3d } from '@/features/garments/viewer'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
 import { cn } from '@/lib/utils'
 
@@ -10,8 +12,9 @@ import { removeBackground, uploadDesignFile } from './api'
 import { ObjectArt } from './Art'
 import { Caption, IconButton } from './fields'
 import { CheckScreen } from './CheckScreen'
+import { DesignView3D } from './DesignView3D'
 import { FileDialog } from './FileDialog'
-import { isDark } from './model/garment'
+import { isDark, SIDE_YAW } from './model/garment'
 import { printSize, SIDE_NAME } from './model/labels'
 import { boundsOf, dropEmpty, objectName, placeImage, placeUnder } from './model/objects'
 import { fontOf, layoutText } from './model/text'
@@ -48,12 +51,16 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const [cutting, setCutting] = useState<string | null>(null)
   const [newText, setNewText] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
+  const [solidOn, setSolidOn] = useState(false)
+  const [turnTo, setTurnTo] = useState<ShirtTurn | null>(null)
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
     return () => void (alive.current = false)
   }, [])
 
+  // an effect is set up on the flat drawing
+  const solid = solidOn && !effect
   const g = d.geometry.get(side)!
   const objects = d.sides[side] ?? []
   const selected = objects.find((o) => o.id === selectedId) ?? null
@@ -71,8 +78,15 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
     setEffect(null)
     setSelectedId(null)
     setSide(k)
+    if (solid) setTurnTo({ yaw: SIDE_YAW[k] })
+  }
+  /** the design is only looked at in 3D; the shirt starts from the side being edited */
+  const openSolid = (on: boolean) => {
+    setTurnTo(on && side !== 'front' ? { yaw: SIDE_YAW[side] } : null)
+    setSolidOn(on)
   }
   const add = (o: DesignObject) => {
+    setSolidOn(false)
     d.setSide(side, (all) => [...all, o])
     setSelectedId(o.id)
   }
@@ -138,7 +152,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
       else d.undo()
       return
     }
-    if (!selected) return
+    if (!selected || solid) return
     if (e.key === 'Escape') {
       e.preventDefault()
       select(null)
@@ -176,6 +190,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
         onBack={() => setChecking(false)}
         onEdit={(k, id) => {
           setChecking(false)
+          setSolidOn(false)
           setSide(k)
           setSelectedId(id ?? null)
         }}
@@ -257,7 +272,14 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               <Redo2 />
             </IconButton>
             <span className="flex-1" />
-            <DimsButton on={dims} onChange={setDims} />
+            <DimsButton
+              on={dims && !solid}
+              onChange={(on) => {
+                setSolidOn(false)
+                setDims(on)
+              }}
+            />
+            {has3d() && <ToolButton icon={Box} label="3D" on={solid} disabled={Boolean(effect)} onChange={openSolid} />}
             <span className="flex-1" />
             <IconButton label="Зменшити" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
               <Minus />
@@ -267,26 +289,30 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               <Plus />
             </IconButton>
           </div>
-          <Stage
-            className="flex-1"
-            g={g}
-            objects={shown}
-            settings={settings}
-            fill={fill}
-            label={`${SIDE_NAME[side]}: ${printSize(objects) ?? 'без друку'}`}
-            dims={dims && !effect}
-            zoom={ZOOM[zoom]}
-            selectedId={effect ? effect.id : selectedId}
-            onSelect={select}
-            onChange={change}
-            frozen={Boolean(effect)}
-            onDropFiles={effect ? undefined : (f) => void dropFiles(f)}
-            overlay={cutObject && effect?.kind === 'cut' && <Compare o={cutObject} at={effect.at} u={g.ui / g.scale} onMove={(at) => setEffect({ ...effect, at })} />}
-            empty={<EmptyHint dark={isDark(fill)} />}
-          />
+          {solid ? (
+            <DesignView3D d={d} settings={settings} fill={fill} zoom={ZOOM[zoom]} turnTo={turnTo} onGrab={() => setTurnTo(null)} />
+          ) : (
+            <Stage
+              className="flex-1"
+              g={g}
+              objects={shown}
+              settings={settings}
+              fill={fill}
+              label={`${SIDE_NAME[side]}: ${printSize(objects) ?? 'без друку'}`}
+              dims={dims && !effect}
+              zoom={ZOOM[zoom]}
+              selectedId={effect ? effect.id : selectedId}
+              onSelect={select}
+              onChange={change}
+              frozen={Boolean(effect)}
+              onDropFiles={effect ? undefined : (f) => void dropFiles(f)}
+              overlay={cutObject && effect?.kind === 'cut' && <Compare o={cutObject} at={effect.at} u={g.ui / g.scale} onMove={(at) => setEffect({ ...effect, at })} />}
+              empty={<EmptyHint dark={isDark(fill)} />}
+            />
+          )}
           <div role="group" aria-label="Сторона виробу" className="flex flex-none justify-center gap-2 px-4 pt-2 pb-4">
             {d.keys.map((k) => (
-              <SideButton key={k} k={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} fill={fill} on={k === side} onClick={() => openSide(k)} />
+              <SideButton key={k} k={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} fill={fill} on={solid ? k === side && Boolean(turnTo) : k === side} onClick={() => openSide(k)} />
             ))}
           </div>
         </main>
@@ -321,14 +347,16 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   )
 }
 
-export function DimsButton({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+function ToolButton({ icon: Icon, label, on, disabled, onChange }: { icon: typeof Ruler; label: string; on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <Button type="button" variant="ghost" aria-pressed={on} onClick={() => onChange(!on)} className={cn(on && 'bg-primary/12 text-primary hover:bg-primary/16 hover:text-primary')}>
-      <Ruler />
-      Розміри
+    <Button type="button" variant="ghost" aria-pressed={on} disabled={disabled} onClick={() => onChange(!on)} className={cn(on && 'bg-primary/12 text-primary hover:bg-primary/16 hover:text-primary')}>
+      <Icon />
+      {label}
     </Button>
   )
 }
+
+export const DimsButton = (p: { on: boolean; onChange: (v: boolean) => void }) => <ToolButton icon={Ruler} label="Розміри" {...p} />
 
 function EmptyHint({ dark }: { dark: boolean }) {
   return (

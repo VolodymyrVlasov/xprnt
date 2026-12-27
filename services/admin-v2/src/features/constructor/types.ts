@@ -197,16 +197,6 @@ export interface VariantsParam {
 }
 
 export type PlaceKey = 'front' | 'back' | 'sleeveLeft' | 'sleeveRight'
-/** photo of a side in one colour; the lines are parts of its width and height: both edges of the product and the neck */
-export interface PlacePhoto {
-  imageId: string
-  url: string
-  pxW: number
-  pxH: number
-  left: number
-  right: number
-  neck: number
-}
 export interface PlaceItem {
   key: PlaceKey
   enabled: boolean
@@ -214,10 +204,6 @@ export interface PlaceItem {
   maxHeight: number
   /** the top of the largest print from the neck, mm; on a sleeve — from the print to the hem */
   zoneTop?: number
-  /** width of the product of the default size, mm: the scale of the photo */
-  productWidth?: number
-  /** colour of the product → photo; without it the editor draws a scheme */
-  photos?: Record<string, PlacePhoto>
 }
 export interface PlacePreset {
   name: string

@@ -1,20 +1,23 @@
 /** What is drawn inside the SVG of a side: the shirt, the objects of the design, the sizes. */
 import { useEffect, useState } from 'react'
 
-import { isDark, type SideGeometry } from './model/garment'
+import { ShirtArt } from '@/features/garments/ShirtArt'
+
+import { isDark, type SideGeometry, SLEEVE_PATH, SLEEVE_STITCH } from './model/garment'
 import { mm } from './model/labels'
 import { offsets, type Rect } from './model/objects'
 import { fontOf, layoutText } from './model/text'
 import { halftoneUrl, pictureUrl } from './render'
 import type { DesignObject, DesignSettings, ImageObject } from './types'
 
-export function Garment({ g, fill, stroke = 1.6 }: { g: SideGeometry; fill: string; stroke?: number }) {
-  if (g.photo) return <image href={g.photo.url} x={g.photo.x} y={g.photo.y} width={g.photo.w} height={g.photo.h} preserveAspectRatio="none" />
+/** `thumb` — a picture of 48 px: thick outlines, no fabric */
+export function Garment({ g, fill, thumb }: { g: SideGeometry; fill: string; thumb?: boolean }) {
+  if (!g.sleeve) return <ShirtArt shape={g.shape} side={g.key === 'back' ? 'back' : 'front'} hex={fill} plain={thumb} />
+  const strokeWidth = thumb ? 10 : 1.6
   return (
-    <g transform={g.stretch || undefined} strokeLinejoin="round" strokeLinecap="round">
-      {g.paths.map((p) => (
-        <path key={p.d} d={p.d} fill={p.fold ? 'none' : fill} stroke={p.fold ? '#a1a1aa' : '#8e8e98'} strokeOpacity={p.fold ? 0.55 : 1} strokeWidth={stroke} />
-      ))}
+    <g strokeLinejoin="round" strokeLinecap="round" strokeWidth={strokeWidth}>
+      <path d={SLEEVE_PATH} fill={fill} stroke="#8e8e98" />
+      <path d={SLEEVE_STITCH} fill="none" stroke="#a1a1aa" strokeOpacity={0.55} />
     </g>
   )
 }
@@ -87,7 +90,7 @@ export function Dimensions({ g, b, fill, font = 14.5 }: { g: SideGeometry; b: Re
   const ext = { stroke: 'var(--muted-foreground)', strokeOpacity: 0.6, strokeWidth: u, fill: 'none' }
   const text = { fontSize: font * u, fontWeight: 500, paintOrder: 'stroke', strokeWidth: 3 * u, strokeLinejoin: 'round' as const }
   const h = (a: number, z: number, value: number, main?: boolean) =>
-    value > 0.5 && (
+    value > 0.5 && (main || g.measured) && (
       <g>
         <path d={`M${a} ${hy}H${z}M${a} ${hy - 6 * u}v${12 * u}M${z} ${hy - 6 * u}v${12 * u}`} fill="none" stroke={main ? row.main : row.grey} strokeWidth={(main ? 1.8 : 1.2) * u} />
         <text x={(a + z) / 2} y={hy - 8 * u} textAnchor="middle" {...text} stroke={row.halo} fontWeight={main ? 600 : 500} fill={main ? row.main : row.ink}>
@@ -115,7 +118,7 @@ export function Dimensions({ g, b, fill, font = 14.5 }: { g: SideGeometry; b: Re
       {h(x2, r, o.right)}
       {!g.sleeve && v(g.originY, y1, o.top)}
       {v(y1, y2, b.h, true)}
-      {v(y2, bottom, o.bottom)}
+      {g.measured && v(y2, bottom, o.bottom)}
     </g>
   )
 }

@@ -121,7 +121,7 @@ export function AdminDesigner({ d, settings, target, sizes, size, onSize, onClos
                 ) : (
                   <NumField label="Від горла" value={off.top} onChange={(y) => put(fitSide(objects, { y }), 'top')} />
                 )}
-                <NumField label="Від лівого краю" value={off.left} onChange={(v) => put(fitSide(objects, { x: v - g.widthMm / 2 }), 'left')} />
+                {g.measured && <NumField label="Від лівого краю" value={off.left} onChange={(v) => put(fitSide(objects, { x: v - g.widthMm / 2 }), 'left')} />}
               </div>
               {formats.length > 0 && (
                 <QuickButtons

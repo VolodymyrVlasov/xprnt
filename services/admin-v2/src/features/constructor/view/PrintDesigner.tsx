@@ -40,7 +40,7 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
       audience,
       title: item?.name ?? '',
       size: (sizeKey && item?.attributes[sizeKey]) || null,
-      color,
+      item: item ? { groupId: item.groupId, attributes: item.attributes } : null,
       fill: (param && colorsOf(ix, param).find((c) => c.name === color)?.hex) ?? '#ffffff',
       facts: [...(param?.attributes.flatMap((a): [string, string][] => (item?.attributes[a.key] ? [[a.key, item.attributes[a.key]]] : [])) ?? []), ...(values.printKey ? [['Друк', values.printKey] as [string, string]] : [])],
     }

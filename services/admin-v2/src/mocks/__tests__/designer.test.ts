@@ -6,11 +6,15 @@ import { historyReducer, type History } from '@/features/designer/model/history'
 import { activeSnap, boundsOf, dpiOf, dropEmpty, fitSide, offsets, placeImage, resizeObject, sideBounds, sideIssues, snapTo, toPlaces } from '@/features/designer/model/objects'
 import { layoutText, type Measure, retext } from '@/features/designer/model/text'
 import type { FrameObject, ImageObject, TextObject } from '@/features/designer/types'
+import { shapeFor } from '@/features/garments/model/template'
 
 import { cutBackground } from '../cutBackground'
 import { designSettings as s } from '../data/designs'
+import { seedGarments } from '../data/garments'
 
-const M = s.shirt.sizes.M
+const garments = seedGarments(new Date())
+const shirt = (size: string, model = 'Класична') => shapeFor(garments, { groupId: 'g-tshirts', attributes: { Модель: model, Стать: 'Чоловіча' } }, size)
+const M = shirt('M')
 const front = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, M)
 const sleeve = sideGeometry({ key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 }, M)
 const image = (p: Partial<ImageObject> = {}): ImageObject => ({ id: 'i', type: 'image', name: 'a.png', fileId: 'f', url: '', pxW: 2700, pxH: 2443, keepRatio: true, cutUrl: null, halftone: null, x: 0, y: 155, w: 210, h: 190, rot: 0, ...p })
@@ -34,7 +38,7 @@ describe('prints of the board Pd-Shirt', () => {
     expect(offsets(sideBounds(sides.sleeveLeft)!, sleeve)).toMatchObject({ bottom: 50, left: 75, right: 75 })
   })
   it('another size changes only the distances', () => {
-    const xl = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, s.shirt.sizes.XL)
+    const xl = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, shirt('XL'))
     const o = offsets(sideBounds(sides.front)!, xl)
     expect(o.left).toBe(185)
     expect(o.top).toBe(60)
@@ -54,11 +58,13 @@ describe('settings of the product', () => {
     expect(sideIssues('front', [text()], front, s, '#1c1c1e')).toMatchObject([{ kind: 'contrast', blocking: false }])
     expect(sideIssues('front', [text()], front, s, '#fff')).toEqual([])
   })
-  it('a photo is scaled by the edges of the product', () => {
-    const photo = { imageId: 'p', url: 'u', pxW: 1000, pxH: 1200, left: 0.25, right: 0.75, neck: 0.1 }
-    const g = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450, productWidth: 500, photos: { White: photo } }, M, 'White')
-    expect(g).toMatchObject({ widthMm: 500, photo: { url: 'u', x: -500, w: 1000 } })
-    expect(sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450, photos: { White: photo } }, M, 'Black').photo).toBeUndefined()
+  it('a shirt without a template has no measured edges, a sleeve always has', () => {
+    const none = shirt('M', 'Поло')
+    expect(sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, none).measured).toBe(false)
+    expect(sideGeometry({ key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 }, none).measured).toBe(true)
+  })
+  it('the back is counted from its own collar', () => {
+    expect(sideGeometry({ key: 'back', enabled: true, maxWidth: 350, maxHeight: 450 }, M)).toMatchObject({ originY: 41, bottomMm: 679, widthMm: 520 })
   })
 })
 

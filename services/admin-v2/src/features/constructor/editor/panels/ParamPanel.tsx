@@ -29,7 +29,7 @@ function PanelBody({ param, product, ix, onApply, onClose }: { param: Param | nu
   const title = param ? paramLabel(param.type, product.templateKey) : ''
   // print / cut / coating are derived from the materials as they are in the product
   const view = local ? { ...product, params: replaceParam(product.params, local) } : product
-  // «Зона на фото» is the second level of «Положення друку»
+  // «Зона друку» is the second level of «Положення друку»
   const [zone, setZone] = useState<PlaceKey | null>(null)
   const place = local?.type === 'places' ? local.items.find((i) => i.key === zone) : undefined
   if (local?.type === 'places' && place) {
@@ -37,7 +37,7 @@ function PanelBody({ param, product, ix, onApply, onClose }: { param: Param | nu
     return (
       <PanelShell open product={product.name} kicker={title} title={PLACE_LABEL[place.key]} onBack={() => setZone(null)} onCancel={onClose} onApply={() => onApply(local)}>
         <Suspense fallback={<Skeleton className="m-5 h-[440px]" />}>
-          <ZonePanel place={place} colors={shirt ? colorsOf(ix, shirt) : []} onChange={(p) => setLocal({ ...local, items: local.items.map((i) => (i.key === place.key ? { ...i, ...p } : i)) })} />
+          <ZonePanel place={place} colors={shirt ? colorsOf(ix, shirt) : []} groupIds={shirt?.groups.map((g) => g.groupId) ?? []} onChange={(p) => setLocal({ ...local, items: local.items.map((i) => (i.key === place.key ? { ...i, ...p } : i)) })} />
         </Suspense>
       </PanelShell>
     )

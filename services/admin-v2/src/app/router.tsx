@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, EquipmentCardPage, EquipmentPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
+import { ClientScreen, ClientsPage, EquipmentCardPage, EquipmentPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, GarmentEditPage, GarmentListPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -32,6 +32,9 @@ export const router = createBrowserRouter([
               { path: '/preflight/:id', element: <PreflightPage /> },
               { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
+              { path: '/catalog/constructor/garments', element: <GarmentListPage /> },
+              // :id is the template id or «new» (?from= copies another one)
+              { path: '/catalog/constructor/garments/:id', element: <GarmentEditPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
               { path: '/catalog/nomenclature', element: <NomenclaturePage /> },
               // :id is the item id (DB autoincrement) or «new» (?groupId=)

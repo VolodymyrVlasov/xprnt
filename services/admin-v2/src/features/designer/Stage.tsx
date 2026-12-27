@@ -221,7 +221,7 @@ export function SideThumb({ g, objects, settings, fill }: { g: SideGeometry; obj
   const { x, y, w, h } = g.view
   return (
     <svg viewBox={`${x} ${y} ${w} ${h}`} width={48} height={48} aria-hidden="true" className="flex-none">
-      <Garment g={g} fill={fill} stroke={10} />
+      <Garment g={g} fill={fill} thumb />
       <g transform={mmTransform(g)}>
         <Objects objects={objects} settings={settings} />
       </g>
