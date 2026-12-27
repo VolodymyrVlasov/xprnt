@@ -1,3 +1,4 @@
+import type { OrderMergedInfo } from '@/features/merged/types'
 import type { OrderItem } from '@/components/order/types'
 
 import type { Order, OrderStatus } from './index'
@@ -41,6 +42,8 @@ export interface OrderDoc extends Order {
   reprint_of: ReprintInfo | null
   /** payer works under a contract (moving into production without payment is allowed) */
   on_contract: boolean
+  /** the order is in a super-order: one invoice and payment there */
+  merged: OrderMergedInfo | null
 }
 
 export type HistoryGroup = 'status' | 'payment' | 'documents' | 'production' | 'comments' | 'delivery'
@@ -74,7 +77,7 @@ export interface OrderHistory {
   events: OrderEvent[]
 }
 
-export type RelatedType = 'payment' | 'refund' | 'fiscal' | 'fiscal_return' | 'repeat' | 'reprint' | 'ttn'
+export type RelatedType = 'merged' | 'payment' | 'refund' | 'fiscal' | 'fiscal_return' | 'repeat' | 'reprint' | 'ttn'
 
 export interface RelatedDoc {
   id: string

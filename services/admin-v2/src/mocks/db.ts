@@ -17,14 +17,16 @@ import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, Orde
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { Product as ConstructorProduct } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
+import type { SuperOrder } from '@/features/merged/types'
 
 import { buildClientModel } from './data/clients'
 import { seedGarments } from './data/garments'
+import { seedSuperOrders } from './data/merged'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 21
+const VERSION = 22
 const SEED = 20261125
 
 export interface MockCategory {
@@ -77,6 +79,9 @@ export interface MockDb {
   cnstProducts: ConstructorProduct[]
   /** measurements of the shirts (specs/28-garments.md) — /garment-templates */
   garmentTemplates: GarmentTemplate[]
+  /** orders of one payer collected for one invoice (specs/29-merged-orders.md) — /super-orders */
+  superOrders: SuperOrder[]
+  superOrderNo: number
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -454,6 +459,8 @@ function seed(): MockDb {
     c.orders_sum = Math.round(own.reduce((s, x) => s + Number(x.total_price), 0))
   }
 
+  const model = clientModel(clients, orders)
+
   return {
     version: VERSION,
     users: DEMO_USERS,
@@ -473,7 +480,8 @@ function seed(): MockDb {
     dashboards: {},
     tableSettings: {},
     orderTabs: {},
-    ...clientModel(clients, orders),
+    ...model,
+    ...seedSuperOrders({ orders, companies, skip: handNumbers, ...model }),
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
   }

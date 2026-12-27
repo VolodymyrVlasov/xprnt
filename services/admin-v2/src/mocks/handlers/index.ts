@@ -6,6 +6,7 @@ import { designHandlers } from './designs'
 import { equipmentHandlers } from './equipment'
 import { financeHandlers } from './finance'
 import { garmentHandlers } from './garments'
+import { mergedHandlers } from './merged'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
 import { orderDocHandlers } from './orderDoc'
@@ -28,6 +29,7 @@ export const handlers = [
   ...orderHandlers,
   // after the journal routes: /orders/:ref would shadow /orders/count, /orders/facets…
   ...orderDocHandlers,
+  ...mergedHandlers,
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,

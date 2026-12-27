@@ -3,6 +3,8 @@
  * many-to-many through company_members (role, is_main, since, until). Mock contract — to be
  * confirmed with the backend.
  */
+import type { MergedRule } from '@/features/merged/types'
+
 
 export type ContactPointKind = 'phone' | 'email' | 'telegram' | 'viber' | 'whatsapp'
 
@@ -28,6 +30,8 @@ export interface Contract {
   date: string
   terms: string
   limit: number
+  /** when one invoice for the collected orders is issued (super-orders) */
+  billing?: MergedRule
 }
 
 export interface Contact {

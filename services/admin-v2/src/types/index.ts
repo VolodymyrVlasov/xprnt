@@ -1,3 +1,5 @@
+import type { MergedRule } from '@/features/merged/types'
+
 /**
  * Entity types shaped like order-service responses (snake_case, see PROJECT_MAP_order-service.md
  * and services/order-service/src/schemas). Display-only joins (customer_name, …) are marked.
@@ -184,7 +186,7 @@ export interface ClientCompany {
   iban: string | null
   address: string | null
   vat: string
-  contract: { number: string; terms: string; until: string; debt: number; limit: number } | null
+  contract: { number: string; terms: string; until: string; debt: number; limit: number; billing?: MergedRule } | null
   since: string
   orders_count: number
   orders_sum: number

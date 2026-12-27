@@ -1,4 +1,3 @@
-import { format } from 'date-fns'
 import { Merge, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
@@ -7,57 +6,64 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { formatMoney, plural } from '@/lib/format'
+import { autoTitle, joinBlock } from '@/features/merged/model'
+import { formatDate, formatMoney, plural } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { Order } from '@/types'
 
 /**
- * «Обʼєднати N замовлень у зведене» (Orders-Merge): one invoice for orders of a client over a period;
- * the orders, their states and delivery stay as they are. Different clients → warning + chosen payer.
+ * «Обʼєднати N замовлень у зведене» (Orders-Merge): one invoice for orders of a payer over a period; the
+ * orders, their states and delivery stay as they are. Different clients → warning + chosen payer. Orders that
+ * cannot join stay in the list with the reason.
  */
 export function MergeDialog({
-  open,
   orders,
   staff,
   me,
-  onOpenChange,
+  onClose,
   onConfirm,
 }: {
-  open: boolean
   orders: Order[]
   staff: string[]
   me: string
-  onOpenChange: (v: boolean) => void
-  onConfirm: (b: { payer: string; name: string; responsible: string }) => void
+  onClose: () => void
+  onConfirm: (b: { payerId: string; title: string | null; managerName: string; orderIds: string[] }) => void
 }) {
-  const clients = [...new Set(orders.map((o) => o.customer_name))]
-  const [payer, setPayer] = useState(clients.at(-1) ?? '')
-  const dates = orders.map((o) => new Date(o.created_at).getTime())
-  const period = dates.length ? `${format(Math.min(...dates), 'dd')}–${format(Math.max(...dates), 'dd.MM.yyyy')}` : ''
-  const [name, setName] = useState<string | null>(null)
-  const [responsible, setResponsible] = useState(me)
-  const total = orders.reduce((s, o) => s + Number(o.total_price), 0)
-  const autoName = `${payer} · ${period}`
+  const able = orders.filter((o) => !joinBlock(o))
+  const clients = [...new Map(able.map((o) => [o.customer_id, o.customer_name]))]
+  const [payer, setPayer] = useState(clients[0]?.[0] ?? '')
+  const [title, setTitle] = useState<string | null>(null)
+  const [manager, setManager] = useState(me)
+  const dates = able.map((o) => o.created_at).sort()
+  const auto = autoTitle(clients.find(([id]) => id === payer)?.[1] ?? '', dates[0] ?? null, dates.at(-1) ?? null)
+  // orders paid before joining are not billed again
+  const toPay = able.filter((o) => o.payment_status !== 'paid').reduce((s, o) => s + Number(o.total_price), 0)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>
-            Обʼєднати {orders.length} {plural(orders.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене
+            Обʼєднати {able.length} {plural(able.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене
           </DialogTitle>
-          <DialogDescription>Зведене замовлення збирає замовлення одного клієнта за період, щоб виставити один рахунок. Самі замовлення, їх стани й доставка залишаться як є.</DialogDescription>
+          <DialogDescription className="sr-only">Один рахунок на вибрані замовлення</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col">
-          {orders.map((o) => (
-            <div key={o.id} className="flex items-center justify-between border-b py-2 text-[13px]">
-              <span className="min-w-0 truncate">
-                <span className="mono">{o.number}</span> · {o.customer_name} · <span className="num text-muted-foreground">{format(new Date(o.created_at), 'dd.MM.yyyy')}</span>
-              </span>
-              <span className="num">{formatMoney(Number(o.total_price))}</span>
-            </div>
-          ))}
+          <div className="max-h-[260px] overflow-auto">
+            {orders.map((o) => {
+              const reason = joinBlock(o)
+              return (
+                <div key={o.id} className={cn('flex items-center justify-between gap-3 border-b py-2 text-[13px]', reason && 'text-muted-foreground')}>
+                  <span className="min-w-0 truncate">
+                    <span className="mono">{o.number}</span> · {o.customer_name} · <span className="num text-muted-foreground">{formatDate(o.created_at)}</span>
+                  </span>
+                  <span className="num flex-none">{reason ?? (o.payment_status === 'paid' ? `оплачено · ${formatMoney(o.total_price)}` : formatMoney(o.total_price))}</span>
+                </div>
+              )
+            })}
+          </div>
           <div className="flex items-center justify-between py-2 text-[13px] font-semibold">
             <span>Разом до оплати</span>
-            <span className="num">{formatMoney(total)}</span>
+            <span className="num">{formatMoney(toPay)}</span>
           </div>
         </div>
         {clients.length > 1 && (
@@ -66,25 +72,25 @@ export function MergeDialog({
             Замовлення мають різних клієнтів. Рахунок буде виставлено на одного — перевірте, кого вибрано.
           </div>
         )}
-        <Field label="Клієнт — платник рахунку" hint="Виберіть одного з клієнтів цих замовлень">
+        <Field label="Клієнт — платник рахунку">
           <Select value={payer} onValueChange={setPayer}>
             <SelectTrigger className="w-full" aria-label="Клієнт — платник рахунку">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {clients.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
+              {clients.map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Назва" hint="Клієнт і період замовлень — формується автоматично, можна змінити">
-          <Input value={name ?? autoName} onChange={(e) => setName(e.target.value)} aria-label="Назва зведеного" />
+        <Field label="Назва">
+          <Input value={title ?? auto} onChange={(e) => setTitle(e.target.value)} aria-label="Назва зведеного" />
         </Field>
         <Field label="Відповідальний">
-          <Select value={responsible} onValueChange={setResponsible}>
+          <Select value={manager} onValueChange={setManager}>
             <SelectTrigger className="w-full" aria-label="Відповідальний">
               <SelectValue />
             </SelectTrigger>
@@ -98,10 +104,10 @@ export function MergeDialog({
           </Select>
         </Field>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={onClose}>
             Скасувати
           </Button>
-          <Button disabled={!payer || !(name ?? autoName).trim()} onClick={() => onConfirm({ payer, name: (name ?? autoName).trim(), responsible })}>
+          <Button disabled={able.length < 2 || !payer} onClick={() => onConfirm({ payerId: payer, title: title?.trim() && title.trim() !== auto ? title.trim() : null, managerName: manager, orderIds: able.map((o) => o.id) })}>
             <Merge />
             Обʼєднати
           </Button>

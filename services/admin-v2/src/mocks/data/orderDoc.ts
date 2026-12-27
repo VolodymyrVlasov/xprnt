@@ -1,3 +1,5 @@
+import { MERGED_STATE_LABEL } from '@/features/merged/model'
+import type { OrderMergedInfo, SuperOrder } from '@/features/merged/types'
 import { LIFECYCLE, ORDER_STATUS_LABEL, stageIndex } from '@/lib/status'
 import type { Order, OrderStatus } from '@/types'
 import type { DocItem, ImpositionReport, OrderEvent, OrderHistory, PreflightReport, RelatedDoc, RelatedResponse } from '@/types/orderDoc'
@@ -180,16 +182,34 @@ const W2481_RELATED: RelatedResponse = {
   ],
 }
 
-export function relatedOf(o: Order, derived: Order[]): RelatedResponse {
+/** the super-order with its invoice payments: the share of this order is the sum */
+function mergedNode(o: Order, s: SuperOrder, info: OrderMergedInfo): RelatedDoc {
+  return {
+    id: s.number,
+    type: 'merged',
+    number: s.number,
+    datetime: s.createdAt,
+    amount: info.paidAmount && !info.ownPayment ? info.paidAmount : null,
+    state: MERGED_STATE_LABEL[info.state],
+    source: s.managerName,
+    url: `/super-orders/${s.number}`,
+    note: s.invoice ? `Рахунок ${s.invoice.number}` : undefined,
+    children: s.covered.includes(o.id) || (info.paidAmount > 0 && !info.ownPayment) ? s.payments.map((p) => ({ id: p.id, type: 'payment', number: p.number, datetime: p.at, amount: p.amount, state: 'Проведено', source: `За ${s.number}`, url: `/super-orders/${s.number}`, children: [] })) : [],
+  }
+}
+
+export function relatedOf(o: Order, derived: Order[], merged?: SuperOrder, info?: OrderMergedInfo | null): RelatedResponse {
   if (o.number === 'W-2481') {
     const extra = derived.map((d) => ({ id: d.id, type: 'reprint' as const, number: d.number, datetime: d.created_at, amount: Number(d.total_price), state: ORDER_STATUS_LABEL[d.status], source: d.manager_name ?? '—', url: `/orders/${d.number}`, note: `Передрук (брак) · ${d.reprint_of?.reason ?? ''}`, children: [] }))
-    return { ...W2481_RELATED, tree: [...W2481_RELATED.tree, ...extra] }
+    return { ...W2481_RELATED, tree: [...(merged && info ? [mergedNode(o, merged, info)] : []), ...W2481_RELATED.tree, ...extra] }
   }
   const total = Number(o.total_price)
   const tree: RelatedDoc[] = []
   const created = new Date(o.created_at).getTime()
   const t = (min: number) => new Date(created + min * 60_000).toISOString()
-  if (o.payment_status === 'paid' || o.payment_status === 'refunded') {
+  if (merged && info) tree.push(mergedNode(o, merged, info))
+  const viaMerged = Boolean(merged && info && !info.ownPayment)
+  if (!viaMerged && (o.payment_status === 'paid' || o.payment_status === 'refunded')) {
     const pay: RelatedDoc = {
       id: `${o.id}-pay`,
       type: 'payment',
@@ -223,7 +243,7 @@ export function relatedOf(o: Order, derived: Order[]): RelatedResponse {
       note: d.reprint_of ? `Передрук (брак) · ${d.reprint_of.reason}` : 'без змін',
       children: [],
     })
-  const received = tree.filter((x) => x.type === 'payment' && !x.canceled).reduce((s, x) => s + (x.amount ?? 0), 0)
+  const received = tree.filter((x) => (x.type === 'payment' || x.type === 'merged') && !x.canceled).reduce((s, x) => s + (x.amount ?? 0), 0)
   const refunded = -tree.flatMap((x) => x.children).filter((x) => x.type === 'refund').reduce((s, x) => s + (x.amount ?? 0), 0)
   const fiscalized = tree.filter((x) => x.type === 'fiscal').reduce((s, x) => s + (x.amount ?? 0), 0) + tree.flatMap((x) => x.children).filter((x) => x.type === 'fiscal_return').reduce((s, x) => s + (x.amount ?? 0), 0)
   return { number: o.number, summary: { received, refunded, balance: received - refunded, fiscalized }, tree }

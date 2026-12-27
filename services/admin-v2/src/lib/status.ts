@@ -134,12 +134,13 @@ export interface StateOption {
  * «‹ назад» / «вперед ›» menus of the document: one step by click, any earlier / later stage from the menu
  * (skipped stages are logged). Blocked moves carry the reason.
  */
-export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; imposed?: boolean }) {
+export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; in_merged?: boolean; imposed?: boolean }) {
   const cur = stageIndex(o.status)
   const range = DOC_ROLE_RANGE[role]
   const roleOk = (to: OrderStatus) => range === 'all' || (range.includes(o.status) && range.includes(to))
   const reason = (to: OrderStatus): string | null => {
     if (!roleOk(to)) return 'Недоступно для вашої ролі'
+    if (to === 'paid' && o.in_merged && o.payment_status !== 'paid') return 'Оплата через зведене замовлення'
     const i = stageIndex(to)
     if (i >= stageIndex('execution') && cur < stageIndex('execution') && o.payment_status !== 'paid' && !o.on_contract) return 'Немає оплати (публічна оферта)'
     if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.imposed === false) return 'Немає спуску для всіх виробів'
@@ -147,7 +148,9 @@ export function stateOptions(role: Role, o: { status: OrderStatus; payment_statu
   }
   if (cur < 0) return { back: [] as StateOption[], forward: [] as StateOption[] }
   const back = LIFECYCLE.slice(0, cur).reverse().map((s) => ({ status: s, disabled: reason(s) }))
-  const forward = LIFECYCLE.slice(cur + 1).map((s) => ({ status: s, disabled: reason(s) }))
+  // under a contract the unpaid order of a super-order goes straight into production
+  const skipPaid = o.in_merged && o.on_contract && o.payment_status !== 'paid'
+  const forward = LIFECYCLE.slice(cur + 1).filter((s) => !(skipPaid && s === 'paid')).map((s) => ({ status: s, disabled: reason(s) }))
   return { back, forward }
 }
 

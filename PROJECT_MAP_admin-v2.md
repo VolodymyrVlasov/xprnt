@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-xwd0r1 (products section and cart; based on develop 2358ee7)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-hs67so (merged orders; based on develop f979935)_
 
 ## Service overview
 | Item | Value |
@@ -46,6 +46,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали) і графік робіт |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
 | features/order-new | Нове замовлення (RHF + zod), чернетка в sessionStorage (`draft.ts`; `startOrderWith(items)` — нове замовлення з готовими рядками), «Контакт · Платник» |
+| features/merged | «Зведені замовлення»: журнал, документ, рахунок, оплата — див. «Merged orders module» |
 | features/products | «Вироби»: калькулятори конструктора для швидкого розрахунку — див. «Products module» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
@@ -60,7 +61,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 21; `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (19 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 22; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (20 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -73,6 +74,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /dashboard | Дашборд за роллю |
 | /orders, /orders/new, /orders/:id, /orders/:id/history, /orders/:id/documents | Журнал, нове, документ, історія, повʼязані |
 | /preflight/:id, /imposition/:id | Звіти перевірки макета й спуску |
+| /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /notifications | Сповіщення й месенджер |
 | /catalog/constructor | Журнал виробів (лише admin) |
@@ -95,7 +97,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | auth.ts | POST /auth/login, /auth/sms/send-code, /auth/sms/verify, /auth/refresh, /auth/logout · GET /auth/google | order-service (є) |
 | users.ts | GET /users/me · GET/PUT/DELETE /users/me/dashboard | order-service |
 | orders.ts | GET /orders (cursor, tab, фільтри) · POST /orders · GET /orders/count, /orders/facets, /orders/transitions, /orders/participants/search, /orders/ready-for-pickup · POST /orders/bulk-status, /orders/comments, /orders/:ref/accept · GET/PUT /users/me/order-tabs · GET/PUT/DELETE /users/me/table-settings/orders · GET /dashboard/attention · GET /references/{delivery-types, payment-types, organizations, branches, np-cities, np-warehouses} | order-service |
-| orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, ttn, notify, repeat, reprint} · GET /orders/:ref/{history, related} · POST /merged-orders · GET /preflight/:id, /imposition/:id | order-service, design-service |
+| orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, ttn, notify, repeat, reprint} · GET /orders/:ref/{history, related} · GET /preflight/:id, /imposition/:id | order-service, design-service |
+| merged.ts | GET /super-orders (tab, фільтри, cursor), /super-orders/{count, facets, payers, candidates} · POST /super-orders · GET/PATCH/DELETE /super-orders/:number · GET /:number/history · POST /:number/orders · DELETE /:number/orders/:orderId · POST/PUT/DELETE /:number/invoice · POST /:number/invoice/send, /:number/payments | order-service (погодити з наявними `/super-orders`) |
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
 | notifications.ts | GET /notifications · PATCH /notifications/read · GET /notifications/threads, /orders/:ref/thread | новий (WebSocket) |
 | products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
@@ -147,6 +150,12 @@ npm run lint · npx tsc -b · npm test · npm run build
 - У групі номенклатури: `garmentLinks` (пари «модель + стать» із позицій, чого бракує) → `features/nomenclature/GroupGarments.tsx`, `useGroupGarments.ts`; лише перегляд, привʼязка живе в лекалі. `newGarmentQuery` / `linkFromQuery` — заповнена привʼязка нового лекала.
 - Дизайн: docs/admin-design/specs/28-garments.md, screens/Tpl-*, Pd-Shirt-3D.
 
+## Merged orders module (28.12.2026)
+- `mocks/mergedStore.ts` — усі правила чистими функціями (тести `mocks/__tests__/merged.test.ts`): склад, автозбір замовлень за договором (`autoCollect`), рахунок, часткова оплата від найстаршого замовлення, стан і залишок. Має переїхати на бекенд.
+- `features/merged/`: `MergedPage.tsx` (журнал), `MergedDocPage.tsx` (документ), `dialogs.tsx`, `MergedMega.tsx` (мегаменю «Оплата» в замовленні), `parts.tsx`, `model.ts`, `api.ts`.
+- Звʼязок: `Order.super_order_id`; умова рахунку й строк — `billing` договору компанії (`types/clients.ts`). Стан «Оплачено» замовленню у зведеному руками не ставиться (`canMove`).
+- Дизайн: docs/admin-design/specs/29-merged-orders.md, screens/Merged-*, Orders-Merge-Add, Order-Detail-Merged, Help-Merged.
+
 ## Products module (28.12.2026)
 - `ProductsPage.tsx` (пошук за виробом або категорією, «Недавні», плитки за категоріями), `ProductCalcPage.tsx` (`CalcView` конструктора, audience `admin`, без макетів), `CartRail.tsx` (вкладка й панель «Кошик»), `copy.ts` (текст для клієнта в буфер).
 - `cart.ts`: zustand persist `xprnt-cart`, `carts[userId]` = `OrderItem[]` з ціною на мить додавання. «Створити замовлення» → `startOrderWith`; рядки зникають з кошика після `POST /orders` (замовлення або розрахунок) за тими самими id.
@@ -174,6 +183,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/calculator | «Кілька тиражів» — заглушка (діалогу на бордах немає); місце автознижки й ручної знижки та ціна змінних даних ще не вирішені; старі рядки замовлень без `config` відкриваються з типовими значеннями |
 | features/constructor | Режим «Мобільний» — неактивна кнопка; «Хронологія змін виробу» — заглушка; резерв позицій у моках = 0; умовні дані: висота й діаметр чашок, ціни футболок, плівки DTF і полотна, найбільший друк 350 × 450 мм |
 | features/designer | Чернетки сервера й файли — до перезавантаження сторінки; видалення фону — мок для однотонного фону; прев'ю PDF — заглушка; після перезавантаження дизайн відновлюється з прев'ю; префлайт — мок (ловить лише порожнє зображення), «Повний звіт» — заглушка; файли для друку (рулон DTF, поштучно DTG) не створюються; один файл на сторону; схема в калькуляторі завжди біла; усі мірки лекал умовні; розгорнутий рукав — постійний контур, не з мірок; найбільший друк спільний для всіх розмірів, тож на дитячих виходить за край футболки |
+| features/merged | Друковані форми — заглушка; «Надіслати» рахунок лише пишеться в хронологію; сповіщення про виконану умову й рознесення виписки банку немає; умови рахунку в демо-договорах умовні |
 | features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
 

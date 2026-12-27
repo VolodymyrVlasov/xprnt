@@ -5,6 +5,7 @@ export function helpKeyFor(pathname: string): string {
   if (/^\/orders\/[^/]+\/history$/.test(pathname) || /^\/(preflight|imposition)\//.test(pathname)) return 'History'
   if (/^\/orders\/[^/]+\/documents$/.test(pathname)) return 'Related'
   if (/^\/orders\/[^/]+$/.test(pathname)) return 'Order-Detail'
+  if (pathname.startsWith('/super-orders')) return 'Merged'
   if (pathname.startsWith('/orders')) return 'Orders'
   if (pathname.startsWith('/dashboard')) return 'Dashboard'
   if (pathname.startsWith('/analytics') || pathname.startsWith('/production/schedule')) return 'Analytics'
