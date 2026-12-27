@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { DefaultMark } from '@/components/ui/field'
+import { useOpenMerged } from '@/features/merged/api'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
@@ -160,10 +161,7 @@ export function ClientMega({
                     {co.contract?.limit ? ` / ліміт ${formatMoney(co.contract.limit, 0)}` : ' ₴'}
                   </Chip>
                 )}
-                <Chip onClick={() => notImplemented('Зведене замовлення клієнта')}>
-                  <Layers className="size-3.5" />
-                  Зведене · листопад
-                </Chip>
+                <MergedChips payer={co.name} onOpenCard={onOpenCard} />
               </div>
             </>
           ) : (
@@ -371,4 +369,14 @@ function CreateTile({ children, onClick }: { children: React.ReactNode; onClick:
       {children}
     </button>
   )
+}
+
+/** open super-orders of the payer */
+function MergedChips({ payer, onOpenCard }: { payer: string; onOpenCard: (path: string) => void }) {
+  return (useOpenMerged(payer).data ?? []).map((m) => (
+    <Chip key={m.number} onClick={() => onOpenCard(`/super-orders/${encodeURIComponent(m.number)}`)}>
+      <Layers className="size-3.5" />
+      Зведене {m.number}
+    </Chip>
+  ))
 }

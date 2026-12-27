@@ -11,6 +11,8 @@ export interface BusyItem {
   id: string
   title: string
   sub?: string
+  /** the result: a click on the title opens it */
+  to?: string
   state: BusyState
   collapsed: boolean
 }
@@ -18,7 +20,7 @@ export interface BusyItem {
 interface BusyStore {
   items: BusyItem[]
   start: (title: string, sub?: string) => string
-  finish: (id: string, state: Exclude<BusyState, 'running'>, title: string, sub?: string) => void
+  finish: (id: string, state: Exclude<BusyState, 'running'>, title: string, sub?: string, to?: string) => void
   collapse: (id: string) => void
   collapseAll: () => void
   expandAll: () => void
@@ -37,8 +39,8 @@ export const useBusyStore = create<BusyStore>()((set, get) => ({
     }, TIMEOUT_MS)
     return id
   },
-  finish: (id, state, title, sub) => {
-    set((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, state, title, sub } : i)) }))
+  finish: (id, state, title, sub, to) => {
+    set((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, state, title, sub, to } : i)) }))
     // success disappears after 5 s, error after 10 s
     window.setTimeout(() => get().remove(id), state === 'ok' ? 5_000 : 10_000)
   },
@@ -52,7 +54,7 @@ export const useBusyStore = create<BusyStore>()((set, get) => ({
 export async function runBusy<T>(
   title: string,
   fn: () => Promise<T>,
-  done: (r: T) => { title: string; sub?: string },
+  done: (r: T) => { title: string; sub?: string; to?: string },
   sub?: string,
 ): Promise<T | undefined> {
   const { start, finish } = useBusyStore.getState()
@@ -60,7 +62,7 @@ export async function runBusy<T>(
   try {
     const r = await fn()
     const d = done(r)
-    finish(id, 'ok', d.title, d.sub)
+    finish(id, 'ok', d.title, d.sub, d.to)
     return r
   } catch (e) {
     finish(id, 'error', 'Не вдалося виконати дію', e instanceof Error ? e.message : undefined)

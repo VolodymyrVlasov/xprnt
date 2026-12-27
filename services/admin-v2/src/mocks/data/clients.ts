@@ -81,7 +81,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       duplicate_of: null,
       archived: false,
       contract: cl.contract
-        ? { id: `contract-${cl.id}`, type: 'standard', number: cl.contract.number, date: cl.since, terms: cl.contract.terms, limit: cl.contract.limit }
+        ? { id: `contract-${cl.id}`, type: 'standard', number: cl.contract.number, date: cl.since, terms: cl.contract.terms, limit: cl.contract.limit, billing: cl.contract.billing }
         : null,
     })
     cl.contacts.forEach((c, i) => {

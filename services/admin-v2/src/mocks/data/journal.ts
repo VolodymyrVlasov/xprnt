@@ -2,7 +2,7 @@
  * Hand-written journal data copied from the artboards
  * (screens/05-orders-journal/Orders-Table.html, 09-mega-menu/*, 08-order-new/*).
  */
-import type { DeliveryType, OrderStatus, PaymentMethod, PaymentStatus, SalesChannel } from '@/types'
+import type { ClientCompany, DeliveryType, OrderStatus, PaymentMethod, PaymentStatus, SalesChannel } from '@/types'
 
 export interface SeedClient {
   name: string
@@ -15,7 +15,7 @@ export interface SeedClient {
   iban?: string
   address?: string
   vat?: string
-  contract?: { number: string; terms: string; until: string; debt: number; limit: number }
+  contract?: ClientCompany['contract'] & object
   since?: string
   vchasno?: boolean
   extraContacts?: Array<{ name: string; phone?: string; email?: string }>
@@ -33,7 +33,7 @@ export const SEED_CLIENTS: SeedClient[] = [
     iban: 'UA21 3052 9900 0002 6006 0350 7890',
     address: 'Київ, вул. Січових Стрільців, 21',
     vat: 'Неплатник ПДВ',
-    contract: { number: '№ 14/2026', terms: 'оплата за місяць', until: '31.12.2026', debt: 12_350, limit: 50_000 },
+    contract: { number: '№ 14/2026', terms: 'оплата за місяць', until: '31.12.2026', debt: 12_350, limit: 50_000, billing: { kind: 'period', every: 'month' } },
     since: '03.2024',
     vchasno: true,
     extraContacts: [{ name: 'Андрій Коваль', email: 'buh@vidkryte.org' }],
@@ -49,6 +49,7 @@ export const SEED_CLIENTS: SeedClient[] = [
     iban: 'UA54 3220 0100 0002 6005 3301 2244',
     address: 'Київ, вул. Хрещатик, 22',
     vat: 'Платник ПДВ',
+    contract: { number: '№ 08/2025', terms: 'оплата за набіганням суми', until: '31.12.2026', debt: 0, limit: 60_000, billing: { kind: 'sum', amount: 40_000 } },
     since: '09.2023',
     vchasno: true,
   },
@@ -58,7 +59,7 @@ export const SEED_CLIENTS: SeedClient[] = [
   { name: 'ФОП Ткаченко А. В.', kind: 'company', contact: 'Андрій Ткаченко', phone: '+380974410290', edrpou: '3011204567', since: '04.2024' },
   { name: 'Studio Brava', kind: 'company', contact: 'Марта Олійник', phone: '+380683307766', email: 'marta@brava.studio', messengers: ['Viber'], since: '01.2025' },
   { name: 'Іван Петренко', kind: 'person', contact: 'приватна особа', phone: '+380509911223', since: '11.2026' },
-  { name: 'ТОВ «Агро-Схід»', kind: 'company', contact: 'Дмитро Козак', phone: '+380577002233', edrpou: '40155832', vat: 'Платник ПДВ', since: '05.2024', vchasno: true },
+  { name: 'ТОВ «Агро-Схід»', kind: 'company', contact: 'Дмитро Козак', phone: '+380577002233', edrpou: '40155832', vat: 'Платник ПДВ', contract: { number: '№ 21/2026', terms: 'оплата раз на два тижні', until: '31.12.2026', debt: 0, limit: 80_000, billing: { kind: 'period', every: 'twoWeeks' } }, since: '05.2024', vchasno: true },
   { name: 'Кондитерська «Мед і Мак»', kind: 'company', contact: 'Оксана Гуменюк', phone: '+380631102030', since: '08.2025' },
   { name: 'ТОВ «Сінергія Мед»', kind: 'company', contact: 'Наталія Бойко', phone: '+380445009910', edrpou: '42988103', vat: 'Платник ПДВ', since: '10.2023', vchasno: true },
   { name: 'ТОВ «Будмаркет Захід»', kind: 'company', contact: 'Ігор Савчин', phone: '+380322200188', edrpou: '39004512', since: '07.2024' },

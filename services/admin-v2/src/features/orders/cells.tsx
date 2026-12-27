@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
-import { Check, CircleAlert, Clock4, Repeat, Undo2, X } from 'lucide-react'
+import { Check, CircleAlert, Clock4, Layers, Repeat, Undo2, X } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -78,6 +79,11 @@ export function NumberCell({ order }: { order: Order }) {
     <>
       <span className="inline-flex items-center gap-1.5">
         <span className="mono text-foreground">{order.number}</span>
+        {order.super_order_id && (
+          <Link to={`/super-orders/${encodeURIComponent(order.super_order_id)}`} aria-label={`У зведеному ${order.super_order_id}`} title={`У зведеному ${order.super_order_id}`} onDoubleClick={(e) => e.stopPropagation()} className="flex text-muted-foreground hover:text-primary">
+            <Layers className="size-3.5" />
+          </Link>
+        )}
         {order.is_reprint && (
           <span className="inline-flex h-[18px] items-center gap-1 rounded-sm border border-warning px-1 text-[11px] font-medium text-warning">
             <Repeat className="size-3" />

@@ -1,5 +1,6 @@
 import { Check, ChevronsRight, CircleAlert, LoaderCircle } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { type BusyItem, useBusyStore } from '@/lib/busy'
@@ -76,7 +77,13 @@ function Plate({ item }: { item: BusyItem }) {
         <Icon className={cn('size-4', item.state === 'running' && 'animate-spin')} />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="font-medium">{item.title}</span>
+        {item.to ? (
+          <Link to={item.to} onPointerDown={(e) => e.stopPropagation()} className="font-medium text-inherit hover:text-primary">
+            {item.title}
+          </Link>
+        ) : (
+          <span className="font-medium">{item.title}</span>
+        )}
         {item.sub && <span className="num text-xs leading-4 text-muted-foreground">{item.sub}</span>}
       </div>
       <Button variant="ghost" size="icon-sm" aria-label="Згорнути в трей" onClick={leave} onPointerDown={(e) => e.stopPropagation()}>

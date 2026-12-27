@@ -26,6 +26,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
+import { MergedMega } from '@/features/merged/MergedMega'
 import { BasisItems } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { ApiError, api } from '@/lib/api'
@@ -129,9 +130,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
     [doc.delivery, doc.contact_name, doc.customer_name, phone],
   )
   const overdue = Boolean(doc.finish_at && new Date(doc.finish_at).getTime() <= now().getTime() && !['successful', 'canceled', 'returned', 'shipped'].includes(doc.status))
+  // paid through the super-order: one invoice there, nothing to choose here
+  const merged = doc.merged && !doc.merged.ownPayment ? doc.merged : null
   const cells: ReqCell[] = [
     { key: 'client', label: 'Контакт · Платник', flex: 2, value: reqClient ? clientValue(reqClient) : `${doc.contact_name === 'приватна особа' ? doc.customer_name : `${doc.contact_name} · ${doc.customer_name}`}` },
-    { key: 'payment', label: 'Оплата', flex: 1, value: doc.payment_method ? PAYMENT_LABEL[doc.payment_method] : null },
+    { key: 'payment', label: 'Оплата', flex: 1, value: merged ? `Зведене ${merged.number}` : doc.payment_method ? PAYMENT_LABEL[doc.payment_method] : null },
     {
       key: 'delivery',
       label: 'Доставка',
@@ -151,7 +154,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   }
 
   // ---- states ----
-  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, imposed: doc.items.every((i) => i.imposeOk) })
+  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
   const readyCount = doc.items.filter((i) => i.ready).length
   const allReady = doc.items.length > 0 && readyCount === doc.items.length && stageIndex(doc.status) >= stageIndex('execution') && stageIndex(doc.status) < stageIndex('done')
   const move = async (status: OrderStatus, extra?: { reason: string; comment: string; notify?: string[] }) => {
@@ -207,7 +210,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   // ---- summary ----
   const lineDiscounts = doc.items.reduce((s, i) => s + i.discount, 0)
   const total = Number(doc.total_price)
-  const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : doc.on_contract ? 'За договором' : 'Очікує оплати'
+  const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : merged ? `У зведеному ${merged.number}` : doc.on_contract ? 'За договором' : 'Очікує оплати'
 
   const staff = [...new Set([doc.manager_name, ...doc.executor_names, 'Наталія Романюк', 'Максим Руденко'].filter((x): x is string => Boolean(x)))]
 
@@ -331,7 +334,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               <span className="text-[13px] text-muted-foreground">Контакт не привʼязано</span>
             ))}
           {open === 'payment' &&
-            (doc.payment_status === 'paid' ? (
+            (merged ? (
+              <MergedMega info={merged} order={{ id: doc.id, number: doc.number, sum: Number(doc.total_price) }} editable={caps.canEditOrder} />
+            ) : doc.payment_status === 'paid' ? (
               <PaymentPaid order={doc} />
             ) : (
               <PaymentMega

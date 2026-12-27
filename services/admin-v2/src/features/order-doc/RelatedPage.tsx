@@ -1,4 +1,4 @@
-import { ArrowRight, Ban, Check, CircleAlert, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock4, CornerDownLeft, Landmark, Receipt, Repeat, Truck } from 'lucide-react'
+import { ArrowRight, Ban, Check, CircleAlert, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock4, CornerDownLeft, Landmark, Layers, Receipt, Repeat, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
@@ -12,6 +12,7 @@ import type { RelatedDoc, RelatedType } from '@/types/orderDoc'
 import { useRelated } from './api'
 
 const TITLE: Record<RelatedType, string> = {
+  merged: 'Зведене замовлення',
   payment: 'Надходження на рахунок',
   refund: 'Повернення платежу',
   fiscal: 'Фіскальний чек',
@@ -20,7 +21,7 @@ const TITLE: Record<RelatedType, string> = {
   reprint: 'Передрук (брак)',
   ttn: 'ТТН',
 }
-const ICON: Record<RelatedType, typeof Landmark> = { payment: Landmark, refund: CornerDownLeft, fiscal: Receipt, fiscal_return: CornerDownLeft, repeat: Repeat, reprint: Repeat, ttn: Truck }
+const ICON: Record<RelatedType, typeof Landmark> = { merged: Layers, payment: Landmark, refund: CornerDownLeft, fiscal: Receipt, fiscal_return: CornerDownLeft, repeat: Repeat, reprint: Repeat, ttn: Truck }
 
 /**
  * «Повʼязані документи» (/orders/:id/documents, Order-Related): documents created ON THE BASIS of the order
