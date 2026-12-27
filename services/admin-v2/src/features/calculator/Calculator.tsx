@@ -8,10 +8,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCalculation, useProduct, useSources } from '@/features/constructor/api'
+import { shirtFill, shirtItem } from '@/features/constructor/model/goods'
 import { defaultValues } from '@/features/constructor/model/inputs'
+import { getParam } from '@/features/constructor/model/params'
 import { cutTypeOf } from '@/features/constructor/model/requirements'
 import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
+import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
 import { ApiError } from '@/lib/api'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -19,7 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
-import { expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from './orderItem'
+import { designFiles, expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from './orderItem'
 import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
 import { StepLayouts } from './StepLayouts'
@@ -60,6 +63,8 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       (locked && ctx.editing?.files.layout ? [{ name: ctx.editing.files.layout, size: 1_800_000, preflight: { ok: true, dpi: 300, colorModel: 'CMYK', contour: ctx.editing.files.cutting !== undefined ? true : null, pages: 1, sizeMb: 1.8, dims: '', warnings: [] } }] : []),
   )
   const [vdpFile, setVdpFile] = useState<VdpFile | null>(stored?.vdpFile ?? null)
+  /** step ② was opened by «Змінити розміщення» */
+  const [placing, setPlacing] = useState(false)
   const [replaceAsk, setReplaceAsk] = useState(false)
   const [replacing, setReplacing] = useState(false)
 
@@ -76,6 +81,8 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const snapshot = stored?.calc ?? live.data
   const calc = sold && snapshot ? { ...live, data: { ...snapshot, ...((values?.sets ?? 1) > 1 ? {} : { quantity: sold.qty }), total: sold.price, perItem: sold.qty ? sold.price / sold.qty : null } } : live
   const failed = calc.isError ? (calc.error instanceof ApiError ? calc.error.detail : 'Не вдалося порахувати') : null
+  // the files of a T-shirt are part of its design
+  const sides = product && values?.shirt ? (values.places ?? []).map((p) => values.design?.layouts?.find((l) => l.key === p.key)) : null
   const ready = Boolean(product && ix && values && calc.data?.total != null && !calc.pending && !failed)
 
   useEffect(() => {
@@ -99,10 +106,17 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
     setStep(2)
   }
 
+  const toParams = () => {
+    setPlacing(false)
+    setStep(2)
+  }
+
   const submit = (withLayouts: boolean) => {
     const r = calc.data
     if (!product || !ix || !values || !r || r.total === null) return
-    const used = withLayouts ? files : []
+    const used = withLayouts && !sides ? files : []
+    const param = getParam(product, 'shirt')
+    const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill: shirtFill(ix, param, values.shirt), shirt: shirtItem(ix, param, values.shirt) } } : values
     const material = mainMaterial(values, ix)
     const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
     const qty = itemQty(product, values, r)
@@ -117,14 +131,14 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       // line total before the manual line discount (ItemsCard shows price − discount)
       price: r.total,
       discount: off,
-      layoutOk: used.length > 0,
-      preflightOk: used.length > 0 && used.every((f) => f.preflight?.ok),
+      layoutOk: sides ? sides.length > 0 && sides.every(layoutReady) : used.length > 0,
+      preflightOk: sides ? sides.length > 0 && sides.every(layoutOk) : used.length > 0 && used.every((f) => f.preflight?.ok),
       imposeOk: false,
       materials: itemMaterials(r),
-      files: { layout: used[0]?.name ?? null, imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
+      files: { ...(sides ? designFiles(product, values, ix) : { layout: used[0]?.name ?? null }), imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
       minutes: r.minutes,
       productId: product.id,
-      config: { values, discount, files: used, vdpFile, calc: r } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
+      config: { values: sold, discount, files: used, vdpFile, calc: r } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
     }
     ctx.onSubmit(item)
     toast.success(editing ? 'Зміни позиції збережено' : 'Виріб додано до замовлення', { description: `${product.name} · ${formatInt(qty)} шт${showPrices ? ` · ${formatMoney(r.total - off)}` : ''}` })
@@ -135,7 +149,13 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const s2 = sold
     ? `${sold.params} · ${formatInt(sold.qty)} шт`
     : product && ix && values ? [itemParams(product, values, ix), calc.data?.quantity ? `${formatInt(itemQty(product, values, calc.data))} шт` : ''].filter(Boolean).join(' · ') : '—'
-  const s3 = files.length
+  const readySides = sides?.filter(layoutReady) ?? []
+  const hasLayouts = sides ? readySides.length > 0 : files.length > 0
+  const s3 = sides
+    ? hasLayouts
+      ? `${readySides.length} з ${sides.length} · префлайт ${readySides.every(layoutOk) ? '✓' : 'з помилками'}`
+      : sides.length ? `не завантажено · потрібно ${sides.length}` : 'без друку'
+    : files.length
     ? `${files.length} ${plural(files.length, ['файл', 'файли', 'файлів'])} · префлайт ${okFiles === files.length ? '✓' : `${files.length - okFiles} з помилками`}${vdpFile ? ` · VDP ${formatInt(vdpFile.records)}` : ''}`
     : product && values && expectedFiles(product, values) > 1
       ? `не завантажено · потрібно ${expectedFiles(product, values)}`
@@ -160,9 +180,9 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       <div className="flex flex-none items-center gap-2 border-b py-3 pr-3 pl-4">
         <StepBtn n={1} label="Виріб" sub={s1} state={step === 1 ? 'cur' : productId ? 'done' : 'next'} locked={editing && !replacing} disabled={locked} onClick={() => (editing && !replacing ? setReplaceAsk(true) : setStep(1))} />
         <span className="h-0.5 min-w-6 flex-1 bg-border" />
-        <StepBtn n={2} label="Параметри й розрахунок" sub={s2} state={step === 2 ? 'cur' : step === 3 ? 'done' : 'next'} disabled={!productId} onClick={() => setStep(2)} />
+        <StepBtn n={2} label="Параметри й розрахунок" sub={s2} state={step === 2 ? 'cur' : step === 3 ? 'done' : 'next'} disabled={!productId} onClick={toParams} />
         <span className="h-0.5 min-w-6 flex-1 bg-border" />
-        <StepBtn n={3} label="Макети" sub={s3} state={step === 3 ? 'cur' : files.length ? 'done' : 'next'} disabled={!ready} onClick={() => setStep(3)} />
+        <StepBtn n={3} label="Макети" sub={s3} state={step === 3 ? 'cur' : hasLayouts ? 'done' : 'next'} disabled={!ready} onClick={() => setStep(3)} />
         <Button variant="ghost" size="icon-sm" className="ml-2" aria-label="Закрити калькулятор" onClick={ctx.onClose}>
           <X />
         </Button>
@@ -196,11 +216,12 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                   showPrices={showPrices}
                   locked={locked}
                   discount={discount.value}
+                  startDesigning={placing}
                   onMultiRun={() => notImplemented('Кілька тиражів')}
                   before={
                     locked || editing ? (
                       toLayouts
-                    ) : (
+                    ) : hasLayouts ? null : (
                       <Button variant="ghost" onClick={() => submit(false)} disabled={!ready}>
                         Додати без макета
                       </Button>
@@ -243,6 +264,11 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                     vdpFile={vdpFile}
                     setVdpFile={setVdpFile}
                     locked={locked}
+                    onDesign={(p) => setEdited({ ...values, ...p })}
+                    onPlace={() => {
+                      setPlacing(true)
+                      setStep(2)
+                    }}
                     onDowngrade={
                       onDowngrade &&
                       (() => {
@@ -253,7 +279,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2 px-4 pt-2 pb-3">
-                  <Button variant="ghost" onClick={() => setStep(2)}>
+                  <Button variant="ghost" onClick={toParams}>
                     <ChevronLeft />
                     Параметри
                   </Button>

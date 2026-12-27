@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
-import type { Design, DesignFile, DesignSides } from '@/features/designer/types'
+import type { Design, DesignFile, DesignSides, FilePreflight } from '@/features/designer/types'
 
 import { cutBackground } from '../cutBackground'
 import { designSettings } from '../data/designs'
@@ -12,6 +12,7 @@ const files = new Map<string, DesignFile & { blob: Blob }>()
 const open = ({ blob: _blob, ...f }: DesignFile & { blob: Blob }): DesignFile => f
 
 /** the browser cannot read a PDF: the mock shows a page instead of its content, design-service will render it */
+const PDF_MM = { w: 210, h: 297 }
 const pdfPage = (name: string) =>
   new Blob(
     [
@@ -19,6 +20,17 @@ const pdfPage = (name: string) =>
     ],
     { type: 'image/svg+xml' },
   )
+
+/** nothing but transparent pixels, looked at on a small copy */
+async function isEmpty(blob: Blob) {
+  const bmp = await createImageBitmap(blob)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.min(bmp.width, 200)
+  canvas.height = Math.min(bmp.height, 200)
+  const ctx = canvas.getContext('2d')!
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data.every((v, i) => i % 4 !== 3 || v === 0)
+}
 
 export const designHandlers = [
   http.get(`${API}/designs/settings`, handle(() => HttpResponse.json(designSettings))),
@@ -40,9 +52,21 @@ export const designHandlers = [
         px = await createImageBitmap(file).catch(() => null)
         if (!px) return error(422, 'Не вдалося прочитати файл. Збережіть його ще раз як PNG або JPG.')
       }
-      const f = { id: crypto.randomUUID(), name: file.name, size: file.size, url: URL.createObjectURL(blob), pxW: px?.width ?? null, pxH: px?.height ?? null, blob }
+      const f = { id: crypto.randomUUID(), name: file.name, size: file.size, url: URL.createObjectURL(blob), pxW: px?.width ?? null, pxH: px?.height ?? null, wMm: pdf ? PDF_MM.w : null, hMm: pdf ? PDF_MM.h : null, blob }
       files.set(f.id, f)
       return HttpResponse.json(open(f), { status: 201 })
+    }),
+  ),
+
+  /** the file by itself; the resolution depends on the size of the print and is counted by the editor */
+  http.post(
+    `${API}/designs/files/:id/preflight`,
+    handle(async ({ params }) => {
+      const f = files.get(String(params.id))
+      if (!f) return error(404, 'Файл не знайдено')
+      if (f.pxW === null) return HttpResponse.json({ ok: true, colorModel: 'CMYK', pages: 1, warnings: [] } satisfies FilePreflight)
+      const empty = await isEmpty(f.blob)
+      return HttpResponse.json({ ok: !empty, colorModel: 'RGB', pages: 1, warnings: empty ? ['Порожнє зображення'] : [] } satisfies FilePreflight)
     }),
   ),
 

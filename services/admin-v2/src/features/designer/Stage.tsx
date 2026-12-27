@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 import { Dimensions, Garment, Objects } from './Art'
 import { mmTransform, type SideGeometry } from './model/garment'
-import { boundsOf, fitSide, insideZone, scaleObject, sideBounds } from './model/objects'
+import { boundsOf, fitSide, insideZone, isFree, scaleObject, sideBounds } from './model/objects'
 import type { DesignObject, DesignSettings } from './types'
 
 /** closer than this the object sticks to the axis */
@@ -118,7 +118,7 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
     // the opposite corner does not move
     const fx = o.x - (cx * o.w * cos - cy * o.h * sin) / 2
     const fy = o.y - (cx * o.w * sin + cy * o.h * cos) / 2
-    const free = whole ? objects.length === 1 && objects[0].type === 'frame' : o.type === 'frame' || (o.type === 'image' && !o.keepRatio)
+    const free = whole ? objects.length === 1 && isFree(objects[0]) : isFree(o)
     follow(e, (p, _ev, key) => {
       const lx = Math.max(1, ((p.x - fx) * cos + (p.y - fy) * sin) * cx)
       const ly = Math.max(1, (-(p.x - fx) * sin + (p.y - fy) * cos) * cy)
@@ -217,10 +217,10 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
 }
 
 /** a small picture of the side for the buttons and lists */
-export function SideThumb({ g, objects, settings, fill }: { g: SideGeometry; objects: DesignObject[]; settings: DesignSettings; fill: string }) {
+export function SideThumb({ g, objects, settings, fill, size = 48 }: { g: SideGeometry; objects: DesignObject[]; settings: DesignSettings; fill: string; size?: number }) {
   const { x, y, w, h } = g.view
   return (
-    <svg viewBox={`${x} ${y} ${w} ${h}`} width={48} height={48} aria-hidden="true" className="flex-none">
+    <svg viewBox={`${x} ${y} ${w} ${h}`} width={size} height={size} aria-hidden="true" className="flex-none">
       <Garment g={g} fill={fill} thumb />
       <g transform={mmTransform(g)}>
         <Objects objects={objects} settings={settings} />

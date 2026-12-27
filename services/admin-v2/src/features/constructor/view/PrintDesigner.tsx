@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-import { colorKeyOf, colorsOf, pickVariant, setSingleShirt, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
+import { pickVariant, setSingleShirt, shirtFill, shirtItem, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
 import { getParam } from '../model/params'
 import { type SourceIndex, variantItems } from '../model/sources'
 import type { Audience, CalcValues, DesignRef, PlaceValue, Product, SourceItem, VariantsParam } from '../types'
@@ -31,8 +31,6 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
   const item = param && singleShirt(ix, param, values.shirt).item
   const target = useMemo(() => {
     const sizeKey = param?.attributes.find((a) => a.placement === 'columns')?.key
-    const colorKey = param && colorKeyOf(ix, param)
-    const color = colorKey ? (values.shirt?.choice[colorKey] ?? item?.attributes[colorKey] ?? null) : null
     return {
       // the calculator passes the whole product, unsaved changes of the constructor included
       product: product as Product,
@@ -40,8 +38,8 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
       audience,
       title: item?.name ?? '',
       size: (sizeKey && item?.attributes[sizeKey]) || null,
-      item: item ? { groupId: item.groupId, attributes: item.attributes } : null,
-      fill: (param && colorsOf(ix, param).find((c) => c.name === color)?.hex) ?? '#ffffff',
+      item: shirtItem(ix, param, values.shirt),
+      fill: shirtFill(ix, param, values.shirt),
       facts: [...(param?.attributes.flatMap((a): [string, string][] => (item?.attributes[a.key] ? [[a.key, item.attributes[a.key]]] : [])) ?? []), ...(values.printKey ? [['Друк', values.printKey] as [string, string]] : [])],
     }
   }, [product, param, item, ix, values, audience])
@@ -57,7 +55,7 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
     <Suspense fallback={null}>
       <Designer
         target={target}
-        designId={values.design?.id ?? null}
+        design={values.design ?? null}
         places={values.places ?? []}
         sizes={sizes}
         productMenu={site && param && item && <ProductMenu ix={ix} param={param} item={item} onPick={(i) => onShirt(setSingleShirt(param, i, singleShirt(ix, param, values.shirt).quantity))} />}

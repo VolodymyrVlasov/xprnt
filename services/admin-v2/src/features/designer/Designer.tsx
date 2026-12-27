@@ -5,16 +5,16 @@ import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { getParam } from '@/features/constructor/model/params'
-import type { DesignRef, PlaceItem, PlaceKey, PlaceValue } from '@/features/constructor/types'
+import type { DesignRef, PlaceValue } from '@/features/constructor/types'
 import { useGarmentTemplates } from '@/features/garments/api'
 import type { GarmentTemplate } from '@/features/garments/types'
 
 import { AdminDesigner } from './AdminDesigner'
-import { getDesign, saveDesign, useDesignSettings } from './api'
+import { getDesign, useDesignSettings } from './api'
 import { draftKey, draftOf, forgetDraft, rememberDraft } from './drafts'
 import { loadFonts } from './fonts'
-import { isSleeve, ZONE_TOP_MM } from './model/garment'
-import { drawSide } from './render'
+import { finishDesign } from './finish'
+import { framesOf } from './model/layouts'
 import { SiteDesigner } from './SiteDesigner'
 import type { DesignSettings, DesignSides } from './types'
 import { type DesignerProduct, useDesigner } from './useDesigner'
@@ -25,7 +25,7 @@ export interface DesignResult {
 }
 interface Props {
   target: DesignerProduct
-  designId: string | null
+  design: DesignRef | null
   places: PlaceValue[]
   /** sizes of the order: the manager checks that the print fits every one of them */
   sizes: string[]
@@ -34,23 +34,12 @@ interface Props {
   onDone: (r: DesignResult) => void
 }
 
-/** the print set by numbers, without a design */
-const framesOf = (places: PlaceValue[], items: PlaceItem[]): DesignSides =>
-  Object.fromEntries(
-    places.map((p) => {
-      const max = items.find((i) => i.key === p.key)?.maxHeight ?? p.height
-      // a print that has no place yet hangs like a new one: 60 mm under the neck, in the middle of a sleeve
-      const top = p.top ?? (isSleeve(p.key) ? (max - p.height) / 2 : (items.find((i) => i.key === p.key)?.zoneTop ?? ZONE_TOP_MM) + Math.max(0, Math.min(38, max - p.height)))
-      return [p.key, [{ id: crypto.randomUUID(), type: 'frame', file: null, x: p.dx ?? 0, y: top + p.height / 2, w: p.width, h: p.height, rot: 0 }]]
-    }),
-  )
-
 /** Product Designer: loads the settings, the fonts and the design, then opens the editor of the audience */
 export default function Designer(p: Props) {
   const site = p.target.audience === 'site'
   const settings = useDesignSettings()
   const templates = useGarmentTemplates()
-  const key = draftKey(p.target.product.id || 'new', p.designId)
+  const key = draftKey(p.target.product.id || 'new', p.design?.id ?? null)
   const ready = useQuery({
     queryKey: ['designs', 'open', key],
     enabled: Boolean(settings.data),
@@ -60,11 +49,11 @@ export default function Designer(p: Props) {
     queryFn: async ({ signal }): Promise<{ id: string; sides: DesignSides }> => {
       await loadFonts(settings.data!.fonts)
       const draft = site ? draftOf(key) : null
-      for (const id of [draft, p.designId]) {
+      for (const id of [draft, p.design?.id]) {
         const d = id && (await getDesign(id, signal).catch(() => null))
         if (d) return { id: id === draft ? d.id : crypto.randomUUID(), sides: d.sides }
       }
-      return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places, getParam(p.target.product, 'places')?.items ?? []) }
+      return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places, getParam(p.target.product, 'places')?.items ?? [], p.design) }
     },
   })
   const failed = [settings, templates, ready].find((q) => q.isError)
@@ -101,16 +90,9 @@ function Loaded({ target, sizes, productMenu, onClose, onDone, settings, templat
       // sides the product does not print on are not sold
       const sides = Object.fromEntries(d.keys.filter((k) => d.sides[k]?.length).map((k) => [k, d.sides[k]!])) as DesignSides
       if (!d.places.length) return onDone({ places: [], design: null })
-      await saveDesign(id, sides)
-      const previews: Partial<Record<PlaceKey, string>> = {}
-      for (const k of d.keys) {
-        // a bare rectangle of the manager has nothing to show
-        const drawn = sides[k]?.filter((o) => o.type !== 'frame' || o.file)
-        const url = drawn?.length ? await drawSide(sides[k]!, settings) : null
-        if (url) previews[k] = url
-      }
+      const { design } = await finishDesign(id, sides, settings)
       if (site) forgetDraft(storageKey)
-      onDone({ places: d.places, design: { id, previews } })
+      onDone({ places: d.places, design: { ...design, fill: target.fill, shirt: target.item } })
     } catch (e) {
       toast.error((e as Error).message || 'Не вдалося зберегти дизайн')
     } finally {

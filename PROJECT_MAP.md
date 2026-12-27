@@ -21,7 +21,7 @@ xprnt/
 ├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
 ├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
-├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v49, CHANGELOG, IMPLEMENTATION_STATUS)
+├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v50, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
 │   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)

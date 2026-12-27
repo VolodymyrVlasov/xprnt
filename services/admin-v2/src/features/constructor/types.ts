@@ -295,9 +295,41 @@ export interface PlaceValue {
   /** the centre of the box from the axis of the product, mm; plus — to the right of the viewer */
   dx?: number
 }
+/** the check of a file right after the upload; dpi depends on the size of the print and is counted apart */
+export interface FilePreflight {
+  ok: boolean
+  colorModel: string
+  pages: number
+  warnings: string[]
+}
+/** an original of the customer inside a design; it is stored as it came */
+export interface DesignLayoutFile {
+  id: string
+  name: string
+  size: number
+  /** in the size of the print; null — a vector file */
+  dpi: number | null
+  preflight: FilePreflight | null
+}
+/** what the order knows about one printed side */
+export interface DesignLayout {
+  key: PlaceKey
+  files: DesignLayoutFile[]
+  /** what was added in the editor and is not in the files: texts, effects */
+  extras: string[]
+  /** made of several objects: its files are changed only in the editor */
+  composed: boolean
+}
+/** the instruction (sides, objects) is stored by GET/PUT /designs/{id}; here is what the calculator and the order show */
 export interface DesignRef {
   id: string
+  /** low resolution, exactly the frame of the print */
   previews: Partial<Record<PlaceKey, string>>
+  layouts: DesignLayout[]
+  /** colour of the shirt for the pictures */
+  fill?: string
+  /** group and characteristics of the ordered shirt: its template («лекало») gives the outlines */
+  shirt?: { groupId: string; attributes: Record<string, string> } | null
 }
 export interface CalcValues {
   size?: { preset: number | null; width: number; height: number; diameter: number; radius: number }

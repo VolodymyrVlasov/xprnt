@@ -46,6 +46,8 @@ export interface CalcViewProps {
   /** site, a product with a ready design: «Додати в кошик» instead of the upload */
   cart?: React.ReactNode
   onMultiRun?: () => void
+  /** a T-shirt: starts with the editor of the prints open */
+  startDesigning?: boolean
   /** discount of an order position, ₴: taken off the price */
   discount?: number
   /** a row of «Розрахунок» (the discount of an order position) */
@@ -69,7 +71,7 @@ interface Scope {
  * The calculator of a product: the approved look of 26.12.2026. The same component is used in the constructor («Десктоп»)
  * and in an order. What is drawn and in which order comes from `product.view`; every number comes from the backend.
  */
-export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, cart, onMultiRun, discount = 0, extraRow }: CalcViewProps) {
+export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, cart, onMultiRun, startDesigning = false, discount = 0, extraRow }: CalcViewProps) {
   const site = audience === 'site'
   const view = product.view[audience]
   const [ownSheet, setOwnSheet] = useState<Record<string, boolean>>({})
@@ -77,7 +79,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   const [blankPost, setBlankPost] = useState<'closed' | 'row' | 'open'>('closed')
   const [breakdown, setBreakdown] = useBreakdownOpen()
   const [reqOpen, setReqOpen] = useState(false)
-  const [designing, setDesigning] = useState(false)
+  const [designing, setDesigning] = useState(startDesigning)
   const lines = useMemo(() => requirementLines(product, values, ix), [product, values, ix])
   const scheme = useMemo(() => (site ? productScheme(product, values, ix) : null), [site, product, values, ix])
   const shirtParam = getParam(product, 'shirt')

@@ -24,7 +24,7 @@ import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 19
+const VERSION = 20
 const SEED = 20261125
 
 export interface MockCategory {
@@ -502,7 +502,12 @@ function load(): MockDb {
 export let db: MockDb = load()
 
 export function saveDb() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  } catch {
+    // previews of designs can fill the storage of the browser: the data stays until the page is reloaded
+    console.warn('Mock data is not saved: the storage is full')
+  }
 }
 
 export function resetDb() {

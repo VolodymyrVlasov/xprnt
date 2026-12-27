@@ -1,5 +1,5 @@
 /** Geometry of a design: frames, positions, what goes to the calculator, what to warn about. Plain TS. */
-import type { DesignObject, DesignSettings, DesignSides, ImageObject, PlaceKey, TextObject } from '../types'
+import type { DesignFile, DesignObject, DesignSettings, DesignSides, FilePreflight, FrameObject, ImageObject, PlaceKey, TextObject } from '../types'
 import { rgb, type SideGeometry } from './garment'
 
 export interface Rect {
@@ -65,15 +65,16 @@ export function placeBounds<T extends DesignObject>(o: T, at: { left?: number; t
 }
 
 const MIN_MM = 1
+/** width and height change apart: an empty rectangle of the manager, an image with the proportions unlocked */
+export const isFree = (o: DesignObject) => (o.type === 'frame' ? !o.file : o.type === 'image' && !o.keepRatio)
 /** a text and an image keep their proportions; the letters grow together with the frame of the text */
 export function scaleObject<T extends DesignObject>(o: T, k: number): T {
   const f = Math.max(k, MIN_MM / Math.min(o.w, o.h))
   return { ...o, w: o.w * f, h: o.h * f, ...(o.type === 'text' ? { capMm: o.capMm * f } : {}) }
 }
 export function resizeObject<T extends DesignObject>(o: T, p: { w?: number; h?: number }): T {
-  const free = o.type === 'frame' || (o.type === 'image' && !o.keepRatio)
   const b = boundsOf(o)
-  const next = free ? { ...o, w: Math.max(MIN_MM, p.w ?? o.w), h: Math.max(MIN_MM, p.h ?? o.h) } : scaleObject(o, p.w !== undefined ? p.w / o.w : p.h! / o.h)
+  const next = isFree(o) ? { ...o, w: Math.max(MIN_MM, p.w ?? o.w), h: Math.max(MIN_MM, p.h ?? o.h) } : scaleObject(o, p.w !== undefined ? p.w / o.w : p.h! / o.h)
   // the top and the centre stay: the print does not run away from the neck
   return { ...next, y: o.y + (boundsOf(next).h - b.h) / 2 }
 }
@@ -83,7 +84,7 @@ export function fitSide(objects: DesignObject[], to: Partial<Rect>): DesignObjec
   const b = sideBounds(objects)
   if (!b) return objects
   const only = objects.length === 1 ? objects[0] : null
-  if (only?.type === 'frame') {
+  if (only?.type === 'frame' && !only.file) {
     const w = Math.max(MIN_MM, to.w ?? only.w)
     const h = Math.max(MIN_MM, to.h ?? only.h)
     return [{ ...only, w, h, x: (to.x ?? b.x + (b.w - w) / 2) + w / 2, y: (to.y ?? b.y) + h / 2 }]
@@ -136,6 +137,20 @@ export function placeImage(px: { w: number; h: number } | null, g: SideGeometry,
   const top = g.sleeve ? z.y + (z.h - h) / 2 : z.y + Math.min(38, z.h - h)
   return { x: 0, y: top + h / 2, w, h, rot: 0 }
 }
+/** own size of a file, mm: of the page of a vector file, of an image at the lowest good resolution */
+const ownSize = (f: Pick<DesignFile, 'pxW' | 'pxH' | 'wMm' | 'hMm'>, minDpi: number) => (f.wMm && f.hMm ? { w: f.wMm, h: f.hMm } : f.pxW && f.pxH ? { w: (f.pxW / minDpi) * 25.4, h: (f.pxH / minDpi) * 25.4 } : null)
+/** a layout on a side: an empty rectangle keeps its width and place and takes the proportions of the file */
+export function putFile(now: FrameObject | null, file: DesignFile & { preflight: FilePreflight | null }, g: SideGeometry, minDpi: number): FrameObject {
+  const own = ownSize(file, minDpi)
+  if (!now) return { id: crypto.randomUUID(), type: 'frame', file, ...placeImage(own && { w: (own.w / 25.4) * minDpi, h: (own.h / 25.4) * minDpi }, g, minDpi) }
+  if (!own) return { ...now, file }
+  const z = g.zone
+  const k = Math.min(1, z.w / now.w, z.h / ((now.w * own.h) / own.w))
+  const w = now.w * k
+  const h = (w * own.h) / own.w
+  const y = Math.max(z.y, Math.min(now.y - now.h / 2, z.y + z.h - h)) + h / 2
+  return { ...now, file, w, h, x: Math.max(z.x + w / 2, Math.min(now.x, z.x + z.w - w / 2)), y }
+}
 /** a new text goes under everything on the side, while there is room */
 export function placeUnder(objects: DesignObject[], h: number, g: SideGeometry): number {
   const b = sideBounds(objects)
@@ -146,8 +161,15 @@ export function placeUnder(objects: DesignObject[], h: number, g: SideGeometry):
 
 // ---------------------------------------------------------------- quality
 export function dpiOf(o: DesignObject): number | null {
-  if (o.type !== 'image' || !o.pxW || !o.pxH) return null
-  return Math.round(Math.min(o.pxW / (o.w / 25.4), o.pxH / (o.h / 25.4)))
+  const px = o.type === 'image' ? o : o.type === 'frame' ? o.file : null
+  if (!px?.pxW || !px.pxH) return null
+  return Math.round(Math.min(px.pxW / (o.w / 25.4), px.pxH / (o.h / 25.4)))
+}
+/** the largest print of the file that still has the resolution, whole millimetres; the centre stays */
+export function shrinkToDpi(o: FrameObject, minDpi: number): FrameObject {
+  if (!o.file?.pxW || !o.file.pxH) return o
+  const w = Math.max(MIN_MM, Math.floor((o.file.pxW / minDpi) * 25.4))
+  return { ...o, w, h: (w * o.file.pxH) / o.file.pxW }
 }
 
 /** closer than this the letters are lost on the fabric: black on a black shirt after «Змінити виріб» */

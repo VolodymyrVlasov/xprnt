@@ -65,6 +65,9 @@ export function shapeFor(all: GarmentTemplate[], item: GarmentItem | null | unde
   return t && m ? { shape: shapeOf(t, m), measured: true } : { shape: STANDARD_SHIRT, measured: false }
 }
 
+/** the item names its own size */
+export const shapeOfItem = (all: GarmentTemplate[], item: GarmentItem | null | undefined) => shapeFor(all, item, item?.attributes[SIZE_ATTRIBUTE])
+
 /** characteristics that link a template: all of the group except the colour and the size */
 export const linkKeys = (g: { attributes: string[]; swatches: Record<string, unknown> }) => g.attributes.filter((a) => a !== SIZE_ATTRIBUTE && !(a in g.swatches))
 
