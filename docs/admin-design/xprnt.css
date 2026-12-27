@@ -2115,3 +2115,16 @@ a.gt-row:hover { background: var(--accent); }
 .gt-s { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; line-height: 18px; }
 .gt-w { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); }
 .gt-ph { width: 56px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }
+
+/* v53 — лекало з фото моделі (проба) */
+.tpl.tpl-ph { grid-template-columns: minmax(0, 1fr) 480px; }
+.tpl-ph .tpl-stage > * { grid-area: 1 / 1; }
+.tpl-photo { width: 100%; height: 100%; filter: drop-shadow(0 5px 7px rgb(0 0 0 / .2)); }
+.tpl-ph .tpl-stage svg { position: relative; z-index: 1; pointer-events: none; }
+.tpl-tg { display: flex; gap: 4px; }
+.tpl-tg .btn.on { background: var(--accent-soft, #e0e7ff); color: var(--primary); }
+.tpl-file { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; text-align: left; font: 400 14px/20px var(--font-sans); color: var(--foreground); min-width: 0; }
+.tpl-file.add { border-style: dashed; cursor: pointer; }
+.tpl-file img { object-fit: contain; background: var(--muted); border-radius: 4px; }
+.tpl-file span { display: flex; flex-direction: column; min-width: 0; } .tpl-file b { font-weight: 600; }
+.tpl-file small { font-size: 12px; line-height: 16px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
