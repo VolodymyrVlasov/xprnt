@@ -2,9 +2,9 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 27.12.2026, xprnt.css v51** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026)
+**Пакет від 27.12.2026, xprnt.css v52** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026)
 
-26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
+26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
 Джерело правди для фронтенду адмінки v2 (React + Vite + shadcn/ui + Tailwind, `services/admin-v2/`).
 
@@ -118,7 +118,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 25. Номенклатура: журнал і дерево (папка → група → позиція), налаштування групи, картка матеріалу, рулони, масове призначення
 Логіка: [specs/25-nomenclature.md](specs/25-nomenclature.md)  
-[Nom-List](screens/Nom-List.html) · [Nom-List-Filters](screens/Nom-List-Filters.html) · [Nom-Tree-Menu](screens/Nom-Tree-Menu.html) · [Nom-Tree-Menu-Folder](screens/Nom-Tree-Menu-Folder.html) · [Nom-Tree-Drag](screens/Nom-Tree-Drag.html) · [Nom-Group-Collapsed](screens/Nom-Group-Collapsed.html) · [Nom-Group-View](screens/Nom-Group-View.html) · [Nom-Group](screens/Nom-Group.html) · [Nom-Group-Options](screens/Nom-Group-Options.html) · [Nom-Group-Add-Equip](screens/Nom-Group-Add-Equip.html) · [Nom-Group-Add-Coat](screens/Nom-Group-Add-Coat.html) · [Nom-Group-Confirm](screens/Nom-Group-Confirm.html) · [Nom-Material](screens/Nom-Material.html) · [Nom-Material-Indiv](screens/Nom-Material-Indiv.html) · [Nom-Material-Roll](screens/Nom-Material-Roll.html) · [Nom-Roll-Stock](screens/Nom-Roll-Stock.html) · [Nom-Roll-Close](screens/Nom-Roll-Close.html) · [Nom-List-Roll](screens/Nom-List-Roll.html) · [Nom-Group-Roll](screens/Nom-Group-Roll.html) · [Nom-Bulk](screens/Nom-Bulk.html) · [Help-Nomenclature](screens/Help-Nomenclature.html)
+[Nom-List](screens/Nom-List.html) · [Nom-List-Filters](screens/Nom-List-Filters.html) · [Nom-Tree-Menu](screens/Nom-Tree-Menu.html) · [Nom-Tree-Menu-Folder](screens/Nom-Tree-Menu-Folder.html) · [Nom-Tree-Drag](screens/Nom-Tree-Drag.html) · [Nom-Group-Collapsed](screens/Nom-Group-Collapsed.html) · [Nom-Group-View](screens/Nom-Group-View.html) · [Nom-Group](screens/Nom-Group.html) · [Nom-Group-Options](screens/Nom-Group-Options.html) · [Nom-Group-Garments](screens/Nom-Group-Garments.html) · [Nom-Group-Add-Equip](screens/Nom-Group-Add-Equip.html) · [Nom-Group-Add-Coat](screens/Nom-Group-Add-Coat.html) · [Nom-Group-Confirm](screens/Nom-Group-Confirm.html) · [Nom-Material](screens/Nom-Material.html) · [Nom-Material-Indiv](screens/Nom-Material-Indiv.html) · [Nom-Material-Roll](screens/Nom-Material-Roll.html) · [Nom-Roll-Stock](screens/Nom-Roll-Stock.html) · [Nom-Roll-Close](screens/Nom-Roll-Close.html) · [Nom-List-Roll](screens/Nom-List-Roll.html) · [Nom-Group-Roll](screens/Nom-Group-Roll.html) · [Nom-Bulk](screens/Nom-Bulk.html) · [Help-Nomenclature](screens/Help-Nomenclature.html)
 
 Борд → реалізація (services/admin-v2):
 
@@ -132,6 +132,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 | Nom-Group-Collapsed | GroupPanel — перегляд, секції згорнуті |
 | Nom-Group-View | GroupPanel — перегляд, секції розгорнуті |
 | Nom-Group | GroupPanel — редагування |
+| Nom-Group-Garments | GroupGarments — перегляд групи, розділ «Лекала» |
 | Nom-Group-Add-Equip | AddSourceDialog (друк / порізка) |
 | Nom-Group-Add-Coat | AddSourceDialog (покриття) |
 | Nom-Group-Confirm | ApplyGroupConfirmDialog |
