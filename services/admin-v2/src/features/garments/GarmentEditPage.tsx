@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSources } from '@/features/constructor/api'
 import { parseNum } from '@/features/constructor/editor/panels/num'
-import { attributeValues, type SourceIndex } from '@/features/constructor/model/sources'
+import { attributeValues, groupItems, type SourceIndex } from '@/features/constructor/model/sources'
 import { MenuField } from '@/features/constructor/view/controls'
 import { ApiError } from '@/lib/api'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { createGarment, deleteGarment, garmentKeys, saveGarment, useGarmentTemplates } from './api'
 import { MeasuredShirt } from './MeasuredShirt'
 import { STANDARD_SHIRT } from './model/shirt'
-import { addSize, BASE_SIZE, baseSize, FIT_LABEL, linkKeys, measureError, MEASURES, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, templateError } from './model/template'
+import { addSize, BASE_SIZE, baseSize, FIT_LABEL, linkFromQuery, linkKeys, measureError, MEASURES, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, templateError } from './model/template'
 import { Shirt3D } from './Shirt3D'
 import type { Fit, GarmentInput, GarmentSize, GarmentTemplate, MeasureKey, Neck, ShirtShape } from './types'
 import { has3d } from './viewer'
@@ -37,15 +37,17 @@ const toInput = ({ name, groupId, attributes, neck, fit, sizes }: GarmentInput):
 const garmentGroups = (ix: SourceIndex) => ix.src.groups.filter((g) => g.attributes.includes(SIZE_ATTRIBUTE))
 const sizesOf = (ix: SourceIndex, groupId: string) => attributeValues(ix, [{ groupId, excludedItemIds: [] }], SIZE_ATTRIBUTE)
 
-function blank(ix: SourceIndex, from: GarmentTemplate | undefined): GarmentInput {
+function blank(ix: SourceIndex, from: GarmentTemplate | undefined, search: URLSearchParams): GarmentInput {
   // a copy keeps the measurements; the model is chosen again, an item takes only one template
   if (from) return { ...structuredClone(toInput(from)), name: `${from.name} (копія)`, attributes: {} }
   const groups = garmentGroups(ix)
   const { neck, fit, ...m } = STANDARD_SHIRT
-  return { name: '', groupId: groups.length === 1 ? groups[0].id : '', attributes: {}, neck, fit, sizes: [{ size: BASE_SIZE, ...m }] }
+  const groupId = search.get('group') ?? ''
+  const link = linkFromQuery(search, ix.groups.get(groupId), groupItems(ix, groupId)) ?? { groupId: groups.length === 1 ? groups[0].id : '', attributes: {} }
+  return { name: '', ...link, neck, fit, sizes: [{ size: BASE_SIZE, ...m }] }
 }
 
-/** /catalog/constructor/garments/:id (and /new, ?from= — a copy) — Tpl-Shirt, Tpl-Shirt-3D */
+/** /catalog/constructor/garments/:id (and /new; ?from= — a copy, ?group=&Модель=&Стать= — for a model of the nomenclature) — Tpl-Shirt, Tpl-Shirt-3D */
 export function GarmentEditPage() {
   const { id = 'new' } = useParams()
   const [search] = useSearchParams()
@@ -71,7 +73,7 @@ export function GarmentEditPage() {
       </div>
     )
   const saved = q.data.find((t) => t.id === id)
-  return <Editor key={`${id}|${from}`} id={saved ? id : null} initial={saved ? toInput(saved) : blank(sources.ix, q.data.find((t) => t.id === from))} ix={sources.ix} />
+  return <Editor key={`${id}|${search}`} id={saved ? id : null} initial={saved ? toInput(saved) : blank(sources.ix, q.data.find((t) => t.id === from), search)} ix={sources.ix} />
 }
 
 function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput; ix: SourceIndex }) {

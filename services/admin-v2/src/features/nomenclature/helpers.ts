@@ -42,7 +42,7 @@ export function equipmentSummary(f: Finishing, short: (id: string) => string): s
 }
 
 /** Open accordion sections of the group panel — the same in view and edit and for the whole session. */
-let openSections: string[] = ['params', 'price', 'equip']
+let openSections: string[] = ['params', 'price', 'equip', 'garments']
 export const getOpenSections = () => openSections
 export function setOpenSections(next: string[]) {
   openSections = next

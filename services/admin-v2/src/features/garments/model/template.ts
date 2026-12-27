@@ -71,6 +71,46 @@ export const shapeOfItem = (all: GarmentTemplate[], item: GarmentItem | null | u
 /** characteristics that link a template: all of the group except the colour and the size */
 export const linkKeys = (g: { attributes: string[]; swatches: Record<string, unknown> }) => g.attributes.filter((a) => a !== SIZE_ATTRIBUTE && !(a in g.swatches))
 
+type LinkedGroup = { id: string; attributes: string[]; swatches: Record<string, unknown> }
+/** a group of clothes: its items have sizes, or a template already points at it */
+export const hasGarments = (all: GarmentTemplate[], g: LinkedGroup) => g.attributes.includes(SIZE_ATTRIBUTE) || all.some((t) => t.groupId === g.id)
+
+export interface GarmentLink {
+  /** «Модель», «Стать» … */
+  attributes: Record<string, string>
+  template: GarmentTemplate | undefined
+  /** sizes of the items the template has no measurements for */
+  missingSizes: string[]
+}
+/** every model of the group with its template, in the order of the items; templates no item uses are at the end */
+export function garmentLinks(all: GarmentTemplate[], g: LinkedGroup, items: { attributes: Record<string, string> }[]): GarmentLink[] {
+  const keys = linkKeys(g)
+  const models = new Map<string, { attributes: Record<string, string>; sizes: Set<string> }>()
+  for (const i of items) {
+    // an item without a model cannot be linked
+    if (!keys.every((k) => i.attributes[k])) continue
+    const id = JSON.stringify(keys.map((k) => i.attributes[k]))
+    const m = models.get(id) ?? { attributes: Object.fromEntries(keys.map((k) => [k, i.attributes[k]])), sizes: new Set<string>() }
+    if (i.attributes[SIZE_ATTRIBUTE]) m.sizes.add(i.attributes[SIZE_ATTRIBUTE])
+    models.set(id, m)
+  }
+  const links = [...models.values()].map(({ attributes, sizes }): GarmentLink => {
+    const template = templateFor(all, { groupId: g.id, attributes })
+    return { attributes, template, missingSizes: template ? [...sizes].filter((s) => !template.sizes.some((r) => r.size === s)) : [] }
+  })
+  const unused = all.filter((t) => t.groupId === g.id && !links.some((l) => l.template?.id === t.id))
+  return [...links, ...unused.map((t) => ({ attributes: t.attributes, template: t, missingSizes: [] }))]
+}
+
+/** a new template opened from the nomenclature: the group and the model are in the address */
+export const newGarmentQuery = (groupId: string, attributes: Record<string, string>) => new URLSearchParams({ ...attributes, group: groupId }).toString()
+/** null — no such group; values that the items do not have are dropped */
+export function linkFromQuery(search: URLSearchParams, g: LinkedGroup | undefined, items: { attributes: Record<string, string> }[]): Pick<GarmentInput, 'groupId' | 'attributes'> | null {
+  if (!g) return null
+  const attributes = Object.fromEntries(linkKeys(g).flatMap((k) => (items.some((i) => i.attributes[k] && i.attributes[k] === search.get(k)) ? [[k, search.get(k)!]] : [])))
+  return { groupId: g.id, attributes }
+}
+
 /** adds a size in its place of the nomenclature; the numbers continue the neighbouring rows */
 export function addSize(rows: GarmentSize[], size: string, order: string[]): GarmentSize[] {
   if (rows.some((r) => r.size === size)) return rows

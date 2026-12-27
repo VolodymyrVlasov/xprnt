@@ -22,11 +22,13 @@ import { type GroupDetail, useCreateNode, useEquipment, useGroup, usePatchNode, 
 import { UNIT_LABEL } from './filters'
 import { dmy, nNum, parseNum, tomorrowIso, uah, uah2 } from './format'
 import { coatingGroupsOf, equipmentSummary, folderOptions, getOpenSections, SELECT_TRIGGER, setOpenSections } from './helpers'
+import { GroupGarments } from './GroupGarments'
 import { GroupOptionsEdit, GroupOptionsView } from './GroupOptions'
 import { optionErrors } from './options'
 import { KV, RemovableChip, ToggleChip, ValueChip } from './parts'
 import { tierPrice } from './pricing'
 import { TIERS, type CoatingBinding, type EquipmentBinding, type Finishing, type Group, type NomNode, type RollParams, type Unit } from './types'
+import { garmentsSummary, useGroupGarments } from './useGroupGarments'
 
 export type PanelTarget = { kind: 'group'; id: string; edit?: boolean } | { kind: 'new-group'; folderId: string } | { kind: 'folder'; id: string } | null
 
@@ -221,6 +223,7 @@ function GroupForm({
   const eq = useEquipment()
   const save = useSaveGroup()
   const create = useCreateNode()
+  const garments = useGroupGarments(detail?.id ?? null)
   const initial = useMemo(() => toDraft(detail ?? blankGroup(newFolder!)), [detail, newFolder])
   const [mode, setMode] = useState<'view' | 'edit'>(startEdit ? 'edit' : 'view')
   const [draft, setDraft] = useState<Draft>(initial)
@@ -577,6 +580,13 @@ function GroupForm({
             ) : (
               <GroupOptionsView options={draft.options} />
             )}
+          </Section>
+        )}
+
+        {/* 5 — Лекала: only for clothes and only in the view mode, the rows lead to another page */}
+        {!edit && garments && (
+          <Section id="garments" open={open.includes('garments')} onToggle={toggle} title="Лекала" summary={garmentsSummary(garments)}>
+            <GroupGarments {...garments} />
           </Section>
         )}
       </div>
