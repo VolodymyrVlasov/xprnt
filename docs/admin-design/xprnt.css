@@ -2054,3 +2054,19 @@ a.msg-b { text-decoration: none; cursor: pointer; }
 .pd-ck .pd-dt { font-size: 18px; }
 .pd-ck:last-child .pd-dt { font-size: 22px; }
 .cx-r .pd-zl { justify-self: end; margin-left: auto; margin-right: 12px; }
+
+
+/* v50 — макети через редактор менеджера: картка файлу, крок «Макети» за сторонами, превʼю в замовленні */
+.pd-file { display: flex; flex-direction: column; gap: 4px; padding: 6px 6px 10px 12px; border: 1px solid var(--border); border-radius: 6px; align-items: flex-start; }
+.pd-fh { display: flex; align-items: center; align-self: stretch; }
+.pd-fh .file-link { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-fh .btn { width: 32px; height: 32px; }
+.pd-ok { gap: 10px; }
+.pd-lowt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.pd-lowt .ico, .pd-lw .ico { color: var(--warning); }
+.pd-lw { display: inline-flex; vertical-align: -2px; }
+.pd-lh { justify-content: space-between; }
+.pd-lay b { font-weight: 600; }
+.pd-lay .preview { width: 72px; height: 72px; flex: none; }
+.pd-lay .preview svg { width: 60px; height: 60px; }
+.pd-pv { width: 56px; height: 56px; flex: none; }
