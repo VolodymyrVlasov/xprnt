@@ -54,7 +54,7 @@ export function CartRail() {
                       <span className="min-w-0 flex-1 font-medium">{i.name}</span>
                       <span className="num flex-none font-semibold">{formatMoney(i.price - i.discount)}</span>
                     </div>
-                    <span className="text-xs leading-4 text-muted-foreground">{i.params}</span>
+                    {i.params && <span className="text-xs leading-4 text-muted-foreground">{i.params}</span>}
                     <div className="flex items-center gap-0.5">
                       <span className="num flex-1 text-[13px]">
                         {formatInt(i.qty)} {i.unit}
@@ -93,7 +93,7 @@ export function CartRail() {
                     <Copy />
                     Скопіювати
                   </Button>
-                  <Button variant="ghost" className="-mr-3 ml-auto px-3" onClick={() => remove(user.id, items.map((i) => i.id))}>
+                  <Button variant="ghost" className="-mr-2 ml-auto px-2" onClick={() => remove(user.id, items.map((i) => i.id))}>
                     Очистити
                   </Button>
                 </div>

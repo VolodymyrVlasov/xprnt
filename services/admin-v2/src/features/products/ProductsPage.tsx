@@ -29,7 +29,7 @@ export function ProductsPage() {
 
   const all = products.data ?? []
   const s = search.trim().toLowerCase()
-  const groups = (categories.data ?? []).map((c) => ({ ...c, items: all.filter((p) => p.categoryId === c.id && (!s || p.name.toLowerCase().includes(s))) }))
+  const groups = (categories.data ?? []).map((c) => ({ ...c, items: all.filter((p) => p.categoryId === c.id && (!s || c.name.toLowerCase().includes(s) || p.name.toLowerCase().includes(s))) }))
   const shown = groups.filter((g) => g.items.length && (s || !category || g.id === category))
   const known = recent.flatMap((id) => all.find((p) => p.id === id) ?? [])
   const open = (id: string) => navigate(`/catalog/products/${id}`)
