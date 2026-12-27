@@ -156,11 +156,11 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Обладнання привʼязується до матеріалів лише в номенклатурі. Поломка із замовлення — борди Orders-Basis-Equip і Orders-Breakdown (розділ 09).
 
-### 27. Product Designer: редактор дизайну футболки (сайт, адмінка, зона друку в конструкторі)
+### 27. Product Designer: редактор дизайну (футболка, чашка, полотно; сайт, адмінка), поле друку, налаштування й модулі
 Логіка: [specs/27-designer.md](specs/27-designer.md)  
-[Pd-Shirt](screens/Pd-Shirt.html) · [Pd-Shirt-Empty](screens/Pd-Shirt-Empty.html) · [Pd-Shirt-File](screens/Pd-Shirt-File.html) · [Pd-Shirt-Text-Add](screens/Pd-Shirt-Text-Add.html) · [Pd-Shirt-Text](screens/Pd-Shirt-Text.html) · [Pd-Shirt-Bg](screens/Pd-Shirt-Bg.html) · [Pd-Shirt-Half](screens/Pd-Shirt-Half.html) · [Pd-Shirt-Sleeve](screens/Pd-Shirt-Sleeve.html) · [Pd-Shirt-Check](screens/Pd-Shirt-Check.html) · [Pd-Admin-Shirt](screens/Pd-Admin-Shirt.html) · [Pd-Admin-Shirt-File](screens/Pd-Admin-Shirt-File.html) · [Pd-Admin-Shirt-Low](screens/Pd-Admin-Shirt-Low.html) · [Calc-Layout-Shirt](screens/Calc-Layout-Shirt.html) · [Order-Detail-Shirt](screens/Order-Detail-Shirt.html) · [Pd-Zone](screens/Pd-Zone.html)
+[Pd-Shirt](screens/Pd-Shirt.html) · [Pd-Shirt-Empty](screens/Pd-Shirt-Empty.html) · [Pd-Shirt-File](screens/Pd-Shirt-File.html) · [Pd-Shirt-Text-Add](screens/Pd-Shirt-Text-Add.html) · [Pd-Shirt-Text](screens/Pd-Shirt-Text.html) · [Pd-Shirt-Arc](screens/Pd-Shirt-Arc.html) · [Pd-Shirt-Circle](screens/Pd-Shirt-Circle.html) · [Pd-Shirt-Bg](screens/Pd-Shirt-Bg.html) · [Pd-Shirt-Half](screens/Pd-Shirt-Half.html) · [Pd-Shirt-Multi](screens/Pd-Shirt-Multi.html) · [Pd-Shirt-Sleeve](screens/Pd-Shirt-Sleeve.html) · [Pd-Shirt-Check](screens/Pd-Shirt-Check.html) · [Pd-Cup](screens/Pd-Cup.html) · [Pd-Cup-3D](screens/Pd-Cup-3D.html) · [Pd-Canvas](screens/Pd-Canvas.html) · [Pd-Admin-Shirt](screens/Pd-Admin-Shirt.html) · [Pd-Admin-Shirt-File](screens/Pd-Admin-Shirt-File.html) · [Pd-Admin-Shirt-Low](screens/Pd-Admin-Shirt-Low.html) · [Pd-Admin-Multi](screens/Pd-Admin-Multi.html) · [Pd-Admin-Cup](screens/Pd-Admin-Cup.html) · [Pd-Admin-Canvas](screens/Pd-Admin-Canvas.html) · [Calc-Layout-Shirt](screens/Calc-Layout-Shirt.html) · [Order-Detail-Shirt](screens/Order-Detail-Shirt.html) · [Pd-Zone](screens/Pd-Zone.html) · [Pd-Set-Fonts](screens/Pd-Set-Fonts.html) · [Pd-Set-Modules](screens/Pd-Set-Modules.html) · [Pd-Set-Module-Add](screens/Pd-Set-Module-Add.html)
 
-Реалізація: `services/admin-v2/src/features/designer/`, підключення — `features/constructor/view/PrintDesigner.tsx`.
+Реалізація: `services/admin-v2/src/features/designer/` і `features/modules/`, підключення — `features/constructor/view/PrintDesigner.tsx`.
 
 ### 28. Лекала футболок і 3D: мірки за розмірами, плоский малюнок, 3D-перегляд
 Логіка: [specs/28-garments.md](specs/28-garments.md)  
