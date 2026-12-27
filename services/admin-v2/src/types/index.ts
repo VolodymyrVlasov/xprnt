@@ -279,27 +279,6 @@ export interface ChannelStat {
   revenue: number
 }
 
-export interface Workday {
-  start: string
-  end: string
-  lunch_start: string
-  lunch_minutes: number
-  step: number
-}
-
-export interface ScheduleJob {
-  order_number: string
-  operation: string
-  /** ISO local datetime, e.g. 2026-11-25T10:00 */
-  start: string
-  duration: number
-}
-
-export interface ScheduleResponse {
-  workday: Workday
-  jobs: ScheduleJob[]
-}
-
 export type AttentionReasonKind = 'overdue' | 'preflight' | 'unpaid'
 
 export interface AttentionItem {

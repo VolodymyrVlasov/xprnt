@@ -10,7 +10,6 @@ import type {
   ReadyOrder,
   RevenuePlan,
   RevenuePoint,
-  ScheduleResponse,
   TopCategory,
   TopProduct,
 } from '@/types'
@@ -97,13 +96,6 @@ export function useChannels(p: Period) {
     queryKey: ['analytics', 'channels', p.from, p.to],
     queryFn: ({ signal }) => api.get<ChannelStat[]>('/analytics/channels', range(p), signal),
     placeholderData: keepPreviousData,
-  })
-}
-
-export function useSchedule(date: string, scope: 'day' | 'week') {
-  return useQuery({
-    queryKey: ['production', 'schedule', date, scope],
-    queryFn: ({ signal }) => api.get<ScheduleResponse>('/production/schedule', { date, scope }, signal),
   })
 }
 

@@ -1,7 +1,9 @@
 import { Mail, MessageCircle, Phone, Send, Store } from 'lucide-react'
 
+import type { PlanItem } from '@/features/production/types'
 import type { DeliveryType, PaymentMethod } from '@/types'
 
+import type { OrderItem } from '../types'
 import type { ReqChannel, ReqDelivery } from './types'
 
 export const REQ_CHANNELS: Array<{ id: ReqChannel; icon: typeof Mail }> = [
@@ -53,3 +55,6 @@ export function initials(name: string) {
   const words = name.replace(/[«»"]/g, '').split(/\s+/).filter((w) => w && !/^(ТОВ|ФОП|ГО|ПП)$/u.test(w))
   return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
 }
+
+/** order items for the plan of the workshop; an item without operations takes only the packing */
+export const planItems = (items: (OrderItem & { ready?: boolean })[]): PlanItem[] => items.filter((i) => !i.ready).map((i) => ({ id: i.id, name: i.name, steps: i.work?.steps ?? [], dryHours: i.work?.dryHours ?? 0 }))

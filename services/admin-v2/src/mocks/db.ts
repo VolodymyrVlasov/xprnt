@@ -17,16 +17,18 @@ import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, Orde
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { Product as ConstructorProduct } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
+import type { BranchHours, Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
 
 import { buildClientModel } from './data/clients'
+import { BRANCH, EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seedNorms, seedShifts } from './data/employees'
 import { seedGarments } from './data/garments'
 import { seedSuperOrders } from './data/merged'
 import { seedConstructorProducts } from './data/products'
-import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
+import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 22
+const VERSION = 25
 const SEED = 20261125
 
 export interface MockCategory {
@@ -79,6 +81,17 @@ export interface MockDb {
   cnstProducts: ConstructorProduct[]
   /** measurements of the shirts (specs/28-garments.md) — /garment-templates */
   garmentTemplates: GarmentTemplate[]
+  /** people of the workshop, their time and the norms (specs/31-employees.md, 08-rsch.md) */
+  employees: Employee[]
+  schedules: WorkSchedule[]
+  branch: BranchHours
+  /** shifts set by hand or by the distribution: employee → day */
+  shifts: ShiftMap
+  workNorms: Record<string, OpNorm>
+  planSettings: PlanSettings
+  workPins: Record<string, TaskPin>
+  /** started and finished operations; seeded on first read */
+  workLog?: PlanTask[]
   /** orders of one payer collected for one invoice (specs/29-merged-orders.md) — /super-orders */
   superOrders: SuperOrder[]
   superOrderNo: number
@@ -115,12 +128,11 @@ function demoUser(
   }
 }
 
-export const DEMO_USERS: User[] = [
-  demoUser('u0000000-0000-4000-8000-000000000001', 'admin', 'Олег', 'Литвин', 'o.lytvyn@xprnt.ua', '+380672145590'),
-  demoUser('u0000000-0000-4000-8000-000000000002', 'manager', 'Ірина', 'Коваль', 'i.koval@xprnt.ua', '+380503318842'),
-  demoUser('u0000000-0000-4000-8000-000000000003', 'prepress', 'Максим', 'Руденко', 'm.rudenko@xprnt.ua', '+380937720415'),
-  demoUser('u0000000-0000-4000-8000-000000000004', 'postpress', 'Андрій', 'Савчук', 'a.savchuk@xprnt.ua', '+380661094377'),
-]
+/** demo logins, one per role (the login page switches between them) */
+export const DEMO_USERS: User[] = (['volodymyr', 'iryna', 'sasha', 'diana'] as const).map((key) => {
+  const e = seedEmployees().find((x) => x.id === EMPLOYEE_ID[key])!
+  return demoUser(e.id, e.role, e.name, e.lastname, e.email, e.phone)
+})
 
 export interface MockStaff {
   id: string
@@ -234,19 +246,11 @@ function seed(): MockDb {
     (CATEGORY_PRODUCTS[c.name] ?? []).map((name) => ({ id: faker.string.uuid(), category_id: c.id, name })),
   )
 
-  // ---- staff: demo login users + managers / executors ----
-  const staff: MockStaff[] = [
-    ...DEMO_USERS.filter((u) => u.role.role !== 'admin').map((u) => ({
-      id: u.id,
-      name: `${u.name} ${u.lastname}`,
-      role: (u.role.role === 'manager' ? 'manager' : 'exec') as MockStaff['role'],
-      title: u.role.role === 'manager' ? 'Менеджер' : u.role.role === 'prepress' ? 'Препрес-оператор' : 'Післядрук',
-    })),
-    ...SEED_STAFF.map((s) => ({ id: faker.string.uuid(), ...s })),
-  ]
+  // ---- staff: Система → Працівники ----
+  const staff: MockStaff[] = seedEmployees().map((e) => ({ id: e.id, name: `${e.name} ${e.lastname}`, role: e.role === 'manager' ? 'manager' : 'exec', title: e.title }))
   const byName = (n: string) => staff.find((s) => s.name === n)
   const managers = staff.filter((s) => s.role === 'manager')
-  const execs = staff.filter((s) => s.role === 'exec')
+  const execs = staff.filter((s) => s.id === EMPLOYEE_ID.sasha || s.id === EMPLOYEE_ID.diana)
 
   // ---- clients: artboard companies + generated ----
   const generatedClients: SeedClient[] = Array.from({ length: 45 }, () => {
@@ -484,6 +488,13 @@ function seed(): MockDb {
     ...seedSuperOrders({ orders, companies, skip: handNumbers, ...model }),
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
+    employees: seedEmployees(),
+    schedules: structuredClone(SCHEDULES),
+    branch: structuredClone(BRANCH),
+    shifts: seedShifts(),
+    workNorms: seedNorms(),
+    planSettings: { ...PLAN_SETTINGS },
+    workPins: {},
   }
 }
 

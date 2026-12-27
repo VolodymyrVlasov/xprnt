@@ -370,7 +370,7 @@ const SEEDS: Seed[] = [
   },
 ]
 
-export const PRODUCT_AUTHOR = 'О. Литвин'
+export const PRODUCT_AUTHOR = 'В. Власов'
 
 export function seedConstructorProducts(today: Date): Product[] {
   const templates = productTemplates()

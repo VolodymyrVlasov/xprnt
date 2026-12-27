@@ -204,7 +204,7 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
     meta.set(o, m)
     return o
   }
-  const itemPrice = (item: SourceItem, label = item.name): Priceable => ({ ...priceable(label, unitOf(ix, item), item.prices), key: String(item.id) })
+  const itemPrice = (item: SourceItem, label = item.name): Priceable => ({ ...priceable(label, unitOf(ix, item), item.prices), key: String(item.id), op: `nom:${item.groupId}` })
 
   const optionObj = (o: ResolvedOption | null): Value => {
     if (!o) return null
@@ -212,7 +212,7 @@ export function buildCalc(product: Pick<Product, 'params' | 'templateKey' | 'tec
     meta.set(obj, { lengthUnits: o.machine.lengthUnits, prices: o.option.prices })
     return obj
   }
-  const optionPrice = (o: ResolvedOption) => priceable(`${o.name} · ${o.machine.shortName}`, o.machine.unit, o.option.prices)
+  const optionPrice = (o: ResolvedOption) => ({ ...priceable(`${o.name} · ${o.machine.shortName}`, o.machine.unit, o.option.prices), op: `eq:${o.machine.id}/${o.option.id}` })
 
   // ---- size
   const size = getParam(p, 'size')

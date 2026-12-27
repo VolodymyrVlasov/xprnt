@@ -1,3 +1,4 @@
+import type { ItemWork } from '@/features/production/types'
 import { MERGED_STATE_LABEL } from '@/features/merged/model'
 import type { OrderMergedInfo, SuperOrder } from '@/features/merged/types'
 import { LIFECYCLE, ORDER_STATUS_LABEL, stageIndex } from '@/lib/status'
@@ -9,6 +10,24 @@ import type { DocItem, ImpositionReport, OrderEvent, OrderHistory, PreflightRepo
  * summary (W-2481 exactly as on Order-Detail), the past history, related documents and reports.
  * Deterministic per order number.
  */
+
+/** operations of the seeded items by their names — mock, a calculated item brings its own (CalculateResponse.work) */
+function seedWork(name: string, qty: number, sheets: number): ItemWork {
+  const s = (op: string, n: number) => ({ op, qty: n })
+  const color = s('eq:eq-4065/cmyk40', sheets)
+  const both = s('eq:eq-4065/cmyk44', sheets * 2)
+  const format = s('nom:g-cutformat', Math.ceil(sheets / 25) * 4)
+  const n = name.toLowerCase()
+  if (n.startsWith('наліп') || n.startsWith('стікер')) return { steps: [color, ...(n.includes('кругл') ? [s('nom:g-stickerlam', sheets)] : []), s('eq:eq-plotter/kiss', Math.max(1, Math.round(sheets * 3)))], dryHours: 0 }
+  if (n.startsWith('банер') || n.startsWith('постер') || n.startsWith('roll') || n.startsWith('x-') || n.includes('плакат')) {
+    const m2 = Math.min(60, qty) * (n.startsWith('банер') || n.startsWith('roll') ? 3 : 0.5)
+    return { steps: [s('eq:eq-tm350/std', m2), s('eq:eq-roller/format', Math.ceil(m2 / 2))], dryHours: 0 }
+  }
+  if (n.startsWith('буклет')) return { steps: [both, format, s('nom:g-crease', qty)], dryHours: 0 }
+  if (n.startsWith('каталог') || n.startsWith('календар настінний') || n.startsWith('календар перекидний')) return { steps: [both, format, s('nom:g-binding', qty)], dryHours: 0 }
+  if (n.includes('soft') || n.includes('софт') || n.includes('ламінац')) return { steps: [both, s('nom:g-cold', sheets * 0.28), format], dryHours: 4 }
+  return { steps: [n.startsWith('візит') ? both : color, format], dryHours: 0 }
+}
 
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0
 const fmtQty = (n: number) => n.toLocaleString('uk-UA').replace(/ /g, ' ')
@@ -73,7 +92,7 @@ const W2481: Array<Omit<DocItem, 'id' | 'layoutOk' | 'preflightOk' | 'imposeOk'>
 export function generateItems(o: Order): DocItem[] {
   const st = stageIndex(o.status)
   const flags = (i: number) => ({ layoutOk: st >= 1 || i === 0, preflightOk: st >= 1 || i === 0, imposeOk: st >= stageIndex('execution') })
-  if (o.number === 'W-2481') return W2481.map((x, i) => ({ ...x, id: `${o.id}-i${i + 1}`, ...flags(i) }))
+  if (o.number === 'W-2481') return W2481.map((x, i) => ({ ...x, work: seedWork(`${x.name} ${x.params}`, x.qty, [42, 21, 38][i]), id: `${o.id}-i${i + 1}`, ...flags(i) }))
   const pieces = o.summary
     .split(';')
     .map((s) => s.trim())
@@ -101,6 +120,7 @@ export function generateItems(o: Order): DocItem[] {
       price,
       discount: 0,
       minutes: 20 + (hash(o.number + n) % 60),
+      work: seedWork(name, qty, sheets),
       materials: [
         { name: name.startsWith('Наліп') ? 'Плівка самоклеюча біла глянцева · Raflatac' : 'Папір крейдований 300 г/м² · SRA3', qty: `${fmtQty(sheets)} арк.` },
         { name: 'Друк 4+0 · цифровий', qty: `${fmtQty(sheets)} арк. SRA3` },
@@ -174,7 +194,7 @@ const W2481_RELATED: RelatedResponse = {
   summary: { received: 4860, refunded: 1150, balance: 3710, fiscalized: 3710 },
   tree: [
     { id: 'r1', type: 'payment', number: 'НР-00731', datetime: '2026-11-24T15:20:00', amount: 4860, state: 'Проведено', source: 'Банк · рахунок …4417', url: '/bank', children: [{ id: 'r1a', type: 'refund', number: 'ПП-00052', datetime: '2026-11-25T11:35:00', amount: -1150, state: 'Проведено', source: 'Банк · рахунок …4417', url: '/bank', note: 'Візитки — брак порізки, повернення за позицію', children: [] }] },
-    { id: 'r2', type: 'payment', number: 'НР-00728', datetime: '2026-11-24T12:05:00', amount: 4860, state: 'Скасовано · помилкове', source: 'Банк · рахунок …4417', url: '/bank', canceled: true, note: 'Дубль виписки — проведення скасовано 24.11.2026 15:31, Олег Литвин', children: [] },
+    { id: 'r2', type: 'payment', number: 'НР-00728', datetime: '2026-11-24T12:05:00', amount: 4860, state: 'Скасовано · помилкове', source: 'Банк · рахунок …4417', url: '/bank', canceled: true, note: 'Дубль виписки — проведення скасовано 24.11.2026 15:31, Володимир Власов', children: [] },
     { id: 'r3', type: 'fiscal', number: 'ФН 4000271934', datetime: '2026-11-24T15:20:00', amount: 4860, state: 'Фіскалізовано', source: 'ПРРО · каса №1', url: '/cash', children: [{ id: 'r3a', type: 'fiscal_return', number: 'ФН 4000272210', datetime: '2026-11-25T11:40:00', amount: -1150, state: 'Фіскалізовано', source: 'ПРРО · каса №1', url: '/cash', children: [] }] },
     { id: 'r4', type: 'ttn', number: '20450987654321', datetime: '2026-11-25T09:20:00', amount: null, state: 'Очікує відправлення', source: 'Нова Пошта', url: '/orders', children: [] },
     { id: 'r5', type: 'repeat', number: 'W-2512', datetime: '2026-11-25T12:10:00', amount: 4860, state: 'Очікує', source: 'xprnt', url: '/orders/W-2512', note: 'Без змін', children: [] },

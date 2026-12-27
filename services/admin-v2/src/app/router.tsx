@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, EquipmentCardPage, EquipmentPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, ReportSchedule, ConstructorEditPage, ConstructorListPage, GarmentEditPage, GarmentListPage, MergedDocPage, MergedPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage, ProductCalcPage, ProductsPage } from './lazyPages'
+import { ClientScreen, ClientsPage, EquipmentCardPage, EquipmentPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, PermissionsPage, PricePage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, EmployeesPage, EmployeeCardPage, ConstructorEditPage, ConstructorListPage, GarmentEditPage, GarmentListPage, MergedDocPage, MergedPage, DashboardPage, ImpositionPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PreflightPage, ProductCalcPage, ProductsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -51,7 +51,10 @@ export const router = createBrowserRouter([
               { path: '/analytics/revenue', element: <ReportRevenue /> },
               { path: '/analytics/categories', element: <ReportCategories /> },
               { path: '/analytics/channels', element: <ReportChannels /> },
-              { path: '/production/schedule', element: <ReportSchedule /> },
+              { path: '/production/schedule', element: <SchedulePage /> },
+              { path: '/system/employees', element: <EmployeesPage /> },
+              // :id is the employee id or «new»
+              { path: '/system/employees/:id', element: <EmployeeCardPage /> },
               { path: '/workshop/equipment', element: <EquipmentPage /> },
               // :id is the machine id or «new» (?folderId=)
               { path: '/workshop/equipment/:id', element: <EquipmentCardPage /> },

@@ -62,9 +62,9 @@ function seedComments(o: Order) {
   const base = new Date(o.created_at).getTime()
   const t = (h: number) => new Date(base + h * 3_600_000).toISOString()
   db.comments.push(
-    { id: `${o.id}-c1`, order_id: o.id, author: 'Олег Литвин', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
-    { id: `${o.id}-c2`, order_id: o.id, author: 'Наталія Романюк', role: 'допечатка', text: 'Спуск наліпок готовий, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
-    { id: `${o.id}-c3`, order_id: o.id, author: 'Олена Ковальчук', role: 'менеджер', text: '@Наталія Романюк клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
+    { id: `${o.id}-c1`, order_id: o.id, author: 'Володимир Власов', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
+    { id: `${o.id}-c2`, order_id: o.id, author: 'Діана Кутова', role: 'постобробник', text: 'Наліпки надруковані, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
+    { id: `${o.id}-c3`, order_id: o.id, author: 'Ірина Кардаш', role: 'менеджер', text: '@Діана Кутова клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
   )
   saveDb()
 }

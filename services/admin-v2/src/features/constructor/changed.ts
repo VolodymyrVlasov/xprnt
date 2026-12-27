@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format } from 'date-fns'
 
-/** «сьогодні · О. Литвин», «вчора», «щойно», «24.11» — products are stamped with the real clock */
+/** «сьогодні · В. Власов», «вчора», «щойно», «24.11» — products are stamped with the real clock */
 export function changedText(iso: string, by: string, at = new Date()) {
   const d = new Date(iso)
   const mins = (at.getTime() - d.getTime()) / 60_000

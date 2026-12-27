@@ -16,11 +16,16 @@ export function DateInput({
   onChange,
   invalid,
   ariaLabel,
+  className,
+  disabled,
 }: {
   value: string | null
   onChange: (v: string | null) => void
   invalid?: boolean
   ariaLabel: string
+  /** inside a Field: «h-10» */
+  className?: string
+  disabled?: boolean
 }) {
   const shown = value ? format(parse(value, 'yyyy-MM-dd', REF), 'dd.MM.yyyy') : ''
   const [draft, setDraft] = useState<string | null>(null)
@@ -37,7 +42,7 @@ export function DateInput({
   return (
     <div className="relative flex items-center">
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger aria-label={`${ariaLabel}: календар`} className="absolute left-2 grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:text-foreground">
+        <PopoverTrigger disabled={disabled} aria-label={`${ariaLabel}: календар`} className="absolute left-2 grid size-6 cursor-pointer place-items-center rounded-sm text-muted-foreground hover:text-foreground">
           <CalendarDays className="size-4" />
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-0">
@@ -57,6 +62,7 @@ export function DateInput({
       <input
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
+        disabled={disabled}
         inputMode="numeric"
         placeholder="ДД.ММ.РРРР"
         value={draft ?? shown}
@@ -66,6 +72,7 @@ export function DateInput({
         className={cn(
           'num h-9 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
           invalid && 'border-destructive',
+          className,
         )}
       />
     </div>
