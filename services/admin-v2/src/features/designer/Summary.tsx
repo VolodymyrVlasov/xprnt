@@ -1,3 +1,4 @@
+import { placeName } from '@/features/constructor/model/places'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -5,17 +6,22 @@ import { Caption } from './fields'
 import { mm, SIDE_NAME } from './model/labels'
 import type { DesignerState } from './useDesigner'
 
-export function PrintList({ places }: { places: DesignerState['places'] }) {
-  if (!places.length) return null
+/** a row for every print; a cup and a canvas always print the whole sheet */
+export function PrintList({ d }: { d: DesignerState }) {
+  if (!d.places.length) return null
+  const canvas = d.geometry.get('face')?.canvas
+  const rows: [string, number, number][] = canvas
+    ? [['Лицева сторона', canvas.width, canvas.height], ...(canvas.wrapMm ? [['З підворотом', canvas.width + 2 * canvas.wrapMm, canvas.height + 2 * canvas.wrapMm] as [string, number, number]] : [])]
+    : d.places.map((p) => [p.key === 'wrap' ? SIDE_NAME.wrap : placeName(p, d.places), p.width, p.height])
   return (
     <div>
       <Caption>Друк</Caption>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {places.map((p) => (
-          <li key={p.key} className="flex justify-between gap-3">
-            <span>{SIDE_NAME[p.key]}</span>
+        {rows.map(([name, w, h]) => (
+          <li key={name} className="flex justify-between gap-3">
+            <span>{name}</span>
             <span className="num text-muted-foreground">
-              {mm(p.width)} × {mm(p.height)} мм
+              {mm(w)} × {mm(h)} мм
             </span>
           </li>
         ))}

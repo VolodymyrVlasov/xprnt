@@ -3,8 +3,8 @@ import { formatInt } from '@/lib/format'
 
 import type { CalcValues, FileFormat, Product, TechRule } from '../types'
 import { bindingOf } from './change'
-import { maxPlace } from './goods'
-import { getParam, PLACE_LABEL } from './params'
+import { getParam } from './params'
+import { limitText, placeName, printLimit } from './places'
 import type { SourceIndex } from './sources'
 
 export interface RequirementLine {
@@ -135,12 +135,12 @@ function goodsLines(p: Pick<Product, 'params' | 'templateKey' | 'tech'>, v: Calc
   }
   if (p.templateKey === 'tshirt') {
     const places = v.places ?? []
-    const names = places.map((x) => PLACE_LABEL[x.key].toLowerCase())
-    const max = maxPlace(p)
+    const names = places.map((x) => placeName(x, places).toLowerCase())
+    const max = printLimit(p, v, ix)
     if (places.length > 1) add('Файли:', `${places.length} макети — ${names.slice(0, -1).join(', ')} і ${names.at(-1)}, кожен окремим файлом.`)
-    else add('Файл:', places.length ? `один макет — ${names[0]}.` : 'окремий макет на кожне положення друку.')
+    else add('Файл:', places.length ? `один макет — ${names[0]}.` : 'окремий макет на кожне нанесення.')
     if (places.length) add('Розмір макета:', `дорівнює розміру друку: ${[...new Set(places.map((x) => mm(x.width, x.height)))].join(' і ')}, без вильотів.`)
-    else if (max) add('Розмір макета:', `дорівнює розміру друку, найбільше ${mm(max.maxWidth, max.maxHeight)}, без вильотів.`)
+    else if (max) add('Розмір макета:', `дорівнює розміру друку, одне нанесення до ${limitText(max)}, без вильотів.`)
     add('Фон:', `прозорий, якщо малюнок не прямокутний. ${files}.`)
     add('Найдрібніші деталі:', 'лінії від 0,5 мм, текст від 6 pt.')
     add('Колір:', `${t.colorModels.includes('cmyk') ? 'CMYK (FOGRA39)' : 'RGB, переведемо в CMYK'}. Білий під кольором додаємо самі.`)

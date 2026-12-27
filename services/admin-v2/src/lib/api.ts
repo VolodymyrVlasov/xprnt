@@ -41,7 +41,9 @@ function buildUrl(path: string, query?: Query): string {
 async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const token = useAuthStore.getState().token
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  // the browser sets the type of a form itself, with its boundary
+  const form = opts.body instanceof FormData ? opts.body : null
+  if (opts.body !== undefined && !form) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   let res: Response
@@ -49,7 +51,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     res = await fetch(buildUrl(path, opts.query), {
       method,
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: opts.signal,
       credentials: 'include',
     })

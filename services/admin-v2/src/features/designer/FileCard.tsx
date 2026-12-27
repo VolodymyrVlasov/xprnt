@@ -8,7 +8,7 @@ import { dpiOf, shrinkToDpi } from './model/objects'
 import type { FrameObject } from './types'
 
 /** Pd-Admin-Shirt-File, -Low: the layout of a side with its preflight and the resolution in the size of the print */
-export function FileCard({ o, minDpi, uploading, onReplace, onRemove, onShrink }: { o: FrameObject; minDpi: number; uploading: boolean; onReplace: () => void; onRemove: () => void; onShrink: () => void }) {
+export function FileCard({ o, minDpi, lowDpi, uploading, onReplace, onRemove, onShrink }: { o: FrameObject; minDpi: number; lowDpi: number; uploading: boolean; onReplace: () => void; onRemove: () => void; /** absent — the size is given by the product */ onShrink?: () => void }) {
   const f = o.file!
   const dpi = dpiOf(o)
   const low = dpi !== null && dpi < minDpi
@@ -38,7 +38,7 @@ export function FileCard({ o, minDpi, uploading, onReplace, onRemove, onShrink }
           </span>
         )
       ) : p.ok ? (
-        !low && (
+        (!low || !onShrink) && (
           <span className="flex items-center gap-1.5 font-medium text-success">
             <Check className="size-3.5" />
             Префлайт пройдено
@@ -57,11 +57,11 @@ export function FileCard({ o, minDpi, uploading, onReplace, onRemove, onShrink }
         <>
           <span className="num flex items-center gap-1.5">
             <TriangleAlert className="size-3.5 text-warning" />
-            Низька якість: {dpi} dpi
+            {dpi! < lowDpi ? 'Низька' : 'Середня'} якість: {dpi} dpi
           </span>
-          <button type="button" className="num cursor-pointer border-none bg-transparent p-0 font-medium text-primary" onClick={onShrink}>
+          {onShrink && <button type="button" className="num cursor-pointer border-none bg-transparent p-0 font-medium text-primary" onClick={onShrink}>
             Зменшити до {Math.round(good.w)} × {Math.round(good.h)} мм
-          </button>
+          </button>}
         </>
       )}
     </div>

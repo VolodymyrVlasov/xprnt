@@ -12,16 +12,16 @@ const MAX_PX = 3000
  * The shirt under the objects being dragged. The browser counts the shadows of the drawing again on every frame, so
  * a moment after the last change the drawing is replaced with its own picture.
  */
-export function GarmentLayer({ g, fill }: { g: SideGeometry; fill: string }) {
+export function GarmentLayer({ g }: { g: SideGeometry }) {
   const svg = useRef<SVGSVGElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [ready, setReady] = useState<string | null>(null)
   const [box, setBox] = useState('')
   const { x, y, w, h } = g.view
   const viewBox = `${x} ${y} ${w} ${h}`
-  const key = JSON.stringify([g.key, g.shape, fill, box])
-  // a photo is a picture already
-  const photo = !g.sleeve && Boolean(g.garment.photos?.[g.key === 'back' ? 'back' : 'front'])
+  const key = JSON.stringify([g.key, g.garment?.shape, g.cup, g.canvas, g.fill, box])
+  // a photo is a picture already, the others have no shadows
+  const photo = g.kind !== 'body' || Boolean(g.garment?.photos?.[g.key === 'back' ? 'back' : 'front'])
 
   useLayoutEffect(() => {
     const seen = new ResizeObserver(([e]) => setBox(`${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`))
@@ -59,7 +59,7 @@ export function GarmentLayer({ g, fill }: { g: SideGeometry; fill: string }) {
   return (
     <div aria-hidden="true" className="absolute inset-0">
       <svg ref={svg} viewBox={viewBox} className={cn('absolute inset-0 size-full', picture && 'invisible')}>
-        <Garment g={g} fill={fill} />
+        <Garment g={g} />
       </svg>
       <canvas ref={canvas} className={cn('absolute inset-0 size-full', !picture && 'invisible')} />
     </div>

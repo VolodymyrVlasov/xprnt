@@ -90,4 +90,4 @@ export function replaceParam(params: Param[], next: Param): Param[] {
 }
 
 /** left and right are of the person who wears it */
-export const PLACE_LABEL: Record<PlaceKey, string> = { front: 'Перед', back: 'Спина', sleeveLeft: 'Рукав лівий', sleeveRight: 'Рукав правий' }
+export const PLACE_LABEL: Record<PlaceKey, string> = { front: 'Перед', back: 'Спина', sleeveLeft: 'Рукав лівий', sleeveRight: 'Рукав правий', wrap: 'Чашка', face: 'Полотно' }

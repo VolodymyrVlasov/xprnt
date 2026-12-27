@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { getParam } from '@/features/constructor/model/params'
 import type { DesignRef, PlaceValue } from '@/features/constructor/types'
 import { useGarmentTemplates } from '@/features/garments/api'
 import type { GarmentTemplate } from '@/features/garments/types'
@@ -14,9 +13,10 @@ import { getDesign, useDesignSettings } from './api'
 import { draftKey, draftOf, forgetDraft, rememberDraft } from './drafts'
 import { loadFonts } from './fonts'
 import { finishDesign } from './finish'
+import { sidesOf } from './model/garment'
 import { framesOf } from './model/layouts'
 import { SiteDesigner } from './SiteDesigner'
-import type { DesignSettings, DesignSides } from './types'
+import type { DesignBody, DesignSettings } from './types'
 import { type DesignerProduct, useDesigner } from './useDesigner'
 
 export interface DesignResult {
@@ -27,8 +27,6 @@ interface Props {
   target: DesignerProduct
   design: DesignRef | null
   places: PlaceValue[]
-  /** sizes of the order: the manager checks that the print fits every one of them */
-  sizes: string[]
   productMenu?: React.ReactNode
   onClose: () => void
   onDone: (r: DesignResult) => void
@@ -42,18 +40,18 @@ export default function Designer(p: Props) {
   const key = draftKey(p.target.product.id || 'new', p.design?.id ?? null)
   const ready = useQuery({
     queryKey: ['designs', 'open', key],
-    enabled: Boolean(settings.data),
+    enabled: Boolean(settings.data && templates.data),
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
-    queryFn: async ({ signal }): Promise<{ id: string; sides: DesignSides }> => {
+    queryFn: async ({ signal }): Promise<{ id: string; body: DesignBody }> => {
       await loadFonts(settings.data!.fonts)
       const draft = site ? draftOf(key) : null
       for (const id of [draft, p.design?.id]) {
         const d = id && (await getDesign(id, signal).catch(() => null))
-        if (d) return { id: id === draft ? d.id : crypto.randomUUID(), sides: d.sides }
+        if (d) return { id: id === draft ? d.id : crypto.randomUUID(), body: { sides: d.sides, ...(d.edges ? { edges: d.edges } : {}) } }
       }
-      return { id: crypto.randomUUID(), sides: site ? {} : framesOf(p.places, getParam(p.target.product, 'places')?.items ?? [], p.design) }
+      return { id: crypto.randomUUID(), body: { sides: site ? {} : framesOf(p.places, sidesOf(p.target.scene, templates.data!), p.design) } }
     },
   })
   const failed = [settings, templates, ready].find((q) => q.isError)
@@ -75,31 +73,29 @@ export default function Designer(p: Props) {
         <LoaderCircle className="size-6 animate-spin" />
       </div>
     )
-  return <Loaded {...p} settings={settings.data} templates={templates.data} id={ready.data.id} initial={ready.data.sides} storageKey={key} />
+  return <Loaded {...p} settings={settings.data} templates={templates.data} id={ready.data.id} initial={ready.data.body} storageKey={key} />
 }
 
-function Loaded({ target, sizes, productMenu, onClose, onDone, settings, templates, id, initial, storageKey }: Props & { settings: DesignSettings; templates: GarmentTemplate[]; id: string; initial: DesignSides; storageKey: string }) {
+function Loaded({ target, productMenu, onClose, onDone, settings, templates, id, initial, storageKey }: Props & { settings: DesignSettings; templates: GarmentTemplate[]; id: string; initial: DesignBody; storageKey: string }) {
   const site = target.audience === 'site'
-  const [size, setSize] = useState(target.size)
+  const [size, setSize] = useState(target.scene.kind === 'shirt' ? target.scene.size : null)
   const [busy, setBusy] = useState(false)
-  const d = useDesigner({ id, initial, settings, templates, target, size: site ? target.size : size, autosave: site })
+  const d = useDesigner({ id, initial, settings, templates, target, size: site ? null : size, autosave: site })
 
   const done = async () => {
     setBusy(true)
     try {
-      // sides the product does not print on are not sold
-      const sides = Object.fromEntries(d.keys.filter((k) => d.sides[k]?.length).map((k) => [k, d.sides[k]!])) as DesignSides
       if (!d.places.length) return onDone({ places: [], design: null })
-      const { design } = await finishDesign(id, sides, settings)
+      const done = await finishDesign(id, d.body, d.geometry, target.scene, settings)
       if (site) forgetDraft(storageKey)
-      onDone({ places: d.places, design: { ...design, fill: target.fill, shirt: target.item } })
+      onDone(done)
     } catch (e) {
       toast.error((e as Error).message || 'Не вдалося зберегти дизайн')
     } finally {
       setBusy(false)
     }
   }
-  if (!site) return <AdminDesigner d={d} settings={settings} target={target} sizes={sizes} size={size} onSize={setSize} busy={busy} onClose={onClose} onDone={() => void done()} />
+  if (!site) return <AdminDesigner d={d} settings={settings} target={target} size={size} onSize={setSize} busy={busy} onClose={onClose} onDone={() => void done()} />
   return (
     <SiteDesigner
       d={d}
@@ -107,7 +103,7 @@ function Loaded({ target, sizes, productMenu, onClose, onDone, settings, templat
       target={target}
       productMenu={productMenu}
       onClose={() => {
-        if (d.sides !== initial) rememberDraft(storageKey, id)
+        if (d.body !== initial) rememberDraft(storageKey, id)
         onClose()
       }}
       onDone={() => void done()}

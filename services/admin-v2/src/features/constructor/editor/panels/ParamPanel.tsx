@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 import { colorsOf } from '../../model/goods'
 import { derivationItems, getParam, paramLabel, PLACE_LABEL, replaceParam } from '../../model/params'
+import { printLimits } from '../../model/places'
 import type { SourceIndex } from '../../model/sources'
 import type { Param, PlaceKey, Product } from '../../types'
 import { QuantityPanel, SizePanel } from './basic'
@@ -29,15 +30,25 @@ function PanelBody({ param, product, ix, onApply, onClose }: { param: Param | nu
   const title = param ? paramLabel(param.type, product.templateKey) : ''
   // print / cut / coating are derived from the materials as they are in the product
   const view = local ? { ...product, params: replaceParam(product.params, local) } : product
-  // «Зона друку» is the second level of «Положення друку»
+  // «Поле друку» is the second level of «Положення друку»
   const [zone, setZone] = useState<PlaceKey | null>(null)
   const place = local?.type === 'places' ? local.items.find((i) => i.key === zone) : undefined
   if (local?.type === 'places' && place) {
     const shirt = getParam(product, 'shirt')
+    const limits = printLimits(view, ix)
     return (
       <PanelShell open product={product.name} kicker={title} title={PLACE_LABEL[place.key]} onBack={() => setZone(null)} onCancel={onClose} onApply={() => onApply(local)}>
         <Suspense fallback={<Skeleton className="m-5 h-[440px]" />}>
-          <ZonePanel place={place} colors={shirt ? colorsOf(ix, shirt) : []} groupIds={shirt?.groups.map((g) => g.groupId) ?? []} onChange={(p) => setLocal({ ...local, items: local.items.map((i) => (i.key === place.key ? { ...i, ...p } : i)) })} />
+          <ZonePanel
+            side={place.key}
+            value={local}
+            colors={shirt ? colorsOf(ix, shirt) : []}
+            groupIds={shirt?.groups.map((g) => g.groupId) ?? []}
+            limits={limits}
+            // a plate is a sheet machine with a known size that does not print this product
+            presses={[...ix.machines.values()].filter((m) => m.carrier === 'sheet' && m.maxW && m.maxH && !limits.some((l) => l.key.endsWith(`|${m.id}`))).map((m) => ({ id: m.id, name: m.name }))}
+            onChange={(p) => setLocal({ ...local, ...p })}
+          />
         </Suspense>
       </PanelShell>
     )

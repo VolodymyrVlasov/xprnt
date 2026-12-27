@@ -203,7 +203,7 @@ export function TestValues({ product, ix, values, onChange }: { product: Product
                     <label className="flex h-10 cursor-pointer items-center gap-2 text-sm">
                       <Checkbox
                         checked={Boolean(v)}
-                        onCheckedChange={(on) => set({ places: on ? [...cur, { key: i.key, width: Math.min(i.maxWidth, prm.presets[0]?.width ?? i.maxWidth), height: Math.min(i.maxHeight, prm.presets[0]?.height ?? i.maxHeight) }] : cur.filter((x) => x.key !== i.key) })}
+                        onCheckedChange={(on) => set({ places: on ? [...cur, { key: i.key, width: prm.presets[0]?.width ?? 100, height: prm.presets[0]?.height ?? 100 }] : cur.filter((x) => x.key !== i.key) })}
                       />
                       {PLACE_LABEL[i.key]}
                     </label>

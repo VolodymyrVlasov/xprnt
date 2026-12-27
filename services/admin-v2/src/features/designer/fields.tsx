@@ -59,7 +59,7 @@ export function QuickButtons<T extends string>({ items, on, onPick, label }: { i
   )
 }
 
-export function ColorField({ colors, value, onChange }: { colors: string[]; value: string; onChange: (hex: string) => void }) {
+export function ColorField({ colors, value, onChange, any = true }: { colors: string[]; value: string; onChange: (hex: string) => void; /** «+»: a colour that is not in the list */ any?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const own = !colors.includes(value)
   const ring = 'outline-2 outline-offset-2 outline-primary'
@@ -68,10 +68,12 @@ export function ColorField({ colors, value, onChange }: { colors: string[]; valu
       {colors.map((c) => (
         <button key={c} type="button" aria-label={`Колір ${c}`} aria-pressed={c === value} onClick={() => onChange(c)} className={cn('size-7 cursor-pointer rounded-full border border-input p-0', c === value && ring)} style={{ background: c }} />
       ))}
-      <button type="button" aria-label="Інший колір" title="Інший колір" aria-pressed={own} onClick={() => input.current?.click()} className={cn('relative grid size-7 cursor-pointer place-items-center rounded-full border border-input bg-background p-0', own && ring)} style={own ? { background: value } : undefined}>
+      {(any || own) && (
+      <button type="button" aria-label="Інший колір" title="Інший колір" aria-pressed={own} disabled={!any} onClick={() => input.current?.click()} className={cn('relative grid size-7 cursor-pointer place-items-center rounded-full border border-input bg-background p-0', own && ring)} style={own ? { background: value } : undefined}>
         {!own && <Plus className="size-3.5" />}
         <input ref={input} type="color" tabIndex={-1} aria-hidden="true" value={value} onChange={(e) => onChange(e.target.value)} className="pointer-events-none absolute inset-0 opacity-0" />
       </button>
+      )}
     </div>
   )
 }

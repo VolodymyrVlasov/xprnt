@@ -170,16 +170,10 @@ export function PlacesPanel({ value, onChange, onZone }: { value: PlacesParam; o
                 {value.defaultKeys.includes(i.key) && <DefaultMark />}
               </button>
               <button type="button" className="ml-auto cursor-pointer border-none bg-transparent px-1 py-0 text-[13px] font-medium text-primary" onClick={() => onZone(i.key)}>
-                Зона друку
+                Поле друку
               </button>
               <Switch checked={i.enabled} aria-label={PLACE_LABEL[i.key]} onCheckedChange={(enabled) => patch(i.key, { enabled })} />
             </div>
-            {i.enabled && (
-              <div className="grid grid-cols-2 gap-3 pl-7">
-                <NumInput label="Макс. ширина" unit="мм" value={i.maxWidth} onChange={(maxWidth) => patch(i.key, { maxWidth })} />
-                <NumInput label="Макс. висота" unit="мм" value={i.maxHeight} onChange={(maxHeight) => patch(i.key, { maxHeight })} />
-              </div>
-            )}
           </div>
         ))}
       </Section>

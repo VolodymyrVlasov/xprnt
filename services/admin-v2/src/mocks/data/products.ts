@@ -159,11 +159,13 @@ function templateParams(key: TemplateKey): Param[] {
         {
           type: 'places',
           items: [
-            { key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 },
-            { key: 'back', enabled: true, maxWidth: 350, maxHeight: 450 },
-            { key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 },
-            { key: 'sleeveRight', enabled: true, maxWidth: 100, maxHeight: 100 },
+            { key: 'front', enabled: true },
+            { key: 'back', enabled: true },
+            { key: 'sleeveLeft', enabled: true },
+            { key: 'sleeveRight', enabled: true },
           ],
+          seamGapMm: 10,
+          pressId: 'eq-press',
           presets: [{ name: 'A4', width: 210, height: 297 }, { name: 'A5', width: 148, height: 210 }, { name: 'A6', width: 105, height: 148 }, { name: 'Логотип', width: 100, height: 100 }],
           defaultKeys: ['front'],
           defaultPreset: 0,

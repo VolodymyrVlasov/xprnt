@@ -3,9 +3,9 @@ import { ART_BODY_MM, ART_SLEEVE_MM } from '@/features/garments/viewer'
 
 import type { SideGeometry } from './model/garment'
 import { halftoneDots, LINE_PART } from './model/halftone'
-import { sideBounds } from './model/objects'
+import type { Print, Rect } from './model/objects'
 import { fontOf, layoutText } from './model/text'
-import type { DesignFont, DesignObject, DesignSettings, Halftone, ImageObject } from './types'
+import type { CanvasEdges, DesignFont, DesignObject, DesignSettings, Halftone, ImageObject } from './types'
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 export function loadImage(url: string): Promise<HTMLImageElement> {
@@ -33,7 +33,7 @@ function canvasOf(w: number, h: number) {
   return [c, c.getContext('2d', { willReadFrequently: true })!] as const
 }
 
-export const pictureUrl = (o: ImageObject) => o.cutUrl ?? o.url
+export const pictureUrl = (o: ImageObject) => o.made?.url ?? o.cutUrl ?? o.url
 
 /** dots are looked at on a small copy: one pixel per half a step is enough */
 const SAMPLE_MAX = 900
@@ -93,11 +93,11 @@ export function contain(w: number, h: number, pw: number, ph: number) {
 const SHEET_PX = 1024
 /** the design of one side as the 3D view wants it: a transparent square around the axis, mm of the flat drawing */
 export async function drawSheet(objects: DesignObject[], g: SideGeometry, s: Pick<DesignSettings, 'fonts' | 'halftone'>): Promise<HTMLCanvasElement> {
-  const wide = g.sleeve ? ART_SLEEVE_MM : ART_BODY_MM
+  const wide = g.kind === 'sleeve' ? ART_SLEEVE_MM : ART_BODY_MM
   const [c, ctx] = canvasOf(SHEET_PX, SHEET_PX)
   ctx.scale(SHEET_PX / wide, SHEET_PX / wide)
   // a sleeve is counted from its hem, the body from the shoulder point
-  ctx.translate(wide / 2, g.sleeve ? g.shape.sleeveLength - g.bottomMm : g.originY)
+  ctx.translate(wide / 2, g.kind === 'sleeve' ? g.garment!.shape.sleeveLength - g.bottomMm : g.originY)
   for (const o of objects) {
     ctx.save()
     ctx.translate(o.x, o.y)
@@ -108,10 +108,8 @@ export async function drawSheet(objects: DesignObject[], g: SideGeometry, s: Pic
   return c
 }
 
-/** the print of one side on a transparent background, exactly its common frame */
-export async function drawSide(objects: DesignObject[], s: Pick<DesignSettings, 'fonts' | 'halftone'>, maxPx = 800): Promise<string | null> {
-  const b = sideBounds(objects)
-  if (!b) return null
+type ArtSettings = Pick<DesignSettings, 'fonts' | 'halftone'>
+async function drawRect(objects: DesignObject[], b: Rect, s: ArtSettings, maxPx: number) {
   const k = maxPx / Math.max(b.w, b.h)
   const [c, ctx] = canvasOf(b.w * k, b.h * k)
   for (const o of objects) {
@@ -119,9 +117,42 @@ export async function drawSide(objects: DesignObject[], s: Pick<DesignSettings, 
     ctx.scale(k, k)
     ctx.translate(o.x - b.x, o.y - b.y)
     ctx.rotate((o.rot * Math.PI) / 180)
-    await drawObject(ctx, o, s)
+    // one broken picture must not take the others away
+    await drawObject(ctx, o, s).catch(() => undefined)
     ctx.restore()
   }
+  return c
+}
+
+/** the whole sheet of a cup or a canvas, with the folded edges made as it was chosen */
+export async function drawField(objects: DesignObject[], g: SideGeometry, edges: CanvasEdges | undefined, s: ArtSettings, maxPx = 1200): Promise<HTMLCanvasElement> {
+  const z = g.zone
+  const all = await drawRect(objects, z, s, maxPx)
+  const wrap = g.canvas?.wrapMm ?? 0
+  if (!wrap || !edges || edges.mode === 'image') return all
+  const k = all.width / z.w
+  const [c, ctx] = canvasOf(all.width, all.height)
+  const [m, w, h] = [wrap * k, g.widthMm * k, g.bottomMm * k]
+  if (edges.mode === 'color') {
+    ctx.fillStyle = edges.color
+    ctx.fillRect(0, 0, c.width, c.height)
+    // the face itself stays as it is, white under a transparent picture
+    ctx.clearRect(m, m, w, h)
+  } else
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      ctx.save()
+      ctx.translate(dx ? (dx < 0 ? 2 * m : 2 * m + 2 * w) : 0, dy ? (dy < 0 ? 2 * m : 2 * m + 2 * h) : 0)
+      ctx.scale(dx ? -1 : 1, dy ? -1 : 1)
+      ctx.drawImage(all, m, m, w, h, m, m, w, h)
+      ctx.restore()
+    }
+  ctx.drawImage(all, m, m, w, h, m, m, w, h)
+  return c
+}
+
+/** one print on a transparent background, exactly its frame */
+export async function drawPrint(p: Print, g: SideGeometry, edges: CanvasEdges | undefined, s: ArtSettings, maxPx = 800): Promise<string> {
+  const c = g.sheet ? await drawField(p.objects, g, edges, s, maxPx) : await drawRect(p.objects, p.rect, s, maxPx)
   return c.toDataURL('image/png')
 }
 
@@ -131,7 +162,13 @@ async function drawObject(ctx: CanvasRenderingContext2D, o: DesignObject, s: { f
     const l = layoutText(o, font)
     ctx.fillStyle = o.color
     ctx.font = `${font.weight} ${l.fontSize}px "${font.family}"`
-    for (const x of l.lines) ctx.fillText(x.text, x.x, x.y)
+    for (const r of l.runs) {
+      ctx.save()
+      ctx.translate(r.x, r.y)
+      ctx.rotate((r.rot * Math.PI) / 180)
+      ctx.fillText(r.text, 0, 0)
+      ctx.restore()
+    }
   } else if (o.type === 'image') {
     ctx.drawImage(o.halftone ? await drawHalftone(pictureUrl(o), o.w, o.h, o.halftone, s.halftone.minDotMm) : await loadImage(pictureUrl(o)), -o.w / 2, -o.h / 2, o.w, o.h)
   } else if (o.file) {

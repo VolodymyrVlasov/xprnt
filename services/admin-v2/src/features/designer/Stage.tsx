@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { cn } from '@/lib/utils'
 
-import { Dimensions, Garment, Objects } from './Art'
+import { CanvasFrame, Dimensions, FieldDimensions, PrintedArt, PrintTag } from './Art'
 import { GarmentLayer } from './GarmentLayer'
-import { mmTransform, type SideGeometry } from './model/garment'
-import { boundsOf, fitSide, insideZone, isFree, scaleObject, sideBounds } from './model/objects'
-import type { DesignObject, DesignSettings } from './types'
+import { mmTransform, pathOf, type SideGeometry } from './model/garment'
+import { sizeOf } from './model/labels'
+import { isFree, isOutside, printsOf, scaleObject } from './model/objects'
+import { fontOf, layoutText, MAX_BEND, retext } from './model/text'
+import type { CanvasEdges, DesignObject, DesignSettings, TextObject } from './types'
 
 /** closer than this the object sticks to the axis */
 const STICK_MM = 3
@@ -17,7 +19,7 @@ interface Props {
   g: SideGeometry
   objects: DesignObject[]
   settings: DesignSettings
-  fill: string
+  edges?: CanvasEdges
   label: string
   dims: boolean
   zoom?: number
@@ -25,9 +27,6 @@ interface Props {
   onSelect: (id: string | null) => void
   /** `key` is the same during one gesture */
   onChange: (o: DesignObject, key: string) => void
-  /** the manager moves and resizes the whole side as one print */
-  whole?: boolean
-  onChangeAll?: (o: DesignObject[], key: string) => void
   /** handles are hidden while an effect is being set up */
   frozen?: boolean
   onDropFiles?: (f: FileList) => void
@@ -43,7 +42,7 @@ interface Props {
 type Corner = readonly [-1 | 1, -1 | 1]
 const CORNERS: Corner[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
 
-export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selectedId, onSelect, onChange, whole, onChangeAll, frozen, onDropFiles, overlay, guides, empty, dimFont, className }: Props) {
+export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, selectedId, onSelect, onChange, frozen, onDropFiles, overlay, guides, empty, dimFont, className }: Props) {
   const mmRef = useRef<SVGGElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const lastZoom = useRef(zoom)
@@ -61,8 +60,10 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
   const stop = useRef<(() => void) | null>(null)
   useEffect(() => () => stop.current?.(), [])
 
-  const all = sideBounds(objects)
-  const frame: DesignObject | null = whole ? (all ? { id: 'all', type: 'frame', file: null, x: all.x + all.w / 2, y: all.y + all.h / 2, w: all.w, h: all.h, rot: 0 } : null) : (objects.find((o) => o.id === selectedId) ?? null)
+  const prints = printsOf(g.key, objects, g, settings.joinMm)
+  // the distances are shown for one print: the selected one, or the only one
+  const measured = prints.find((p) => p.objects.some((o) => o.id === selectedId)) ?? (prints.length === 1 ? prints[0] : null)
+  const frame = objects.find((o) => o.id === selectedId) ?? null
   const px = 1 / g.scale // one unit of the drawing in mm
   const u = g.ui * px
 
@@ -94,23 +95,16 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
     window.addEventListener('pointercancel', end)
     stop.current = () => end()
   }
-  const apply = (next: DesignObject, key: string) => {
-    if (!whole) return onChange(next, key)
-    const b = boundsOf(next)
-    onChangeAll?.(fitSide(objects, b), key)
-  }
-
   const drag = (e: React.PointerEvent, o: DesignObject) => {
-    if (!whole) onSelect(o.id)
+    onSelect(o.id)
     if (frozen) return
     const from = toMm(e)
-    const start = whole ? frame! : o
     follow(e, (p, _ev, key) => {
-      let x = start.x + p.x - from.x
+      let x = o.x + p.x - from.x
       const stuck = Math.abs(x) < STICK_MM
       if (stuck) x = 0
       setAxis(stuck)
-      apply({ ...start, x, y: start.y + p.y - from.y }, key)
+      onChange({ ...o, x, y: o.y + p.y - from.y }, key)
     })
   }
   const resize = (e: React.PointerEvent, o: DesignObject, [cx, cy]: Corner) => {
@@ -119,12 +113,12 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
     // the opposite corner does not move
     const fx = o.x - (cx * o.w * cos - cy * o.h * sin) / 2
     const fy = o.y - (cx * o.w * sin + cy * o.h * cos) / 2
-    const free = whole ? objects.length === 1 && isFree(objects[0]) : isFree(o)
+    const free = isFree(o)
     follow(e, (p, _ev, key) => {
       const lx = Math.max(1, ((p.x - fx) * cos + (p.y - fy) * sin) * cx)
       const ly = Math.max(1, (-(p.x - fx) * sin + (p.y - fy) * cos) * cy)
       const next = free ? { ...o, w: lx, h: ly } : scaleObject(o, (lx * o.w + ly * o.h) / (o.w * o.w + o.h * o.h))
-      apply({ ...next, x: fx + (cx * next.w * cos - cy * next.h * sin) / 2, y: fy + (cx * next.w * sin + cy * next.h * cos) / 2 }, key)
+      onChange({ ...next, x: fx + (cx * next.w * cos - cy * next.h * sin) / 2, y: fy + (cx * next.w * sin + cy * next.h * cos) / 2 }, key)
     })
   }
   const rotate = (e: React.PointerEvent, o: DesignObject) =>
@@ -136,7 +130,26 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
       onChange({ ...o, rot: Math.round(deg) }, key)
     })
 
-  const outside = objects.some((o) => !insideZone(boundsOf(o), g.zone))
+  /** the round handle on the line of the letters: how much it is bent, or the diameter of the circle */
+  const bend = (e: React.PointerEvent, o: TextObject) => {
+    const start = toMm(e)
+    const a = (-o.rot * Math.PI) / 180
+    follow(e, (p, _ev, key) => {
+      const [dx, dy] = [p.x - start.x, p.y - start.y]
+      if (o.curve?.kind === 'circle') {
+        const wide = dx * Math.cos(a) - dy * Math.sin(a)
+        return onChange(retext(o, { curve: { kind: 'circle', diameterMm: Math.max(10, Math.round(o.curve.diameterMm + 2 * wide)) } }, settings.fonts), key)
+      }
+      // an arc of the width w is w × angle / 8 high
+      const up = -(dx * Math.sin(a) + dy * Math.cos(a))
+      const deg = (o.curve?.kind === 'arc' ? o.curve.bend : 0) + ((8 * up) / o.w) * (180 / Math.PI)
+      onChange(retext(o, { curve: { kind: 'arc', bend: Math.round(Math.max(-MAX_BEND, Math.min(MAX_BEND, deg))) } }, settings.fonts), key)
+    })
+  }
+
+  const outside = objects.some((o) => isOutside(o, g))
+  const curved = frame?.type === 'text' && frame.curve && frame.text.trim() ? frame : null
+  const ring = curved && layoutText(curved, fontOf(settings.fonts, curved.fontId)).ring
   const { x, y, w, h } = g.view
   return (
     <div
@@ -161,36 +174,36 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
       }
     >
       <div className="relative" style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}>
-        <GarmentLayer g={g} fill={fill} />
+        <GarmentLayer g={g} />
         <svg viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={label} className="absolute inset-0 size-full touch-none select-none" onPointerDown={() => onSelect(null)}>
           <g ref={mmRef} transform={mmTransform(g)}>
-            <rect
-              x={g.zone.x}
-              y={g.zone.y}
-              width={g.zone.w}
-              height={g.zone.h}
+            {!objects.length && empty && <g transform={`translate(0 ${g.zone.y + g.zone.h * 0.45}) scale(${u})`}>{empty}</g>}
+            <g pointerEvents="none">
+              <PrintedArt g={g} objects={objects} settings={settings} edges={edges} ghost />
+            </g>
+            <path
+              d={pathOf(g.field)}
               fill={over ? 'var(--primary)' : 'none'}
               fillOpacity={0.08}
               stroke={outside ? 'var(--destructive)' : over ? 'var(--primary)' : '#71717a'}
               strokeWidth={(outside || over ? 2 : 1.3) * u}
               strokeDasharray={`${7 * u} ${6 * u}`}
+              pointerEvents="none"
             />
-            {!objects.length && empty && <g transform={`translate(0 ${g.zone.y + g.zone.h * 0.45}) scale(${u})`}>{empty}</g>}
             {objects.map((o) => (
-              <g key={o.id} data-object={o.id} onPointerDown={(e) => drag(e, o)} className={frozen ? undefined : 'cursor-move'}>
-                <Objects objects={[o]} settings={settings} />
-                <rect x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`translate(${o.x} ${o.y}) rotate(${o.rot})`} fill="transparent" />
-              </g>
+              <rect key={o.id} data-object={o.id} x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`translate(${o.x} ${o.y}) rotate(${o.rot})`} fill="transparent" onPointerDown={(e) => drag(e, o)} className={frozen ? undefined : 'cursor-move'} />
             ))}
             {overlay}
+            {g.canvas && <CanvasFrame g={g} />}
             {axis && <path d={`M0 ${g.zone.y}v${g.zone.h}`} stroke="var(--primary)" strokeWidth={1.2 * u} strokeDasharray={`${4 * u} ${4 * u}`} />}
           </g>
           {guides}
-          {dims && all && <Dimensions g={g} b={all} fill={fill} font={dimFont} />}
+          {dims && (g.sheet ? <FieldDimensions g={g} font={dimFont} /> : measured && <Dimensions g={g} b={measured.rect} font={dimFont} />)}
+          {!g.sheet && prints.length > 1 && prints.map((p, i) => <PrintTag key={i} g={g} rect={p.rect} text={`${i + 1} · ${sizeOf(p.rect)}`} />)}
           {frame && (
             <g transform={`${mmTransform(g)} translate(${frame.x} ${frame.y}) rotate(${frame.rot})`} stroke="var(--primary)" strokeWidth={2 * u}>
               <rect x={-frame.w / 2} y={-frame.h / 2} width={frame.w} height={frame.h} fill="none" pointerEvents="none" />
-              {!frozen && !whole && (
+              {!frozen && (
                 <>
                   <path d={`M0 ${-frame.h / 2}v${-22 * u}`} />
                   <circle cy={-frame.h / 2 - 28 * u} r={7 * u} fill="#fff" className="cursor-grab" data-handle="rotate" onPointerDown={(e) => rotate(e, frame)} />
@@ -211,6 +224,18 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
                     onPointerDown={(e) => resize(e, frame, c)}
                   />
                 ))}
+              {!frozen && curved && ring && (
+                <circle
+                  cx={curved.curve!.kind === 'circle' ? ring.x + ring.r : ring.x}
+                  cy={curved.curve!.kind === 'circle' ? ring.y : ring.y - ring.r}
+                  r={7 * u}
+                  fill="var(--primary)"
+                  stroke="#fff"
+                  className={curved.curve!.kind === 'circle' ? 'cursor-ew-resize' : 'cursor-ns-resize'}
+                  data-handle="curve"
+                  onPointerDown={(e) => bend(e, curved)}
+                />
+              )}
             </g>
           )}
         </svg>
@@ -219,15 +244,3 @@ export function Stage({ g, objects, settings, fill, label, dims, zoom = 1, selec
   )
 }
 
-/** a small picture of the side for the buttons and lists */
-export function SideThumb({ g, objects, settings, fill, size = 48 }: { g: SideGeometry; objects: DesignObject[]; settings: DesignSettings; fill: string; size?: number }) {
-  const { x, y, w, h } = g.view
-  return (
-    <svg viewBox={`${x} ${y} ${w} ${h}`} width={size} height={size} aria-hidden="true" className="flex-none">
-      <Garment g={g} fill={fill} thumb />
-      <g transform={mmTransform(g)}>
-        <Objects objects={objects} settings={settings} />
-      </g>
-    </svg>
-  )
-}

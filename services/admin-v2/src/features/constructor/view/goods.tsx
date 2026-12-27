@@ -8,9 +8,8 @@ import { cn } from '@/lib/utils'
 
 import { parseNum, showNum } from '../editor/panels/num'
 import { setCell, type ShirtValue, shirtsTotal, shirtTable } from '../model/goods'
-import { PLACE_LABEL } from '../model/params'
 import type { SourceIndex } from '../model/sources'
-import type { CalcValues, PlaceKey, PlaceValue, RollPlan, SourceItem, VariantsParam } from '../types'
+import type { CalcValues, RollPlan, SourceItem, VariantsParam } from '../types'
 import { Dot, MenuField } from './controls'
 
 // ---------------------------------------------------------------- fields
@@ -189,75 +188,6 @@ export function CupCaption({ item, color, volume, colored }: { item: SourceItem;
         </span>
       )}
     </>
-  )
-}
-
-/** a shirt 1 unit = 1 mm: the axis is x 0, the shoulders are y 0 */
-const SIDES = 'L215 42C250 55 266 78 282 108L400 270L298 335L260 262V704Q260 720 244 720H-244Q-260 720 -260 704V262L-298 335L-400 270L-282 108C-266 78 -250 55 -215 42Z'
-const BACK = `M-90 0C-70 28 70 28 90 0${SIDES}`
-const FRONT = `M-90 0C-75 110 75 110 90 0${SIDES}`
-/** the lower edge of the collar */
-const NECK = { front: 105, back: 21 }
-/** the top of the largest print */
-const ZONE_Y = 125
-/** where a print hangs until the designer says another place */
-const PRINT_Y = 165
-/** the left sleeve is on the right for the viewer */
-const SLEEVE = { x: 317, y: 194, angle: -23 }
-
-/** one side of the shirt with the prints on it, or with the largest print while there is none */
-export function ShirtFigure({ side, places, previews, max, width, showMax }: { side: 'front' | 'back'; places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number; zoneTop?: number }; width: number; showMax: boolean }) {
-  const dash = { fill: 'none', stroke: 'var(--muted-foreground)', strokeWidth: 3, strokeDasharray: '12 10' }
-  const box = (p: PlaceValue, x: number, y: number, angle = 0) => {
-    const src = previews?.[p.key]
-    return (
-      <g key={p.key} transform={angle ? `rotate(${angle} ${x + p.width / 2} ${y + p.height / 2})` : undefined}>
-        {src ? <image href={src} x={x} y={y} width={p.width} height={p.height} /> : <rect x={x} y={y} width={p.width} height={p.height} fill={PRINT} stroke="var(--primary)" strokeWidth={4} />}
-      </g>
-    )
-  }
-  return (
-    <svg viewBox="-420 -12 840 744" width={width} role="img" aria-label={`Футболка ${side === 'front' ? 'спереду' : 'ззаду'}`} className="block h-auto max-w-full overflow-visible">
-      <g fill="var(--card)" stroke={LINE} strokeWidth={5} strokeLinejoin="round">
-        <path d={BACK} />
-        {side === 'front' && <path d={FRONT} />}
-        {side === 'front' && <path d="M-108 6C-86 138 86 138 108 6" fill="none" strokeWidth={4} />}
-      </g>
-      {showMax && max && <rect x={-max.maxWidth / 2} y={max.zoneTop !== undefined ? NECK[side] + max.zoneTop : ZONE_Y} width={max.maxWidth} height={max.maxHeight} {...dash} />}
-      {places.map((p) => {
-        if (p.key === side) return box(p, (p.dx ?? 0) - p.width / 2, p.top !== undefined ? NECK[side] + p.top : Math.max(NECK[side], Math.min(PRINT_Y, ZONE_Y + (max?.maxHeight ?? p.height) - p.height)))
-        if (side === 'back' || p.key === 'back' || p.key === 'front') return null
-        const s = p.key === 'sleeveLeft' ? 1 : -1
-        return box(p, s * SLEEVE.x - p.width / 2 + (p.dx ?? 0), SLEEVE.y - p.height / 2, s * SLEEVE.angle)
-      })}
-    </svg>
-  )
-}
-
-export function ShirtSides({ places, previews, max }: { places: PlaceValue[]; previews?: Partial<Record<PlaceKey, string>>; max?: { maxWidth: number; maxHeight: number; zoneTop?: number } }) {
-  const empty = places.length === 0
-  return (
-    <div className="flex flex-col items-center gap-2.5 pt-2">
-      <div className="flex items-center justify-center gap-6">
-        {(['front', 'back'] as const).map((side) => (
-          <figure key={side} className="m-0 flex flex-col items-center gap-1">
-            <ShirtFigure side={side} places={places} previews={previews} max={max} width={236} showMax={empty} />
-            <figcaption className="text-xs leading-4 text-muted-foreground">{PLACE_LABEL[side]}</figcaption>
-          </figure>
-        ))}
-      </div>
-      {empty && max && (
-        <span className="inline-flex items-center gap-1.5 text-xs leading-4">
-          <svg width={14} height={14} viewBox="0 0 14 14" aria-hidden>
-            <rect x={1} y={1} width={12} height={12} fill="none" stroke="var(--muted-foreground)" strokeWidth={0.75} strokeDasharray="3 2.5" />
-          </svg>
-          Найбільший друк{' '}
-          <span className="num text-muted-foreground">
-            {max.maxWidth} × {max.maxHeight} мм
-          </span>
-        </span>
-      )}
-    </div>
   )
 }
 

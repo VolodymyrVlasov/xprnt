@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cutTypeOf, requirementLines, sizeText } from '@/features/constructor/model/requirements'
 import type { SourceIndex } from '@/features/constructor/model/sources'
 import type { CalcValues, Product } from '@/features/constructor/types'
-import { getParam } from '@/features/constructor/model/params'
-import { shirtFill, shirtItem } from '@/features/constructor/model/goods'
+import { designPlaces } from '@/features/constructor/model/places'
 import { Requirements } from '@/features/constructor/view/CalcView'
 import { formatInt, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -44,7 +43,7 @@ export function StepLayouts({
   setVdpFile: (f: VdpFile | null) => void
   locked?: boolean
   onDowngrade?: () => void
-  /** T-shirts: the files belong to the design, a new file changes the size of the print */
+  /** goods and canvases: the files belong to the design, a new file changes the size of the print */
   onDesign: (p: Pick<CalcValues, 'places' | 'design'>) => void
   /** opens the editor */
   onPlace: () => void
@@ -53,7 +52,7 @@ export function StepLayouts({
   const vdpInput = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const lines = useMemo(() => requirementLines(product, values, ix), [product, values, ix])
-  const expected = expectedFiles(product, values)
+  const expected = expectedFiles(product, values, ix)
   const formats = product.tech.formats
   const accept = formats.map((f) => `.${f}${f === 'jpg' ? ',.jpeg' : ''}`).join(',')
   const bleedSize = values.size ? sizeText(values.size, 2 * product.tech.bleedMm) : '—'
@@ -87,9 +86,9 @@ export function StepLayouts({
             )}
           </div>
         )}
-        {values.shirt ? (
+        {!files.length && designPlaces(product, values, ix) ? (
           <Suspense fallback={null}>
-            <SideLayouts product={product} values={values} fill={shirtFill(ix, getParam(product, 'shirt'), values.shirt)} shirt={shirtItem(ix, getParam(product, 'shirt'), values.shirt)} locked={locked} onChange={onDesign} onPlace={onPlace} />
+            <SideLayouts product={product} ix={ix} values={values} locked={locked} onChange={onDesign} onPlace={onPlace} />
           </Suspense>
         ) : (
           <>

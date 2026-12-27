@@ -1,5 +1,5 @@
 /** Goods with characteristics (T-shirts, cups) as the calculator picks them. Plain TS. */
-import type { CalcValues, PlaceItem, PlaceKey, Product, SourceItem, VariantsParam } from '../types'
+import type { CalcValues, Product, SourceItem, VariantsParam } from '../types'
 import { getParam } from './params'
 import { attributeValues, type SourceIndex, variantItems } from './sources'
 
@@ -96,12 +96,6 @@ export function nameInGroup(ix: SourceIndex, id: number): string {
 export function swatchesOf(ix: SourceIndex, p: VariantsParam, key: string, values: string[]): Record<string, string[]> | null {
   const all = Object.assign({}, ...p.groups.map((g) => ix.groups.get(g.groupId)?.swatches[key] ?? {})) as Record<string, string[]>
   return values.length && values.every((v) => all[v]?.length) ? all : null
-}
-
-/** the largest print of the front and back, for the scheme and the requirements */
-export const maxPlace = (p: Pick<Product, 'params'>, key: PlaceKey = 'front'): PlaceItem | undefined => {
-  const items = getParam(p, 'places')?.items.filter((i) => i.enabled) ?? []
-  return items.find((i) => i.key === key) ?? (key === 'front' ? items[0] : undefined)
 }
 
 /** the characteristic drawn as swatches: the colour of the product */

@@ -76,9 +76,8 @@ export function Breakdown({ calc, values, extra, showPrices }: { calc: Calculate
   for (const [f, name, sheet] of parts) if (isObj(f) && num(f.sheets) !== null) sheetFigures(f, name, at++, sheet)
   if (values.shirt) {
     const places = values.places?.length ?? 0
-    figures.push(['Футболок', formatInt(shirtsTotal(values))], ['Положень друку', formatInt(places)])
+    figures.push(['Футболок', formatInt(shirtsTotal(values))], ['Нанесень', formatInt(places)])
     if (num(r.film)) figures.push(['Плівка', `${showNum(Math.round(num(r.film)! * 100) / 100)} м`])
-    if (places) figures.push(['Макетів', formatInt(places)])
   }
   if (calc.roll) {
     figures.push(['Виробів', formatInt(calc.roll.items)], ['У ряд на рулоні', formatInt(Math.min(calc.roll.rows[0].perRow, calc.roll.items))], ['Відріз рулону', `${showNum(Math.round(calc.roll.meters * 100) / 100)} м`])

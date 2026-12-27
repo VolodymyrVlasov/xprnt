@@ -1,7 +1,7 @@
 /** A calculated product → a line of the order. */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from '@/features/calculator/orderItem'
+import { designLayouts, expectedFiles, itemMaterials, itemParams, itemQty, mainMaterial } from '@/features/calculator/orderItem'
 import { defaultPart, defaultValues, newWork } from '@/features/constructor/model/inputs'
 import { newInsert } from '@/features/constructor/model/change'
 import { getParam } from '@/features/constructor/model/params'
@@ -27,7 +27,7 @@ describe('order line', () => {
     expect(itemParams(p, v, ix)).toBe('105 × 148 мм · CMYK 4+0 · Стікерпак · 2 компл.')
     expect(itemQty(p, v, r)).toBe(200)
     expect(itemMaterials(r).map((m) => m.name)).toEqual(['Паперова самоклейка UPM Raflatac SRA3+'])
-    expect(expectedFiles(p, v)).toBe(2)
+    expect(expectedFiles(p, v, ix)).toBe(2)
   })
 
   it('leaflet with a hole: the chosen place is in the text', () => {
@@ -43,7 +43,7 @@ describe('order line', () => {
     const v0 = defaultValues(p, ix)
     const v = { ...v0, inserts: [newInsert(p, v0, defaultPart(getParam(p, 'block')!, ix))] }
     const r = respond(p, v, ix, 'admin', () => 0)
-    expect(expectedFiles(p, v)).toBe(2)
+    expect(expectedFiles(p, v, ix)).toBe(2)
     expect(itemQty(p, v, r)).toBe(v.sets)
     expect(itemParams(p, v, ix)).toMatch(/обкладинка: .+ · блок: .+ стор\. · вставка: .+ після \d+/)
   })
@@ -52,7 +52,17 @@ describe('order line', () => {
     const p = named('Футболки DTF')
     const v = defaultValues(p, ix)
     expect(itemParams(p, v, ix)).toBe('DTF · Legacy · Біла · Унісекс: M 10 · перед 210 × 297 мм')
-    expect(expectedFiles(p, v)).toBe(1)
-    expect(expectedFiles(p, { ...v, places: [] })).toBe(0)
+    expect(expectedFiles(p, v, ix)).toBe(1)
+    expect(expectedFiles(p, { ...v, places: [] }, ix)).toBe(0)
+  })
+
+  it('a cup and a canvas: one layout from the editor; several sets are files without it', () => {
+    for (const name of ['Чашки', 'Полотно на підрамнику']) {
+      const p = named(name)
+      const v = defaultValues(p, ix)
+      expect(designLayouts(p, v, ix)).toEqual([undefined])
+      expect(expectedFiles(p, v, ix)).toBe(1)
+      if (v.sets) expect([designLayouts(p, { ...v, sets: 3 }, ix), expectedFiles(p, { ...v, sets: 3 }, ix)]).toEqual([null, 3])
+    }
   })
 })

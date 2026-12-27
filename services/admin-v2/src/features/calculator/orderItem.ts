@@ -1,9 +1,10 @@
 /** A calculated product → a line of the order: the text of the parameters, the materials, the files it needs. Plain TS. */
 import type { OrderItem, OrderItemFiles, OrderItemMaterial } from '@/components/order/types'
 import { bindingOf } from '@/features/constructor/model/change'
-import { shirtFill, shirtItem, shirtTable } from '@/features/constructor/model/goods'
+import { shirtTable } from '@/features/constructor/model/goods'
 import { askedOptions } from '@/features/constructor/model/inputs'
-import { getParam, PLACE_LABEL } from '@/features/constructor/model/params'
+import { getParam } from '@/features/constructor/model/params'
+import { designPlaces, designScene, placeId, placeName } from '@/features/constructor/model/places'
 import { cutTypeOf, sizeText } from '@/features/constructor/model/requirements'
 import { pickOption, type SourceIndex } from '@/features/constructor/model/sources'
 import type { CalculateResponse, CalcValues, PartValues, Product, WorkValue } from '@/features/constructor/types'
@@ -12,7 +13,7 @@ import { formatInt } from '@/lib/format'
 
 import type { Discount, ItemCalcConfig, LayoutFile, VdpFile } from './types'
 
-type P = Pick<Product, 'params' | 'templateKey'>
+type P = Pick<Product, 'params' | 'templateKey' | 'tech'>
 const name = (ix: SourceIndex, id: number | null | undefined) => (id != null ? (ix.items.get(id)?.name ?? '') : '')
 
 /** the main material: of the product, or of the block of a booklet */
@@ -59,7 +60,7 @@ export function itemParams(p: P, v: CalcValues, ix: SourceIndex): string {
       const sizes = cols.flatMap((c) => (v.shirt!.cells[String(cell(r, c)?.id)] ? `${c} ${v.shirt!.cells[String(cell(r, c)!.id)]}`.trim() : []))
       if (sizes.length) out.push(`${r ? `${r}: ` : ''}${sizes.join(', ')}`)
     }
-    for (const x of v.places ?? []) out.push(`${PLACE_LABEL[x.key].toLowerCase()} ${x.width} × ${x.height} мм`)
+    for (const x of v.places ?? []) out.push(`${placeName(x, v.places!).toLowerCase()} ${x.width} × ${x.height} мм`)
   }
   if (getParam(p, 'stretch')) {
     out.push(v.stretch ? 'з натяжкою' : 'без натяжки')
@@ -86,21 +87,20 @@ export function itemMaterials(calc: CalculateResponse): OrderItemMaterial[] {
 
 /** pieces the customer gets */
 export const itemQty = (p: P, v: CalcValues, calc: CalculateResponse) => (calc.quantity ?? 0) * (p.templateKey === 'booklet' ? 1 : Math.max(1, v.sets ?? 1))
-/** layouts of one order line: one per set; a booklet — one PDF and one per insert; T-shirts — one per place of the print */
-export const expectedFiles = (p: P, v: CalcValues) =>
-  v.shirt ? (v.places?.length ?? 0) : (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
-/** the files of a T-shirt: the design, every original by sides, the file for printing that the backend makes later */
+/** the layouts of the design by the prints of the product; null — its files are uploaded without the editor */
+export const designLayouts = (p: P, v: CalcValues, ix: SourceIndex) => designPlaces(p, v, ix)?.map((x) => v.design?.layouts.find((l) => placeId(l) === placeId(x))) ?? null
+/** layouts of one order line: one per set; a booklet — one PDF and one per insert; goods and canvases — one per print */
+export const expectedFiles = (p: P, v: CalcValues, ix: SourceIndex) => designPlaces(p, v, ix)?.length ?? (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
+/** the files of a design: every original by its print, the file for printing that the backend makes later */
 export function designFiles(p: P, v: CalcValues, ix: SourceIndex): Pick<OrderItemFiles, 'layout' | 'design' | 'layouts' | 'print'> {
-  const layouts = (v.places ?? []).flatMap((x) => v.design?.layouts?.filter((l) => l.key === x.key) ?? []).flatMap((l) => l.files.map((f) => ({ label: PLACE_LABEL[l.key], original: f.name, name: f.name })))
+  const places = designPlaces(p, v, ix) ?? []
+  const layouts = places.flatMap((x) => (v.design?.layouts.find((l) => placeId(l) === placeId(x))?.files ?? []).map((f) => ({ label: placeName(x, places), original: f.name, name: f.name })))
+  const design = (v.shirt ? places.length : v.design) ? places.map((x) => placeName(x, places)).join('; ') : null
+  if (!v.shirt) return { layout: layouts[0]?.name ?? null, design, layouts }
   const cfg = getParam(p, 'print')
-  const shirt = Object.keys(v.shirt?.cells ?? {}).map((id) => ix.items.get(Number(id)))[0]
+  const shirt = Object.keys(v.shirt.cells).map((id) => ix.items.get(Number(id)))[0]
   const roll = cfg && pickOption(ix, 'print', shirt, cfg, v.printKey, v.machineId)?.machine.carrier === 'roll'
-  return {
-    layout: layouts[0]?.name ?? null,
-    design: v.places?.length ? v.places.map((x) => PLACE_LABEL[x.key]).join(', ') : null,
-    layouts,
-    print: { label: `${roll ? 'Рулон' : 'Друк'} ${v.printKey ?? ''}`.trim(), name: null },
-  }
+  return { layout: layouts[0]?.name ?? null, design, layouts, print: { label: `${roll ? 'Рулон' : 'Друк'} ${v.printKey ?? ''}`.trim(), name: null } }
 }
 export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => getParam(p, 'custom')?.groups.find((g) => g.groupId === w.groupId)?.dataFile))
 
@@ -110,11 +110,10 @@ export const storedConfig = (item: OrderItem | null | undefined): ItemCalcConfig
 /** the calculated product as a line of the order or of the cart, with a snapshot of its price */
 export function makeItem({ product, ix, values, calc, id, discount = { value: 0, reason: '' }, files = [], vdpFile = null }: { product: Product; ix: SourceIndex; values: CalcValues; calc: CalculateResponse; id?: string; discount?: Discount; files?: LayoutFile[]; vdpFile?: VdpFile | null }): OrderItem {
   const total = calc.total ?? 0
-  // the files of a T-shirt are part of its design
-  const sides = values.shirt ? (values.places ?? []).map((p) => values.design?.layouts?.find((l) => l.key === p.key)) : null
+  // the files of goods and canvases are part of the design; an older line may have a file without it
+  const sides = files.length ? null : designLayouts(product, values, ix)
   const used = sides ? [] : files
-  const param = getParam(product, 'shirt')
-  const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill: shirtFill(ix, param, values.shirt), shirt: shirtItem(ix, param, values.shirt) } } : values
+  const sold: CalcValues = values.design ? { ...values, design: { ...values.design, scene: designScene(product, values, ix) ?? values.design.scene } } : values
   const material = mainMaterial(values, ix)
   const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
   return {

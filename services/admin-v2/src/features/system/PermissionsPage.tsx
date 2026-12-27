@@ -4,16 +4,16 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
-import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { WIDGETS, WIDGET_ORDER } from '@/features/dashboard/widgetRegistry'
 import { api } from '@/lib/api'
-import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES, NAV_ACCESS, NAV_ITEMS, type NavKey } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import type { Role } from '@/types'
+
+import { SettingsTabs } from './SettingsTabs'
 
 const ROLES: Array<{ id: Exclude<Role, 'admin'>; label: string }> = [
   { id: 'manager', label: 'Менеджер' },
@@ -126,18 +126,7 @@ function Permissions() {
           </Button>
         </div>
       </div>
-      <Segmented
-        ariaLabel="Налаштування"
-        value="access"
-        onChange={(v) => v !== 'access' && notImplemented('Розділ налаштувань')}
-        className="w-full"
-        options={[
-          { value: 'general', label: 'Загальні' },
-          { value: 'users', label: 'Користувачі' },
-          { value: 'access', label: 'Права доступу' },
-          { value: 'integrations', label: 'Інтеграції' },
-        ]}
-      />
+      <SettingsTabs value="access" />
       {changes.length > 0 && (
         <div className="flex items-center gap-3 rounded-lg bg-warning-soft px-4 py-3 text-[13px] text-warning">
           <TriangleAlert className="size-4 flex-none" />
