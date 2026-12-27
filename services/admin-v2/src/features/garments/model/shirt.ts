@@ -14,7 +14,9 @@ export const COLLAR = 20
 const BACK_EDGE = 21
 /** from the shoulder to the lower edge of the collar on the back */
 export const BACK_NECK_DEPTH = BACK_EDGE + COLLAR
-const SHOULDER_SLOPE = 0.3
+export const SHOULDER_SLOPE = 0.3
+/** from the bottom edge to the upper line of the stitch */
+export const HEM_STITCH = 23
 /** the sleeve goes down from the shoulder, radians */
 const SLEEVE_ANGLE = 0.6
 const WAIST = 0.05
@@ -177,7 +179,7 @@ export function shirtPaths(m: ShirtShape): ShirtPaths {
     collar: ring(frontEdge, depth, v),
     backCollar: ring(backEdge, BACK_NECK_DEPTH, false),
     seams: both(armSeam),
-    stitch: both(sleeveHem) + bodyHem(20) + bodyHem(23),
+    stitch: both(sleeveHem) + bodyHem(20) + bodyHem(HEM_STITCH),
     folds,
   }
 }

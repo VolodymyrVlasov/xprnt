@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { plural } from '@/lib/format'
 
 import { useBulkAssign, useEquipment, useTree } from './api'
+import { DRY_LABEL } from './drying'
 import { coatingGroupsOf, SELECT_TRIGGER } from './helpers'
 import { RemovableChip, ToggleChip } from './parts'
 import type { BulkAction, EquipmentBinding, ItemRow } from './types'
@@ -180,9 +181,9 @@ function Body({ rows, groupName, onClose }: { rows: ItemRow[]; groupName: string
         />
       </Block>
 
-      <Block title="Відлежування" action={dry.action} onAction={(action) => setDry({ ...dry, action: action as 'keep' | 'replace' })} options={DRY_ACTIONS}>
-        <Field label="Відлежування після друку" className="w-[192px]">
-          <InputWithUnit unit="год" aria-label="Відлежування після друку, год" value={dry.hours} onChange={(e) => setDry({ ...dry, hours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
+      <Block title={DRY_LABEL} action={dry.action} onAction={(action) => setDry({ ...dry, action: action as 'keep' | 'replace' })} options={DRY_ACTIONS}>
+        <Field label={DRY_LABEL} className="w-[256px]">
+          <InputWithUnit unit="год" aria-label={`${DRY_LABEL}, год`} value={dry.hours} onChange={(e) => setDry({ ...dry, hours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
         </Field>
       </Block>
 

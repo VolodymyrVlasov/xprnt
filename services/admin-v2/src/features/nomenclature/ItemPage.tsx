@@ -20,6 +20,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
 import { AddSourceDialog, type SourceKind } from './AddSourceDialog'
+import { DRY_LABEL } from './drying'
 import { type GroupDetail, type ItemDetail, useDuplicateItem, useEquipment, useFx, useGroup, useItem, useModeUsage, useSaveItem, useSuppliers, useTree } from './api'
 import { UNIT_LABEL } from './filters'
 import { nDec, nInt, nNum, parseNum, pct, uah2 } from './format'
@@ -232,14 +233,6 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
               <Field label="Коротка назва">
                 <Input value={draft.shortName} onChange={(e) => up({ shortName: e.target.value })} />
               </Field>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="ID">
-                  <Input value={isNew ? '' : String(draft.id)} disabled className={DISABLED} />
-                </Field>
-                <Field label="Артикул">
-                  <Input value={draft.article} onChange={(e) => up({ article: e.target.value })} />
-                </Field>
-              </div>
               <Field label="Група">
                 <Select value={draft.groupId} onValueChange={(groupId) => up({ groupId })}>
                   <SelectTrigger className={SELECT_TRIGGER}>
@@ -255,14 +248,22 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                 </Select>
               </Field>
               <div className="grid grid-cols-2 gap-4">
+                <Field label="ID">
+                  <Input value={isNew ? '' : String(draft.id)} disabled className={DISABLED} />
+                </Field>
                 <Field label="Постачальник">
                   <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
                 </Field>
-                <Field label="Відлежування">
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_256px] gap-4">
+                <Field label="Артикул">
+                  <Input value={draft.article} onChange={(e) => up({ article: e.target.value })} />
+                </Field>
+                <Field label={DRY_LABEL}>
                   {/* empty = the group's value (shown as the placeholder); a value overrides it */}
                   <InputWithUnit
                     unit="год"
-                    aria-label="Відлежування після друку, год"
+                    aria-label={`${DRY_LABEL}, год`}
                     placeholder={String(g?.dryHours ?? 0)}
                     value={draft.dryHours ?? ''}
                     onChange={(e) => {
