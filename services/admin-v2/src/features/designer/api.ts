@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth/authStore'
 import { api, API_BASE, ApiError } from '@/lib/api'
 
-import type { Design, DesignFile, DesignSettings, DesignSides } from './types'
+import type { Design, DesignFile, DesignSettings, DesignSides, FilePreflight } from './types'
 
 export const designKeys = { settings: ['designs', 'settings'] as const, files: ['designs', 'files'] as const }
 
@@ -12,6 +12,7 @@ export const useDesignFiles = () => useQuery({ queryKey: designKeys.files, query
 export const getDesign = (id: string, signal?: AbortSignal) => api.get<Design>(`/designs/${id}`, undefined, signal)
 
 export const saveDesign = (id: string, sides: DesignSides) => api.put<Design>(`/designs/${id}`, { sides })
+export const preflightFile = (fileId: string) => api.post<FilePreflight>(`/designs/files/${fileId}/preflight`)
 export const removeBackground = (fileId: string) => api.post<{ url: string }>(`/designs/files/${fileId}/remove-background`)
 
 /** XHR, not fetch: the dialog shows the progress of the upload */

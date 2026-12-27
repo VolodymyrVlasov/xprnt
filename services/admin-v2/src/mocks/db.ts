@@ -497,7 +497,12 @@ function load(): MockDb {
 export let db: MockDb = load()
 
 export function saveDb() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+  } catch {
+    // previews of designs can fill the storage of the browser: the data stays until the page is reloaded
+    console.warn('Mock data is not saved: the storage is full')
+  }
 }
 
 export function resetDb() {

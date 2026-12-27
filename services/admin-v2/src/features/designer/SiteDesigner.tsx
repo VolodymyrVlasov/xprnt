@@ -79,7 +79,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
 
   const addImage = (f: DesignFile) => {
     setFilesOpen(false)
-    add({ id: crypto.randomUUID(), type: 'image', name: f.name, fileId: f.id, url: f.url, pxW: f.pxW, pxH: f.pxH, keepRatio: true, cutUrl: null, halftone: null, ...placeImage(f.pxW && f.pxH ? { w: f.pxW, h: f.pxH } : null, g, settings.minDpi) })
+    add({ id: crypto.randomUUID(), type: 'image', name: f.name, fileId: f.id, size: f.size, url: f.url, pxW: f.pxW, pxH: f.pxH, keepRatio: true, cutUrl: null, halftone: null, ...placeImage(f.pxW && f.pxH ? { w: f.pxW, h: f.pxH } : null, g, settings.minDpi) })
   }
   const dropFiles = async (list: FileList) => {
     for (const file of list) {

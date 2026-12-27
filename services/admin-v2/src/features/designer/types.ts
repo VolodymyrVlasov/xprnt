@@ -2,9 +2,9 @@
  * Product Designer (boards Pd-*, docs/admin-design/specs/27-designer.md). Mock contract — camelCase, ours until
  * design-service publishes its schema. All sizes are millimetres of the print.
  */
-import type { PlaceKey } from '@/features/constructor/types'
+import type { FilePreflight, PlaceKey } from '@/features/constructor/types'
 
-export type { PlaceKey }
+export type { FilePreflight, PlaceKey }
 
 export type DotShape = 'circle' | 'square' | 'line'
 export interface Halftone {
@@ -33,6 +33,8 @@ export interface ImageObject extends Box {
   type: 'image'
   name: string
   fileId: string
+  size: number
+  preflight?: FilePreflight | null
   /** the original always stays */
   url: string
   /** null — a vector file, any size prints sharp */
@@ -53,10 +55,10 @@ export interface TextObject extends Box {
   align: TextAlign
   color: string
 }
-/** the simplified editor of the manager: only a rectangle of the print, with or without a layout inside */
+/** the simplified editor of the manager: a rectangle of the print; with a layout it has the proportions of the file */
 export interface FrameObject extends Box {
   type: 'frame'
-  file: { id: string; name: string; url: string } | null
+  file: (DesignFile & { preflight: FilePreflight | null }) | null
 }
 export type DesignObject = ImageObject | TextObject | FrameObject
 
@@ -75,6 +77,9 @@ export interface DesignFile {
   url: string
   pxW: number | null
   pxH: number | null
+  /** own size of a vector file, mm */
+  wMm: number | null
+  hMm: number | null
 }
 
 export interface DesignFont {

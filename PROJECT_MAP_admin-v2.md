@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-27 · updated in claude/project-thread-1w3nnc (Product Designer, based on develop fa9b6de)_
+_Last updated: 2026-12-27 · updated in claude/project-thread-1w3nnc (layouts through the manager editor, based on develop 7811d0b)_
 
 ## Service overview
 | Item | Value |
@@ -9,10 +9,10 @@ _Last updated: 2026-12-27 · updated in claude/project-thread-1w3nnc (Product De
 | Stack | React 19 + TypeScript 7 (strict, erasableSyntaxOnly) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit (core, sortable), CodeMirror 6 (@codemirror/*, @lezer/highlight), acorn 8, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
-| Design source | `docs/admin-design/` — пакет від 27.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer), xprnt.css v49; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 207 екранів: 201 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Design source | `docs/admin-design/` — пакет від 27.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор), xprnt.css v50; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Coverage | 211 екранів: 205 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 15 файлів, 199 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 15 файлів, 207 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈350 файлів у git, ≈51 400 рядків TS/TSX у src/ |
 
 ## Run
@@ -94,7 +94,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
 | notifications.ts | GET /notifications · PATCH /notifications/read · GET /notifications/threads, /orders/:ref/thread | новий (WebSocket) |
 | products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
-| designs.ts | GET /designs/settings, /designs/files · POST /designs/files (multipart), /designs/files/:id/remove-background → `{url}` · GET/PUT /designs/:id `{sides}` | design-service (таблиця fpd_designs є, маршрутів немає) |
+| designs.ts | GET /designs/settings, /designs/files · POST /designs/files (multipart), /designs/files/:id/remove-background → `{url}`, /designs/files/:id/preflight → `{ok, colorModel, pages, warnings}` · GET/PUT /designs/:id `{sides}` | design-service (таблиця fpd_designs є, маршрутів немає) |
 | catalog.ts | GET /catalog/categories · POST /products/:id/preflight `{fileName, sizeBytes, bleedSize, cut}` — швидка перевірка макета | catalog, design-service |
 | nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /suppliers | catalog + calculator-service (нові таблиці) |
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
@@ -123,9 +123,11 @@ npm run lint · npx tsc -b · npm test · npm run build
 
 ## Product Designer module (27.12.2026)
 - Власний редактор на SVG (координати в мм) + canvas для растру й прев'ю; без Fabric.js. Шрифти — npm-пакети @fontsource (Montserrat, Oswald, Lobster) + Inter. Lazy-чанк.
-- `Designer.tsx` — вхід: props target (site / admin), designId, places, sizes, productMenu, onClose, onDone. `SiteDesigner.tsx` (повний екран, чернетка в localStorage `xprnt.designDrafts`), `CheckScreen.tsx`, `AdminDesigner.tsx` (лише положення й розмір), `ZonePanel.tsx` (зона друку в конструкторі), `Stage.tsx` + `Art.tsx` (полотно), `panels.tsx`, `FileDialog.tsx`, `useDesigner.ts` (стан і дії), `render.ts` (растр, прев'ю сторін).
+- `Designer.tsx` — вхід: props target (site / admin), design, places, sizes, productMenu, onClose, onDone. `SiteDesigner.tsx` (повний екран, чернетка в localStorage `xprnt.designDrafts`), `CheckScreen.tsx`, `AdminDesigner.tsx` (лише положення й розмір), `ZonePanel.tsx` (зона друку в конструкторі), `Stage.tsx` + `Art.tsx` (полотно), `panels.tsx`, `FileDialog.tsx`, `useDesigner.ts` (стан і дії), `render.ts` (растр, прев'ю сторін).
 - `model/`: `garment.ts` (геометрія виробу, світла чи темна тканина), `objects.ts` (межі, вирівнювання, dpi, зауваження), `halftone.ts`, `text.ts`, `history.ts`, `labels.ts`.
 - Результат: `values.places[]` {key, width, height, top, dx} — одна сторона з вмістом = один друк = спільна рамка вмісту; `values.design` = {id, previews{key: PNG рівно за рамкою}}.
+- Макети менеджера: `AdminDesigner.tsx` (файл у прямокутник друку за його пропорціями, префлайт, dpi, «Зменшити до …»), `FileCard.tsx`, `finish.ts` (збереження: префлайти, прев'ю 480 px), `model/layouts.ts` (`layoutsOf`, `framesOf` — відновлення з прев'ю), `SideLayouts.tsx` (крок «Макети» за сторонами). `values.design` = DesignRef {id, previews, layouts[{key, files[], extras, composed}], fill}; оригінали не змінюються.
+- У замовленні `OrderItemFiles` {design, layouts[{label, original, name}], print}; назви дає сервер (`mocks/layoutNames.ts`): `O-0943_1_Перед_logo.pdf`.
 - Дизайн: docs/admin-design/specs/27-designer.md, screens/Pd-*.
 
 ## Nomenclature module (16.12.2026)
@@ -148,7 +150,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | mocks (номенклатура, обладнання) | Стан у памʼяті сторінки: перезавантаження скидає зміни; файли й фото (зокрема фото виробів) — object URL, не зберігаються |
 | features/calculator | «Кілька тиражів» — заглушка (діалогу на бордах немає); місце автознижки й ручної знижки та ціна змінних даних ще не вирішені; старі рядки замовлень без `config` відкриваються з типовими значеннями |
 | features/constructor | Режим «Мобільний» — неактивна кнопка; «Хронологія змін виробу» — заглушка; резерв позицій у моках = 0; умовні дані: висота й діаметр чашок, ціни футболок, плівки DTF і полотна, найбільший друк 350 × 450 мм |
-| features/designer | Чернетки сервера й файли — до перезавантаження сторінки; видалення фону — мок для однотонного фону; прев'ю PDF — заглушка; файли для друку за сторонами не створюються; крок «Макети» ще чекає файли, хоча дизайн є; схема в калькуляторі завжди біла; ширина й довжина футболок за розмірами умовні |
+| features/designer | Чернетки сервера й файли — до перезавантаження сторінки; видалення фону — мок для однотонного фону; прев'ю PDF — заглушка; після перезавантаження дизайн відновлюється з прев'ю; префлайт — мок (ловить лише порожнє зображення), «Повний звіт» — заглушка; файли для друку (рулон DTF, поштучно DTG) не створюються; один файл на сторону; схема в калькуляторі завжди біла; ширина й довжина футболок за розмірами умовні |
 | features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
 

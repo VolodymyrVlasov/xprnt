@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-import { colorKeyOf, colorsOf, pickVariant, setSingleShirt, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
+import { colorKeyOf, pickVariant, setSingleShirt, shirtFill, type ShirtValue, singleShirt, valuesOf } from '../model/goods'
 import { getParam } from '../model/params'
 import { type SourceIndex, variantItems } from '../model/sources'
 import type { Audience, CalcValues, DesignRef, PlaceValue, Product, SourceItem, VariantsParam } from '../types'
@@ -41,7 +41,7 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
       title: item?.name ?? '',
       size: (sizeKey && item?.attributes[sizeKey]) || null,
       color,
-      fill: (param && colorsOf(ix, param).find((c) => c.name === color)?.hex) ?? '#ffffff',
+      fill: shirtFill(ix, param, values.shirt),
       facts: [...(param?.attributes.flatMap((a): [string, string][] => (item?.attributes[a.key] ? [[a.key, item.attributes[a.key]]] : [])) ?? []), ...(values.printKey ? [['Друк', values.printKey] as [string, string]] : [])],
     }
   }, [product, param, item, ix, values, audience])
@@ -57,7 +57,7 @@ export function PrintDesigner({ product, ix, values, audience, open, onOpenChang
     <Suspense fallback={null}>
       <Designer
         target={target}
-        designId={values.design?.id ?? null}
+        design={values.design ?? null}
         places={values.places ?? []}
         sizes={sizes}
         productMenu={site && param && item && <ProductMenu ix={ix} param={param} item={item} onPick={(i) => onShirt(setSingleShirt(param, i, singleShirt(ix, param, values.shirt).quantity))} />}

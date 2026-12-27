@@ -1,13 +1,16 @@
 import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, Layers, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, X } from 'lucide-react'
-import { Fragment, useState } from 'react'
+import { Fragment, lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { CalcValues } from '@/features/constructor/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import type { OrderItem } from './types'
+
+const DesignThumb = lazy(() => import('@/features/designer/SideLayouts').then((m) => ({ default: m.DesignThumb })))
 
 /** Context handed to the «+ Додати» panel body (prompt 3 renders the calculator here). */
 export interface AddPanelContext {
@@ -81,7 +84,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                 </Button>
                 <span className="num w-4 text-muted-foreground">{idx + 1}</span>
                 <div className="grid size-14 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
-                  <Image className="size-5" />
+                  <ItemPicture item={it} />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate font-medium">{it.name}</span>
@@ -155,6 +158,18 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
   )
 }
 
+/** the preview of the design of the line, or a stub */
+function ItemPicture({ item }: { item: OrderItem }) {
+  const values = item.config?.values as CalcValues | undefined
+  const stub = <Image className="size-5" />
+  if (!values?.design || !values.places?.length) return stub
+  return (
+    <Suspense fallback={stub}>
+      <DesignThumb values={values} />
+    </Suspense>
+  )
+}
+
 function StateLink({ ok, label, title, href }: { ok: boolean; label: string; title: string; href?: string }) {
   if (!ok)
     return (
@@ -215,8 +230,20 @@ function ItemTree({ item }: { item: OrderItem }) {
           Файли
         </div>
         <ul className="m-0 list-none pl-1.5">
-          <FileRow icon={FileText} label="Макет клієнта" file={item.files.layout} />
-          <FileRow icon={LayoutGrid} label="Спуск" file={item.files.imposition} />
+          {item.files.layouts ? (
+            <>
+              <FileRow icon={Layers} label="Дизайн" file={item.files.design ?? null} />
+              {item.files.layouts.map((f, i) => (
+                <FileRow key={i} icon={FileText} label={f.label} file={f.name} />
+              ))}
+              {item.files.print && <FileRow icon={MapIcon} label={item.files.print.label} file={item.files.print.name} />}
+            </>
+          ) : (
+            <>
+              <FileRow icon={FileText} label="Макет клієнта" file={item.files.layout} />
+              <FileRow icon={LayoutGrid} label="Спуск" file={item.files.imposition} />
+            </>
+          )}
           {item.files.cutting !== undefined && <FileRow icon={Scissors} label="Порізка" file={item.files.cutting} />}
           {item.files.map !== undefined && <FileRow icon={MapIcon} label="Карта" file={item.files.map} />}
         </ul>

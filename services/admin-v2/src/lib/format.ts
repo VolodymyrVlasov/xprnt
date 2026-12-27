@@ -85,3 +85,6 @@ export function formatMinutes(total: number): string {
   if (!m) return `${h} год`
   return `${h} год ${m} хв`
 }
+
+/** «4,1 МБ», «320 КБ» */
+export const fileSize = (bytes: number) => (bytes >= 100_000 ? `${(bytes / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 })} МБ` : `${Math.max(1, Math.round(bytes / 1000))} КБ`)

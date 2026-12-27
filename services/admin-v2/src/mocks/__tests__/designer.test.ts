@@ -3,17 +3,19 @@ import { describe, expect, it } from 'vitest'
 import { sideGeometry } from '@/features/designer/model/garment'
 import { halftoneDots } from '@/features/designer/model/halftone'
 import { historyReducer, type History } from '@/features/designer/model/history'
-import { activeSnap, boundsOf, dpiOf, dropEmpty, fitSide, offsets, placeImage, resizeObject, sideBounds, sideIssues, snapTo, toPlaces } from '@/features/designer/model/objects'
+import { activeSnap, boundsOf, dpiOf, dropEmpty, fitSide, offsets, placeImage, putFile, resizeObject, shrinkToDpi, sideBounds, sideIssues, snapTo, toPlaces } from '@/features/designer/model/objects'
+import { framesOf, layoutOk, layoutReady, layoutsOf } from '@/features/designer/model/layouts'
 import { layoutText, type Measure, retext } from '@/features/designer/model/text'
 import type { FrameObject, ImageObject, TextObject } from '@/features/designer/types'
 
 import { cutBackground } from '../cutBackground'
+import { nameLayouts } from '../layoutNames'
 import { designSettings as s } from '../data/designs'
 
 const M = s.shirt.sizes.M
 const front = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, M)
 const sleeve = sideGeometry({ key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 }, M)
-const image = (p: Partial<ImageObject> = {}): ImageObject => ({ id: 'i', type: 'image', name: 'a.png', fileId: 'f', url: '', pxW: 2700, pxH: 2443, keepRatio: true, cutUrl: null, halftone: null, x: 0, y: 155, w: 210, h: 190, rot: 0, ...p })
+const image = (p: Partial<ImageObject> = {}): ImageObject => ({ id: 'i', type: 'image', name: 'a.png', fileId: 'f', size: 1, url: '', pxW: 2700, pxH: 2443, keepRatio: true, cutUrl: null, halftone: null, x: 0, y: 155, w: 210, h: 190, rot: 0, ...p })
 const frame = (p: Partial<FrameObject> = {}): FrameObject => ({ id: 'r', type: 'frame', file: null, x: 0, y: 208.5, w: 210, h: 297, rot: 0, ...p })
 /** every letter is 100 wide and 140 high in a font of 200 */
 const measure: Measure = (line, _f, em) => ({ left: 0, right: (line.length * em) / 2, ascent: em * 0.7, descent: 0 })
@@ -151,5 +153,57 @@ describe('mock of the background removal', () => {
     expect(cutBackground(data, 5, 5)).toBeCloseTo(16 / 25)
     expect(data[12 * 4 + 3]).toBe(255)
     expect(data[3]).toBe(0)
+  })
+})
+
+describe('layouts of the manager (Pd-Admin-Shirt-File, Calc-Layout-Shirt)', () => {
+  const ok = { ok: true, colorModel: 'RGB', pages: 1, warnings: [] }
+  const file = (p = {}) => ({ id: 'f', name: 'logo.png', size: 300_000, url: 'u', pxW: 756, pxH: 756, wMm: null, hMm: null, preflight: ok, ...p })
+
+  it('an empty rectangle keeps its width and top and takes the proportions of the file', () => {
+    const o = putFile(frame(), file({ pxW: 2100, pxH: 1050 }), front, 300)
+    expect([o.w, o.h, o.y - o.h / 2].map(Math.round)).toEqual([210, 105, 60])
+  })
+  it('a tall file stays inside the zone', () => {
+    const o = putFile(frame({ w: 300 }), file({ pxW: 100, pxH: 300 }), front, 300)
+    expect(o.h).toBeCloseTo(450)
+    expect(o.w).toBeCloseTo(150)
+    expect(sideIssues('front', [o], front, s).some((i) => i.kind === 'outside')).toBe(false)
+  })
+  it('a file on an empty side starts with its own size', () => {
+    const pdf = putFile(null, file({ pxW: null, pxH: null, wMm: 210, hMm: 297 }), front, 300)
+    expect([Math.round(pdf.w), Math.round(pdf.h)]).toEqual([210, 297])
+    expect(putFile(null, file(), front, 300).w).toBeCloseTo(64, 0)
+  })
+  it('240 dpi: a warning and the size that is good enough', () => {
+    const o = frame({ file: file(), w: 80, h: 80, y: 50 })
+    expect(sideIssues('sleeveLeft', [o], sleeve, s)).toMatchObject([{ kind: 'dpi', dpi: 240, blocking: false }])
+    const small = shrinkToDpi(o, 300)
+    expect([small.w, small.h, small.y]).toEqual([64, 64, 50])
+    expect(dpiOf(small)).toBeGreaterThanOrEqual(300)
+  })
+  it('a layout is resized in proportion', () => {
+    expect(resizeObject(frame({ file: file(), w: 80, h: 80 }), { w: 40 }).h).toBeCloseTo(40)
+  })
+  it('a side without a file waits for it, a side made in the editor does not', () => {
+    const l = layoutsOf({ front: [frame({ file: file() })], back: [text()], sleeveLeft: [frame()] })
+    expect(l.map((x) => [x.key, layoutReady(x), layoutOk(x)])).toEqual([
+      ['front', true, true],
+      ['back', true, true],
+      ['sleeveLeft', false, false],
+    ])
+    expect(l[1].extras).toEqual(['текст «АБ»'])
+  })
+  it('the frame and its file come back from the order when the design is gone', () => {
+    const sides = { front: [frame({ file: file(), w: 64, h: 64, y: 92 })] }
+    const back = framesOf(toPlaces(sides), [], { id: 'd', previews: { front: 'preview' }, layouts: layoutsOf(sides) })
+    expect(back.front).toMatchObject([{ w: 64, h: 64, y: 92, file: { id: 'f', name: 'logo.png', url: 'preview' } }])
+    expect(layoutsOf(back)[0].files[0].dpi).toBe(300)
+  })
+  it('the original gets the number, the line and the side; the same names do not repeat', () => {
+    const f = (label: string) => ({ label, original: 'logo.png', name: 'logo.png' })
+    const item = { files: { layout: 'logo.png', imposition: null, layouts: [f('Перед'), f('Перед'), f('Спина')] } } as unknown as Parameters<typeof nameLayouts>[1][number]
+    const named = nameLayouts('O-0943', nameLayouts('O-0001', [item]))
+    expect(named[0].files.layouts!.map((x) => x.name)).toEqual(['O-0943_1_Перед_logo.png', 'O-0943_1_Перед_logo (2).png', 'O-0943_1_Спина_logo.png'])
   })
 })
