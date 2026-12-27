@@ -3,8 +3,9 @@
  * sides, the stitch of the hem. A print keeps its distance from this line. Plain TS, mm of shirt.ts: x from the axis,
  * y from the highest point of the shoulder.
  */
-import type { ShirtSide } from '../types'
-import { BACK_NECK_DEPTH, COLLAR, HEM_STITCH, type Point, shirtPoints, SHOULDER_SLOPE } from './shirt'
+import type { MarkKey, ShirtSide } from '../types'
+import { photoBox, photoWarp } from './photo'
+import { BACK_NECK_DEPTH, COLLAR, HEM_STITCH, type Point, shirtPoints, SHOULDER_SLOPE, WAIST_HANDLE } from './shirt'
 import type { GarmentShape } from './template'
 
 const STEPS = 16
@@ -18,10 +19,38 @@ const bend = ([a, b, c, d]: Curve): Point[] =>
     return [at(0), at(1)]
   })
 
+/** the marks of a photo along the same line, cut at its corners */
+const PHOTO_LINE: MarkKey[][] = [
+  ['ob', 'co', 'N'],
+  ['N', 'n1', 'S'],
+  ['S', 'a1', 'a2', 'a3', 'P1', 'b1', 'b2', 'b3', 'b4', 'h1'],
+  ['h1', 'hs'],
+]
+/** a smooth line through the marks of every part */
+const smooth = (parts: Point[][]): Point[] =>
+  parts.flatMap((all, n) => {
+    const line = all.slice(1).flatMap((b, i) => {
+      const a = all[i]
+      // the collar meets the axis at a right angle
+      const before = all[i - 1] ?? (n === 0 ? ([-all[1][0], all[1][1]] as Point) : a)
+      const after = all[i + 2] ?? b
+      const handle = (p: Point, q: Point, r: Point, k: number): Point => [p[0] + ((r[0] - q[0]) * k) / 6, p[1] + ((r[1] - q[1]) * k) / 6]
+      return bend([a, handle(a, before, b, 1), handle(b, a, after, -1), b])
+    })
+    return n ? line : [all[0], ...line]
+  })
+
 /** the closed line of a side, from the middle of the neck around the right half and back; nothing is subtracted for the print */
-export function seamOutline({ shape: m }: Pick<GarmentShape, 'shape'>, side: ShirtSide): Point[] {
+export function seamOutline({ shape: m, photos }: Pick<GarmentShape, 'shape' | 'photos'>, side: ShirtSide): Point[] {
+  const photo = photos?.[side]
+  if (photo) {
+    const { marks } = photoWarp(photo, m)
+    const half = smooth(PHOTO_LINE.map((part) => part.map((k): Point => [Math.abs(marks[k][0]), marks[k][1]])))
+    return [...half, ...half.slice(1).reverse().map(([x, y]): Point => [-x, y])]
+  }
   const p = shirtPoints(m)
-  const { neck, shoulder: S, half: W, shoulderY, armY, waist } = p
+  const { neck, shoulder: S, half: W, shoulderY, armY, hem } = p
+  const waist = p.waist * WAIST_HANDLE
   const wide = neck + COLLAR
   const wideY = SHOULDER_SLOPE * COLLAR
   const depth = side === 'back' ? BACK_NECK_DEPTH : m.neckDepth
@@ -34,9 +63,21 @@ export function seamOutline({ shape: m }: Pick<GarmentShape, 'shape'>, side: Shi
   const drop = armY - shoulderY
   const armhole = bend([[S, shoulderY], [S - 26, shoulderY + 0.34 * drop], [Math.min(S, W) - 22, armY - 0.3 * drop], [W, armY + 12]])
   const h = m.length - armY
-  const sideFold = bend([[W, armY + 14], [W - waist, armY + 0.3 * h], [W - waist * 0.9, armY + 0.6 * h], [W, m.length - HEM_STITCH]])
+  const sideFold = bend([[W, armY + 14], [W - waist, armY + 0.3 * h], [W - waist * 0.9, armY + 0.6 * h], [hem, m.length - HEM_STITCH]])
   const right: Point[] = [...collar, [S, shoulderY], ...armhole, ...sideFold]
   return [[0, depth], ...right, ...[...right].reverse().map(([x, y]): Point => [-x, y])]
+}
+
+/** how much place the shirt takes, mm: to the end of a sleeve, the top and the bottom; with a photo — all its sides together */
+export function shirtExtent({ shape, photos }: Pick<GarmentShape, 'shape' | 'photos'>): { half: number; top: number; bottom: number } {
+  const boxes = Object.values(photos ?? {}).map((p) => photoBox(photoWarp(p, shape)))
+  return { half: Math.max(shirtPoints(shape).sleeveTop[0], ...boxes.map((b) => b.w / 2)), top: Math.min(0, ...boxes.map((b) => b.y)), bottom: Math.max(shape.length, ...boxes.map((b) => b.y + b.h)) }
+}
+/** the frame of a small picture */
+export function thumbView(garment: Pick<GarmentShape, 'shape' | 'photos'>): string {
+  const { half, top, bottom } = shirtExtent(garment)
+  const w = Math.round(Math.max(2 * half, (bottom - top) * 1.16) * 1.04)
+  return `${-w / 2} ${Math.round((top + bottom - w / 1.16) / 2)} ${w} ${Math.round(w / 1.16)}`
 }
 
 const EPS = 0.05

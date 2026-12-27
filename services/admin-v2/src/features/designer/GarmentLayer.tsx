@@ -20,6 +20,8 @@ export function GarmentLayer({ g, fill }: { g: SideGeometry; fill: string }) {
   const { x, y, w, h } = g.view
   const viewBox = `${x} ${y} ${w} ${h}`
   const key = JSON.stringify([g.key, g.shape, fill, box])
+  // a photo is a picture already
+  const photo = !g.sleeve && Boolean(g.garment.photos?.[g.key === 'back' ? 'back' : 'front'])
 
   useLayoutEffect(() => {
     const seen = new ResizeObserver(([e]) => setBox(`${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`))
@@ -28,7 +30,7 @@ export function GarmentLayer({ g, fill }: { g: SideGeometry; fill: string }) {
   }, [])
   useLayoutEffect(() => {
     const [cw, ch] = box.split('x').map(Number)
-    if (!cw || !ch) return
+    if (!cw || !ch || photo) return
     let on = true
     const draw = async () => {
       const k = Math.min(window.devicePixelRatio || 1, MAX_PX / Math.max(cw, ch))
@@ -51,9 +53,9 @@ export function GarmentLayer({ g, fill }: { g: SideGeometry; fill: string }) {
       on = false
       window.clearTimeout(t)
     }
-  }, [key, box])
+  }, [key, box, photo])
 
-  const picture = ready === key
+  const picture = !photo && ready === key
   return (
     <div aria-hidden="true" className="absolute inset-0">
       <svg ref={svg} viewBox={viewBox} className={cn('absolute inset-0 size-full', picture && 'invisible')}>

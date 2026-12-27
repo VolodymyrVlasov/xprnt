@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 
-import { Dimensions, Garment, Objects } from './Art'
+import { Dimensions, Garment, Objects, PrintShade } from './Art'
 import { Caption, IconButton } from './fields'
 import { mmTransform } from './model/garment'
 import { printSize, SIDE_NAME } from './model/labels'
@@ -56,6 +56,7 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
                       <g transform={mmTransform(g)}>
                         <Objects objects={d.sides[k]!} settings={settings} />
                       </g>
+                      <PrintShade g={g} objects={d.sides[k]!} />
                       <Dimensions g={g} fill={target.fill} b={sideBounds(d.sides[k])!} font={printed.length > 2 ? 24 : printed.length === 2 ? 19 : 15} />
                     </svg>
                   </div>

@@ -20,6 +20,7 @@ export const HEM_STITCH = 23
 /** the sleeve goes down from the shoulder, radians */
 const SLEEVE_ANGLE = 0.6
 const WAIST = 0.05
+export const WAIST_HANDLE = 1.4
 
 export interface ShirtPoints {
   /** halves of the neck, of the shoulders and of the body */
@@ -34,6 +35,8 @@ export interface ShirtPoints {
   sleeveBottom: Point
   /** how much the waist is narrower on each side */
   waist: number
+  /** half of the bottom edge */
+  hem: number
 }
 
 export function shirtPoints(m: ShirtShape): ShirtPoints {
@@ -51,7 +54,8 @@ export function shirtPoints(m: ShirtShape): ShirtPoints {
     armY: shoulderY + 0.41 * m.width,
     sleeveTop,
     sleeveBottom: [sleeveTop[0] - Math.sin(hem) * m.sleeveWidth, sleeveTop[1] + Math.cos(hem) * m.sleeveWidth],
-    waist: m.fit === 'waist' ? WAIST * m.width : 0,
+    waist: m.fit === 'waist' ? (m.width - (m.waist ?? m.width * (1 - 2 * WAIST))) / 2 : 0,
+    hem: (m.fit === 'waist' ? (m.hem ?? m.width) : m.width) / 2,
   }
 }
 
@@ -100,7 +104,9 @@ function lens(side: 1 | -1, a: Point, b: Point, c: Point, e: Point, w: number): 
 
 export function shirtPaths(m: ShirtShape): ShirtPaths {
   const points = shirtPoints(m)
-  const { neck: n, shoulder: S, half: W, length: L, shoulderY, armY, sleeveTop: E1, sleeveBottom: E2, waist } = points
+  const { neck: n, shoulder: S, half: W, length: L, shoulderY, armY, sleeveTop: E1, sleeveBottom: E2, hem: B } = points
+  // the curve comes to two thirds of the way to its handles
+  const waist = points.waist * WAIST_HANDLE
   const v = m.neck === 'v'
   const depth = m.neckDepth
 
@@ -121,9 +127,9 @@ export function shirtPaths(m: ShirtShape): ShirtPaths {
       arm: q([W, armY + 14]),
       waist1: q([W - waist, armY + 0.3 * (L - armY)]),
       waist2: q([W - waist * 0.9, armY + 0.6 * (L - armY)]),
-      hem1: q([W + 1, L - 14]),
-      corner: q([W + 1, L - 3]),
-      hem2: q([W - 13, L - 1]),
+      hem1: q([B + 1, L - 14]),
+      corner: q([B + 1, L - 3]),
+      hem2: q([B - 13, L - 1]),
       hemMid: q([W * 0.5, L + 5]),
     }
   }
@@ -151,7 +157,7 @@ export function shirtPaths(m: ShirtShape): ShirtPaths {
     const c = between(a, b, 0.5, 0.03)
     return `M${xy(s * a[0], a[1])}Q${xy(s * c[0], c[1])} ${xy(s * b[0], b[1])}`
   }
-  const bodyHem = (up: number) => `M${xy(-W, L - up)}C${xy(-W * 0.5, L - up + 5)} ${xy(W * 0.5, L - up + 5)} ${xy(W, L - up)}`
+  const bodyHem = (up: number) => `M${xy(-B, L - up)}C${xy(-B * 0.5, L - up + 5)} ${xy(B * 0.5, L - up + 5)} ${xy(B, L - up)}`
 
   // folds appear where the cut makes them: under the arms, on the sleeves, along the sides, above the hem
   const h = L - armY

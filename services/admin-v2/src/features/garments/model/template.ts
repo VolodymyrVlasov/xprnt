@@ -1,5 +1,6 @@
 /** Templates and the nomenclature: which one an item takes, new sizes, what cannot be saved. Plain TS, also used by the mock API. */
-import type { Fit, GarmentInput, GarmentSize, GarmentTemplate, MeasureKey, Measurements, Neck, ShirtShape } from '../types'
+import type { Fit, FitMeasurements, GarmentInput, GarmentSize, GarmentTemplate, MeasureKey, Measurements, Neck, ShirtShape, ShirtSide } from '../types'
+import { fitted, type FittedPhoto, fromPhoto } from './photo'
 import { STANDARD_SHIRT } from './shirt'
 
 /** the characteristic of the nomenclature that names the size */
@@ -11,8 +12,10 @@ export const BASE_SIZE = 'M'
 export const NECK_LABEL: Record<Neck, string> = { round: 'Кругла', v: 'V-подібна' }
 export const FIT_LABEL: Record<Fit, string> = { straight: 'Прямий', waist: 'Приталений' }
 
-export interface MeasureColumn {
-  key: MeasureKey
+/** a column of the table; the waist and the hem only of a fitted shirt */
+export type ColumnKey = MeasureKey | keyof FitMeasurements
+export interface MeasureColumn<K extends ColumnKey = ColumnKey> {
+  key: K
   group: 'Виріб' | 'Горло' | 'Рукав'
   label: string
   min: number
@@ -20,7 +23,7 @@ export interface MeasureColumn {
   /** between two neighbouring sizes while the table has only one row */
   step: number
 }
-export const MEASURES: MeasureColumn[] = [
+export const MEASURES: MeasureColumn<MeasureKey>[] = [
   { key: 'width', group: 'Виріб', label: 'Ширина', min: 200, max: 1000, step: 30 },
   { key: 'length', group: 'Виріб', label: 'Довжина', min: 250, max: 1200, step: 20 },
   { key: 'shoulder', group: 'Виріб', label: 'Плечі', min: 180, max: 900, step: 20 },
@@ -29,8 +32,17 @@ export const MEASURES: MeasureColumn[] = [
   { key: 'sleeveLength', group: 'Рукав', label: 'Довжина', min: 60, max: 600, step: 7 },
   { key: 'sleeveWidth', group: 'Рукав', label: 'Ширина', min: 60, max: 400, step: 7 },
 ]
+const FIT_MEASURES: MeasureColumn<keyof FitMeasurements>[] = [
+  { key: 'waist', group: 'Виріб', label: 'Талія', min: 200, max: 1000, step: 30 },
+  { key: 'hem', group: 'Виріб', label: 'Низ', min: 200, max: 1000, step: 30 },
+]
+/** not in the table of a template with a photo: they come from it */
+const FROM_PHOTO: ColumnKey[] = ['shoulder', 'neckDepth']
+/** the columns a person fills */
+export const columnsOf = (t: Pick<GarmentTemplate, 'fit' | 'photos'>): MeasureColumn[] =>
+  MEASURES.flatMap((c): MeasureColumn[] => (t.photos?.front && FROM_PHOTO.includes(c.key) ? [] : c.key === 'width' && t.fit === 'waist' ? [c, ...FIT_MEASURES] : [c]))
 
-export const shapeOf = (t: Pick<GarmentTemplate, 'neck' | 'fit'>, m: Measurements): ShirtShape => ({
+export const shapeOf = (t: Pick<GarmentTemplate, 'neck' | 'fit'>, m: Omit<GarmentSize, 'size'>): ShirtShape => ({
   width: m.width,
   length: m.length,
   shoulder: m.shoulder,
@@ -40,6 +52,7 @@ export const shapeOf = (t: Pick<GarmentTemplate, 'neck' | 'fit'>, m: Measurement
   sleeveWidth: m.sleeveWidth,
   neck: t.neck,
   fit: t.fit,
+  ...(t.fit === 'waist' && m.waist && m.hem ? { waist: m.waist, hem: m.hem } : {}),
 })
 
 /** M, or the middle of the table */
@@ -58,11 +71,33 @@ export interface GarmentShape {
   shape: ShirtShape
   /** false — the standard shirt: distances to its edges are not shown */
   measured: boolean
+  /** sides that are shown with the photo of the real shirt */
+  photos?: Partial<Record<ShirtSide, FittedPhoto>>
+}
+
+/** photos with their scale, which comes from the row of the photographed size; without that row the drawing is shown */
+export function photosOf(t: Pick<GarmentTemplate, 'photos' | 'sizes'>): GarmentShape['photos'] {
+  const all = (['front', 'back'] as const).flatMap((side) => {
+    const photo = t.photos?.[side]
+    const row = photo && t.sizes.find((r) => r.size === photo.size)
+    return photo && row?.width ? [[side, fitted(photo, row.width)] as const] : []
+  })
+  return all.length ? Object.fromEntries(all) : undefined
+}
+export function garmentShape(t: Pick<GarmentTemplate, 'neck' | 'fit' | 'photos' | 'sizes'>, row: GarmentSize): GarmentShape {
+  const photos = photosOf(t)
+  return { shape: shapeOf(t, row), measured: true, ...(photos ? { photos } : {}) }
+}
+/** measurements the brand does not give are kept in step with the photo of the front */
+export function syncWithPhoto<T extends Pick<GarmentTemplate, 'photos' | 'sizes'>>(t: T): T {
+  const front = photosOf(t)?.front
+  // a half-typed number: the last values stay
+  return front ? { ...t, sizes: t.sizes.map((r) => (MEASURES.some((c) => !FROM_PHOTO.includes(c.key) && measureError(c, r[c.key])) ? r : { ...r, ...fromPhoto(front, r) })) } : t
 }
 export function shapeFor(all: GarmentTemplate[], item: GarmentItem | null | undefined, size: string | null | undefined): GarmentShape {
   const t = templateFor(all, item)
   const m = t?.sizes.find((s) => s.size === size)
-  return t && m ? { shape: shapeOf(t, m), measured: true } : { shape: STANDARD_SHIRT, measured: false }
+  return t && m ? garmentShape(t, m) : { shape: STANDARD_SHIRT, measured: false }
 }
 
 /** the item names its own size */
@@ -118,10 +153,11 @@ export function addSize(rows: GarmentSize[], size: string, order: string[]): Gar
   const near = [...rows].sort((a, b) => Math.abs(at(a.size) - at(size)) - Math.abs(at(b.size) - at(size)))
   const [a, b] = near
   const m = Object.fromEntries(
-    MEASURES.map((c) => {
-      if (!a) return [c.key, STANDARD_SHIRT[c.key]]
-      const step = b ? (a[c.key] - b[c.key]) / (at(a.size) - at(b.size)) : c.step
-      return [c.key, Math.max(c.min, Math.min(c.max, Math.round(a[c.key] + step * (at(size) - at(a.size)))))]
+    [...MEASURES, ...FIT_MEASURES].flatMap((c) => {
+      const [x, y] = a ? [a[c.key], b?.[c.key]] : [STANDARD_SHIRT[c.key]]
+      if (!a || !x) return x ? [[c.key, x]] : []
+      const step = y ? (x - y) / (at(a.size) - at(b.size)) : c.step
+      return [[c.key, Math.max(c.min, Math.min(c.max, Math.round(x + step * (at(size) - at(a.size)))))]]
     }),
   ) as unknown as Measurements
   return [...rows, { size, ...m }].sort((x, y) => at(x.size) - at(y.size))
@@ -134,6 +170,8 @@ export function rowError(r: GarmentSize): string | null {
   const wrong = MEASURES.find((c) => measureError(c, r[c.key]))
   if (wrong) return `${r.size}, ${wrong.group.toLowerCase()}, ${wrong.label.toLowerCase()}: від ${wrong.min} до ${wrong.max} мм`
   if (r.neckWidth + 40 > r.shoulder) return `${r.size}: горло ширше за плечі`
+  for (const c of FIT_MEASURES) if (r[c.key] !== undefined && measureError(c, r[c.key]!)) return `${r.size}, ${c.label.toLowerCase()}: від ${c.min} до ${c.max} мм`
+  if (r.waist && r.waist > r.width) return `${r.size}: талія ширша за виріб`
   if (r.neckDepth > r.length / 2) return `${r.size}: горло глибше за половину виробу`
   return null
 }

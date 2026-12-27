@@ -162,7 +162,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 28. Лекала футболок і 3D: мірки за розмірами, плоский малюнок, 3D-перегляд
 Логіка: [specs/28-garments.md](specs/28-garments.md)  
-[Tpl-List](screens/Tpl-List.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
+[Tpl-List](screens/Tpl-List.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
 
 Реалізація: `services/admin-v2/src/features/garments/`, перегляд у редакторі — `features/designer/DesignView3D.tsx`. На полотні ці борди робочі; тут — знімок стану.
 

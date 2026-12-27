@@ -18,15 +18,42 @@ export interface Measurements {
   sleeveWidth: number
 }
 export type MeasureKey = keyof Measurements
+/** of a fitted shirt only, from edge to edge; without them the waist is a little narrower than the chest */
+export interface FitMeasurements {
+  waist?: number
+  hem?: number
+}
 export type Neck = 'round' | 'v'
 export type Fit = 'straight' | 'waist'
-export interface ShirtShape extends Measurements {
+export interface ShirtShape extends Measurements, FitMeasurements {
   neck: Neck
   fit: Fit
 }
 
-export interface GarmentSize extends Measurements {
+export interface GarmentSize extends Measurements, FitMeasurements {
   size: string
+}
+
+/** points of the shirt on its photo, the left half; what each of them is — SAMPLE_MARKS of model/photo.ts */
+export type MarkKey =
+  | 'tip' | 'N' | 'ci' | 'co' | 'ib' | 'ob' | 'bt'
+  | 'S' | 'K1' | 'K2' | 'cs1' | 'cs2' | 'ce1' | 'ce2' | 'st' | 'su'
+  | 'a1' | 'a2' | 'a3' | 'P1' | 'P' | 'b1' | 'b2' | 'b3' | 'b4' | 'h1' | 'H' | 'hs' | 'hb'
+  | 'c1' | 'c2' | 'c3' | 'c4' | 'n1' | 'n2'
+export type Marks = Record<MarkKey, readonly [number, number]>
+/** a photo of the white shirt of this model without its background; colours are laid over it */
+export interface GarmentPhoto {
+  url: string
+  /** the uploaded file */
+  name: string
+  pxW: number
+  pxH: number
+  /** which size was photographed: its width gives the scale */
+  size: string
+  /** pixels */
+  marks: Marks
+  /** the label in the neck keeps its own colours: x, y, w, h, pixels */
+  label?: readonly [number, number, number, number]
 }
 export interface GarmentTemplate {
   id: string
@@ -38,6 +65,8 @@ export interface GarmentTemplate {
   fit: Fit
   /** in the order of the nomenclature, small to large */
   sizes: GarmentSize[]
+  /** a side without a photo is drawn from the measurements */
+  photos?: Partial<Record<ShirtSide, GarmentPhoto>>
   updatedAt: string
   updatedBy: string
 }

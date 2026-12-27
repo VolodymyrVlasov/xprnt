@@ -1,9 +1,9 @@
 /** What is drawn inside the SVG of a side: the shirt, the objects of the design, the sizes. */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
-import { ShirtArt } from '@/features/garments/ShirtArt'
+import { FabricShade, ShirtView } from '@/features/garments/ShirtView'
 
-import { isDark, type SideGeometry, SLEEVE_PATH, SLEEVE_STITCH } from './model/garment'
+import { isDark, mmTransform, type SideGeometry, SLEEVE_PATH, SLEEVE_STITCH } from './model/garment'
 import { mm } from './model/labels'
 import { offsets, type Rect } from './model/objects'
 import { fontOf, layoutText } from './model/text'
@@ -12,7 +12,7 @@ import type { DesignObject, DesignSettings, ImageObject } from './types'
 
 /** `thumb` — a picture of 48 px: thick outlines, no fabric */
 export function Garment({ g, fill, thumb }: { g: SideGeometry; fill: string; thumb?: boolean }) {
-  if (!g.sleeve) return <ShirtArt shape={g.shape} side={g.key === 'back' ? 'back' : 'front'} hex={fill} plain={thumb} />
+  if (!g.sleeve) return <ShirtView garment={g.garment} side={g.key === 'back' ? 'back' : 'front'} hex={fill} thumb={thumb} plain={thumb} />
   const strokeWidth = thumb ? 10 : 1.6
   return (
     <g strokeLinejoin="round" strokeLinecap="round" strokeWidth={strokeWidth}>
@@ -69,6 +69,24 @@ export function Objects({ objects, settings }: { objects: DesignObject[]; settin
       <ObjectArt o={o} settings={settings} />
     </g>
   ))
+}
+
+/** seams and folds of a photographed shirt seen through the print, only inside the frames of the objects */
+export function PrintShade({ g, objects }: { g: SideGeometry; objects: DesignObject[] }) {
+  const id = useId()
+  if (g.sleeve) return null
+  return (
+    <>
+      <clipPath id={id}>
+        {objects.map((o) => (
+          <rect key={o.id} x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`${mmTransform(g)} translate(${o.x} ${o.y}) rotate(${o.rot})`} />
+        ))}
+      </clipPath>
+      <g clipPath={`url(#${id})`}>
+        <FabricShade garment={g.garment} side={g.key === 'back' ? 'back' : 'front'} />
+      </g>
+    </>
+  )
 }
 
 /** «Розміри»: the print in the primary colour, the distances to the edges in grey. Units of the drawing. */

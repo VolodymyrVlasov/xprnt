@@ -9,10 +9,10 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-xwd0r1 (products s
 | Stack | React 19 + TypeScript 7 (strict, erasableSyntaxOnly) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit (core, sortable), CodeMirror 6 (@codemirror/*, @lezer/highlight), acorn 8, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
-| Design source | `docs/admin-design/` — пакет від 27.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v52; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v53; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 215 екранів: 209 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 16 файлів, 224 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 19 файлів, 243 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -60,7 +60,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 20; `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (19 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 21; `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (19 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -136,10 +136,13 @@ npm run lint · npx tsc -b · npm test · npm run build
 - У замовленні `OrderItemFiles` {design, layouts[{label, original, name}], print}; назви дає сервер (`mocks/layoutNames.ts`): `O-0943_1_Перед_logo.pdf`.
 - Дизайн: docs/admin-design/specs/27-designer.md, screens/Pd-*.
 
-## Garments module (27.12.2026)
+## Garments module (28.12.2026)
 - Лекало (`types.ts`) = група номенклатури + «Модель» і «Стать» + горловина, силует + мірки на кожен розмір, мм. Кольори — з номенклатури, одне лекало для всіх.
 - `model/shirt.ts` — контур із мірок; `model/mesh.ts` — сітка 3D з того самого контуру (коло тулуба = 2 × ширина, тому друк має той самий розмір); `model/template.ts` — `MEASURES` (межі, крок), пошук лекала для позиції (`templateFor`, `shapeFor`), перевірки.
 - `ShirtArt.tsx` (тканина, тіні, складки), `MeasuredShirt.tsx` (розмірні лінії), `viewer.ts` + `Shirt3D.tsx` (WebGL без бібліотек; `has3d()`), `GarmentListPage.tsx`, `GarmentEditPage.tsx`; перемикач «Вироби · Лекала» — `features/constructor/ConstructorTabs.tsx`.
+- Фото моделі: `photos.front/back` у лекалі. `model/photo.ts` — мітки, масштаб, підгін під мірки (`photoWarp`), мітки нового фото (`guessMarks`, `fillMarks`); `photoRenderer.ts` — один прихований WebGL на сторінку, колір і тіні, кеш картинок; `ShirtView.tsx` — фото або `ShirtArt`, всюди використовувати його; `PhotoMarks.tsx` — мітки мишею й стрілками; `preparePhoto.ts` — файл → без фону, обрізаний, webp. Файл моделі Legacy: `mocks/assets/legacy-front.webp`.
+- `model/outline.ts`: `seamOutline` (лінія швів і згинів, з фото або малюнка), `inset`, `insideField` — основа поля друку; `shirtExtent`, `thumbView` — рамка малюнка.
+- `syncWithPhoto`: плечі й глибина горла беруться з фото переду; `columnsOf` — які колонки показує таблиця. Приталений силует має `waist`, `hem`.
 - Немає лекала або розміру — стандартна футболка, відступів від країв не показуємо (`measured: false`).
 - У групі номенклатури: `garmentLinks` (пари «модель + стать» із позицій, чого бракує) → `features/nomenclature/GroupGarments.tsx`, `useGroupGarments.ts`; лише перегляд, привʼязка живе в лекалі. `newGarmentQuery` / `linkFromQuery` — заповнена привʼязка нового лекала.
 - Дизайн: docs/admin-design/specs/28-garments.md, screens/Tpl-*, Pd-Shirt-3D.
