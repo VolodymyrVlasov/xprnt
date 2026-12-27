@@ -3,11 +3,13 @@ import { Copy, Download, FileText, MessageSquare, Smartphone } from 'lucide-reac
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { useBranches } from '@/components/order/requisites/api'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { now } from '@/lib/clock'
 import { formatInt, formatMoney } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
 import type { OrderDoc } from '@/types/orderDoc'
 
 type View = 'chat' | 'pdf' | 'screen'
@@ -20,6 +22,7 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
   const until = format(addDays(now(), 3), 'dd.MM.yyyy')
   const total = Number(doc.total_price)
   const lines = doc.items.map((i, n) => `${n + 1}. ${i.name}${i.params ? `, ${i.params.split(' · ').slice(1).join(', ')}` : ''} — ${formatInt(i.qty)} ${i.unit} — ${formatMoney(i.price - i.discount)}`)
+  const branch = useBranches().data?.find((b) => b.workshop)
   const [view, setView] = useState<View>('chat')
   const [text, setText] = useState(
     [
@@ -34,8 +37,7 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
       '',
       'Термін виготовлення — 2 робочі дні після погодження макетів.',
       `Пропозиція дійсна до ${until}.`,
-      '',
-      'xprnt · Поділ, вул. Межигірська, 12 · +380 44 000 00 00',
+      ...(branch ? ['', `xprnt · ${branch.address} · ${formatPhone(branch.phone)}`] : []),
     ].join('\n'),
   )
   return (

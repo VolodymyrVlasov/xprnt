@@ -1,16 +1,21 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
+import type { Organization } from '@/features/companies/types'
 import { api } from '@/lib/api'
 import type { ReferenceItem } from '@/types'
 import type { ClientSearchResult, CompanyView, ContactView } from '@/types/clients'
 
-export interface Branch {
+/** a branch as an order needs it; the section «Філії» has the whole record (features/branches) */
+export interface BranchRef {
   id: string
   name: string
   address: string
   hours: string
   phone: string
   shelf: string
+  /** orders can be collected here */
+  pickup: boolean
+  workshop: boolean
 }
 
 /** «Контакт · Платник» search: two columns (contacts, companies); empty q → recent clients. */
@@ -35,8 +40,8 @@ const ref = <T,>(path: string, query?: Record<string, string | undefined>) => ({
   staleTime: Infinity,
 })
 
-export const useOrganizations = () => useQuery(ref<ReferenceItem[]>('organizations'))
-export const useBranches = () => useQuery(ref<Branch[]>('branches'))
+export const useOrganizations = () => useQuery(ref<Organization[]>('organizations'))
+export const useBranches = () => useQuery(ref<BranchRef[]>('branches'))
 export const useNpCities = () => useQuery(ref<ReferenceItem[]>('np-cities'))
 export function useNpWarehouses(city: string | null) {
   return useQuery({ ...ref<ReferenceItem[]>('np-warehouses', { city: city ?? undefined }), enabled: Boolean(city) })

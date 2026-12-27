@@ -17,8 +17,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { api, ApiError } from '@/lib/api'
+import { bankOf } from '@/lib/bank'
 import { formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
+import { formatPhone } from '@/lib/phone'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 import type { OrderStatus } from '@/types'
@@ -29,9 +31,6 @@ import { MergeContactsDialog } from './MergeContactsDialog'
 import { ClientAvatar, Messengers } from './parts'
 
 const ROLES = ['контактна особа', 'директор', 'бухгалтер', 'власник', 'менеджер із закупівель']
-const BANK_BY_MFO: Record<string, string> = { '305299': 'ПриватБанк', '322001': 'Універсал Банк', '300335': 'Райффайзен Банк', '380805': 'Райффайзен Банк', '300465': 'Ощадбанк', '322313': 'Укрсиббанк' }
-const bankOf = (iban: string) => BANK_BY_MFO[iban.replace(/\s/g, '').slice(4, 10)] ?? null
-const phoneFmt = (p: string) => p.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')
 
 interface ContactDraft {
   first: string
@@ -52,6 +51,7 @@ interface CompanyDraft {
   phone: string
   iban: string
   vat: boolean
+  tax: 'single' | 'general' | null
   edo: boolean
   addresses: DeliveryAddress[]
 }
@@ -82,6 +82,7 @@ const companyDraft = (c?: Company | null): CompanyDraft => ({
   phone: c?.phone ?? '',
   iban: c?.iban ?? '',
   vat: c ? c.vat !== 'Неплатник ПДВ' : true,
+  tax: c?.tax ?? null,
   edo: c?.edo ?? false,
   addresses: c?.addresses ?? [],
 })
@@ -94,6 +95,7 @@ const companyPayload = (d: CompanyDraft): Partial<Company> & { name: string } =>
   phone: d.phone || null,
   iban: d.iban || null,
   vat: d.vat ? 'Платник ПДВ' : 'Неплатник ПДВ',
+  tax: d.tax,
   edo: d.edo,
   addresses: d.addresses,
 })
@@ -187,7 +189,7 @@ function Screen({
     toast.warning('Схожий контакт уже є', {
       id: 'duplicate',
       duration: Infinity,
-      description: `${h.name} · ${h.phone ? phoneFmt(h.phone) : ''}${h.companies[0] ? ` · ${h.companies[0]}` : ''}`,
+      description: `${h.name} · ${h.phone ? formatPhone(h.phone) : ''}${h.companies[0] ? ` · ${h.companies[0]}` : ''}`,
       action: { label: 'Порівняти', onClick: () => (contact ? setMerge([contact.id, h.id]) : navigate(`/clients/contacts/${h.id}`)) },
       cancel: { label: 'Це інша людина', onClick: () => setDupBlock(null) },
     })
@@ -514,7 +516,7 @@ function Collapsed({ name, phone, kinds = [], telegram, company, duplicate }: { 
       <ClientAvatar name={name} company={company} duplicate={duplicate} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-semibold">{name}</span>
-        {phone && <span className="num text-xs text-muted-foreground">{phoneFmt(phone)}</span>}
+        {phone && <span className="num text-xs text-muted-foreground">{formatPhone(phone)}</span>}
       </span>
       <Messengers kinds={kinds} phone={phone} telegram={telegram} />
     </div>
@@ -675,6 +677,20 @@ function CompanyForm({ d, onChange, onEdr, contract, isNew }: { d: CompanyDraft;
         </Field>
       </Row>
       <Row>
+        <Field label="Система оподаткування">
+          <Select value={d.tax ?? 'unknown'} onValueChange={(v) => onChange({ tax: v === 'unknown' ? null : (v as 'single' | 'general') })}>
+            <SelectTrigger className="w-full" aria-label="Система оподаткування">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unknown">Не вказано</SelectItem>
+              <SelectItem value="single">Єдиний податок</SelectItem>
+              <SelectItem value="general">Загальна система</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      </Row>
+      <Row>
         <Field label="Податки й ЕДО">
           <div className="grid h-10 grid-cols-2 items-center rounded-md border border-input-soft px-3.5 text-[13px]">
             <label className="flex items-center gap-2">
@@ -814,7 +830,7 @@ function LinkExisting({ kind, onPick }: { kind: 'contact' | 'company'; onPick: (
     return () => window.clearTimeout(t)
   }, [q])
   const res = useClientSearch(debounced)
-  const hits = kind === 'contact' ? (res.data?.contacts ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.phone ? phoneFmt(x.phone) : '' })) : (res.data?.companies ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.code ?? '' }))
+  const hits = kind === 'contact' ? (res.data?.contacts ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.phone ? formatPhone(x.phone) : '' })) : (res.data?.companies ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.code ?? '' }))
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>

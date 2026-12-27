@@ -4,15 +4,15 @@
  * are MOCK DATA until Володимир confirms them.
  */
 import { distribute } from '@/features/production/model/shifts'
-import type { BranchHours, Employee, OpKind, PlanSettings, ShiftMap, SkillLevel, WorkOp, WorkSchedule } from '@/features/production/types'
+import type { Employee, OpKind, PlanSettings, ShiftMap, SkillLevel, WorkOp, WorkSchedule } from '@/features/production/types'
 
-export const BRANCH: BranchHours = { days: [1, 2, 3, 4, 5], start: '10:00', end: '19:00', lunchStart: '13:00', lunchMinutes: 40 }
+import { SEED_BRANCHES } from './companies'
 
 export const PLAN_SETTINGS: PlanSettings = { bufferMin: 60, cutoff: '12:00', standardReady: '18:00', useReserve: false, backupGainMin: 120 }
 
 /** the free hours of the reserve, already divided equally for the first four weeks of the demo */
 export const seedShifts = (): ShiftMap =>
-  distribute(seedEmployees(), BRANCH, { ids: [EMPLOYEE_ID.pavlo, EMPLOYEE_ID.volodymyr], from: '2026-11-23', to: '2026-12-20', minShiftMin: 180, maxWeekMin: null, equalDays: true }).shifts
+  distribute(seedEmployees(), SEED_BRANCHES[0].hours, { ids: [EMPLOYEE_ID.pavlo, EMPLOYEE_ID.volodymyr], from: '2026-11-23', to: '2026-12-20', minShiftMin: 180, maxWeekMin: null, equalDays: true }).shifts
 
 const MF = [1, 2, 3, 4, 5]
 const week = (days: number[], start: string, end: string) => Object.fromEntries(days.map((d) => [d, { start, end }]))

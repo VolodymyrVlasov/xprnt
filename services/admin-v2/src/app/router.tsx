@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { ClientScreen, ClientsPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage } from './lazyPages'
+import { BranchCardPage, BranchesPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -54,6 +54,11 @@ export const router = createBrowserRouter([
               { path: '/analytics/categories', element: <ReportCategories /> },
               { path: '/analytics/channels', element: <ReportChannels /> },
               { path: '/production/schedule', element: <SchedulePage /> },
+              { path: '/system/companies', element: <CompaniesPage /> },
+              // :id is the id of the company / branch or «new»
+              { path: '/system/companies/:id', element: <CompanyCardPage /> },
+              { path: '/system/branches', element: <BranchesPage /> },
+              { path: '/system/branches/:id', element: <BranchCardPage /> },
               { path: '/system/employees', element: <EmployeesPage /> },
               // :id is the employee id or «new»
               { path: '/system/employees/:id', element: <EmployeeCardPage /> },

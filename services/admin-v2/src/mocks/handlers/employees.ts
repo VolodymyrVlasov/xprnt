@@ -5,13 +5,13 @@ import { toMin } from '@/features/production/model/calendar'
 import type { DistributeInput, Employee, Hours, SkillLevel, WorkSchedule, Ymd } from '@/features/production/types'
 import type { User } from '@/types'
 
-import { db, saveDb } from '../db'
+import { db, saveDb, workshop } from '../db'
 import { workOps } from '../production'
 import { API, error, handle } from './utils'
 
 const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
 const wrongHours = (h: Hours | null | undefined) => Boolean(h && !(toMin(h.end) > toMin(h.start)))
-const state = () => ({ employees: db.employees, schedules: db.schedules, branch: db.branch, shifts: db.shifts })
+const state = () => ({ employees: db.employees, schedules: db.schedules, branch: workshop().hours, shifts: db.shifts })
 
 function checkEmployee(e: Employee): string | null {
   if (!e.name?.trim() || !e.lastname?.trim()) return 'Вкажіть імʼя й прізвище'
@@ -106,7 +106,7 @@ export const employeeHandlers = [
       const body = (await request.json()) as DistributeInput & { apply?: boolean }
       if (!body.ids.length) return error(422, 'Виберіть працівників')
       if (body.to < body.from) return error(422, 'Перевірте період')
-      const r = distribute(db.employees, db.branch, body)
+      const r = distribute(db.employees, workshop().hours, body)
       if (body.apply) {
         for (const [id, days] of Object.entries(r.shifts)) db.shifts[id] = { ...db.shifts[id], ...(days as Record<Ymd, Hours | null>) }
         saveDb()

@@ -67,6 +67,8 @@ export interface Company {
   iban: string | null
   bank: string | null
   vat: string
+  /** single tax or the general system; null — not known. Decides what a seller of the 2nd group may sell */
+  tax: 'single' | 'general' | null
   edo: boolean
   address: string | null
   addresses: DeliveryAddress[]

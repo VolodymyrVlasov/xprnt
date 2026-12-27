@@ -12,23 +12,26 @@ import type { AppNotification } from '@/types/notifications'
 import type { ProductPricing } from '@/types/pricing'
 import type { PurgeLogEntry, TrashItem } from '@/types/purge'
 import type { DocItem, OrderComment, OrderEvent } from '@/types/orderDoc'
-import type { ClientCompany, Company, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
+import type { ClientCompany, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { Product as ConstructorProduct } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
-import type { BranchHours, Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
+import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
+import type { Branch } from '@/features/branches/types'
+import type { OwnCompany } from '@/features/companies/types'
 
 import { buildClientModel } from './data/clients'
-import { BRANCH, EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seedNorms, seedShifts } from './data/employees'
+import { SEED_BRANCHES, seedOwnCompanies } from './data/companies'
+import { EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seedNorms, seedShifts } from './data/employees'
 import { seedGarments } from './data/garments'
 import { seedSuperOrders } from './data/merged'
 import { seedConstructorProducts } from './data/products'
-import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
+import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 25
+const VERSION = 26
 const SEED = 20261125
 
 export interface MockCategory {
@@ -47,7 +50,10 @@ export interface MockDb {
   users: User[]
   /** Demo: the user that email/SMS/Google login signs in by default */
   currentUserId: string
-  companies: Company[]
+  /** legal entities of the print shop — /own-companies */
+  ownCompanies: OwnCompany[]
+  /** /branches */
+  branches: Branch[]
   categories: MockCategory[]
   products: MockProduct[]
   orders: Order[]
@@ -84,7 +90,6 @@ export interface MockDb {
   /** people of the workshop, their time and the norms (specs/31-employees.md, 08-rsch.md) */
   employees: Employee[]
   schedules: WorkSchedule[]
-  branch: BranchHours
   /** shifts set by hand or by the distribution: employee → day */
   shifts: ShiftMap
   workNorms: Record<string, OpNorm>
@@ -233,13 +238,7 @@ export function makeClient(c: SeedClient): ClientCompany {
 function seed(): MockDb {
   faker.seed(SEED)
 
-  const companies: Company[] = SELLER_COMPANIES.map((c) => ({
-    ...c,
-    itn_code: null,
-    email: null,
-    phone1: null,
-    address1: 'м. Київ',
-  }))
+  const companies = SELLER_COMPANIES
 
   const categories: MockCategory[] = TOP_CATEGORIES.map((c) => ({ id: faker.string.uuid(), name: c.name }))
   const products: MockProduct[] = categories.flatMap((c) =>
@@ -429,7 +428,7 @@ function seed(): MockDb {
             point: faker.datatype.boolean(0.85) ? `відд. №${faker.number.int({ min: 1, max: 60 })}` : 'адресна',
           }
         : deliveryType === 'pickup'
-          ? { type: 'pickup', ttn: null, city: 'Київ', point: faker.helpers.arrayElement(PICKUP_BRANCHES).name }
+          ? { type: 'pickup', ttn: null, city: 'Київ', point: SEED_BRANCHES[0].name }
           : { type: 'taxi', ttn: null, city: 'Київ', point: `${faker.location.street()}, ${faker.number.int({ min: 1, max: 90 })}` }
     const inProduction = ['execution', 'printing', 'printed', 'postprint'].includes(status)
     const number = nextNumber(source)
@@ -469,7 +468,8 @@ function seed(): MockDb {
     version: VERSION,
     users: DEMO_USERS,
     currentUserId: DEMO_USERS[0].id,
-    companies,
+    ownCompanies: seedOwnCompanies(),
+    branches: structuredClone(SEED_BRANCHES),
     categories,
     products,
     staff,
@@ -490,7 +490,6 @@ function seed(): MockDb {
     garmentTemplates: seedGarments(new Date()),
     employees: seedEmployees(),
     schedules: structuredClone(SCHEDULES),
-    branch: structuredClone(BRANCH),
     shifts: seedShifts(),
     workNorms: seedNorms(),
     planSettings: { ...PLAN_SETTINGS },
@@ -533,6 +532,9 @@ export function resetDb() {
   db = seed()
   saveDb()
 }
+
+/** the branch where the orders are printed: its hours are the frame of the plan */
+export const workshop = (): Branch => db.branches.find((b) => b.workshop) ?? db.branches[0]
 
 export function findUser(id: string): User | undefined {
   return db.users.find((u) => u.id === id)

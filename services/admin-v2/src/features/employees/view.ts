@@ -15,7 +15,7 @@ export const fullName = (e: Pick<Employee, 'name' | 'lastname'>) => `${e.name} $
 export const initials = (e: Pick<Employee, 'name' | 'lastname'>) => `${e.name.charAt(0)}${e.lastname.charAt(0)}`
 
 /** «пн–пт 07:00–15:00», «пн, ср 10:00–14:00» */
-function weekText(w: WeekHours): string {
+export function weekText(w: WeekHours): string {
   const groups: { hours: string; days: number[] }[] = []
   for (let d = 1; d <= 7; d++) {
     const h = w[d]

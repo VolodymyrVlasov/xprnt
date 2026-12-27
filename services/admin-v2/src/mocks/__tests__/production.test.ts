@@ -6,12 +6,14 @@ import { buildPlan, opMinutes, promise, type PlanInput } from '@/features/produc
 import { distribute } from '@/features/production/model/shifts'
 import type { PlanOrder, WorkOp } from '@/features/production/types'
 
-import { BRANCH, EMPLOYEE_ID as ID, PLAN_SETTINGS, SCHEDULES, seedEmployees } from '../data/employees'
+import { SEED_BRANCHES } from '../data/companies'
+import { EMPLOYEE_ID as ID, PLAN_SETTINGS, SCHEDULES, seedEmployees } from '../data/employees'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined, clear: () => undefined, key: () => null, length: 0 })
 
 const people = seedEmployees()
 const sasha = people.find((e) => e.id === ID.sasha)!
+const BRANCH = SEED_BRANCHES[0].hours
 const calendar = { branch: BRANCH, schedules: SCHEDULES, shifts: {} }
 const op = (key: string, kind: WorkOp['kind'], who: WorkOp['people'], more: Partial<WorkOp> = {}): WorkOp => ({ key, kind, name: key, machineId: null, machineName: null, broken: false, unit: 'арк', setupMin: 0, perHour: 60, isDefault: false, people: who, ...more })
 const order = (number: string, steps: [string, number][], more: Partial<PlanOrder> = {}, dryHours = 0): PlanOrder => ({ number, client: '', deadline: '2026-12-01T18:00:00', createdAt: number, urgent: false, items: [{ id: number, name: number, steps: steps.map(([o, qty]) => ({ op: o, qty })), dryHours }], ...more })
