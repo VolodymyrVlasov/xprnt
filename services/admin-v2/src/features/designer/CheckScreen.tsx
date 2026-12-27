@@ -10,11 +10,12 @@ import { Caption, IconButton } from './fields'
 import { mmTransform, type SideGeometry } from './model/garment'
 import { printSize, SIDE_NAME, sizeOf } from './model/labels'
 import { type DesignIssue } from './model/objects'
-import { SolidThumb, useSheet } from './SideThumb'
+import { SolidThumb } from './SideThumb'
 import { Price, PrintList } from './Summary'
 import type { DesignObject, DesignSettings, PlaceKey } from './types'
 import type { DesignerProduct, DesignerState } from './useDesigner'
 import { viewsOf } from './views'
+import { useSheet } from './useSheet'
 
 const TEXT: Record<DesignIssue['kind'], { title: (i: DesignIssue) => string; note: string }> = {
   dpi: { title: (i) => `${i.dpi} dpi`, note: 'Зображення може вийти нечітким.' },

@@ -3,10 +3,12 @@ import { authHandlers } from './auth'
 import { catalogHandlers } from './catalog'
 import { clientsHandlers } from './clients'
 import { designHandlers } from './designs'
+import { employeeHandlers } from './employees'
 import { equipmentHandlers } from './equipment'
 import { financeHandlers } from './finance'
 import { garmentHandlers } from './garments'
 import { moduleHandlers } from './modules'
+import { mergedHandlers } from './merged'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
 import { orderDocHandlers } from './orderDoc'
@@ -26,9 +28,11 @@ export const handlers = [
   ...userHandlers,
   ...analyticsHandlers,
   ...productionHandlers,
+  ...employeeHandlers,
   ...orderHandlers,
   // after the journal routes: /orders/:ref would shadow /orders/count, /orders/facets…
   ...orderDocHandlers,
+  ...mergedHandlers,
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,

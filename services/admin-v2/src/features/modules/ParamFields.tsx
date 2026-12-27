@@ -52,4 +52,3 @@ export function ParamFields({ params, values, colors, onChange, disabled }: { pa
     </div>
   )
 }
-export const defaultsOf = (params: ModuleParam[]): ModuleValues => Object.fromEntries(params.map((p) => [p.key, p.default]))

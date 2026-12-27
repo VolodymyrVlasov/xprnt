@@ -132,6 +132,7 @@ export function makeItem({ product, ix, values, calc, id, discount = { value: 0,
     materials: itemMaterials(calc),
     files: { ...(sides ? designFiles(product, values, ix) : { layout: used[0]?.name ?? null }), imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
     minutes: calc.minutes,
+    work: calc.work ?? null,
     productId: product.id,
     config: { values: sold, discount, files: used, vdpFile, calc } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
   }

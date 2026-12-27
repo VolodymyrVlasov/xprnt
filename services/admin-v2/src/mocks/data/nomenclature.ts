@@ -624,10 +624,10 @@ export function seedRolls(): Record<number, Roll[]> {
 export function seedMovements(): Record<number, Movement[]> {
   return {
     2210: [
-      { id: 'm4', at: '2026-12-16T11:40:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2512', note: 'A2 × 1 · 70 + 440 мм', rollNo: 'R-0412', deltaMp: -0.51, rollRestMp: 0.82, who: 'Максим Руденко' },
-      { id: 'm3', at: '2026-12-15T16:05:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2498', note: 'A3 × 3 · 70 + 737 мм', rollNo: 'R-0412', deltaMp: -0.81, rollRestMp: 1.33, who: 'Максим Руденко' },
-      { id: 'm2', at: '2026-12-14T09:20:00', kind: 'close', doc: 'Закриття рулону', orderNo: null, note: 'відхід рулону', rollNo: 'R-0377', deltaMp: -0.82, rollRestMp: 0, who: 'Максим Руденко' },
-      { id: 'm1', at: '2026-12-10T13:12:00', kind: 'receipt', doc: 'Надходження', orderNo: null, note: 'ПН-118', rollNo: 'R-0431', deltaMp: 30, rollRestMp: 30, who: 'Олег Литвин' },
+      { id: 'm4', at: '2026-12-16T11:40:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2512', note: 'A2 × 1 · 70 + 440 мм', rollNo: 'R-0412', deltaMp: -0.51, rollRestMp: 0.82, who: 'Олександр Самек' },
+      { id: 'm3', at: '2026-12-15T16:05:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2498', note: 'A3 × 3 · 70 + 737 мм', rollNo: 'R-0412', deltaMp: -0.81, rollRestMp: 1.33, who: 'Олександр Самек' },
+      { id: 'm2', at: '2026-12-14T09:20:00', kind: 'close', doc: 'Закриття рулону', orderNo: null, note: 'відхід рулону', rollNo: 'R-0377', deltaMp: -0.82, rollRestMp: 0, who: 'Олександр Самек' },
+      { id: 'm1', at: '2026-12-10T13:12:00', kind: 'receipt', doc: 'Надходження', orderNo: null, note: 'ПН-118', rollNo: 'R-0431', deltaMp: 30, rollRestMp: 30, who: 'Володимир Власов' },
     ],
   }
 }

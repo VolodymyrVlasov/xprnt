@@ -9,6 +9,7 @@ import type { User } from '@/types'
 
 import { PRODUCT_AUTHOR, productTemplates } from '../data/products'
 import { db, saveDb } from '../db'
+import { workMinutes, workOf } from '../production'
 import { productSources, sourceIndex } from '../products'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -89,14 +90,6 @@ function checkMain(p: Pick<Product, 'id' | 'name' | 'categoryId' | 'templateKey'
 }
 
 const validate = (p: Product): ValidationResult => validateProduct(p, sourceIndex())
-
-/** production norm of the mock: 10 min per order + 0,12 min per sheet + 0,4 min per metre of the plotter */
-function productionMinutes(result: Record<string, unknown>): number {
-  const sheets = (r: unknown): number => (typeof r === 'object' && r !== null && 'sheets' in r && typeof r.sheets === 'number' ? r.sheets : 0)
-  const all = sheets(result) + sheets(result.cover) + sheets(result.block) + (Array.isArray(result.inserts) ? result.inserts.reduce((a: number, x) => a + sheets(x), 0) : 0)
-  const metres = typeof result.cut === 'number' && 'minCut' in result ? result.cut : 0
-  return Math.ceil(10 + all * 0.12 + metres * 0.4)
-}
 
 function nextId() {
   const n = db.cnstProducts.reduce((m, p) => Math.max(m, Number(p.id.replace(/\D/g, '')) || 0), 0) + 1
@@ -267,7 +260,11 @@ export const productHandlers = [
         if (no) return no
         const p = body.product ?? db.cnstProducts.find((x) => x.id === params.id && readable(user, x))
         if (!p) return error(404, 'Виріб не знайдено')
-        return HttpResponse.json(respond(p, body.values, sourceIndex(), body.audience ?? 'admin', productionMinutes))
+        const r = respond(p, body.values, sourceIndex(), 'admin', () => 0)
+        const work = workOf(r.rows)
+        r.minutes = r.total === null ? 0 : workMinutes(work)
+        // the public site gets neither the parts of the price nor the operations
+        return HttpResponse.json(body.audience === 'site' ? { ...r, rows: [], result: null } : { ...r, work })
       },
       { failable: false },
     ),

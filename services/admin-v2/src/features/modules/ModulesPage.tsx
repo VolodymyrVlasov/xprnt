@@ -18,8 +18,8 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
 import { askModule, useAddModule, useCheckModule, useModules, useRemoveModule, useSaveModule } from './api'
-import { defaultsOf, ParamFields } from './ParamFields'
-import type { ModuleManifest, ModulePlace, ModuleStatus, SystemModule } from './types'
+import { ParamFields } from './ParamFields'
+import { defaultsOf, type ModuleManifest, type ModulePlace, type ModuleStatus, type SystemModule } from './types'
 
 const PLACES: { place: ModulePlace; title: string; icon: typeof Grip }[] = [
   { place: 'image', title: 'Обробка зображення', icon: Grip },

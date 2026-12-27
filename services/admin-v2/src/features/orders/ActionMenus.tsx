@@ -26,6 +26,7 @@ import { toast } from 'sonner'
 
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useOrderBreakdown } from '@/features/equipment/orderMachines'
+import { joinBlock } from '@/features/merged/model'
 import { useOrderDoc } from '@/features/order-doc/api'
 import {
   ContextMenuItem,
@@ -94,6 +95,8 @@ export interface MenuActions {
   onOpen: (o: Order, newTab?: boolean) => void
   /** «Обʼєднати у зведене…» (Orders-Merge) */
   onMerge: () => void
+  /** «Додати до зведеного замовлення…» for one order (Orders-Merge-Add) */
+  onAddToMerged: () => void
 }
 
 const kbdClass = 'ml-auto inline-flex h-5 items-center rounded-sm border bg-muted px-1.5 font-mono text-[11px] tracking-normal text-muted-foreground'
@@ -138,6 +141,18 @@ export function StatusSubmenu({ kind, a }: { kind: MenuKind; a: MenuActions }) {
   )
 }
 
+/** «Додати до зведеного замовлення…»: disabled with a reason, e.g. «вже у ЗВ-0014» */
+function AddToMergedItem({ kind, a }: { kind: MenuKind; a: MenuActions }) {
+  const P = PRIMS[kind]
+  const reason = a.selected[0] ? joinBlock(a.selected[0]) : null
+  return (
+    <P.Item disabled={reason !== null} onSelect={a.onAddToMerged}>
+      <Link2 />
+      <Two title="Додати до зведеного замовлення…" sub={reason ?? undefined} />
+    </P.Item>
+  )
+}
+
 /** Групові дії: Змінити стан ▸ · Обʼєднати у зведене… · Додати коментар… */
 export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions }) {
   const P = PRIMS[kind]
@@ -154,10 +169,7 @@ export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions 
           Обʼєднати у зведене замовлення…
         </P.Item>
       ) : (
-        <P.Item onSelect={() => notImplemented('Додати до зведеного замовлення')}>
-          <Link2 />
-          Додати до зведеного замовлення…
-        </P.Item>
+        <AddToMergedItem kind={kind} a={a} />
       )}
       <P.Item onSelect={a.onComment}>
         <MessageSquarePlus />
@@ -335,10 +347,7 @@ export function ContextItems({ a }: { a: MenuActions }) {
       <P.Separator />
       <StatusSubmenu kind="context" a={a} />
       {one ? (
-        <P.Item onSelect={() => notImplemented('Додати до зведеного замовлення')}>
-          <Link2 />
-          Додати до зведеного замовлення…
-        </P.Item>
+        <AddToMergedItem kind="context" a={a} />
       ) : (
         <P.Item onSelect={a.onMerge}>
           <Merge />

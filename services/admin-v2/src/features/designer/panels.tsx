@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 
 import { ColorField, IconButton, NumField, QuickButtons, SizeFields } from './fields'
 import type { SideGeometry } from './model/garment'
+import { topLabel } from './model/labels'
 import { activeSnap, boundsOf, dpiOf, objectName, offsets, placeBounds, resizeObject, type DesignIssue, snapLabel, snapsOf, snapTo } from './model/objects'
 import { comfortCircle, fontOf, MAX_BEND, retext, type TextPatch } from './model/text'
 import type { CanvasEdges, DesignObject, DesignSettings, Halftone, ImageObject, TextAlign, TextObject } from './types'
@@ -42,7 +43,6 @@ export function ObjectHead({ o, onCopy, onRemove }: { o: DesignObject; onCopy?: 
   )
 }
 
-export const topLabel = (g: SideGeometry) => (g.sheet ? 'Від верху' : 'Від горла')
 /** size, distances and angle: the same value as dragging */
 export function GeometryFields({ o, g, onChange, angle = true }: Omit<PanelProps<DesignObject>, 'settings'> & { angle?: boolean }) {
   const off = offsets(boundsOf(o), g)

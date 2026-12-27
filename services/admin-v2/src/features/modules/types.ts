@@ -43,3 +43,4 @@ export interface ModuleInput {
 export type DesignEffect = Pick<SystemModule, 'id' | 'name' | 'params' | 'values'>
 export const BACKGROUND_ID = 'background'
 export const HALFTONE_ID = 'halftone'
+export const defaultsOf = (params: ModuleParam[]): ModuleValues => Object.fromEntries(params.map((p) => [p.key, p.default]))

@@ -1,3 +1,5 @@
+import type { MergedRule } from '@/features/merged/types'
+
 /**
  * Entity types shaped like order-service responses (snake_case, see PROJECT_MAP_order-service.md
  * and services/order-service/src/schemas). Display-only joins (customer_name, …) are marked.
@@ -184,7 +186,7 @@ export interface ClientCompany {
   iban: string | null
   address: string | null
   vat: string
-  contract: { number: string; terms: string; until: string; debt: number; limit: number } | null
+  contract: { number: string; terms: string; until: string; debt: number; limit: number; billing?: MergedRule } | null
   since: string
   orders_count: number
   orders_sum: number
@@ -275,27 +277,6 @@ export interface ChannelStat {
   channel: Exclude<SalesChannel, 'offline'>
   orders: number
   revenue: number
-}
-
-export interface Workday {
-  start: string
-  end: string
-  lunch_start: string
-  lunch_minutes: number
-  step: number
-}
-
-export interface ScheduleJob {
-  order_number: string
-  operation: string
-  /** ISO local datetime, e.g. 2026-11-25T10:00 */
-  start: string
-  duration: number
-}
-
-export interface ScheduleResponse {
-  workday: Workday
-  jobs: ScheduleJob[]
 }
 
 export type AttentionReasonKind = 'overdue' | 'preflight' | 'unpaid'

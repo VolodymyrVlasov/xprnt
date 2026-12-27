@@ -13,7 +13,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 01 Вхід і сесія | 5 | 5 | 0 | 0 |
 | 02 Лейаут | 4 | 4 | 0 | 0 |
 | 03 Дашборд | 5 | 5 | 0 | 0 |
-| 04–08 Аналітика й графік | 11 | 11 | 0 | 0 |
+| 04–08 Аналітика й графік | 16 | 16 | 0 | 0 |
 | 09 Журнал замовлень | 21 | 21 | 0 | 0 |
 | 10 Сповіщення | 4 | 4 | 0 | 0 |
 | 11 Повʼязані, хронологія, звіти | 7 | 7 | 0 | 0 |
@@ -32,7 +32,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 27 Product Designer | 15 | 15 | 0 | 0 |
 | 28 Лекала футболок і 3D | 5 | 5 | 0 | 0 |
 | 30 Вироби | 6 | 6 | 0 | 0 |
-| **Разом** | **223** | **217** | **5** | **0** (⛔ 1) |
+| 31 Працівники | 9 | 9 | 0 | 0 |
+| **Разом** | **237** | **231** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -88,7 +89,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Report-Revenue | `/analytics/revenue` | ✅ | етап 5б: дні з кольором за планом, лінія плану, картка «План доходу», «Останні 10 днів» з прогресом (звірено) |
 | Report-Categories | `/analytics/categories` | ✅ | етап 5б: 10 категорій за метрикою, топ товарів вибраної з «Від лідера», підсумок (звірено) |
 | Report-Channels | `/analytics/channels` | ✅ | етап 5б: картки-частки, замовлення по тижнях за каналами (стек), порівняння каналів (звірено) |
-| Report-Schedule | `/production/schedule` | ✅ | етап 5б: день з навігацією, тиждень, завдання дня з посиланнями на замовлення (звірено) |
+| Report-Schedule, -Task, -Machines, -Week, -Settings | `/production/schedule` | ✅ ×5 | 28.12: графік складає планувальник (`features/production/model/plan.ts`), звірено |
+| Help-Schedule | Sheet | ✅ | текст дослівно з борду |
 | Help-Analytics | Sheet | ✅ | довідка: тексти дослівно з борду, F1 / «?», пошук, «Уся довідка», «Написати в підтримку» |
 
 ## 09. Журнал замовлень
@@ -308,6 +310,38 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Tpl-Shirt-3D | там само → «3D» | ✅ | Крутити можна й стрілками; без WebGL кнопки немає |
 | Pd-Shirt-3D | редактор дизайну → «3D» | ✅ | |
 
+## 29. Зведені замовлення
+
+| Борд | Маршрут | Стан | Примітки |
+|---|---|---|---|
+| Merged-List | `/super-orders` | ✅ | вкладки, сортування, умова рахунку з рискою, прострочені |
+| Merged-List-Filters | `/super-orders` | ✅ | права панель: період, платник, стан, відповідальний |
+| Merged-Empty | `/super-orders` | ✅ | порожній журнал |
+| Merged-New | `/super-orders` → «Нове зведене» | ✅ | платник, його неоплачені замовлення, умова з договору |
+| Merged-Open | `/super-orders/:id` | ✅ | реквізити, склад, умова рахунку |
+| Merged-Add | `/super-orders/:id` | ✅ | додати замовлення платника |
+| Merged-Invoice | `/super-orders/:id` | ✅ | організація, дати, канали; надсилання лише фіксується |
+| Merged-Payment | `/super-orders/:id` | ✅ | повна й часткова оплата, від найстаршого замовлення |
+| Merged-Part | `/super-orders/:id` | ✅ | надходження, залишок, «Оновити рахунок» |
+| Merged-History | `/super-orders/:id` | ✅ | хронологія зведеного |
+| Merged-Disband | `/super-orders/:id` | ✅ | розформувати до рахунку |
+| Orders-Merge-Add | `/orders` → ПКМ | ✅ | наявне відкрите зведене або нове |
+| Order-Detail-Merged | `/orders/:id` | ✅ | «Оплата» показує зведене; перехід і «Прибрати зі зведеного» |
+| Help-Merged | довідка | ✅ | F1 у розділі |
+
+Не зроблено: друковані форми зведеного, справжнє надсилання рахунку, сповіщення менеджеру про виконану умову, рознесення банківської виписки. Потрібен бекенд.
+
+## 31. Працівники
+
+| Екран | Маршрут | Стан | Що зробити |
+|---|---|---|---|
+| Emp-List | `/system/employees` | ✅ | — |
+| Emp-Card | `/system/employees/:id` | ✅ | — |
+| Emp-Shifts, -Day, -Auto | `/system/employees?tab=shifts` | ✅ ×3 | — |
+| Emp-Schedules, Emp-Schedule-Edit | `?tab=schedules` | ✅ ×2 | — |
+| Emp-Ops | `?tab=ops` | ✅ | норми часу умовні, заповнити справжні |
+| Help-Employees | Sheet | ✅ | текст дослівно з борду |
+
 ## Хід робіт
 
 - **Етап 1 (тема) — готово.** `components/ui/field.tsx`: Field (підпис у розриві обводки / `plain` над контролом), InputWithUnit, DefaultMark; Input і SelectTrigger — 40 px, відступ 14 px, світліша обводка (`--color-input-soft`, `--color-field-label`, `--field-bg`). Переведено: вхід, коментар до кількох, доставка, знижки, параметри калькулятора, конструктор (новий виріб, Основне, Тех. вимоги, панелі параметрів). Тости й плашки довгих дій — G3. Пояснювальні підписи прибрано (G4); підказки, що лишились на артбордах («доступні для вибраного матеріалу», «Перелік сформовано…»), залишено як допоміжний текст під полем. NewClientDialog не переведено — його видаляємо на етапі 4.
@@ -363,7 +397,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 - `PUT /orders/{id}/status` — поле `reason` (обовʼязкове при поверненні назад).
 - `POST /orders/comments` — один коментар у кілька замовлень; `POST /orders/{id}/comments`, `GET /orders/{id}/thread?cursor` (чат замовлення; зараз є лише `GET /orders/{id}/comments`).
 - `GET /orders/participants/search?q=` — пошук клієнтів / менеджерів / виконавців.
-- `POST /merged-orders` — обʼєднання у зведене; перевірити, чи покривають це наявні `/super-orders`.
+- Обʼєднання у зведене — `POST /super-orders` (див. «Зведені замовлення» нижче).
 - `GET /print/{form}?order_ids=` — друковані форми (рахунок, накладна, КП…).
 - Поля замовлення: `customerId` (контакт), `payerCompanyId` (null = особисто), канал звернення, менеджер / виконавець, дедлайн із часом, «терміново», ЕДО.
 
@@ -395,13 +429,20 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 - `GET /designs/settings` (шрифти, кольори, межі якості й файлів), `GET /designs/files`, `POST /designs/files` (multipart), `POST /designs/files/{id}/remove-background` → `{url}`, `GET/PUT /designs/{id}` `{sides}`. У design-service є таблиця `fpd_designs` без маршрутів.
 - Файли для друку за сторонами (з векторним текстом) має створювати бекенд: редактор віддає лише прев'ю PNG.
 
+### Зведені замовлення (розділ 29, модель — `features/merged/types.ts`)
+- API вигадане, погодити з наявними `/super-orders` в order-service. `GET /super-orders?tab&…`, `GET /super-orders/count`, `POST /super-orders`, `GET / PATCH / DELETE /super-orders/{id}`; склад, рахунок (виставити, оновити, надіслати, скасувати) і оплати — дії всередині документа, перелік у `mocks/handlers/merged.ts`.
+- Автозбір замовлень за договором, порядок закриття оплатою й підсумки має рахувати бекенд; правила з тестами — `mocks/mergedStore.ts`.
+
 ### Вироби (розділ 30)
 - Швидкий розрахунок: наявні `GET /products?calculator=on` і `POST /products/:id/calculate`. Кошик — `localStorage` за користувачем; потрібен `GET/PUT /users/me/cart` (назву погодити).
+
+### Графік робіт і працівники (розділи 08, 31, модель — `features/production/types.ts`)
+- API вигадане: `GET /production/plan?from&to`, `POST /production/ready` {items, order?}, `PUT /production/tasks/{id}`, `GET / PUT /production/settings`; `GET /employees`, `PUT /employees/{id|new}`, `PUT / DELETE /work-schedules/{id}`, `PUT /shifts/{employeeId}/{day}`, `POST /shifts/distribute`, `GET / PUT /work-ops`.
+- Планувальник і розподіл змін (`model/plan.ts`, `model/shifts.ts`) — чисті функції з тестами, їх має виконувати бекенд. Виріб замовлення має зберігати операції й обсяги (`work`), а початок і кінець операції мають відмічати в цеху: зараз це виводиться зі стану замовлення.
 
 ### Інше
 - Сповіщення: `GET /notifications?cursor`, `GET /notifications/threads?tab&q`, `PATCH /notifications/read`, push (WebSocket `orders.created` тощо).
 - Аналітика: `GET /analytics/finance`, `/analytics/revenue/daily`, `/analytics/plan?month`, `/analytics/categories/top`, `/analytics/categories/{id}/products/top`, `/analytics/channels` — нічого з цього в order-service немає.
-- Цех: `GET /production/schedule?date&scope=day|week`.
 - Довідка: `GET /help/{route}` → markdown.
 - Система: `GET /admin/purge/check?type&ids` + видалення з перевіркою залежностей; матриця прав ролей (Permissions); `GET /nav/counters`, `GET /dashboard/attention`.
 

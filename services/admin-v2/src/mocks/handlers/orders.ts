@@ -19,7 +19,9 @@ import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
+import { paidThroughMerged } from '../mergedStore'
 import { notifyNewOrder } from './notifications'
+import { collect } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -218,6 +220,9 @@ interface CreateOrderBody {
   items: Array<Omit<MockItem, 'id'>>
 }
 
+/** orders of a super-order become paid only through its invoice */
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o))
+
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
   http.get(`${API}/dashboard/attention`, handle(() => HttpResponse.json({ total: ATTENTION.length, items: ATTENTION }))),
@@ -251,7 +256,7 @@ export const orderHandlers = [
       const ids = list(url, 'ids')
       const sel = db.orders.filter((o) => ids.includes(o.id))
       return HttpResponse.json(
-        ORDER_STATUSES.map((status) => ({ status, allowed: sel.filter((o) => canTransition(user.role.role, o.status, status)).map((o) => o.id) })),
+        ORDER_STATUSES.map((status) => ({ status, allowed: sel.filter((o) => canMove(user, o, status)).map((o) => o.id) })),
       )
     }),
   ),
@@ -273,8 +278,10 @@ export const orderHandlers = [
       const changed: string[] = []
       const skipped: string[] = []
       for (const o of db.orders.filter((x) => ids.includes(x.id))) {
-        if (canTransition(user.role.role, o.status, status)) {
+        if (canMove(user, o, status)) {
+          const confirmed = o.status === 'calculation' || o.status === 'remind'
           o.status = status
+          if (confirmed) collect(o, user)
           if (status === 'paid') o.payment_status = 'paid'
           changed.push(o.number)
         } else skipped.push(o.number)
@@ -365,12 +372,14 @@ export const orderHandlers = [
         deadline_has_time: b.deadline_has_time ?? true,
         created_at: now().toISOString(),
         done_at: null,
+        super_order_id: null,
         is_reprint: false,
         is_urgent: b.urgent,
         preflight_warning: null,
         vchasno: Boolean(payer?.edo),
       }
       db.orders.unshift(o)
+      collect(o, user)
       db.items[o.id] = nameLayouts(o.number, b.items.map((i) => ({ ...i, id: crypto.randomUUID() })))
       contact.orders_count++
       contact.orders_sum += total

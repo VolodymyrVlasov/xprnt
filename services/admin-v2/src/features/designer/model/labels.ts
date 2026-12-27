@@ -15,3 +15,4 @@ export function printSize(objects: DesignObject[] | undefined, g: SideGeometry, 
   if (prints.length > 1) return `${prints.length} ${plural(prints.length, word)}`
   return prints.length ? `${sizeOf(g.sheet ? g.zone : sideBounds(objects)!)} мм` : null
 }
+export const topLabel = (g: SideGeometry) => (g.sheet ? 'Від верху' : 'Від горла')

@@ -2,6 +2,21 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Графік робіт і час готовності · Змінено
+- **Борди:** Report-Schedule, Report-Schedule-Task, Report-Schedule-Machines, Report-Schedule-Week, Report-Schedule-Settings, Widget-Schedule, Help-Schedule, Dashboard-Admin, -Dark, -Customize, -Prepress, Order-New-Mega-Deadline, Order-Detail-Deadline-Overdue, Help-Dashboard, Help-Order-New, Permissions
+- **Що змінено:** Замість сітки вільних клітинок — графік, який складається сам із замовлень, змін і норм часу: хто, на якій машині й коли. Черга показує, які замовлення запізнюються. «Найближчий час готовності» в замовленні рахується з цього графіка
+- **Для коду:** Зроблено на тестових даних: features/production (model/plan, model/calendar), моки `/production/*`. `GET /production/schedule` більше немає
+
+## 28.12.2026 · Працівники · Додано
+- **Борди:** Emp-List, Emp-Card, Emp-Shifts, Emp-Shifts-Day, Emp-Shifts-Auto, Emp-Schedules, Emp-Schedule-Edit, Emp-Ops, Help-Employees
+- **Що змінено:** Новий розділ: пʼятеро людей, зміни з урахуванням іншої роботи, «Розподілити порівну», власні графіки роботи, норми часу операцій
+- **Для коду:** Зроблено на тестових даних: features/employees, моки `/employees`, `/shifts`, `/work-schedules`, `/work-ops`
+
+## 28.12.2026 · Зведені замовлення · Додано
+- **Борди:** Merged-List, Merged-List-Filters, Merged-Empty, Merged-New, Merged-Open, Merged-Add, Merged-Invoice, Merged-Payment, Merged-Part, Merged-History, Merged-Disband, Orders-Merge-Add, Order-Detail-Merged, Help-Merged; змінено Orders-Merge
+- **Що змінено:** Новий розділ: журнал зведених, документ зі складом, один рахунок, оплата частинами, хронологія. Замовлення клієнта з договором стають у відкрите зведене самі. У замовленні видно, до якого зведеного воно входить. У діалозі обʼєднання прибрано підказки під полями
+- **Для коду:** Зроблено на тестових даних: features/merged, mocks/mergedStore, моки `/super-orders`. `POST /merged-orders` замінено на `POST /super-orders`. Друк форм, надсилання рахунку й сповіщення про виконану умову — за бекендом
+
 ## 28.12.2026 · Лекала футболок і 3D · Додано
 - **Борди:** Tpl-Legacy
 - **Що змінено:** Замість малюнка футболку показує справжнє фото моделі, підігнане під мірки розміру й пофарбоване в колір позиції. На фото один раз ставлять девʼять міток. Поле друку видно на футболці: не ближче 1 см від шва чи згину. Мірки Sol's Legacy та Imperial — справжні. Де фото немає, лишається малюнок

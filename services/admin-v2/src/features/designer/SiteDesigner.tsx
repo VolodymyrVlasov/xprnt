@@ -22,13 +22,14 @@ import { boundsOf, bringInside, dropEmpty, objectName, placeImage, placeUnder, s
 import { fontOf, layoutText } from './model/text'
 import { CutPanel, EdgesField, type Fixes, HalftonePanel, ImagePanel, ModulePanel, ObjectHead, TextPanel } from './panels'
 import { SideButton, ViewButton } from './SideButton'
-import { SideThumb, SolidThumb, useSheet } from './SideThumb'
+import { SideThumb, SolidThumb } from './SideThumb'
 import { Solid3D } from './Solid3D'
 import { Stage } from './Stage'
 import { Price, PrintList } from './Summary'
 import type { DesignFile, DesignObject, DesignSettings, Halftone, ImageObject, PlaceKey, TextObject } from './types'
 import type { DesignerProduct, DesignerState, SaveState } from './useDesigner'
 import { type ProductView, viewsOf } from './views'
+import { useSheet } from './useSheet'
 
 const ZOOM = [1, 1.25, 1.5, 2, 3]
 const COPY_SHIFT = 10

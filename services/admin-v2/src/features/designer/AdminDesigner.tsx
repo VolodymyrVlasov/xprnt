@@ -12,11 +12,11 @@ import { preflightFile, uploadDesignFile } from './api'
 import { FileCard } from './FileCard'
 import { IconButton, NumField, QuickButtons, SizeFields } from './fields'
 import type { SideGeometry } from './model/garment'
-import { printSize, SIDE_NAME, sizeOf } from './model/labels'
+import { printSize, SIDE_NAME, sizeOf, topLabel } from './model/labels'
 import { boundsOf, bringInside, fitSide, goodDpi, isFree, objectName, offsets, placeBounds, placeImage, placeUnder, putFile, resizeObject, shrinkToDpi, shrinkToLimit, snapTo } from './model/objects'
-import { EdgesField, Issues, Snaps, topLabel } from './panels'
+import { EdgesField, Issues, Snaps } from './panels'
 import { SideButton, ViewButton } from './SideButton'
-import { SideThumb, SolidThumb, useSheet } from './SideThumb'
+import { SideThumb, SolidThumb } from './SideThumb'
 import { DimsButton } from './SiteDesigner'
 import { Solid3D } from './Solid3D'
 import { Stage } from './Stage'
@@ -24,6 +24,7 @@ import { Price } from './Summary'
 import type { DesignFile, DesignObject, DesignSettings, FrameObject, PlaceKey } from './types'
 import type { DesignerProduct, DesignerState } from './useDesigner'
 import { type ProductView, viewsOf } from './views'
+import { useSheet } from './useSheet'
 
 const LAYOUTS: [string, string, string] = ['макет', 'макети', 'макетів']
 
@@ -31,6 +32,7 @@ const LAYOUTS: [string, string, string] = ['макет', 'макети', 'мак
 export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDone, busy }: { d: DesignerState; settings: DesignSettings; target: DesignerProduct; size: string | null; onSize: (s: string) => void; onClose: () => void; onDone: () => void; busy: boolean }) {
   const [side, setSide] = useState<PlaceKey>(() => d.places[0]?.key ?? d.keys[0])
   const g = d.geometry.get(side)!
+  const views = useMemo(() => viewsOf(g), [g])
   const objects = useMemo(() => d.sides[side] ?? [], [d.sides, side])
   const [pickedId, setPickedId] = useState<string | null>(null)
   // something is always selected: a side with one layout needs no click
@@ -48,10 +50,11 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
   const sizes = target.scene.kind === 'shirt' ? target.scene.sizes : []
   const crowdedSizes = new Set(d.issues.flatMap((i) => i.sizes ?? []))
 
-  const views = useMemo(() => viewsOf(g), [g])
   const [viewId, setViewId] = useState(() => views.find((v) => v.x === 0)?.id)
   const view = views.find((v) => v.id === viewId) ?? views[0]
   const sheet = useSheet(g, objects, d.edges, settings, view?.solid ? 1400 : undefined)
+
+  const remove = (id: string) => d.setSide(side, (all) => all.filter((x) => x.id !== id))
 
   // the first Esc closes the editor, not the calculator around it
   const onKey = (e: KeyboardEvent) => {
@@ -71,7 +74,6 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
   })
 
   const change = (next: DesignObject, key?: string) => d.setSide(side, (all) => all.map((x) => (x.id === next.id ? next : x)), key && `${next.id}:${key}`)
-  const remove = (id: string) => d.setSide(side, (all) => all.filter((x) => x.id !== id))
   const openSide = (k: PlaceKey) => {
     setSide(k)
     setPickedId(null)

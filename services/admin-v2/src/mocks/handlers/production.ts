@@ -1,73 +1,109 @@
-import { addDays, format, isWeekend, startOfWeek } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 
-import { DEMO_NOW } from '@/lib/clock'
-import type { ScheduleJob, Workday } from '@/types'
+import { daysBetween, toHHMM, workIntervals, ymd } from '@/features/production/model/calendar'
+import { isoMinute, promise, standardFrom, standardReady } from '@/features/production/model/plan'
+import type { BranchHours, PlanItem, PlanResponse, PlanSettings, ReadyResponse, TaskPin } from '@/features/production/types'
+import { now } from '@/lib/clock'
+import type { User } from '@/types'
 
-import { SCHEDULE_DAY_JOBS, SCHEDULE_WEEK_LOAD } from '../data/artboard'
-import { ymd } from '../data/series'
-import { db } from '../db'
-import { API, dateParam, handle } from './utils'
+import { db, saveDb } from '../db'
+import { equipmentState } from '../equipmentStore'
+import { calendar, currentPlan } from '../production'
+import { API, error, handle } from './utils'
 
-/** Налаштування → Філії → «Графік роботи» (Widget-Schedule note) */
-const WORKDAY: Workday = { start: '10:00', end: '19:00', lunch_start: '13:00', lunch_minutes: 40, step: 10 }
-
-const OPERATIONS = [
-  'Друк наліпок',
-  'Ламінація',
-  'Порізка',
-  'Друк візиток',
-  'Вирубка наліпок',
-  'Друк листівок А6',
-  'Фальцювання буклетів',
-  'Друк постерів',
-]
-
-function hash(s: string): number {
-  let h = 0
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0
-  return Math.abs(h)
-}
-
-/** Jobs for one day: hand-written for 25.11, from the artboard week load for 23–27.11, generated otherwise. */
-function jobsFor(day: Date): ScheduleJob[] {
-  const date = ymd(day)
-  if (isWeekend(day)) return []
-  if (date === ymd(DEMO_NOW)) {
-    return SCHEDULE_DAY_JOBS.map((j) => ({ ...j, start: `${date}T${j.start}` }))
-  }
-  const load =
-    SCHEDULE_WEEK_LOAD[date] ?? Array.from({ length: 9 }, (_, i) => (i === 4 ? 0 : [0, 30, 50, 80, 100][hash(date + i) % 5]))
-  const numbers = db.orders.filter((o) => ['paid', 'execution', 'printing'].includes(o.status))
-  return load.flatMap((pct, i) => {
-    const hour = 10 + i
-    const lunch = hour === 13
-    const minutes = Math.min(lunch ? 20 : 60, Math.round((pct * 0.6) / 10) * 10)
-    if (!minutes) return []
-    const o = numbers[hash(date + hour) % numbers.length]
-    return [
-      {
-        order_number: o ? `${o.source}-${String(o.order_number_id).padStart(4, '0')}` : 'W-0000',
-        operation: OPERATIONS[hash(date + 'op' + hour) % OPERATIONS.length],
-        start: `${date}T${String(hour).padStart(2, '0')}:${lunch ? '40' : '00'}`,
-        duration: minutes,
-      },
-    ]
-  })
-}
+const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
 
 export const productionHandlers = [
   http.get(
-    `${API}/production/schedule`,
+    `${API}/production/plan`,
     handle(({ url }) => {
-      const date = dateParam(url, 'date', DEMO_NOW)
-      const scope = url.searchParams.get('scope') === 'week' ? 'week' : 'day'
-      const days = scope === 'day' ? [date] : Array.from({ length: 5 }, (_, i) => addDays(startOfWeek(date, { weekStartsOn: 1 }), i))
-      return HttpResponse.json({
-        workday: WORKDAY,
-        date: format(date, 'yyyy-MM-dd'),
-        jobs: days.flatMap(jobsFor),
-      })
+      const from = url.searchParams.get('from') ?? ymd(now())
+      const to = url.searchParams.get('to') ?? from
+      const { tasks, orders, blocked } = currentPlan()
+      const c = calendar()
+      const inside = (t: (typeof tasks)[number]) => t.segments.some((s) => s.end.slice(0, 10) >= from && s.start.slice(0, 10) <= to)
+      const res: PlanResponse = {
+        branch: db.branch,
+        from,
+        to,
+        tasks: tasks.filter(inside),
+        orders,
+        blocked,
+        people: db.employees
+          .filter((e) => e.plan !== 'none')
+          .map((e) => ({
+            id: e.id,
+            name: `${e.name} ${e.lastname}`,
+            title: e.title,
+            plan: e.plan,
+            days: Object.fromEntries(daysBetween(from, to).map((d) => [d, workIntervals(e, d, c).map(([a, b]) => ({ start: `${d}T${toHHMM(a)}`, end: `${d}T${toHHMM(b)}` }))])),
+          })),
+        machines: equipmentState.items.map((m) => ({ id: m.id, name: m.shortName })),
+      }
+      return HttpResponse.json(res)
+    }),
+  ),
+
+  // «Найближчий час готовності» of a new order after everything already in the queue; the queue does not move
+  http.post(
+    `${API}/production/ready`,
+    handle(
+      async ({ request }) => {
+        const { items, order } = (await request.json()) as { items: PlanItem[]; order?: string }
+        const plan = currentPlan()
+        const { planSettings: s, branch } = db
+        const paidAt = now()
+        // an order in the queue already has its own time there, a new one goes after everything
+        const queued = order && [...plan.orders, ...plan.blocked].some((x) => x.order === order)
+        const own = queued ? null : plan.planner.add({ number: 'new', client: '', deadline: null, createdAt: '', urgent: false, items })
+        const tasks = own?.tasks ?? plan.tasks.filter((t) => t.order === order)
+        const found = plan.orders.find((o) => o.order === order)?.readyAt
+        const end = own ? own.readyAt : found ? new Date(found).getTime() : null
+        return HttpResponse.json({
+          readyAt: end === null ? null : isoMinute((own ? promise(paidAt, end, s, branch) : standardFrom(new Date(end + s.bufferMin * 60_000), s, branch)).getTime()),
+          workEnd: end === null ? null : isoMinute(end),
+          standardAt: isoMinute(standardReady(paidAt, s, branch).getTime()),
+          workMin: tasks.reduce((a, t) => a + t.minutes, 0),
+          dryHours: Math.max(0, ...items.map((i) => i.dryHours)),
+          tasks,
+          blocked: own?.blocked ?? plan.blocked.filter((b) => b.order === order),
+        } satisfies ReadyResponse)
+      },
+      { failable: false },
+    ),
+  ),
+
+  // a change by hand: another person or a later start; empty — back to the automatic plan
+  http.put(
+    `${API}/production/tasks/:id`,
+    handle(async ({ params, request, user }) => {
+      const id = decodeURIComponent(String(params.id))
+      const pin = (await request.json()) as TaskPin
+      if (user.role.role === 'manager') return error(403, 'Недоступно для вашої ролі')
+      if (db.workLog?.some((t) => t.id === id)) return error(409, 'Операція вже почалася')
+      if (pin.employeeId && !db.employees.some((e) => e.id === pin.employeeId && e.plan !== 'none')) return error(422, 'Виберіть виконавця')
+      if (pin.employeeId || pin.start) db.workPins[id] = pin
+      else delete db.workPins[id]
+      saveDb()
+      return new HttpResponse(null, { status: 204 })
+    }),
+  ),
+
+  http.get(`${API}/production/settings`, handle(() => HttpResponse.json({ ...db.planSettings, branch: db.branch }))),
+  http.put(
+    `${API}/production/settings`,
+    handle(async ({ request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const { branch, ...s } = (await request.json()) as PlanSettings & { branch: BranchHours }
+      if (!(s.bufferMin >= 0 && s.backupGainMin >= 0)) return error(422, 'Перевірте запас часу')
+      if (!(s.standardReady > branch.start && s.standardReady <= branch.end)) return error(422, 'Час готовності має бути в межах робочого дня')
+      if (!(branch.end > branch.start)) return error(422, 'Кінець дня має бути пізніше за початок')
+      if (!branch.days.length) return error(422, 'Виберіть робочі дні')
+      db.planSettings = s
+      db.branch = branch
+      saveDb()
+      return HttpResponse.json({ ...s, branch })
     }),
   ),
 ]

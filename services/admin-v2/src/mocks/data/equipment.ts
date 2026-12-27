@@ -321,7 +321,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       comment: 'Замʼяття в дуплексі на щільному папері 300 г/м².',
       photos: [],
       at: '2026-11-10T10:20:00',
-      author: 'Максим Руденко',
+      author: 'Олександр Самек',
     },
     {
       id: 'ev-2',
@@ -333,7 +333,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       currency: 'UAH',
       repairCostUah: 2400,
       at: '2026-11-11T15:05:00',
-      author: 'Олег Литвин',
+      author: 'Володимир Власов',
     },
     {
       id: 'ev-3',
@@ -342,7 +342,7 @@ export function seedEquipmentEvents(): EquipmentEvent[] {
       comment: 'Білий тонер лягає смугами на всю довжину аркуша, помилка блоку проявки W.',
       photos: [],
       at: '2026-11-24T09:40:00',
-      author: 'Максим Руденко',
+      author: 'Олександр Самек',
     },
   ]
 }

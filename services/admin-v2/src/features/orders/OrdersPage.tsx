@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { FilePlus2, Link2, ListChecks, MessageSquare, Plus, Printer, RotateCcw, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { toast } from 'sonner'
 
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
@@ -21,7 +22,9 @@ import { BasisItems, ContextItems, GroupActionsItems, type MenuActions, PrintIte
 import { bulkChangeStatus, ordersKeys, useNewOrders, useOrderTabs, useReceivedOrders, useSaveOrderTabs, useTableSettings, useTransitions } from './api'
 import { OrderTabs } from './OrderTabs'
 import { MergeDialog } from './dialogs/MergeDialog'
-import { mergeOrders } from '@/features/order-doc/api'
+import { type CreateMerged, useMergedWrites } from '@/features/merged/api'
+import { AddToMergedDialog } from '@/features/merged/dialogs'
+import { showError } from '@/features/merged/showError'
 import { COLUMN_META } from './columns'
 import { BulkStatusDialog } from './dialogs/BulkStatusDialog'
 import { CommentDialog } from './dialogs/CommentDialog'
@@ -146,6 +149,8 @@ export function OrdersPage() {
   const [statusTarget, setStatusTarget] = useState<OrderStatus | null>(null)
   const [commentOpen, setCommentOpen] = useState(false)
   const [mergeOpen, setMergeOpen] = useState(false)
+  const [addToMerged, setAddToMerged] = useState<Order | null>(null)
+  const merged = useMergedWrites()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [menu, setMenu] = useState<'group' | 'basis' | 'print' | null>(null)
 
@@ -164,7 +169,15 @@ export function OrdersPage() {
     onComment: () => setCommentOpen(true),
     onOpen: open,
     onMerge: () => setMergeOpen(true),
+    onAddToMerged: () => setAddToMerged(selected[0] ?? null),
   }
+
+  const createMerged = (b: CreateMerged, title: string) =>
+    runBusy(
+      title,
+      () => merged.create(b),
+      (d) => ({ title: `Зведене ${d.number} створено`, sub: `${d.ordersCount} ${plural(d.ordersCount, ['замовлення', 'замовлення', 'замовлень'])} · ${formatMoney(d.total)}`, to: `/super-orders/${encodeURIComponent(d.number)}` }),
+    )
 
   const confirmStatus = async () => {
     const target = statusTarget!
@@ -366,21 +379,29 @@ export function OrdersPage() {
       <CommentDialog open={commentOpen} onOpenChange={setCommentOpen} selected={selected} />
       {mergeOpen && (
         <MergeDialog
-          open
           orders={selected}
           me={`${user.name} ${user.lastname ?? ''}`.trim()}
-          staff={[...new Set(selected.map((o) => o.manager_name).filter((x): x is string => Boolean(x)))]}
-          onOpenChange={setMergeOpen}
-          onConfirm={async (b) => {
+          staff={selected.map((o) => o.manager_name).filter((x): x is string => Boolean(x))}
+          onClose={() => setMergeOpen(false)}
+          onConfirm={(b) => {
             setMergeOpen(false)
-            const ids = selected.map((o) => o.id)
-            const r = await runBusy(
-              `Обʼєднуємо ${ids.length} ${plural(ids.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене`,
-              () => mergeOrders(ids, b),
-              (res) => ({ title: `Зведене ${res.number} створено`, sub: `${res.orders.join(', ')} · ${formatMoney(res.total)}` }),
-              b.name,
-            )
-            if (r) await qc.invalidateQueries({ queryKey: ordersKeys.all })
+            void createMerged(b, `Обʼєднуємо ${b.orderIds.length} ${plural(b.orderIds.length, ['замовлення', 'замовлення', 'замовлень'])} у зведене`)
+          }}
+        />
+      )}
+      {addToMerged && (
+        <AddToMergedDialog
+          order={addToMerged}
+          onClose={() => setAddToMerged(null)}
+          onAdd={async (number) => {
+            const o = addToMerged
+            if (number) {
+              await merged.addOrders(number, [o.id]).then(() => toast.success(`${o.number} додано до ${number}`), showError('Замовлення не додано'))
+              setAddToMerged(null)
+            } else {
+              setAddToMerged(null)
+              await createMerged({ payerId: o.customer_id, title: null, managerName: `${user.name} ${user.lastname ?? ''}`.trim(), orderIds: [o.id] }, 'Створюємо зведене')
+            }
           }}
         />
       )}

@@ -10,6 +10,7 @@ import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderD
 
 import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { db, saveDb } from '../db'
+import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
 import { sourceIndex } from '../products'
 import { API, error, handle } from './utils'
@@ -61,9 +62,9 @@ function seedComments(o: Order) {
   const base = new Date(o.created_at).getTime()
   const t = (h: number) => new Date(base + h * 3_600_000).toISOString()
   db.comments.push(
-    { id: `${o.id}-c1`, order_id: o.id, author: 'Олег Литвин', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
-    { id: `${o.id}-c2`, order_id: o.id, author: 'Наталія Романюк', role: 'допечатка', text: 'Спуск наліпок готовий, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
-    { id: `${o.id}-c3`, order_id: o.id, author: 'Олена Ковальчук', role: 'менеджер', text: '@Наталія Романюк клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
+    { id: `${o.id}-c1`, order_id: o.id, author: 'Володимир Власов', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
+    { id: `${o.id}-c2`, order_id: o.id, author: 'Діана Кутова', role: 'постобробник', text: 'Наліпки надруковані, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
+    { id: `${o.id}-c3`, order_id: o.id, author: 'Ірина Кардаш', role: 'менеджер', text: '@Діана Кутова клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
   )
   saveDb()
 }
@@ -81,6 +82,7 @@ export function buildDoc(o: Order): OrderDoc {
     discount_auto: o.discount_auto ?? (o.number === 'W-2481' ? 220 : 0),
     reprint_of: o.reprint_of ?? null,
     on_contract: Boolean(payer?.contract && payer.contract.type !== 'offer'),
+    merged: infoFor(db, o, now()),
   }
 }
 
@@ -97,6 +99,9 @@ export function logProduction(orderRef: string, user: User, text: string): Order
   }
   return o
 }
+/** events of the super-order in the history of its orders */
+export const logMerged = (o: Order, user: User, text: string, group: OrderEvent['group'] = 'documents') => log(o, user, { group, text })
+
 export const orderItemsOf = (orderRef: string): DocItem[] => {
   const o = findOrder(orderRef)
   return o ? itemsOf(o) : []
@@ -104,6 +109,12 @@ export const orderItemsOf = (orderRef: string): DocItem[] => {
 
 function sysComment(o: Order, user: User, text: string) {
   db.comments.push({ id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text, created_at: now().toISOString(), system: true })
+}
+
+/** orders of payers with a contract go into their open super-order */
+export function collect(o: Order, user: User) {
+  const s = autoCollect(db, o, now())
+  if (s) logMerged(o, user, `Додано у зведене ${s.number} · за договором`)
 }
 
 const editable = (o: Order, user: User) => (user.role.role === 'admin' || user.role.role === 'manager') && EDITABLE_STATUSES.includes(o.status)
@@ -134,7 +145,7 @@ export const orderDocHandlers = [
         return HttpResponse.json(buildDoc(o))
       }
       const doc = buildDoc(o)
-      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, imposed: doc.items.every((i) => i.imposeOk) })
+      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
       const opt = [...opts.back, ...opts.forward].find((x) => x.status === b.status)
       if (!opt) return error(409, 'Перехід недоступний')
       if (opt.disabled) return error(409, opt.disabled)
@@ -144,6 +155,8 @@ export const orderDocHandlers = [
       const skipped = back ? [] : LIFECYCLE.slice(stageIndex(from) + 1, stageIndex(b.status))
       o.status = b.status
       if (b.status === 'paid') o.payment_status = 'paid'
+      // a confirmed quote of a payer with a contract joins the super-order
+      if ((from === 'calculation' || from === 'remind') && !back) collect(o, user)
       if (b.status === 'successful') o.done_at = now().toISOString()
       if (stageIndex(b.status) >= stageIndex('execution')) for (const it of itemsOf(o)) it.imposeOk = it.imposeOk || stageIndex(b.status) >= stageIndex('execution')
       if (back) {
@@ -195,6 +208,12 @@ export const orderDocHandlers = [
       if (b.contact_id) {
         const c = db.contacts.find((x) => x.id === b.contact_id)
         const payer = b.payer_company_id ? db.clientCompanies.find((x) => x.id === b.payer_company_id) : null
+        const payerChanged = (payer?.id ?? c?.id) !== o.customer_id
+        const merged = o.super_order_id ? findMerged(db, o.super_order_id) : undefined
+        if (c && merged && payerChanged) {
+          const left = removeOrder(db, merged, o.id, now(), nameOf(user))
+          if (!left.ok) return error(left.status, left.detail)
+        }
         if (c) {
           field('Контакт · Платник', `${o.contact_name} · ${o.customer_name}`, `${c.name} · ${payer?.name ?? 'особисто'}`)
           o.contact_id = c.id
@@ -202,6 +221,7 @@ export const orderDocHandlers = [
           o.customer_id = payer?.id ?? c.id
           o.customer_name = payer?.name ?? c.name
           o.contact_name = payer ? c.name : 'приватна особа'
+          if (payerChanged) collect(o, user)
         }
       }
       saveDb()
@@ -321,6 +341,7 @@ export const orderDocHandlers = [
       db.orders.unshift(r)
       db.items[r.id] = nameLayouts(r.number, lines)
       log(o, user, { group: 'documents', text: `Створено повтор ${r.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
+      collect(r, user)
       log(r, user, { group: 'origin', text: `Повтор замовлення ${o.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
       saveDb()
       return HttpResponse.json(r, { status: 201 })
@@ -357,6 +378,7 @@ export const orderDocHandlers = [
         created_at: now().toISOString(),
         done_at: null,
         is_reprint: true,
+        super_order_id: null,
         summary: lines.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
         reprint_of: { number: o.number, reason: b.reason, responsible: b.responsible, loss },
         discount_auto: 0,
@@ -392,7 +414,7 @@ export const orderDocHandlers = [
     handle(({ params }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number)))
+      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now())))
     }),
   ),
 
@@ -412,22 +434,6 @@ export const orderDocHandlers = [
       const o = num ? findOrder(num) : undefined
       const it = o ? itemsOf(o)[Number(n) - 1] : undefined
       return o && it && it.imposeOk ? HttpResponse.json(impositionReport(o, it, Number(n))) : error(404, 'Спуск ще не створено')
-    }),
-  ),
-
-  // «Обʼєднати у зведене замовлення» (Orders-Merge): one ЗВ- for orders of one payer
-  http.post(
-    `${API}/merged-orders`,
-    handle(async ({ request }) => {
-      const { order_ids, payer, name } = (await request.json()) as { order_ids: string[]; payer: string; name: string; responsible: string }
-      const os = db.orders.filter((o) => order_ids.includes(o.id))
-      if (os.length < 2) return error(422, 'Виберіть щонайменше 2 замовлення')
-      if (!payer || !name?.trim()) return error(422, 'Вкажіть платника й назву зведеного')
-      await delay(1800 + Math.random() * 1200)
-      const number = `ЗВ-${String(12 + (db.orders.filter((o) => o.super_order_id).length % 80)).padStart(4, '0')}`
-      for (const o of os) o.super_order_id = number
-      saveDb()
-      return HttpResponse.json({ number, orders: os.map((o) => o.number), total: os.reduce((s, o) => s + Number(o.total_price), 0) }, { status: 201 })
     }),
   ),
 ]
