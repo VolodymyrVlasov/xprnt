@@ -515,16 +515,18 @@ function goods(): Item[] {
   const shirt = (model: string, color: string, gender: string, size: string, k: number): Omit<ItemSeed, 'currency'> => ({
     name: `Футболка ${lower(model)} ${lower(color)} ${lower(gender)} ${size}`,
     shortName: `${model} ${lower(color)} ${size}`,
-    cost: 120 + (color === 'Біла' ? 0 : 20) + (model === 'Оверсайз' ? 40 : 0),
+    cost: 120 + (color === 'Біла' ? 0 : 20) + (model === 'Imperial' ? 40 : 0),
     sizes: piece((k * 7) % 31),
     attributes: { Модель: model, Колір: color, Стать: gender, Розмір: size },
   })
   let k = 0
   for (const color of ['Біла', 'Чорна', 'Кольорова']) {
-    for (const gender of ['Чоловіча', 'Жіноча']) for (const size of ['XS', 'S', 'M', 'L', 'XL', 'XXL']) add('g-tshirts', [shirt('Класична', color, gender, size, k++)])
-    for (const size of ['XS', 'S', 'M', 'L']) add('g-tshirts', [shirt('Класична', color, 'Дитяча', size, k++)])
-    for (const size of ['S', 'M', 'L', 'XL', 'XXL', '3XL']) add('g-tshirts', [shirt('Оверсайз', color, 'Унісекс', size, k++)])
+    for (const size of ['XS', 'S', 'M', 'L', 'XL', 'XXL']) add('g-tshirts', [shirt('Legacy', color, 'Унісекс', size, k++)])
+    for (const size of ['XS', 'S', 'M', 'L', 'XL', 'XXL']) add('g-tshirts', [shirt('Imperial', color, 'Чоловіча', size, k++)])
+    for (const size of ['S', 'M', 'L', 'XL']) add('g-tshirts', [shirt('Imperial', color, 'Жіноча', size, k++)])
   }
+  // the products of the seed name the goods below by id: a new shirt must not move them
+  nextId = 3066
 
   // ---- cups: groups by volume, colour is a characteristic (Cnst-P-Cup). Tiers of the site: 1, 5, 10, 20, 50, 100
   // height and diameter are placeholders until Володимир gives the real ones

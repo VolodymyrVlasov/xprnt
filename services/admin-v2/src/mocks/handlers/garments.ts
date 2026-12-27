@@ -28,7 +28,7 @@ function check(t: GarmentInput, id?: string): Response | null {
   const twin = others.find((x) => sameLink(x, t, keys))
   return twin ? error(409, `Для цієї моделі вже є «${twin.name}»`) : null
 }
-const input = ({ name, groupId, attributes, neck, fit, sizes }: GarmentInput): GarmentInput => ({ name: name.trim(), groupId, attributes, neck, fit, sizes })
+const input = ({ name, groupId, attributes, neck, fit, sizes, photos }: GarmentInput): GarmentInput => ({ name: name.trim(), groupId, attributes, neck, fit, sizes, ...(photos && Object.keys(photos).length ? { photos } : {}) })
 const stamp = (user: User) => ({ updatedAt: new Date().toISOString(), updatedBy: author(user) })
 
 export const garmentHandlers = [

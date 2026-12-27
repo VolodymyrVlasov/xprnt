@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, CircleAlert, Copy, LoaderCircle, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { Check, CircleAlert, Copy, LoaderCircle, Plus, Trash2, X } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -24,15 +24,20 @@ import { cn } from '@/lib/utils'
 import { createGarment, deleteGarment, garmentKeys, saveGarment, useGarmentTemplates } from './api'
 import { MeasuredShirt } from './MeasuredShirt'
 import { STANDARD_SHIRT } from './model/shirt'
-import { addSize, BASE_SIZE, baseSize, FIT_LABEL, linkFromQuery, linkKeys, measureError, MEASURES, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, templateError } from './model/template'
+import { addSize, BASE_SIZE, baseSize, type ColumnKey, columnsOf, FIT_LABEL, garmentShape, linkFromQuery, linkKeys, measureError, type MeasureColumn, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, syncWithPhoto, templateError } from './model/template'
+import { PhotoMarks } from './PhotoMarks'
+import { preparePhoto } from './preparePhoto'
 import { Shirt3D } from './Shirt3D'
-import type { Fit, GarmentInput, GarmentSize, GarmentTemplate, MeasureKey, Neck, ShirtShape } from './types'
+import type { Fit, GarmentInput, GarmentPhoto, GarmentSize, GarmentTemplate, Neck, ShirtShape, ShirtSide } from './types'
 import { has3d } from './viewer'
 
 const LIST = '/catalog/constructor/garments'
-type View = 'front' | 'back' | 'solid'
+type View = ShirtSide | 'solid'
+/** the photo: fitted to the measurements, as it is, with its marks */
+type PhotoMode = 'fit' | 'raw' | 'marks'
+const SIDE_LABEL: Record<ShirtSide, string> = { front: 'Перед', back: 'Спина' }
 
-const toInput = ({ name, groupId, attributes, neck, fit, sizes }: GarmentInput): GarmentInput => ({ name, groupId, attributes, neck, fit, sizes })
+const toInput = ({ name, groupId, attributes, neck, fit, sizes, photos }: GarmentInput): GarmentInput => ({ name, groupId, attributes, neck, fit, sizes, ...(photos ? { photos } : {}) })
 /** groups whose items have sizes */
 const garmentGroups = (ix: SourceIndex) => ix.src.groups.filter((g) => g.attributes.includes(SIZE_ATTRIBUTE))
 const sizesOf = (ix: SourceIndex, groupId: string) => attributeValues(ix, [{ groupId, excludedItemIds: [] }], SIZE_ATTRIBUTE)
@@ -82,8 +87,11 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
   const [base, setBase] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [size, setSize] = useState(() => baseSize(initial).size)
-  const [active, setActive] = useState<MeasureKey>('width')
+  const [active, setActive] = useState<ColumnKey>('width')
   const [view, setView] = useState<View>('front')
+  const [mode, setMode] = useState<PhotoMode>('fit')
+  const [dims, setDims] = useState(true)
+  const [field, setField] = useState(false)
   const [hex, setHex] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -104,9 +112,21 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
   const [good, setGood] = useState<GarmentSize>(row)
   if (row !== good && !rowError(row)) setGood(row)
   const shape = useStable(shapeOf(draft, good))
+  const garment = useMemo(() => ({ ...garmentShape({ neck: shape.neck, fit: shape.fit, photos: draft.photos, sizes: draft.sizes }, good), shape }), [shape, good, draft.photos, draft.sizes])
+  const photo = view === 'solid' ? undefined : draft.photos?.[view]
+  const shown = photo && garment.photos?.[view as ShirtSide] ? mode : 'fit'
+  const columns = columnsOf(draft)
 
   const patch = (p: Partial<GarmentInput>) => setDraft((d) => ({ ...d, ...p }))
-  const setMeasure = (s: string, key: MeasureKey, v: number) => setDraft((d) => ({ ...d, sizes: d.sizes.map((r) => (r.size === s ? { ...r, [key]: v } : r)) }))
+  const setMeasure = (s: string, key: ColumnKey, v: number) => setDraft((d) => syncWithPhoto({ ...d, sizes: d.sizes.map((r) => (r.size === s ? { ...r, [key]: v } : r)) }))
+  /** null takes the photo away; a template without photos has no field for them */
+  const setPhoto = (side: ShirtSide, p: GarmentPhoto | null) =>
+    setDraft(({ photos, ...d }) => {
+      const rest = Object.entries({ ...photos, [side]: p }).filter(([, x]) => x)
+      return rest.length ? syncWithPhoto({ ...d, photos: Object.fromEntries(rest) }) : d
+    })
+  const photoSize = draft.photos?.front?.size ?? draft.photos?.back?.size ?? null
+  const setPhotoSize = (to: string) => setDraft((d) => syncWithPhoto({ ...d, photos: Object.fromEntries(Object.entries(d.photos ?? {}).map(([k, x]) => [k, { ...x, size: to }])) }))
   const removeSize = (s: string) => {
     const sizes = draft.sizes.filter((r) => r.size !== s)
     patch({ sizes })
@@ -178,9 +198,9 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_640px] items-start gap-4">
+        <div className={cn('grid items-start gap-4', columns.length > 5 ? 'grid-cols-[minmax(0,1fr)_640px]' : 'grid-cols-[minmax(0,1fr)_480px]')}>
           <section aria-label="Малюнок" className="overflow-hidden rounded-lg border bg-card">
-            <div className="flex items-center justify-between gap-2 px-3 py-2">
+            <div className="flex items-center gap-2 px-3 py-2">
               <Segmented<View>
                 ariaLabel="Вигляд"
                 value={view}
@@ -191,10 +211,38 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                   ...(has3d() ? [{ value: 'solid' as const, label: '3D' }] : []),
                 ]}
               />
-              <Colors colors={colors} value={color} onChange={setHex} />
+              <div className="ml-auto">
+                <Colors colors={colors} value={color} onChange={setHex} />
+              </div>
             </div>
-            <div className="h-[578px] bg-muted">
-              {view === 'solid' ? <Shirt3D className="size-full" shape={shape} hex={color} label="Футболка у 3D" /> : <MeasuredShirt className="block size-full" shape={shape} side={view} hex={color} active={active} />}
+            {view !== 'solid' && (
+              <div className="flex items-center gap-2 px-3 pb-2">
+                {photo && (
+                  <Segmented<PhotoMode>
+                    ariaLabel="Фото"
+                    value={shown}
+                    onChange={setMode}
+                    options={[
+                      { value: 'fit', label: 'За мірками' },
+                      { value: 'raw', label: 'Без підгону' },
+                      { value: 'marks', label: 'Мітки' },
+                    ]}
+                  />
+                )}
+                <div className="flex h-8 items-center gap-1">
+                  {shown !== 'marks' && <Toggle on={dims} label="Мірки" onChange={setDims} />}
+                  {shown === 'fit' && <Toggle on={field} label="Поле друку" onChange={setField} />}
+                </div>
+              </div>
+            )}
+            <div className={cn('bg-muted', view === 'solid' ? 'h-[578px]' : 'h-[538px]')}>
+              {view === 'solid' ? (
+                <Shirt3D className="size-full" shape={shape} hex={color} label="Футболка у 3D" />
+              ) : photo && shown === 'marks' ? (
+                <PhotoMarks className="block size-full" photo={photo} onChange={(marks) => setPhoto(view, { ...photo, marks })} />
+              ) : (
+                <MeasuredShirt className="block size-full" garment={garment} side={view} hex={color} active={active} raw={shown === 'raw'} dims={dims} field={field} />
+              )}
             </div>
           </section>
 
@@ -208,7 +256,23 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                 <MenuField key={key} label={key} value={draft.attributes[key] ?? null} groups={[{ items: attributeValues(ix, [{ groupId: draft.groupId, excludedItemIds: [] }], key).map((v) => ({ value: v, label: v })) }]} onChange={(v) => v && patch({ attributes: { ...draft.attributes, [key]: v } })} />
               ))}
               <Switch2<Neck> label="Горловина" value={draft.neck} labels={NECK_LABEL} onChange={(neck) => patch({ neck })} />
-              <Switch2<Fit> label="Силует" value={draft.fit} labels={FIT_LABEL} onChange={(fit) => patch({ fit })} />
+              <Switch2<Fit> label="Силует" value={draft.fit} labels={FIT_LABEL} onChange={(fit) => setDraft((d) => ({ ...d, fit, sizes: fit === 'waist' ? d.sizes.map((r) => ({ ...r, waist: r.waist ?? Math.round(r.width * 0.93), hem: r.hem ?? r.width })) : d.sizes }))} />
+              {(['front', 'back'] as const).map((side) => (
+                <PhotoTile
+                  key={side}
+                  label={SIDE_LABEL[side]}
+                  photo={draft.photos?.[side]}
+                  size={photoSize ?? row.size}
+                  onChange={(p, fresh) => {
+                    setPhoto(side, p)
+                    if (!p) return
+                    setView(side)
+                    // the marks of a new photo are only a guess
+                    if (fresh) setMode('marks')
+                  }}
+                />
+              ))}
+              {photoSize && <MenuField label="Розмір на фото" value={photoSize} groups={[{ items: draft.sizes.map((r) => ({ value: r.size, label: r.size })) }]} onChange={(v) => v && setPhotoSize(v)} />}
             </section>
 
             <section className="overflow-hidden rounded-lg border bg-card">
@@ -226,7 +290,7 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                       <DropdownMenuItem
                         key={s}
                         onSelect={() => {
-                          patch({ sizes: addSize(draft.sizes, s, order) })
+                          setDraft((d) => syncWithPhoto({ ...d, sizes: addSize(d.sizes, s, order) }))
                           setSize(s)
                         }}
                       >
@@ -236,7 +300,7 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
-              <Sizes rows={draft.sizes} size={row.size} active={active} onPick={(s, key) => (setSize(s), key && setActive(key))} onChange={setMeasure} onRemove={removeSize} />
+              <Sizes columns={columns} rows={draft.sizes} size={row.size} active={active} onPick={(s, key) => (setSize(s), key && setActive(key))} onChange={setMeasure} onRemove={removeSize} />
             </section>
           </div>
         </div>
@@ -258,7 +322,7 @@ function useStable(shape: ShirtShape): ShirtShape {
 
 const GROUPS = ['Виріб', 'Горло', 'Рукав'] as const
 
-function Sizes({ rows, size, active, onPick, onChange, onRemove }: { rows: GarmentSize[]; size: string; active: MeasureKey; onPick: (size: string, key?: MeasureKey) => void; onChange: (size: string, key: MeasureKey, v: number) => void; onRemove: (size: string) => void }) {
+function Sizes({ columns, rows, size, active, onPick, onChange, onRemove }: { columns: MeasureColumn[]; rows: GarmentSize[]; size: string; active: ColumnKey; onPick: (size: string, key?: ColumnKey) => void; onChange: (size: string, key: ColumnKey, v: number) => void; onRemove: (size: string) => void }) {
   const [menu, setMenu] = useState<string | null>(null)
   return (
     <ContextMenu>
@@ -273,14 +337,14 @@ function Sizes({ rows, size, active, onPick, onChange, onRemove }: { rows: Garme
                 {SIZE_ATTRIBUTE}
               </th>
               {GROUPS.map((g) => (
-                <th key={g} colSpan={MEASURES.filter((c) => c.group === g).length} scope="colgroup" className="font-medium">
+                <th key={g} colSpan={columns.filter((c) => c.group === g).length} scope="colgroup" className="font-medium">
                   {g}
                 </th>
               ))}
             </tr>
             {/* the first cell of a table row has a wide left padding; here it is the second column */}
             <tr className="[&>th]:pl-1!">
-              {MEASURES.map((c) => (
+              {columns.map((c) => (
                 <th key={c.key} className={cn('border-b font-normal', c.key === active ? 'text-primary' : 'text-muted-foreground')}>
                   {c.label}
                 </th>
@@ -297,9 +361,9 @@ function Sizes({ rows, size, active, onPick, onChange, onRemove }: { rows: Garme
                       {r.size}
                     </button>
                   </td>
-                  {MEASURES.map((c) => (
+                  {columns.map((c) => (
                     <td key={c.key}>
-                      <Cell label={`${r.size}, ${c.group.toLowerCase()}, ${c.label.toLowerCase()}`} value={r[c.key]} error={measureError(c, r[c.key])} onFocus={() => onPick(r.size, c.key)} onChange={(v) => onChange(r.size, c.key, v)} />
+                      <Cell label={`${r.size}, ${c.group.toLowerCase()}, ${c.label.toLowerCase()}`} value={r[c.key] ?? 0} error={measureError(c, r[c.key] ?? 0)} onFocus={() => onPick(r.size, c.key)} onChange={(v) => onChange(r.size, c.key, v)} />
                     </td>
                   ))}
                 </tr>
@@ -339,6 +403,57 @@ function Cell({ label, value, error, onFocus, onChange }: { label: string; value
       onBlur={() => setText(null)}
       className="num h-9 px-1 text-center shadow-none"
     />
+  )
+}
+
+function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
+  return (
+    <Button variant="ghost" size="sm" aria-pressed={on} onClick={() => onChange(!on)} className={cn(on && 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary')}>
+      {label}
+    </Button>
+  )
+}
+
+/** a side of the shirt: its photo or a place to add one */
+function PhotoTile({ label, photo, size, onChange }: { label: string; photo: GarmentPhoto | undefined; size: string; onChange: (p: GarmentPhoto | null, fresh?: boolean) => void }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const add = async (file: File) => {
+    setBusy(true)
+    try {
+      onChange(await preparePhoto(file, size), true)
+    } catch (e) {
+      toast.error('Не вдалося додати фото', { description: e instanceof ApiError ? e.detail : 'Потрібне фото однієї футболки на рівному тлі' })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className={cn('relative flex h-[60px] min-w-0 items-center rounded-md border bg-card has-focus-visible:border-ring', !photo && 'border-dashed')}>
+      <button type="button" disabled={busy} aria-label={photo ? `${label}: замінити фото` : `${label}: додати фото`} title={photo ? 'Замінити фото' : undefined} onClick={() => input.current?.click()} className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md border-none bg-transparent px-2.5 text-left outline-none hover:bg-accent/60">
+        {photo ? <img src={photo.url} alt="" className="h-11 w-14 flex-none rounded bg-muted object-contain" /> : <span className="grid h-11 w-14 flex-none place-items-center text-muted-foreground [&>svg]:size-4">{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}</span>}
+        <span className="flex min-w-0 flex-col">
+          <b className="text-sm font-semibold">{label}</b>
+          <span className="truncate text-xs text-muted-foreground">{photo ? photo.name : 'Додати фото'}</span>
+        </span>
+      </button>
+      {photo && (
+        <Button variant="ghost" size="icon" className="mr-1 flex-none" aria-label={`${label}: прибрати фото`} title="Прибрати фото" onClick={() => onChange(null)}>
+          <X />
+        </Button>
+      )}
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept="image/png,image/jpeg"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (file) void add(file)
+        }}
+      />
+    </div>
   )
 }
 

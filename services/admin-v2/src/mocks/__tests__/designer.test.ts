@@ -14,9 +14,9 @@ import { nameLayouts } from '../layoutNames'
 import { designSettings as s } from '../data/designs'
 import { seedGarments } from '../data/garments'
 
-const garments = seedGarments(new Date())
-const shirt = (size: string, model = 'Класична') => shapeFor(garments, { groupId: 'g-tshirts', attributes: { Модель: model, Стать: 'Чоловіча' } }, size)
-const M = shirt('M')
+const none = shapeFor(seedGarments(new Date()), null, 'M')
+/** the shirt of the boards */
+const M = { ...none, measured: true }
 const front = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, M)
 const sleeve = sideGeometry({ key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 }, M)
 const image = (p: Partial<ImageObject> = {}): ImageObject => ({ id: 'i', type: 'image', name: 'a.png', fileId: 'f', size: 1, url: '', pxW: 2700, pxH: 2443, keepRatio: true, cutUrl: null, halftone: null, x: 0, y: 155, w: 210, h: 190, rot: 0, ...p })
@@ -40,7 +40,7 @@ describe('prints of the board Pd-Shirt', () => {
     expect(offsets(sideBounds(sides.sleeveLeft)!, sleeve)).toMatchObject({ bottom: 50, left: 75, right: 75 })
   })
   it('another size changes only the distances', () => {
-    const xl = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, shirt('XL'))
+    const xl = sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, { ...M, shape: { ...M.shape, width: 580 } })
     const o = offsets(sideBounds(sides.front)!, xl)
     expect(o.left).toBe(185)
     expect(o.top).toBe(60)
@@ -61,7 +61,6 @@ describe('settings of the product', () => {
     expect(sideIssues('front', [text()], front, s, '#fff')).toEqual([])
   })
   it('a shirt without a template has no measured edges, a sleeve always has', () => {
-    const none = shirt('M', 'Поло')
     expect(sideGeometry({ key: 'front', enabled: true, maxWidth: 350, maxHeight: 450 }, none).measured).toBe(false)
     expect(sideGeometry({ key: 'sleeveLeft', enabled: true, maxWidth: 100, maxHeight: 100 }, none).measured).toBe(true)
   })

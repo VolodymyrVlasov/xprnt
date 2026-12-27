@@ -24,7 +24,7 @@ import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, PICKUP_BRANCHES, SEED_CLIENTS, SEED_ORDERS, SEED_STAFF, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 20
+const VERSION = 21
 const SEED = 20261125
 
 export interface MockCategory {

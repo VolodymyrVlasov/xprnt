@@ -3,8 +3,9 @@ import { ChevronRight, Plus, Shirt, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
-import { baseSize, type GarmentLink, newGarmentQuery, shapeOf, sizeRange } from '@/features/garments/model/template'
-import { ShirtArt } from '@/features/garments/ShirtArt'
+import { thumbView } from '@/features/garments/model/outline'
+import { baseSize, type GarmentLink, garmentShape, newGarmentQuery, sizeRange } from '@/features/garments/model/template'
+import { ShirtView } from '@/features/garments/ShirtView'
 
 import type { GroupGarmentsData } from './useGroupGarments'
 
@@ -18,13 +19,14 @@ export function GroupGarments({ groupId, links, colors }: GroupGarmentsData) {
       {links.map((l, i) => {
         const t = l.template
         const pair = pairText(l)
+        const garment = t && garmentShape(t, baseSize(t))
         const row = 'flex min-h-16 items-center gap-3 border-t px-5 py-[7px]'
         return (
           <li key={t?.id ?? pair}>
-            {t ? (
+            {t && garment ? (
               <Link to={`${GARMENTS}/${t.id}`} className={`${row} text-foreground no-underline outline-none hover:bg-accent focus-visible:bg-accent`}>
-                <svg viewBox="-460 -20 920 790" width={56} height={48} aria-hidden="true" className="flex-none rounded-md bg-muted">
-                  <ShirtArt shape={shapeOf(t, baseSize(t))} side="front" hex={colors[i % colors.length].hex} />
+                <svg viewBox={thumbView(garment)} width={56} height={48} aria-hidden="true" className="flex-none rounded-md bg-muted">
+                  <ShirtView thumb garment={garment} side="front" hex={colors[i % colors.length].hex} />
                 </svg>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-semibold">{t.name}</span>

@@ -1,6 +1,7 @@
 /** The product under the design. Body: the shirt from its template, 1 unit = 1 mm; sleeves are drawn unfolded and larger. */
 import type { PlaceItem } from '@/features/constructor/types'
-import { BACK_NECK_DEPTH, shirtPoints } from '@/features/garments/model/shirt'
+import { shirtExtent } from '@/features/garments/model/outline'
+import { BACK_NECK_DEPTH } from '@/features/garments/model/shirt'
 import type { GarmentShape } from '@/features/garments/model/template'
 import type { ShirtShape } from '@/features/garments/types'
 
@@ -23,6 +24,8 @@ export interface SideGeometry {
   key: PlaceKey
   sleeve: boolean
   shape: ShirtShape
+  /** the same shirt with its photos */
+  garment: GarmentShape
   /** false — no template for this shirt: the distances to its edges are not known */
   measured: boolean
   view: { x: number; y: number; w: number; h: number }
@@ -42,7 +45,8 @@ export const SIDE_YAW: Record<PlaceKey, number> = { front: 0, back: Math.PI, sle
 
 export const isSleeve = (key: PlaceKey) => key === 'sleeveLeft' || key === 'sleeveRight'
 
-export function sideGeometry(place: PlaceItem, { shape, measured }: GarmentShape): SideGeometry {
+export function sideGeometry(place: PlaceItem, garment: GarmentShape): SideGeometry {
+  const { shape, measured } = garment
   const { key, maxWidth: w, maxHeight: h } = place
   if (isSleeve(key)) {
     const gap = place.zoneTop ?? SLEEVE_GAP_MM
@@ -50,6 +54,7 @@ export function sideGeometry(place: PlaceItem, { shape, measured }: GarmentShape
       key,
       sleeve: true,
       shape,
+      garment,
       measured: true,
       view: { x: -360, y: -12, w: 720, h: 612 },
       ui: 1,
@@ -61,11 +66,12 @@ export function sideGeometry(place: PlaceItem, { shape, measured }: GarmentShape
     }
   }
   const neck = key === 'back' ? BACK_NECK_DEPTH : shape.neckDepth
-  const k = Math.max((shirtPoints(shape).sleeveTop[0] + 17) / VIEW.halfWidth, (shape.length + 2 * VIEW.margin) / VIEW.height)
+  const k = Math.max((shirtExtent(garment).half + 17) / VIEW.halfWidth, (shape.length + 2 * VIEW.margin) / VIEW.height)
   return {
     key,
     sleeve: false,
     shape,
+    garment,
     measured,
     view: { x: -VIEW.halfWidth * k, y: -VIEW.margin * k, w: 2 * VIEW.halfWidth * k, h: VIEW.height * k },
     ui: k,

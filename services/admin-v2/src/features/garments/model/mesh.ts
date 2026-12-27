@@ -63,7 +63,7 @@ const BACK_EDGE = 21
 
 export function shirtMesh(m: ShirtShape): ShirtMesh {
   const points = shirtPoints(m)
-  const { neck: n, shoulder: S, half: W, length: L, armY, waist } = points
+  const { neck: n, shoulder: S, half: W, length: L, armY, waist, hem } = points
   const position: number[] = []
   const uv: number[] = []
   const part: number[] = []
@@ -129,7 +129,7 @@ export function shirtMesh(m: ShirtShape): ShirtMesh {
           return [[mix(u * mix(S, shoulderX, au * au), side * halfX * ox, smooth(down)), -flatY, z * toViewer], [flatX, flatY]]
         }
         const t = (j - YOKE_ROWS) / BODY_ROWS
-        const narrow = 1 - (waist / W) * Math.sin(Math.PI * clamp(t * 1.1, 0, 1))
+        const narrow = 1 - (waist / W) * Math.sin(Math.PI * clamp(t * 1.1, 0, 1)) + (hem / W - 1) * smooth(t)
         const wave = 1 + 0.035 * Math.sin(u * 9 + (front ? 0.6 : 2.4)) * smooth(t)
         const flatY = mix(armY, L, t)
         return [[side * halfX * ox * narrow, -(flatY + 5 * smooth(t) * Math.cos(u * 5)), (halfZ * oz * narrow * wave * toViewer) / FLATNESS], [u * W * narrow, flatY]]

@@ -8,7 +8,7 @@ import { addSize, garmentLinks, hasGarments, linkFromQuery, linkKeys, newGarment
 import { seedGarments } from '../data/garments'
 
 const all = seedGarments(new Date())
-const [classic, women, , oversize] = all
+const [legacy, men, women] = all
 
 /** every number pair of a path */
 const pairs = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])])
@@ -84,22 +84,25 @@ describe('templates', () => {
   const item = (model: string, sex: string) => ({ groupId: 'g-tshirts', attributes: { Модель: model, Стать: sex, Колір: 'Біла', Розмір: 'M' } })
 
   it('an item takes the template of its model, sex and size', () => {
-    expect(shapeFor(all, item('Класична', 'Чоловіча'), 'XL')).toMatchObject({ measured: true, shape: { width: 580, length: 760, neckDepth: 108, neck: 'round' } })
-    expect(shapeFor(all, item('Класична', 'Жіноча'), 'M').shape).toMatchObject({ width: 470, neck: 'v', fit: 'waist' })
-    expect(shapeFor(all, item('Оверсайз', 'Унісекс'), '3XL').measured).toBe(true)
+    expect(shapeFor(all, item('Imperial', 'Чоловіча'), 'XL')).toMatchObject({ measured: true, shape: { width: 610, length: 770, neckWidth: 170, neck: 'round' } })
+    expect(shapeFor(all, item('Imperial', 'Жіноча'), 'M').shape).toMatchObject({ width: 420, waist: 400, hem: 430, fit: 'waist' })
+    expect(shapeFor(all, item('Imperial', 'Чоловіча'), 'M').photos).toBeUndefined()
+    expect(shapeFor(all, item('Legacy', 'Унісекс'), 'S').photos?.front?.size).toBe('L')
   })
   it('no template or no such size — the standard shirt without measured edges', () => {
     expect(shapeFor(all, item('Поло', 'Чоловіча'), 'M')).toEqual({ shape: M, measured: false })
-    expect(shapeFor(all, item('Класична', 'Чоловіча'), '5XL').measured).toBe(false)
+    expect(shapeFor(all, item('Imperial', 'Чоловіча'), '5XL').measured).toBe(false)
     expect(shapeFor(all, null, 'M').measured).toBe(false)
   })
   it('a new size continues the row and stands in its place', () => {
     const order = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL']
-    const rows = addSize(classic.sizes, '3XL', order)
-    expect(rows.at(-1)).toMatchObject({ size: '3XL', width: 640, length: 800 })
-    const few = addSize([classic.sizes[2]], 'XS', order)
+    const rows = addSize(men.sizes, '3XL', order)
+    expect(rows.at(-1)).toMatchObject({ size: '3XL', width: 630, length: 770 })
+    expect(rows.at(-1)).not.toHaveProperty('waist')
+    expect(addSize(women.sizes, 'XXL', order).at(-1)).toMatchObject({ width: 510, waist: 480, hem: 520 })
+    const few = addSize([men.sizes[2]], 'XS', order)
     expect(few.map((r) => r.size)).toEqual(['XS', 'M'])
-    expect(few[0]).toMatchObject({ width: 460, length: 680 })
+    expect(few[0]).toMatchObject({ width: 480, length: 660 })
     expect(addSize(rows, 'M', order)).toBe(rows)
   })
   it('checks before saving', () => {
@@ -107,22 +110,23 @@ describe('templates', () => {
     const linked = linkKeys({ attributes: ['Модель', 'Колір', 'Стать', 'Розмір'], swatches: { Колір: {} } })
     expect(linked).toEqual(['Модель', 'Стать'])
     expect(templateError(input, linked)).toBeNull()
-    expect(templateError({ ...input, attributes: { Модель: 'Класична' } }, linked)).toBe('Заповніть поле «Стать»')
-    expect(rowError({ ...classic.sizes[2], shoulder: 420, neckWidth: 400 })).toBe('M: горло ширше за плечі')
-    expect(rowError({ ...classic.sizes[2], width: 20 })).toBe('M, виріб, ширина: від 200 до 1000 мм')
+    expect(templateError({ ...input, attributes: { Модель: 'Imperial' } }, linked)).toBe('Заповніть поле «Стать»')
+    expect(rowError({ ...men.sizes[2], shoulder: 420, neckWidth: 400 })).toBe('M: горло ширше за плечі')
+    expect(rowError({ ...men.sizes[2], width: 20 })).toBe('M, виріб, ширина: від 200 до 1000 мм')
+    expect(rowError({ ...women.sizes[1], waist: 450 })).toBe('M: талія ширша за виріб')
     expect(all.every((t) => templateError(t, linked) === null)).toBe(true)
   })
-  it('sizes of the list', () => expect([sizeRange(classic), sizeRange(oversize)]).toEqual(['XS–XXL', 'S–3XL']))
+  it('sizes of the list', () => expect([sizeRange(legacy), sizeRange(women)]).toEqual(['XS–XXL', 'S–XL']))
 })
 
 describe('templates of a nomenclature group', () => {
   const g = { id: 'g-tshirts', attributes: ['Модель', 'Колір', 'Стать', 'Розмір'], swatches: { Колір: {} } }
   const item = (model: string, sex: string, size: string, color = 'Біла') => ({ attributes: { Модель: model, Колір: color, Стать: sex, Розмір: size } })
-  const items = [item('Класична', 'Чоловіча', 'M'), item('Класична', 'Чоловіча', 'M', 'Чорна'), item('Класична', 'Чоловіча', '5XL'), item('Поло', 'Жіноча', 'S')]
+  const items = [item('Imperial', 'Чоловіча', 'M'), item('Imperial', 'Чоловіча', 'M', 'Чорна'), item('Imperial', 'Чоловіча', '5XL'), item('Поло', 'Жіноча', 'S')]
 
   it('gives one row per model, with what is missing', () => {
-    const links = garmentLinks([classic, oversize], g, items)
-    expect(links.map((l) => [l.template?.id, l.missingSizes])).toEqual([[classic.id, ['5XL']], [undefined, []], [oversize.id, []]])
+    const links = garmentLinks([men, legacy], g, items)
+    expect(links.map((l) => [l.template?.id, l.missingSizes])).toEqual([[men.id, ['5XL']], [undefined, []], [legacy.id, []]])
     expect(links[1].attributes).toEqual({ Модель: 'Поло', Стать: 'Жіноча' })
   })
   it('is only for clothes', () => {

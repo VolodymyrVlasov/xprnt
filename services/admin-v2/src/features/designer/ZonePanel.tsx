@@ -6,7 +6,7 @@ import type { PlaceItem } from '@/features/constructor/types'
 import { MenuField } from '@/features/constructor/view/controls'
 import { useGarmentTemplates } from '@/features/garments/api'
 import { STANDARD_SHIRT } from '@/features/garments/model/shirt'
-import { baseSize, shapeOf } from '@/features/garments/model/template'
+import { baseSize, garmentShape } from '@/features/garments/model/template'
 
 import { useDesignSettings } from './api'
 import { NumField } from './fields'
@@ -27,7 +27,7 @@ export function ZonePanel({ place, colors, groupIds, onChange }: { place: PlaceI
   const templates = garments.data.filter((t) => groupIds.includes(t.groupId))
   const template = templates.find((t) => t.id === templateId) ?? templates[0]
   const row = template && (template.sizes.find((s) => s.size === size) ?? baseSize(template))
-  const g = sideGeometry(place, template && row ? { shape: shapeOf(template, row), measured: true } : { shape: STANDARD_SHIRT, measured: false })
+  const g = sideGeometry(place, template && row ? garmentShape(template, row) : { shape: STANDARD_SHIRT, measured: false })
   const zone: FrameObject = { id: 'zone', type: 'frame', file: null, x: 0, y: g.zone.y + g.zone.h / 2, w: g.zone.w, h: g.zone.h, rot: 0 }
 
   const drag = (objects: DesignObject[]) => {
