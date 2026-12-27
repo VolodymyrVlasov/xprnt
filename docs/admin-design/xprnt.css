@@ -2105,3 +2105,13 @@ a.msg-b { text-decoration: none; cursor: pointer; }
 .tpl-dims .on path { stroke: var(--primary); stroke-width: 3; }
 .tpl-dims .on text { fill: var(--primary); font-weight: 600; }
 .tpl-th { flex: none; display: block; border-radius: 6px; background: var(--muted); }
+
+/* v52 — лекала в групі номенклатури */
+.gt-list { display: flex; flex-direction: column; margin: -4px -20px -18px; }
+.gt-row { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 7px 20px; border-top: 1px solid var(--border); color: var(--foreground); text-decoration: none; font-size: 14px; }
+a.gt-row:hover { background: var(--accent); }
+.gt-n { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gt-n b { font-weight: 600; }
+.gt-s { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; line-height: 18px; }
+.gt-w { display: inline-flex; align-items: center; gap: 4px; color: var(--warning); }
+.gt-ph { width: 56px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }

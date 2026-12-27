@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { PART, quarterOval, shirtMesh } from '@/features/garments/model/mesh'
 import { BACK_NECK_DEPTH, shirtPaths, shirtPoints, STANDARD_SHIRT as M } from '@/features/garments/model/shirt'
-import { addSize, linkKeys, rowError, shapeFor, sizeRange, templateError } from '@/features/garments/model/template'
+import { addSize, garmentLinks, hasGarments, linkFromQuery, linkKeys, newGarmentQuery, rowError, shapeFor, sizeRange, templateError } from '@/features/garments/model/template'
 
 import { seedGarments } from '../data/garments'
 
@@ -113,4 +113,30 @@ describe('templates', () => {
     expect(all.every((t) => templateError(t, linked) === null)).toBe(true)
   })
   it('sizes of the list', () => expect([sizeRange(classic), sizeRange(oversize)]).toEqual(['XS–XXL', 'S–3XL']))
+})
+
+describe('templates of a nomenclature group', () => {
+  const g = { id: 'g-tshirts', attributes: ['Модель', 'Колір', 'Стать', 'Розмір'], swatches: { Колір: {} } }
+  const item = (model: string, sex: string, size: string, color = 'Біла') => ({ attributes: { Модель: model, Колір: color, Стать: sex, Розмір: size } })
+  const items = [item('Класична', 'Чоловіча', 'M'), item('Класична', 'Чоловіча', 'M', 'Чорна'), item('Класична', 'Чоловіча', '5XL'), item('Поло', 'Жіноча', 'S')]
+
+  it('gives one row per model, with what is missing', () => {
+    const links = garmentLinks([classic, oversize], g, items)
+    expect(links.map((l) => [l.template?.id, l.missingSizes])).toEqual([[classic.id, ['5XL']], [undefined, []], [oversize.id, []]])
+    expect(links[1].attributes).toEqual({ Модель: 'Поло', Стать: 'Жіноча' })
+  })
+  it('is only for clothes', () => {
+    const paper = { id: 'g-paper', attributes: [], swatches: {} }
+    expect(hasGarments(all, g)).toBe(true)
+    expect(hasGarments([], g)).toBe(true)
+    expect(hasGarments(all, paper)).toBe(false)
+  })
+  it('passes the model to a new template through the address', () => {
+    const link = { Модель: 'Поло', Стать: 'Жіноча' }
+    const search = new URLSearchParams(newGarmentQuery(g.id, link))
+    expect(linkFromQuery(search, g, items)).toEqual({ groupId: g.id, attributes: link })
+    search.set('Модель', 'Невідома')
+    expect(linkFromQuery(search, g, items)).toEqual({ groupId: g.id, attributes: { Стать: 'Жіноча' } })
+    expect(linkFromQuery(search, undefined, [])).toBeNull()
+  })
 })

@@ -51,6 +51,7 @@ Product Designer · 3D-перегляд (27.12)
 
 - Лекало: `{id, name, groupId, attributes: {Модель, Стать}, neck: round|v, fit: straight|waist, sizes: [{size, width, length, shoulder, neckWidth, neckDepth, sleeveLength, sleeveWidth}], updatedAt, updatedBy}`, усе в мм.
 - API (умовний контракт): `GET /garment-templates` → усі лекала; `POST /garment-templates`, `PUT /garment-templates/:id`, `DELETE /garment-templates/:id` — лише admin; 409, якщо така назва або пара «модель + стать» у групі вже є.
+- У групі номенклатури лекала показує розділ «Лекала» (25-nomenclature.md); привʼязка зберігається лише в лекалі.
 - Пошук для позиції: група + модель + стать, потім розмір. Немає лекала або розміру — стандартна футболка M без відступів від країв.
 - Плоский малюнок і 3D будуються з одного контуру (`model/shirt.ts`, `model/mesh.ts`). 3D — WebGL без бібліотек, файлів моделей немає.
 - Обмеження мірок (`MEASURES` у `model/template.ts`): кожна мірка в межах min–max; горло щонайменше на 40 мм вужче за плечі й не глибше за половину довжини.
