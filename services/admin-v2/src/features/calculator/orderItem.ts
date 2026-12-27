@@ -1,13 +1,16 @@
 /** A calculated product → a line of the order: the text of the parameters, the materials, the files it needs. Plain TS. */
-import type { OrderItemFiles, OrderItemMaterial } from '@/components/order/types'
+import type { OrderItem, OrderItemFiles, OrderItemMaterial } from '@/components/order/types'
 import { bindingOf } from '@/features/constructor/model/change'
-import { shirtTable } from '@/features/constructor/model/goods'
+import { shirtFill, shirtItem, shirtTable } from '@/features/constructor/model/goods'
 import { askedOptions } from '@/features/constructor/model/inputs'
 import { getParam, PLACE_LABEL } from '@/features/constructor/model/params'
-import { sizeText } from '@/features/constructor/model/requirements'
+import { cutTypeOf, sizeText } from '@/features/constructor/model/requirements'
 import { pickOption, type SourceIndex } from '@/features/constructor/model/sources'
 import type { CalculateResponse, CalcValues, PartValues, Product, WorkValue } from '@/features/constructor/types'
+import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
 import { formatInt } from '@/lib/format'
+
+import type { Discount, ItemCalcConfig, LayoutFile, VdpFile } from './types'
 
 type P = Pick<Product, 'params' | 'templateKey'>
 const name = (ix: SourceIndex, id: number | null | undefined) => (id != null ? (ix.items.get(id)?.name ?? '') : '')
@@ -100,3 +103,37 @@ export function designFiles(p: P, v: CalcValues, ix: SourceIndex): Pick<OrderIte
   }
 }
 export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => getParam(p, 'custom')?.groups.find((g) => g.groupId === w.groupId)?.dataFile))
+
+/** a line saved by the calculator of the constructor model; older lines have other parameters and start from the defaults */
+export const storedConfig = (item: OrderItem | null | undefined): ItemCalcConfig | null => (item?.config && 'values' in item.config ? (item.config as unknown as ItemCalcConfig) : null)
+
+/** the calculated product as a line of the order or of the cart, with a snapshot of its price */
+export function makeItem({ product, ix, values, calc, id, discount = { value: 0, reason: '' }, files = [], vdpFile = null }: { product: Product; ix: SourceIndex; values: CalcValues; calc: CalculateResponse; id?: string; discount?: Discount; files?: LayoutFile[]; vdpFile?: VdpFile | null }): OrderItem {
+  const total = calc.total ?? 0
+  // the files of a T-shirt are part of its design
+  const sides = values.shirt ? (values.places ?? []).map((p) => values.design?.layouts?.find((l) => l.key === p.key)) : null
+  const used = sides ? [] : files
+  const param = getParam(product, 'shirt')
+  const sold: CalcValues = values.design ? { ...values, design: { ...values.design, fill: shirtFill(ix, param, values.shirt), shirt: shirtItem(ix, param, values.shirt) } } : values
+  const material = mainMaterial(values, ix)
+  const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
+  return {
+    id: id ?? crypto.randomUUID(),
+    // «Наліпки круглі, вініл білий глянцевий»
+    name: material ? `${product.name}, ${/^[А-ЯІЇЄҐ][а-яіїєґ]/.test(material) ? material.charAt(0).toLowerCase() + material.slice(1) : material}` : product.name,
+    params: itemParams(product, values, ix),
+    qty: itemQty(product, values, calc),
+    unit: 'шт',
+    // line total before the manual line discount (ItemsCard shows price − discount)
+    price: total,
+    discount: Math.min(discount.value, total),
+    layoutOk: sides ? sides.length > 0 && sides.every(layoutReady) : used.length > 0,
+    preflightOk: sides ? sides.length > 0 && sides.every(layoutOk) : used.length > 0 && used.every((f) => f.preflight?.ok),
+    imposeOk: false,
+    materials: itemMaterials(calc),
+    files: { ...(sides ? designFiles(product, values, ix) : { layout: used[0]?.name ?? null }), imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
+    minutes: calc.minutes,
+    productId: product.id,
+    config: { values: sold, discount, files: used, vdpFile, calc } satisfies ItemCalcConfig as unknown as Record<string, unknown>,
+  }
+}

@@ -35,7 +35,9 @@ import { cn } from '@/lib/utils'
 import type { Order, SalesChannel } from '@/types'
 
 import { Calculator } from '@/features/calculator/Calculator'
+import { useCart } from '@/features/products/cart'
 
+import { DRAFT_KEY } from './draft'
 import { MissingDialog } from './MissingDialog'
 
 interface Discount {
@@ -79,9 +81,6 @@ const quoteSchema = z.object({
 /** Volume discount: 5,5 % from 5 000 ₴ (Order-New: 11 590 → −640). */
 const autoDiscount = (sum: number) => (sum >= 5000 ? Math.round((sum * 0.055) / 10) * 10 : 0)
 
-/** order form draft kept while a client screen is open (sessionStorage) */
-const DRAFT_KEY = 'xprnt-order-draft'
-
 const CHANNEL_TO_SALES: Record<NonNullable<Requisites['channel']>, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
 
 /** Нове замовлення (screens/08-order-new, logic/08-order-new.md, mega-menus logic/09). */
@@ -95,6 +94,7 @@ export function OrderNewPage() {
 function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const user = useCurrentUser()
   const form = useForm<FormValues>({ defaultValues: DEFAULTS })
   const v = useWatch({ control: form.control }) as FormValues
   // top-level keys only, so FormValues[K] is the exact path value (RHF's PathValue can't infer it generically)
@@ -153,7 +153,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     const pick = (location.state as { pick?: { contactId: string; payerCompanyId?: string | null } } | null)?.pick
     if (raw) {
       sessionStorage.removeItem(DRAFT_KEY)
-      form.reset(JSON.parse(raw) as FormValues, { keepDefaultValues: true })
+      form.reset({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<FormValues>) }, { keepDefaultValues: true })
     }
     if (pick)
       void getContact(pick.contactId).then((c) => {
@@ -231,6 +231,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         items: values.items.map(({ id: _id, ...i }) => i),
       })
       await qc.invalidateQueries({ queryKey: ['orders'] })
+      // the lines brought from the cart of «Вироби» are sold: they leave it
+      useCart.getState().remove(user.id, values.items.map((i) => i.id))
       toast.success(asQuote ? `Розрахунок ${o.number} збережено` : `Замовлення ${o.number} оформлено`, {
         description: asQuote ? 'Стан «Розрахунок». Через 3 дні без підтвердження — «Нагадати».' : 'Стан «Очікує» · воно підсвічене в журналі',
       })
