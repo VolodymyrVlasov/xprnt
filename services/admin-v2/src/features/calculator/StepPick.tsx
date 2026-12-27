@@ -4,11 +4,10 @@ import { useMemo, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCategories } from '@/features/constructor/api'
-import { productIcon, TEMPLATE_ICON } from '@/features/constructor/labels'
-import { formatMoney } from '@/lib/format'
-import { cn } from '@/lib/utils'
+import { TEMPLATE_ICON } from '@/features/constructor/labels'
 
 import { useCalcProducts } from './api'
+import { CategoryButton, ProductTile, RecentChip } from './pickParts'
 import { loadRecent } from './recent'
 
 /** ① «Виріб» (Calc-Pick): categories, search, recent products, tiles */
@@ -40,26 +39,19 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
     <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-5">
       <div className="flex flex-col gap-0.5 border-r pr-3">
         {categories.data.map((c) => {
-          const Icon = TEMPLATE_ICON[c.templateKey]
           const n = count(c.id)
           return (
-            <button
+            <CategoryButton
               key={c.id}
-              type="button"
-              disabled={!n}
+              icon={TEMPLATE_ICON[c.templateKey]}
+              name={c.name}
+              count={n}
+              active={!s && active === c.id}
               onClick={() => {
                 setCat(c.id)
                 setSearch('')
               }}
-              className={cn(
-                'flex h-[38px] cursor-pointer items-center gap-2.5 rounded-md border-none bg-transparent px-2.5 text-left text-foreground disabled:cursor-default disabled:opacity-50',
-                !s && active === c.id && 'bg-primary/10 font-semibold text-primary',
-              )}
-            >
-              <Icon className="size-4 flex-none" />
-              <span className="flex-1 truncate">{c.name}</span>
-              <span className="num text-xs text-muted-foreground">{n}</span>
-            </button>
+            />
           )
         })}
       </div>
@@ -71,22 +63,13 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Недавні:</span>
           {recentItems.map((p) => (
-            <button key={p.id} type="button" onClick={() => onPick(p.id)} className="inline-flex h-8 cursor-pointer items-center rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium">
-              {p.name}
-            </button>
+            <RecentChip key={p.id} name={p.name} onClick={() => onPick(p.id)} />
           ))}
         </div>
         <div className="grid grid-cols-4 gap-2.5">
-          {items.map((p) => {
-            const Icon = productIcon(p.icon, p.templateKey)
-            return (
-              <button key={p.id} type="button" onClick={() => onPick(p.id)} className={cn('flex min-h-[108px] cursor-pointer flex-col items-start gap-2 rounded-md border bg-background p-3.5 text-left hover:border-primary', current === p.id && 'border-primary')}>
-                <span className="grid size-7 place-items-center overflow-hidden rounded-md bg-primary/12 text-primary">{p.imageUrl ? <img src={p.imageUrl} alt="" className="size-full object-cover" /> : <Icon className="size-4" />}</span>
-                <span className="font-medium">{p.name}</span>
-                {showPrices && p.fromPrice != null && <span className="num text-xs text-muted-foreground">від {formatMoney(p.fromPrice).replace(/\s₴$/u, '')} ₴/шт</span>}
-              </button>
-            )
-          })}
+          {items.map((p) => (
+            <ProductTile key={p.id} product={p} active={current === p.id} showPrice={showPrices} onClick={() => onPick(p.id)} />
+          ))}
           {!items.length && <span className="col-span-4 text-[13px] text-muted-foreground">Нічого не знайдено</span>}
         </div>
       </div>
