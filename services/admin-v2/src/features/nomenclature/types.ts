@@ -88,7 +88,7 @@ export interface Group {
   finishing: Finishing
   /** roll groups (unit m²) */
   roll: RollParams | null
-  /** «Відлежування після друку», hours — a property of the material / coating, never of equipment */
+  /** DRY_LABEL, hours — a property of the material / coating, never of equipment */
   dryHours: number
   /** characteristics the items of the group are picked by (shirts: Модель, Колір, Стать, Розмір; cups: Колір) — no UI yet */
   attributes?: string[]
@@ -269,7 +269,7 @@ export interface BulkAssign {
   modes: { action: BulkAction; equipmentId: string | null; modes: string[]; defaultMode: string | null }
   cut: { action: BulkAction; bindings: EquipmentBinding[] }
   coatings: { action: BulkAction; groupIds: string[] }
-  /** «Відлежування»: keep or replace with `hours` */
+  /** DRY_LABEL: keep or replace with `hours` */
   dry: { action: 'keep' | 'replace'; hours: number }
 }
 

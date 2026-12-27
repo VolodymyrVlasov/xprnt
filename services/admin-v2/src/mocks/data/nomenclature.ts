@@ -55,7 +55,7 @@ interface GroupSeed {
   finishing?: Finishing
   roll?: RollParams
   priceFrom?: string
-  /** «Відлежування після друку», h */
+  /** DRY_LABEL, h */
   dry?: number
   /** characteristics of the items (constructor: shirts, cups) */
   attributes?: string[]
