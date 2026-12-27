@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-27 · updated in claude/project-thread-rw34kq (T-shirts from measurements, garment templates, 3D; based on develop 6c56c58)_
+_Last updated: 2026-12-27 · updated in claude/project-thread-hkqy1n (one name of the drying field; based on develop 38aeccd)_
 
 ## Service overview
 | Item | Value |
@@ -143,7 +143,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).
-- `pricing.ts`: ціна = ceil(costUah × mult / round) × round. `rollLayout.ts`: орієнтації A/B, поля, заправка, kRoll = L/(L−waste). `drying.ts`: пауза = max(відлежування матеріалу й покриттів).
+- `pricing.ts`: ціна = ceil(costUah × mult / round) × round. `rollLayout.ts`: орієнтації A/B, поля, заправка, kRoll = L/(L−waste). `drying.ts` («Відлежування перед постобробкою», підпис `DRY_LABEL`, дані `dryHours`): пауза = max(відлежування матеріалу й покриттів).
 - Машини й режими беруться з розділу «Обладнання» (`GET /equipment`); видів обладнання немає — «Друк» і «Порізка» пропонують усі машини; обовʼязкові й невимикні опції завжди увімкнені. Використання опцій у виробах — `mocks/products.ts` (`productModeUsage`).
 
 ## Equipment module (22.12.2026)
