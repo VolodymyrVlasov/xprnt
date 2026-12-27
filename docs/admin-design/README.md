@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v57** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники 28.12.2026)
+**Пакет від 28.12.2026, xprnt.css v57** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії 28.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -185,6 +185,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Emp-List](screens/Emp-List.html) · [Emp-Card](screens/Emp-Card.html) · [Emp-Shifts](screens/Emp-Shifts.html) · [Emp-Shifts-Day](screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](screens/Emp-Shifts-Auto.html) · [Emp-Schedules](screens/Emp-Schedules.html) · [Emp-Schedule-Edit](screens/Emp-Schedule-Edit.html) · [Emp-Ops](screens/Emp-Ops.html) · [Help-Employees](screens/Help-Employees.html)
 
 Реалізація: `services/admin-v2/src/features/employees/`.
+
+### 32. Система → Компанії та Філії
+Логіка: [specs/32-companies-branches.md](specs/32-companies-branches.md)  
+[Comp-List](screens/Comp-List.html) · [Comp-Card](screens/Comp-Card.html) · [Comp-Card-Vat](screens/Comp-Card-Vat.html) · [Comp-New](screens/Comp-New.html) · [Comp-Order-Pay](screens/Comp-Order-Pay.html) · [Help-Companies](screens/Help-Companies.html) · [Branch-List](screens/Branch-List.html) · [Branch-Card](screens/Branch-Card.html) · [Help-Branches](screens/Help-Branches.html)
+
+Реалізація: `services/admin-v2/src/features/companies/`, `services/admin-v2/src/features/branches/`.
 
 ## Глобальні правила каркаса
 
