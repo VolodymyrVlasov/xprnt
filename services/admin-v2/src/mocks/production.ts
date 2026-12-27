@@ -13,7 +13,7 @@ import type { ItemWork, OpKind, PlanOrder, PlanTask, WorkOp } from '@/features/p
 import { DEMO_NOW, now } from '@/lib/clock'
 import type { Order, OrderStatus } from '@/types'
 
-import { db, saveDb } from './db'
+import { db, saveDb, workshop } from './db'
 import { equipmentState, withStatus } from './equipmentStore'
 import { orderItemsOf } from './handlers/orderDoc'
 import { nomState } from './nomenclatureStore'
@@ -86,7 +86,7 @@ const toPlan = (o: Order, keep: (kind: OpKind) => boolean, ops: Map<string, Work
   items: orderItemsOf(o.number).map((i) => ({ id: i.id, name: i.name, dryHours: i.work?.dryHours ?? 0, steps: i.ready ? [] : (i.work?.steps ?? []).filter((s) => keep(ops.get(s.op)?.kind ?? 'post')) })),
 })
 
-export const calendar = (): Calendar => ({ branch: db.branch, schedules: db.schedules, shifts: db.shifts })
+export const calendar = (): Calendar => ({ branch: workshop().hours, schedules: db.schedules, shifts: db.shifts })
 
 const input = (at: Date, orders: PlanOrder[], ops: WorkOp[]): PlanInput => ({ now: at, orders, ops, people: db.employees, calendar: calendar(), settings: db.planSettings })
 

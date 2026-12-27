@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { ItemsCard } from '@/components/order/ItemsCard'
-import { getContact } from '@/components/order/requisites/api'
+import { getContact, useBranches, useOrganizations } from '@/components/order/requisites/api'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
 import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
@@ -14,7 +14,7 @@ import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { PaymentPaid } from '@/components/order/requisites/PaymentPaid'
-import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
+import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, payerOf, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
 import { useEmployees } from '@/features/employees/api'
 import { fullName } from '@/features/employees/view'
 import { HeaderExtra } from '@/components/shared/HeaderExtra'
@@ -38,7 +38,7 @@ import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { EDITABLE_STATUSES, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import { cn } from '@/lib/utils'
-import type { OrderStatus, PaymentMethod, SalesChannel } from '@/types'
+import type { OrderStatus, SalesChannel } from '@/types'
 import type { DocItem, OrderDoc } from '@/types/orderDoc'
 
 import { useDocWrites, useOrderDoc } from './api'
@@ -49,7 +49,6 @@ import { StateButtons, StateStepper } from './StateControls'
 
 const SALES_TO_REQ: Partial<Record<SalesChannel, ReqChannel>> = { viber: 'viber', telegram: 'telegram', email: 'email', offline: 'office' }
 const REQ_TO_SALES: Record<ReqChannel, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
-const BRANCH_ID: Record<string, string> = { Поділ: 'podil', 'Лівий берег': 'livyi' }
 
 /** Order document /orders/:id (Order-Detail…): the same components as the new-order form. */
 export function OrderDocPage() {
@@ -116,12 +115,14 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const email = contactQ.data?.points.find((p) => p.kind === 'email')?.value ?? null
 
   // ---- requisites as the form sees them ----
+  const branches = useBranches().data
+  const seller = useOrganizations().data?.find((o) => o.id === doc.company_id)
   const delivery: ReqDelivery = useMemo(
     () => ({
       type: doc.delivery.type,
       city: doc.delivery.type === 'np' ? doc.delivery.city : null,
       warehouse: doc.delivery.type === 'np' ? doc.delivery.point : null,
-      branchId: doc.delivery.type === 'pickup' ? (BRANCH_ID[doc.delivery.point ?? ''] ?? 'podil') : null,
+      branchId: doc.delivery.type === 'pickup' ? (branches?.find((b) => b.name === doc.delivery.point)?.id ?? null) : null,
       address: doc.delivery.type === 'taxi' ? doc.delivery.point : null,
       time: null,
       payer: 'recipient',
@@ -129,7 +130,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       phone: phone ?? '',
       comment: '',
     }),
-    [doc.delivery, doc.contact_name, doc.customer_name, phone],
+    [doc.delivery, doc.contact_name, doc.customer_name, phone, branches],
   )
   const overdue = Boolean(doc.finish_at && new Date(doc.finish_at).getTime() <= now().getTime() && !['successful', 'canceled', 'returned', 'shipped'].includes(doc.status))
   // paid through the super-order: one invoice there, nothing to choose here
@@ -345,8 +346,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               <PaymentMega
                 method={doc.payment_method}
                 organizationId={doc.company_id}
+                payer={reqClient ? (payerOf(reqClient)?.company ?? null) : null}
                 editable={canEdit}
-                onChange={(p) => p.method && void save({ payment_method: p.method as PaymentMethod })}
+                onChange={(p) => void save({ payment_method: p.method, organization_id: p.organizationId })}
                 badge={<span className="inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-muted-foreground"><Clock3 className="size-3" />{doc.reprint_of ? 'Без оплати' : 'Очікує оплати'}</span>}
                 action={
                   <Button variant="ghost" size="sm" onClick={() => toast('Оплату ще не отримано', { description: 'Платіжний шлюз і виписка банку перевірені щойно' })}>
@@ -377,7 +379,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               doc={{
                 ttn: doc.delivery.ttn,
                 stage: deliveryStage(doc),
-                sender: 'ТОВ «Принт Студія» · Київ, відд. №45',
+                sender: `${seller?.name ?? ''} · Київ, відд. №45`,
                 canCreateTtn: caps.canEditOrder,
                 onCreateTtn: async (b) => {
                   try {
@@ -394,7 +396,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                     type: d.type,
                     ttn: doc.delivery.ttn,
                     city: d.type === 'np' ? d.city : 'Київ',
-                    point: d.type === 'np' ? d.warehouse : d.type === 'pickup' ? (d.branchId === 'livyi' ? 'Лівий берег' : 'Поділ') : d.address,
+                    point: d.type === 'np' ? d.warehouse : d.type === 'pickup' ? (branches?.find((b) => b.id === d.branchId)?.name ?? null) : d.address,
                   },
                 })
               }

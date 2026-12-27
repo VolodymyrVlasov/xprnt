@@ -72,6 +72,8 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       iban: cl.iban,
       bank: cl.iban ? 'АТ КБ «ПриватБанк»' : null,
       vat: cl.vat,
+      // a guess for the demo: sole traders on the single tax, payers of VAT on the general system
+      tax: cl.name.startsWith('ФОП') ? 'single' : cl.vat === 'Платник ПДВ' ? 'general' : null,
       edo: false,
       address: cl.address,
       addresses: addressOf(os),
@@ -121,6 +123,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       code: '2934017785',
       iban: 'UA51 3052 9900 0002 6001 0145 7721',
       vat: 'Неплатник ПДВ',
+      tax: 'single',
       edo: false,
       address: 'Київ, вул. Січових Стрільців, 12',
       addresses: [],

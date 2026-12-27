@@ -1,12 +1,13 @@
 import { http, HttpResponse } from 'msw'
 
+import { hoursError } from '@/features/branches/model'
 import { daysBetween, toHHMM, workIntervals, ymd } from '@/features/production/model/calendar'
 import { isoMinute, promise, standardFrom, standardReady } from '@/features/production/model/plan'
 import type { BranchHours, PlanItem, PlanResponse, PlanSettings, ReadyResponse, TaskPin } from '@/features/production/types'
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
-import { db, saveDb } from '../db'
+import { db, saveDb, workshop } from '../db'
 import { equipmentState } from '../equipmentStore'
 import { calendar, currentPlan } from '../production'
 import { API, error, handle } from './utils'
@@ -23,7 +24,7 @@ export const productionHandlers = [
       const c = calendar()
       const inside = (t: (typeof tasks)[number]) => t.segments.some((s) => s.end.slice(0, 10) >= from && s.start.slice(0, 10) <= to)
       const res: PlanResponse = {
-        branch: db.branch,
+        branch: workshop().hours,
         from,
         to,
         tasks: tasks.filter(inside),
@@ -51,7 +52,8 @@ export const productionHandlers = [
       async ({ request }) => {
         const { items, order } = (await request.json()) as { items: PlanItem[]; order?: string }
         const plan = currentPlan()
-        const { planSettings: s, branch } = db
+        const s = db.planSettings
+        const branch = workshop().hours
         const paidAt = now()
         // an order in the queue already has its own time there, a new one goes after everything
         const queued = order && [...plan.orders, ...plan.blocked].some((x) => x.order === order)
@@ -89,7 +91,7 @@ export const productionHandlers = [
     }),
   ),
 
-  http.get(`${API}/production/settings`, handle(() => HttpResponse.json({ ...db.planSettings, branch: db.branch }))),
+  http.get(`${API}/production/settings`, handle(() => HttpResponse.json({ ...db.planSettings, branch: workshop().hours }))),
   http.put(
     `${API}/production/settings`,
     handle(async ({ request, user }) => {
@@ -98,10 +100,10 @@ export const productionHandlers = [
       const { branch, ...s } = (await request.json()) as PlanSettings & { branch: BranchHours }
       if (!(s.bufferMin >= 0 && s.backupGainMin >= 0)) return error(422, 'Перевірте запас часу')
       if (!(s.standardReady > branch.start && s.standardReady <= branch.end)) return error(422, 'Час готовності має бути в межах робочого дня')
-      if (!(branch.end > branch.start)) return error(422, 'Кінець дня має бути пізніше за початок')
-      if (!branch.days.length) return error(422, 'Виберіть робочі дні')
+      const wrong = hoursError(branch)
+      if (wrong) return error(422, wrong)
       db.planSettings = s
-      db.branch = branch
+      workshop().hours = branch
       saveDb()
       return HttpResponse.json({ ...s, branch })
     }),

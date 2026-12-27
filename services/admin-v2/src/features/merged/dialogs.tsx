@@ -17,6 +17,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { SALE_TEXT, saleCheck, suggestCompany } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import { formatDate, formatInt, formatMoney, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -315,7 +316,9 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
   const [date, setDate] = useState<string | null>(day(now()))
   const [due, setDue] = useState<string | null>(day(addWorkdays(now(), 5)))
   const [off, setOff] = useState<MergedChannel[]>([])
-  const companyId = org ?? orgs.data?.[0]?.id ?? null
+  const seller = orgs.data?.find((o) => o.id === org) ?? suggestCompany(orgs.data ?? [], doc.payer)
+  const companyId = seller?.id ?? null
+  const check = seller ? saleCheck(seller, doc.payer) : 'ok'
   const wrong = Boolean(date && due && due < date)
   return (
     <Shell
@@ -329,7 +332,7 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
         run: () => onIssue({ companyId: companyId!, date: date!, dueDate: due!, channels: doc.channels.map((c) => c.id).filter((c) => !off.includes(c)) }),
       }}
     >
-      <Field label="Організація">
+      <Field label="Організація" hint={check !== 'ok' && <span className="text-foreground">{SALE_TEXT[check]}</span>}>
         <Select value={companyId ?? ''} onValueChange={setOrg}>
           <SelectTrigger className="w-full" aria-label="Організація">
             <SelectValue />

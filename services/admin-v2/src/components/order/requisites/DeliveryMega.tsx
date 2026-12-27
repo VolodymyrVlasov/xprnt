@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
+import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { DeliveryType } from '@/types'
 
@@ -40,6 +41,8 @@ export function DeliveryMega({
   const cities = useNpCities()
   const warehouses = useNpWarehouses(value.city)
   const branches = useBranches()
+  const pickup = (branches.data ?? []).filter((b) => b.pickup)
+  const workshop = branches.data?.find((b) => b.workshop)
   const branch = branches.data?.find((b) => b.id === value.branchId)
 
   const recipientView = (
@@ -51,7 +54,7 @@ export function DeliveryMega({
       </span>
       {value.phone && (
         <Line icon={<Phone />} copy={value.phone}>
-          <span className="num">{value.phone.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')}</span>
+          <span className="num">{formatPhone(value.phone)}</span>
         </Line>
       )}
       {value.type === 'taxi' && <Line icon={<MessageSquareText />}>Коментар водію: {value.comment || '3 поверх, домофон 14'}</Line>}
@@ -102,7 +105,7 @@ export function DeliveryMega({
             <Segmented<DeliveryType>
               ariaLabel="Спосіб доставки"
               value={value.type}
-              onChange={(t) => editable && onChange({ ...value, type: t, branchId: t === 'pickup' ? (value.branchId ?? 'podil') : value.branchId })}
+              onChange={(t) => editable && onChange({ ...value, type: t, branchId: t === 'pickup' ? (value.branchId ?? pickup[0]?.id ?? null) : value.branchId })}
               options={[
                 { value: 'pickup', label: (<><Store />Самовивіз</>) },
                 { value: 'np', label: (<><Truck />Нова Пошта</>) },
@@ -227,7 +230,7 @@ export function DeliveryMega({
               <SecHead icon={<Building />}>Філія видачі</SecHead>
               {!editable && doc && branch && <span className="font-medium">{branch.name}</span>}
               <div className={cn('flex flex-wrap gap-1.5', !editable && doc && 'hidden')}>
-                {(branches.data ?? []).map((b) => (
+                {pickup.map((b) => (
                   <button
                     key={b.id}
                     type="button"
@@ -243,10 +246,12 @@ export function DeliveryMega({
                 <>
                   <Line icon={<MapPin />}>{branch.address}</Line>
                   <Line icon={<Clock4 />}>{branch.hours}</Line>
-                  <Line icon={<Phone />}>
-                    <span className="num">{branch.phone.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')}</span>
-                  </Line>
-                  <Line icon={<Store />}>{branch.shelf}</Line>
+                  {branch.phone && (
+                    <Line icon={<Phone />}>
+                      <span className="num">{formatPhone(branch.phone)}</span>
+                    </Line>
+                  )}
+                  {branch.shelf && <Line icon={<Store />}>{branch.shelf}</Line>}
                 </>
               )}
             </div>
@@ -266,7 +271,7 @@ export function DeliveryMega({
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<MapIcon />}>Маршрут</SecHead>
-              <Line icon={<Store />}>Звідки: Поділ, вул. Межигірська, 12</Line>
+              <Line icon={<Store />}>Звідки: {workshop?.address}</Line>
               {!editable && doc ? (
                 <>
                   <Line icon={<MapIcon />}>Куди: {value.address ?? '—'}</Line>

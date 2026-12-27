@@ -16,6 +16,8 @@ export function pageTitle(pathname: string): string {
   if (/^\/catalog\/constructor\/garments\/[^/]+$/.test(pathname)) return 'Лекало'
   if (/^\/catalog\/constructor\/[^/]+$/.test(pathname)) return 'Редактор виробу'
   if (pathname === '/workshop/equipment/new') return 'Нове обладнання'
+  if (pathname === '/system/companies/new') return 'Нова компанія'
+  if (pathname === '/system/branches/new') return 'Нова філія'
   if (pathname === '/system/employees/new') return 'Новий працівник'
   if (pathname === '/forbidden') return 'Немає доступу'
   return navItemForPath(pathname)?.label ?? 'xprnt'

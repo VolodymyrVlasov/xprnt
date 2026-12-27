@@ -17,7 +17,7 @@ export const REQ_CHANNELS: Array<{ id: ReqChannel; icon: typeof Mail }> = [
 export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'liqpay', 'monopay', 'bank']
 
 export function emptyDelivery(type: DeliveryType, recipient = '', phone = ''): ReqDelivery {
-  return { type, city: null, warehouse: null, branchId: type === 'pickup' ? 'podil' : null, address: null, time: null, payer: 'recipient', recipient, phone, comment: '' }
+  return { type, city: null, warehouse: null, branchId: null, address: null, time: null, payer: 'recipient', recipient, phone, comment: '' }
 }
 
 /** Delivery is complete enough to place the order */
@@ -37,18 +37,6 @@ export function leftText(ms: number) {
   if (d) return `${d} д${h ? ` ${h} год` : ''}`
   if (h) return `${h} год${m ? ` ${m} хв` : ''}`
   return `${m} хв`
-}
-
-/** ЄДРПОУ check digit (8 digits). */
-export function edrpouValid(code: string) {
-  if (!/^\d{8}$/.test(code)) return false
-  const d = code.split('').map(Number)
-  const n = Number(code)
-  const base = n < 30_000_000 || n > 60_000_000 ? [1, 2, 3, 4, 5, 6, 7] : [7, 1, 2, 3, 4, 5, 6]
-  const sum = (w: number[]) => w.reduce((s, x, i) => s + x * d[i], 0) % 11
-  let c = sum(base)
-  if (c === 10) c = sum(base.map((x) => x + 2)) % 10
-  return c === d[7]
 }
 
 export function initials(name: string) {

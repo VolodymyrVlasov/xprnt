@@ -5,9 +5,9 @@
 import type { AttentionItem, ChannelStat, FinanceTotals, ReadyOrder } from '@/types'
 
 export const SELLER_COMPANIES = [
-  { id: 'c0a8f0e2-0001-4000-8000-000000000001', name: 'ТОВ «Ікспрінт»', edrpou_code: '44123456' },
-  { id: 'c0a8f0e2-0001-4000-8000-000000000002', name: 'ФОП Литвин О. В.', edrpou_code: '3012345678' },
-  { id: 'c0a8f0e2-0001-4000-8000-000000000003', name: 'ФОП Гнатюк Т. М.', edrpou_code: '3198765432' },
+  { id: 'c0a8f0e2-0001-4000-8000-000000000001', name: 'ТОВ «ПАПЕРОВИЙ ЛИС»' },
+  { id: 'c0a8f0e2-0001-4000-8000-000000000002', name: 'ФОП Власов В. Є.' },
+  { id: 'c0a8f0e2-0001-4000-8000-000000000003', name: 'ФОП Смолов П. Е.' },
 ]
 
 /** Finance widget, period «Тиждень» = 23–25.11.2026, compared with 16–18.11 */

@@ -2,6 +2,7 @@
  * «Зведені замовлення» (docs/admin-design/specs/29-merged-orders.md): orders of one payer collected for one
  * invoice. Mock contract, camelCase, ours until order-service has one.
  */
+import type { Payer } from '@/features/companies/model'
 import type { OrderStatus } from '@/types'
 
 /** when the invoice is due to be issued; comes from the payer's contract, a hint only: nothing is issued by itself */
@@ -104,6 +105,8 @@ export interface MergedView extends MergedRow {
   orders: MergedOrder[]
   payments: MergedPayment[]
   contract: string | null
+  /** tax system of the payer; null — a private person */
+  payer: Payer | null
   /** the sum of the orders is no longer the sum of the invoice */
   changedTo: number | null
   /** channels the payer has, with the address */

@@ -10,6 +10,8 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/dashboard')) return 'Dashboard'
   if (pathname.startsWith('/analytics') ) return 'Analytics'
   if (pathname.startsWith('/production/schedule')) return 'Schedule'
+  if (pathname.startsWith('/system/companies')) return 'Companies'
+  if (pathname.startsWith('/system/branches')) return 'Branches'
   if (pathname.startsWith('/system/employees')) return 'Employees'
   if (pathname.startsWith('/notifications')) return 'Notif'
   if (pathname.startsWith('/clients')) return 'Clients'

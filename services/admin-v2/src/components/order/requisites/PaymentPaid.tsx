@@ -26,7 +26,7 @@ function Act({ icon: Icon, label }: { icon: typeof Printer; label: string }) {
  */
 export function PaymentPaid({ order }: { order: Order }) {
   const orgs = useOrganizations()
-  const org = orgs.data?.find((x) => x.id === order.company_id) ?? orgs.data?.[0]
+  const org = orgs.data?.find((x) => x.id === order.company_id)
   const bank = order.payment_method === 'bank'
   const h = hash(order.number)
   const total = Number(order.total_price)
@@ -78,7 +78,7 @@ export function PaymentPaid({ order }: { order: Order }) {
               <Line icon={<Landmark />} copy={`UA21305299000002600${h % 10000000}`}>
                 <span className="num">ПриватБанк · UA21 3052 9900 …{String(h % 10000).padStart(4, '0')}</span>
               </Line>
-              <Line icon={<Building2 />}>на {org?.name ?? 'ТОВ «Принт Студія»'}</Line>
+              <Line icon={<Building2 />}>на {org?.name}</Line>
               <Line icon={<UserRound />}>платник {order.customer_name}</Line>
             </>
           ) : (
@@ -90,7 +90,7 @@ export function PaymentPaid({ order }: { order: Order }) {
               <Line icon={<Hash />} copy={String(2810000000 + (h % 9999999))}>
                 <span className="num">ID транзакції {2810000000 + (h % 9999999)}</span>
               </Line>
-              <Line icon={<Building2 />}>на {org?.name ?? 'ТОВ «Принт Студія»'}</Line>
+              <Line icon={<Building2 />}>на {org?.name}</Line>
             </>
           )}
         </div>
