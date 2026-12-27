@@ -18,11 +18,11 @@ function seedFor(u: User): AppNotification[] {
   const pick = (want: string) => (exists(want) ? want : (db.orders.find((o) => o.manager_id)?.number ?? want))
   const me = u.name
   const list: AppNotification[] = [
-    { id: crypto.randomUUID(), type: 'mention', order: pick('W-2481'), actor: 'Тарас Гнатюк', title: 'Тарас Гнатюк згадав вас у коментарі', text: `@${me}, матовий ламінат закінчився на половині тиражу. Беремо глянцевий чи чекаємо поставку до завтра 10:00?`, at: ago(2), read: false },
+    { id: crypto.randomUUID(), type: 'mention', order: pick('W-2481'), actor: 'Діана Кутова', title: 'Діана Кутова згадав вас у коментарі', text: `@${me}, матовий ламінат закінчився на половині тиражу. Беремо глянцевий чи чекаємо поставку до завтра 10:00?`, at: ago(2), read: false },
     { id: crypto.randomUUID(), type: 'new_order', order: pick('W-2494'), actor: 'Сайт', title: 'Нове замовлення з сайту — Кавʼярня «Ранок»', text: 'Нове замовлення з сайту — очікує прийняття', at: ago(8), read: false },
     { id: crypto.randomUUID(), type: 'urgent', order: pick('O-0936'), actor: 'Система', title: 'Терміново — до дедлайну 1 год 40 хв', text: 'Терміново: до дедлайну 1 год 40 хв', at: ago(12), read: false },
-    { id: crypto.randomUUID(), type: 'assigned', order: pick('W-2480'), actor: 'Олена Ковальчук', title: 'Олена Ковальчук призначила вас виконавцем', text: 'Олена призначила вас виконавцем', at: ago(62), read: false },
-    { id: crypto.randomUUID(), type: 'status', order: pick('W-2481'), actor: 'Максим Руденко', title: 'Максим Руденко змінив стан на «Друк»', text: 'Максим Руденко змінив стан: В роботі → Друк', at: ago(258), read: true },
+    { id: crypto.randomUUID(), type: 'assigned', order: pick('W-2480'), actor: 'Ірина Кардаш', title: 'Ірина Кардаш призначила вас виконавцем', text: 'Ірина призначила вас виконавцем', at: ago(62), read: false },
+    { id: crypto.randomUUID(), type: 'status', order: pick('W-2481'), actor: 'Олександр Самек', title: 'Олександр Самек змінив стан на «Друк»', text: 'Олександр Самек змінив стан: В роботі → Друк', at: ago(258), read: true },
     { id: crypto.randomUUID(), type: 'payment_error', order: pick('W-2477'), actor: 'LiqPay', title: 'Помилка оплати — картку відхилено', text: 'Помилка оплати — картку відхилено', at: ago(1180), read: true },
   ]
   return list

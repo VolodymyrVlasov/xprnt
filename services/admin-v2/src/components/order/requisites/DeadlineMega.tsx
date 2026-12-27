@@ -1,21 +1,25 @@
-import { addDays, addMinutes, differenceInCalendarDays, format, isBefore, isSameDay, isSameMonth, isWeekend, startOfDay, startOfMonth, startOfWeek } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, isBefore, isSameDay, isSameMonth, isWeekend, startOfDay, startOfMonth, startOfWeek } from 'date-fns'
 import { uk } from 'date-fns/locale'
-import { CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Clock4, Info, Send } from 'lucide-react'
+import { CalendarClock, ChevronLeft, ChevronRight, CircleAlert, Clock4, Info, Send, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useReady } from '@/features/production/api'
+import { ymd } from '@/features/production/model/calendar'
+import { whenLabel } from '@/features/production/view'
 import { now } from '@/lib/clock'
 import { formatMinutes, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import type { OrderItem } from '../types'
-import { leftText } from './helpers'
+import { leftText, planItems } from './helpers'
 import { MegaTop } from './MegaMenu'
 import { IcoTile } from './parts'
 
 const HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-const QUEUE_MIN = 60 // production queue in the schedule before our items
+/** the hour of a hand-picked day until the ready time is known */
+const DEFAULT_HOUR = 18
 
 function bigWord(d: Date, at: Date) {
   if (d.getTime() <= at.getTime()) return 'Прострочено'
@@ -30,12 +34,15 @@ export function DeadlineMega({
   value,
   onChange,
   items,
+  order,
   statusLabel,
   editable,
 }: {
   value: string | null
   onChange: (iso: string) => void
   items: OrderItem[]
+  /** number of a saved order: it may already have its place in the plan of the workshop */
+  order?: string
   /** current order state for the overdue line («стан «Друк»»), null for a new order */
   statusLabel: string | null
   editable: boolean
@@ -45,11 +52,11 @@ export function DeadlineMega({
   const [month, setMonth] = useState(() => startOfMonth(sel ?? at))
   const [editingTime, setEditingTime] = useState(false)
   const overdue = Boolean(sel && sel.getTime() <= at.getTime())
-  const hour = sel ? sel.getHours() : 16
+  const hour = sel ? sel.getHours() : DEFAULT_HOUR
 
   const setDate = (d: Date) => {
     const next = new Date(d)
-    next.setHours(sel?.getHours() ?? 16, sel?.getMinutes() ?? 0, 0, 0)
+    next.setHours(sel?.getHours() ?? DEFAULT_HOUR, sel?.getMinutes() ?? 0, 0, 0)
     onChange(next.toISOString())
   }
   const setTime = (h: number, m = 0) => {
@@ -62,14 +69,14 @@ export function DeadlineMega({
   const gridStart = startOfWeek(month, { weekStartsOn: 1 })
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i)).filter((d, i) => i < 35 || isSameMonth(d, month))
 
-  const totalMin = items.reduce((s, i) => s + i.minutes, 0)
-  const readyAt = addMinutes(at, totalMin + QUEUE_MIN)
-  const nextWindow = new Date(at)
-  nextWindow.setHours(Math.min(18, at.getHours() + 2), 0, 0, 0)
-  const tooEarly = sel && totalMin > 0 && sel.getTime() < readyAt.getTime()
+  const ready = useReady(planItems(items), order).data
+  const today = ymd(at)
+  const readyAt = ready?.readyAt ? new Date(ready.readyAt) : null
+  const early = sel && readyAt && sel < readyAt
+  // the shop does not finish by then at all, or finishes, but without the reserve
+  const impossible = early && ready?.workEnd && sel < new Date(ready.workEnd)
+  const moved = ready?.readyAt && ready.readyAt > ready.standardAt
   const ringPct = sel && !overdue ? Math.min(1, (sel.getTime() - at.getTime()) / (3 * 86_400_000)) : 1
-  const moveTo = addDays(startOfDay(at), 1)
-  moveTo.setHours(18, 0, 0, 0)
 
   return (
     <>
@@ -145,7 +152,7 @@ export function DeadlineMega({
                 <input
                   type="time"
                   autoFocus
-                  defaultValue={sel ? format(sel, 'HH:mm') : '16:00'}
+                  defaultValue={sel ? format(sel, 'HH:mm') : `${DEFAULT_HOUR}:00`}
                   onBlur={(e) => {
                     const [h, m] = e.target.value.split(':').map(Number)
                     if (!Number.isNaN(h)) setTime(h, m || 0)
@@ -220,66 +227,63 @@ export function DeadlineMega({
           ) : (
             <span className="text-[32px] leading-[38px] font-bold text-muted-foreground">Не вказано</span>
           )}
-          {overdue ? (
-            <>
-              <div className="flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/8 px-4 py-3 text-destructive">
-                <Info className="mt-0.5 size-4 flex-none" />
-                <span>Найближче вільне вікно — сьогодні після {format(nextWindow, 'HH:mm')}. Перенесіть дедлайн і повідомте клієнта.</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" disabled={!editable} onClick={() => onChange(moveTo.toISOString())}>
-                  <CalendarClock />
-                  Перенести на {format(moveTo, 'dd.MM · HH:mm')}
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => notImplemented('Повідомлення клієнту «Перенесення терміну»')}>
-                  <Send />
-                  Повідомити клієнта
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className="flex items-start gap-2.5 rounded-lg bg-info-soft px-4 py-3 text-info">
-              <Info className="mt-0.5 size-4 flex-none" />
+          {ready && ready.blocked.length > 0 && (
+            <div className="flex items-start gap-2.5 rounded-lg bg-warning-soft px-4 py-3 text-warning">
+              <TriangleAlert className="mt-0.5 size-4 flex-none" />
               <span>
-                Найближче вільне вікно в графіку — сьогодні після {format(nextWindow, 'HH:mm')}.{' '}
-                <button type="button" disabled={!editable} onClick={() => onChange(nextWindow.toISOString())} className="cursor-pointer border-none bg-transparent p-0 text-primary underline">
-                  Встановити
-                </button>
+                Час готовності не пораховано: {ready.blocked.map((b) => `${b.opName} — ${b.reason.charAt(0).toLowerCase()}${b.reason.slice(1)}`).join('; ')}
               </span>
             </div>
           )}
-          <div className="mt-2.5 flex flex-col gap-2 border-t pt-3">
-            <div className="flex items-center gap-2.5">
-              <IcoTile tone="primary">
-                <Clock4 />
-              </IcoTile>
-              <span className="flex flex-col">
-                <span className="text-xs leading-4 text-muted-foreground">Орієнтовний час виготовлення всіх виробів</span>
-                <span className="text-[22px] leading-7 font-bold">{totalMin ? `≈ ${formatMinutes(Math.round(totalMin / 10) * 10)}` : '—'}</span>
-              </span>
-            </div>
-            {totalMin > 0 && (
-              <>
-                <div className="flex h-2.5 gap-[3px]">
-                  {items.map((it, i) => (
-                    <span key={it.id} title={`${it.name} — ${formatMinutes(it.minutes)}`} className={cn('rounded-full', i % 2 ? 'bg-primary/45' : 'bg-primary')} style={{ flex: it.minutes }} />
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  {items.map((it, i) => (
-                    <span key={it.id} className="inline-flex items-center gap-1.5">
-                      <i className={cn('size-2 rounded-full', i % 2 ? 'bg-primary/45' : 'bg-primary')} />
-                      {it.name.split(',')[0]} · {formatMinutes(it.minutes)}
-                    </span>
-                  ))}
-                </div>
-                <span className={cn('text-xs', tooEarly ? 'font-medium text-destructive' : 'text-muted-foreground')}>
-                  Готово не раніше ніж {isSameDay(readyAt, at) ? 'сьогодні' : format(readyAt, 'dd.MM')} о {format(readyAt, 'HH:mm')} (з урахуванням черги)
-                  {tooEarly && ' — дедлайн раніше!'}
+          {ready?.readyAt && readyAt && (
+            <div className="mt-1.5 flex flex-col gap-2.5 rounded-lg border p-3">
+              <div className="flex items-center gap-2.5">
+                <IcoTile tone="primary">
+                  <CalendarClock />
+                </IcoTile>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-xs leading-4 text-muted-foreground">Найближчий час готовності</span>
+                  <span className="num text-xl leading-7 font-bold first-letter:uppercase">{whenLabel(ready.readyAt, today)}</span>
                 </span>
-              </>
-            )}
-          </div>
+                {sel?.getTime() !== readyAt.getTime() && (
+                  <Button size="sm" variant={overdue || !sel ? 'default' : 'outline'} disabled={!editable} onClick={() => onChange(readyAt.toISOString())}>
+                    {overdue ? 'Перенести' : 'Встановити'}
+                  </Button>
+                )}
+              </div>
+              <dl className="num m-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-t pt-2.5 text-[13px] leading-[18px]">
+                {[
+                  ['Робота над замовленням', formatMinutes(ready.workMin)],
+                  ...(ready.dryHours ? [['Відлежування перед постобробкою', formatMinutes(ready.dryHours * 60)]] : []),
+                  ['Цех закінчить', whenLabel(ready.workEnd!, today)],
+                  ...(moved ? [['Стандартний термін', whenLabel(ready.standardAt, today)]] : []),
+                ].map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="m-0 text-right font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {early && !overdue && (
+                <span className={cn('flex items-center gap-1.5 text-[13px] font-medium', impossible ? 'text-destructive' : 'text-warning')}>
+                  <CircleAlert className="size-4 flex-none" />
+                  {impossible ? 'Дедлайн раніше, ніж цех закінчить' : 'До дедлайну менше часу, ніж треба із запасом'}
+                </span>
+              )}
+            </div>
+          )}
+          {overdue && (
+            <Button variant="outline" size="sm" className="mt-1.5 self-start" onClick={() => notImplemented('Повідомлення клієнту «Перенесення терміну»')}>
+              <Send />
+              Повідомити клієнта
+            </Button>
+          )}
+          {!items.length && (
+            <div className="mt-1.5 flex items-start gap-2.5 rounded-lg bg-info-soft px-4 py-3 text-info">
+              <Info className="mt-0.5 size-4 flex-none" />
+              <span>Час готовності порахуємо, коли в замовленні буде виріб.</span>
+            </div>
+          )}
         </div>
       </div>
     </>

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { addDays, format, getDaysInMonth, startOfMonth } from 'date-fns'
+import { format, getDaysInMonth, startOfMonth } from 'date-fns'
 import { uk } from 'date-fns/locale'
-import { ArrowRight, ChevronLeft, ChevronRight, ClipboardList, CreditCard, Globe, Mail, MessageSquare, Plus, Receipt, Send, Settings, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight, ChevronRight, ClipboardList, CreditCard, Globe, Mail, MessageSquare, Receipt, Send, Settings, TrendingDown, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Bar, BarChart, Cell, ReferenceLine, XAxis, YAxis } from 'recharts'
@@ -11,10 +11,9 @@ import { Button } from '@/components/ui/button'
 import { ChartContainer, type ChartConfig, ChartTooltip } from '@/components/ui/chart'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCategoryProducts, useChannels, useFinance, useMonthToDate, useRevenueDaily, useRevenuePlan, useSchedule } from '@/features/dashboard/api'
+import { useCategoryProducts, useChannels, useFinance, useMonthToDate, useRevenueDaily, useRevenuePlan } from '@/features/dashboard/api'
 import { customPeriod, type Period, presetPeriod } from '@/features/dashboard/period'
 import { PeriodControl } from '@/features/dashboard/widgets/PeriodControl'
-import { DayGrid, WeekGrid } from '@/features/dashboard/widgets/ScheduleWidget'
 import { api } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { formatCompact, formatInt, formatMoney, formatPercent } from '@/lib/format'
@@ -521,106 +520,3 @@ export function ReportChannels() {
 }
 
 // ---------------------------------------------------------------- Графік робіт
-
-/** «Графік робіт» page (Report-Schedule): day grid with navigation, week overview, tasks of the day. */
-export function ReportSchedule() {
-  const navigate = useNavigate()
-  const [scope, setScope] = useState<'day' | 'week'>('day')
-  const [date, setDate] = useState(() => format(now(), 'yyyy-MM-dd'))
-  const day = useSchedule(date, 'day')
-  const week = useSchedule(date, 'week')
-  const jobs = [...(day.data?.jobs ?? [])].filter((j) => j.start.startsWith(date)).sort((a, b) => a.start.localeCompare(b.start))
-  const wd = day.data?.workday
-  const shift = (d: number) => setDate(format(addDays(new Date(date), d), 'yyyy-MM-dd'))
-  const hm = (iso: string, plus = 0) => format(new Date(new Date(iso).getTime() + plus * 60_000), 'HH:mm')
-  return (
-    <div className="flex flex-col gap-6 pb-6">
-      <div className="flex items-center gap-3">
-        <span className="text-[13px] text-muted-foreground">
-          Філія «Поділ» · графік 5/2, {wd ? `${wd.start}–${wd.end}, обід ${wd.lunch_start}–${hm(`2026-01-01T${wd.lunch_start}`, wd.lunch_minutes)}` : ''} ·{' '}
-          <button type="button" onClick={() => notImplemented('Налаштування робочого графіка')} className="cursor-pointer border-none bg-transparent p-0 text-primary hover:underline">
-            змінити в Налаштуваннях
-          </button>
-        </span>
-        <div className="ml-auto flex items-center gap-2">
-          <Segmented ariaLabel="Масштаб" value={scope} onChange={setScope} options={[{ value: 'day', label: 'День' }, { value: 'week', label: 'Тиждень' }]} />
-          <Select value="m1" onValueChange={() => undefined}>
-            <SelectTrigger className="w-64" aria-label="Обладнання">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="m1">Цифрова друкарська машина №1</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className={cn('grid items-start gap-4', scope === 'day' ? 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]' : 'grid-cols-1')}>
-        {scope === 'day' && (
-          <Card
-            title={`День · ${format(new Date(date), 'EEEE dd.MM.yyyy', { locale: uk })}`}
-            right={
-              <div className="flex gap-1.5">
-                <Button variant="outline" size="icon-sm" aria-label="Попередній день" onClick={() => shift(-1)}>
-                  <ChevronLeft />
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => setDate(format(now(), 'yyyy-MM-dd'))}>
-                  Сьогодні
-                </Button>
-                <Button variant="outline" size="icon-sm" aria-label="Наступний день" onClick={() => shift(1)}>
-                  <ChevronRight />
-                </Button>
-              </div>
-            }
-          >
-            <div className="flex flex-col gap-3 p-4">
-              {day.data ? <DayGrid data={day.data} date={date} onBusy={(n) => navigate(`/orders/${n}`)} /> : <Skeleton className="h-[300px]" />}
-            </div>
-          </Card>
-        )}
-        <div className="flex flex-col gap-4">
-          <Card title={`Тиждень ${week.data ? '' : ''}${format(addDays(new Date(date), -((new Date(date).getDay() + 6) % 7)), 'dd')}–${format(addDays(new Date(date), 4 - ((new Date(date).getDay() + 6) % 7)), 'dd.MM.yyyy')}`} sub="години 10–19">
-            <div className="p-4">{week.data ? <WeekGrid data={week.data} /> : <Skeleton className="h-[160px]" />}</div>
-          </Card>
-          {scope === 'day' && (
-            <Card
-              title={`Завдання на ${format(new Date(date), 'dd.MM')}`}
-              right={
-                <Button variant="outline" size="sm" onClick={() => notImplemented('Додати завдання в графік')}>
-                  <Plus />
-                  Додати завдання
-                </Button>
-              }
-            >
-              <table className="tbl tbl-sub num w-full border-collapse text-sm">
-                <TableHead cols={[['Час', 'left'], ['Замовлення', 'left'], ['Операція', 'left'], ['Тривалість', 'right']]} />
-                <tbody>
-                  {jobs.map((j) => (
-                    <tr key={`${j.order_number}-${j.start}`} className="[&>td]:h-12 [&>td]:border-b [&>td]:px-3">
-                      <td>
-                        {hm(j.start)}–{hm(j.start, j.duration)}
-                      </td>
-                      <td>
-                        <button type="button" onClick={() => navigate(`/orders/${j.order_number}`)} className="mono cursor-pointer border-none bg-transparent p-0 text-primary hover:underline">
-                          {j.order_number}
-                        </button>
-                      </td>
-                      <td>{j.operation}</td>
-                      <td className="text-right">{j.duration} хв</td>
-                    </tr>
-                  ))}
-                  {day.data && jobs.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
-                        Завдань на цей день немає
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </Card>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}

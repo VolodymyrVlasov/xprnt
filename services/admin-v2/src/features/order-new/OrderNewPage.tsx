@@ -12,7 +12,7 @@ import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
 import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
-import { deliveryComplete, emptyDelivery } from '@/components/order/requisites/helpers'
+import { deliveryComplete, emptyDelivery, planItems } from '@/components/order/requisites/helpers'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { getContact } from '@/components/order/requisites/api'
@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api, ApiError } from '@/lib/api'
+import { useReady } from '@/features/production/api'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { CAPABILITIES } from '@/lib/permissions'
@@ -115,6 +116,14 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const total = Math.max(0, sum - auto - manual)
   const dirty = form.formState.isDirty || items.length > 0
   const overdue = Boolean(v.deadline && new Date(v.deadline).getTime() <= now().getTime())
+
+  // the deadline follows «Найближчий час готовності» until the manager sets another one
+  const [ownDeadline, setOwnDeadline] = useState(false)
+  const readyAt = useReady(planItems(items)).data?.readyAt
+  const nearest = readyAt && items.length ? new Date(readyAt).toISOString() : null
+  useEffect(() => {
+    if (!ownDeadline) form.setValue('deadline', nearest)
+  }, [form, nearest, ownDeadline])
 
   const cancel = () => (dirty ? setConfirmClose(true) : navigate(-1))
 
@@ -316,7 +325,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
             />
           )}
           {open === 'delivery' && v.delivery && <DeliveryMega value={v.delivery} onChange={(d) => set('delivery', d)} total={total} orderNumber={null} editable />}
-          {open === 'deadline' && <DeadlineMega value={v.deadline} onChange={(iso) => set('deadline', iso)} items={items} statusLabel={null} editable />}
+          {open === 'deadline' && <DeadlineMega value={v.deadline} onChange={(iso) => (setOwnDeadline(iso !== nearest), set('deadline', iso))} items={items} statusLabel={null} editable />}
           {open === 'channel' && <ChannelMega value={v.channel} onChange={(c) => (set('channel', c), setOpen(null))} editable />}
         </MegaMenu>
 

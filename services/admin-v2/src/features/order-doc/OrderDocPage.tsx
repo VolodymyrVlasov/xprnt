@@ -15,6 +15,8 @@ import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { PaymentPaid } from '@/components/order/requisites/PaymentPaid'
 import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
+import { useEmployees } from '@/features/employees/api'
+import { fullName } from '@/features/employees/view'
 import { HeaderExtra } from '@/components/shared/HeaderExtra'
 import { RailStack } from '@/components/shared/RightRail'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -212,7 +214,8 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const total = Number(doc.total_price)
   const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : merged ? `У зведеному ${merged.number}` : doc.on_contract ? 'За договором' : 'Очікує оплати'
 
-  const staff = [...new Set([doc.manager_name, ...doc.executor_names, 'Наталія Романюк', 'Максим Руденко'].filter((x): x is string => Boolean(x)))]
+  const employees = useEmployees()
+  const staff = [...new Set([doc.manager_name, ...doc.executor_names, ...(employees.data?.employees ?? []).map(fullName)].filter((x): x is string => Boolean(x)))]
 
   return (
     <>
@@ -402,6 +405,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               value={doc.finish_at}
               onChange={(iso) => void save({ finish_at: iso })}
               items={doc.items}
+              order={doc.number}
               statusLabel={ORDER_STATUS_LABEL[doc.status]}
               editable={caps.canEditOrder && accepted && !['successful', 'canceled', 'returned'].includes(doc.status)}
             />

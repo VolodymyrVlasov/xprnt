@@ -74,24 +74,6 @@ export const READY_ORDERS: ReadyOrder[] = [
   { order_id: 'o-w2474', order_number: 'W-2474', customer_name: 'ТОВ «Сінергія Мед»', summary: 'Буклет А4 → А5 · 300 шт' },
 ]
 
-/** Production schedule 25.11.2026 (Widget-Schedule, day) */
-export const SCHEDULE_DAY_JOBS = [
-  { order_number: 'W-2481', operation: 'Друк наліпок Ø 50 мм · 1 000 шт', start: '10:00', duration: 90 },
-  { order_number: 'O-0938', operation: 'Візитки 90 × 50 мм · 200 шт', start: '11:30', duration: 40 },
-  { order_number: 'W-2486', operation: 'Листівки А6 · 500 шт', start: '12:10', duration: 50 },
-  { order_number: 'W-2484', operation: 'Постер А2 · 10 шт', start: '13:40', duration: 50 },
-  { order_number: 'W-2483', operation: 'Вирубка наліпок 40 × 60 мм', start: '14:30', duration: 90 },
-  { order_number: 'O-0937', operation: 'Візитки 90 × 50 мм · 500 шт', start: '16:40', duration: 40 },
-]
-
-/** Busy % per hour (10…18) for the week 23–27.11 (Dashboard-Prepress, week view) */
-export const SCHEDULE_WEEK_LOAD: Record<string, number[]> = {
-  '2026-11-23': [100, 100, 80, 33, 0, 60, 100, 100, 30],
-  '2026-11-24': [100, 80, 100, 33, 0, 100, 70, 50, 0],
-  '2026-11-26': [50, 70, 30, 33, 0, 20, 0, 0, 0],
-  '2026-11-27': [30, 30, 0, 0, 0, 0, 0, 0, 0],
-}
-
 export const NAV_COUNTERS = {
   admin: { notifications: 4, orders: 18, preflight: 3 },
   manager: { notifications: 2, orders: 9, preflight: 0 },

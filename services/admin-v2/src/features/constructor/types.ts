@@ -3,6 +3,7 @@
  * ours until the catalog backend publishes its schema. A template is only a starting point: changing
  * a template never changes existing products.
  */
+import type { ItemWork } from '@/features/production/types'
 import type { CalcIssue, ResultRow } from '@/lib/calculation'
 import type { TemplateKey } from '@/lib/calculation/templates'
 import type { Carrier, CupSpec, Finishing, GroupOption, RollParams, Swatches, Unit } from '@/features/nomenclature/types'
@@ -689,6 +690,8 @@ export interface CalculateResponse {
   quantity: number | null
   /** production time by the norms, minutes */
   minutes: number
+  /** the operations for the plan of the workshop; the mock fills it in, the site does not get it */
+  work?: ItemWork | null
   issues: ValueIssue[]
   sheets: SheetPlan[]
   roll: RollPlan | null

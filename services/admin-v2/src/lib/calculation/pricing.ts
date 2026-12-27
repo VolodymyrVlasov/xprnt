@@ -21,6 +21,8 @@ export interface Priceable {
   prices: number[]
   /** the same item in several rows of a list has the same key */
   key?: string
+  /** the operation of the workshop behind the price: a machine option or a nomenclature group (features/production) */
+  op?: string
 }
 
 export interface PriceList {
@@ -60,6 +62,10 @@ export interface ResultRow {
   price: number | null
   cost: number | null
   priced: boolean
+  /** the operation of the workshop, see Priceable.op */
+  op?: string
+  /** nomenclature item, for its drying time */
+  itemId?: number
 }
 
 const round2 = (x: number) => Math.round((x + Number.EPSILON) * 100) / 100
@@ -81,7 +87,7 @@ function itemRow(field: string, qty: number, p: Priceable, tierQty = qty): Resul
   if (qty <= 0) return { field, label: p.label, qty: 0, value: 0, unit: p.unit, tier: null, price: null, cost: null, priced: false }
   const i = tierIndex(tierQty)
   const price = p.prices[i] ?? 0
-  return { field, label: p.label, qty: clean(qty), value: clean(qty), unit: p.unit, tier: TIERS[i], price, cost: round2(qty * price), priced: true }
+  return { field, label: p.label, qty: clean(qty), value: clean(qty), unit: p.unit, tier: TIERS[i], price, cost: round2(qty * price), priced: true, ...(p.op ? { op: p.op } : {}), ...(p.key ? { itemId: Number(p.key) } : {}) }
 }
 
 const infoRow = (field: string, v: Value): ResultRow => ({

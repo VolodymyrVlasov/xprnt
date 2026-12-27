@@ -2,6 +2,8 @@
  * Order line item shared by the new-order form, the future order document and the calculator
  * (prompt 3 produces OrderItem values from the product constructor).
  */
+import type { ItemWork } from '@/features/production/types'
+
 export interface OrderItemMaterial {
   name: string
   /** «3,42 м²», «42 арк. SRA3», «1 000 шт» */
@@ -44,6 +46,8 @@ export interface OrderItem {
   files: OrderItemFiles
   /** normative production time, minutes (deadline mega-menu «Орієнтовний час виготовлення») */
   minutes: number
+  /** the operations of the plan of the workshop (features/production) */
+  work?: ItemWork | null
   /** product / calculator reference for «Редагувати» (prompt 3) */
   productId?: string
   /** raw calculator parameters to reopen the calculator with (prompt 3) */

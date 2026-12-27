@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-hs67so (merged orders; based on develop f979935)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-xdc2c4 (employees, workshop plan, ready time; based on develop 06fac81)_
 
 ## Service overview
 | Item | Value |
@@ -9,8 +9,8 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-hs67so (merged ord
 | Stack | React 19 + TypeScript 7 (strict, erasableSyntaxOnly) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit (core, sortable), CodeMirror 6 (@codemirror/*, @lezer/highlight), acorn 8, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
-| Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v53; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 215 екранів: 209 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Coverage | 237 екранів: 231 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
 | Tests | vitest: 19 файлів, 243 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
@@ -43,7 +43,9 @@ npm run lint · npx tsc -b · npm test · npm run build
 | components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
 | features/auth | Вхід email / SMS / Google, sessionStore, useIdleTimer, guards (auth + ролі) |
 | features/dashboard | Віджети, режим налаштування, період |
-| features/analytics | Повні звіти (фінанси, дохід, категорії, канали) і графік робіт |
+| features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
+| features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
+| features/employees | «Працівники»: люди, зміни, графіки роботи, норми — див. «Production module» |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
 | features/order-new | Нове замовлення (RHF + zod), чернетка в sessionStorage (`draft.ts`; `startOrderWith(items)` — нове замовлення з готовими рядками), «Контакт · Платник» |
 | features/merged | «Зведені замовлення»: журнал, документ, рахунок, оплата — див. «Merged orders module» |
@@ -61,7 +63,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 22; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (20 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 25; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (20 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -85,7 +87,9 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/products `?q=`, `?category=` | Вироби: калькулятори для швидкого розрахунку |
 | /catalog/products/:id `?line=` | Розрахунок виробу; `line` — рядок кошика, який змінюють |
 | /catalog/products/:sku/price | Ціни виробу |
-| /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels, /production/schedule | Звіти й графік робіт |
+| /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels | Звіти |
+| /production/schedule | Графік робіт (admin, prepress, postpress) |
+| /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 
@@ -109,7 +113,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
-| production.ts | GET /production/schedule | новий |
+| production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
+| employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
 
@@ -162,6 +167,14 @@ npm run lint · npx tsc -b · npm test · npm run build
 - `features/calculator/orderItem.ts`: `makeItem` (розрахунок → рядок) і `storedConfig` — спільні для калькулятора замовлення й «Виробів».
 - Дизайн: docs/admin-design/specs/30-products.md, screens/Products-*, Help-Products.
 
+## Production module (28.12.2026)
+- `features/production/model/`: `calendar.ts` (робочі вікна людини: графік, зміни, відсутність, інша робота з дорогою), `plan.ts` (планувальник: порядок замовлень, вибір людини й машини, обід, перенесення на наступний день; `ready` — найближчий час готовності), `shifts.ts` («Розподілити порівну»). Чисті функції без React.
+- Операції виробу — `OrderItem.work` (з `CalculateResponse.work`): вид, операція, обсяг, відлежування. Час = підготовка + обсяг / швидкість, угору до 10 хв.
+- `mocks/production.ts` збирає операції із замовлень у роботі й норм (`db.workNorms`); перелік операцій виводиться з номенклатури й обладнання.
+- UI: `Timeline.tsx` (стрічка дня, тиждень), `SchedulePage.tsx`, `TaskCard.tsx`, `SettingsDialog.tsx`; `features/employees/*`. Віджет дашборда бере ті самі компоненти.
+- `DeadlineMega` питає `POST /production/ready`; у новому замовленні дедлайн ставиться сам, доки менеджер не вибере свій.
+- Дизайн: docs/admin-design/specs/08-rsch.md, 31-employees.md, screens/Report-Schedule*, Emp-*.
+
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).
 - `pricing.ts`: ціна = ceil(costUah × mult / round) × round. `rollLayout.ts`: орієнтації A/B, поля, заправка, kRoll = L/(L−waste). `drying.ts` («Відлежування перед постобробкою», підпис `DRY_LABEL`, дані `dryHours`): пауза = max(відлежування матеріалу й покриттів).
@@ -186,6 +199,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/merged | Друковані форми — заглушка; «Надіслати» рахунок лише пишеться в хронологію; сповіщення про виконану умову й рознесення виписки банку немає; умови рахунку в демо-договорах умовні |
 | features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |
+| features/production | Норми часу умовні; початок і кінець операцій виводяться зі стану замовлення, у цеху їх не відмічають; людина вважається зайнятою весь час роботи машини |
 
 ## What is NOT implemented
-Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; CSV-імпорт (⛔ за рішенням 07.12.2026); кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; Product Designer для чашок і полотен («Створити дизайн» неактивна), файли для друку з редактора; вигляд калькулятора широкоформату; вилучення машин у ремонті з планування графіка робіт; мобільна версія.
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; CSV-імпорт (⛔ за рішенням 07.12.2026); кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; Product Designer для чашок і полотен («Створити дизайн» неактивна), файли для друку з редактора; вигляд калькулятора широкоформату; мобільна версія.
