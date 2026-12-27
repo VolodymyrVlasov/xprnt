@@ -18,6 +18,7 @@ import type {
 import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
 import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
+import { nameLayouts } from '../layoutNames'
 import { notifyNewOrder } from './notifications'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -370,7 +371,7 @@ export const orderHandlers = [
         vchasno: Boolean(payer?.edo),
       }
       db.orders.unshift(o)
-      db.items[o.id] = b.items.map((i) => ({ ...i, id: crypto.randomUUID() }))
+      db.items[o.id] = nameLayouts(o.number, b.items.map((i) => ({ ...i, id: crypto.randomUUID() })))
       contact.orders_count++
       contact.orders_sum += total
       contact.last_order_at = o.created_at

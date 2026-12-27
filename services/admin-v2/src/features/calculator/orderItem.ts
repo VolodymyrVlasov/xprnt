@@ -1,5 +1,5 @@
 /** A calculated product → a line of the order: the text of the parameters, the materials, the files it needs. Plain TS. */
-import type { OrderItemMaterial } from '@/components/order/types'
+import type { OrderItemFiles, OrderItemMaterial } from '@/components/order/types'
 import { bindingOf } from '@/features/constructor/model/change'
 import { shirtTable } from '@/features/constructor/model/goods'
 import { askedOptions } from '@/features/constructor/model/inputs'
@@ -86,4 +86,17 @@ export const itemQty = (p: P, v: CalcValues, calc: CalculateResponse) => (calc.q
 /** layouts of one order line: one per set; a booklet — one PDF and one per insert; T-shirts — one per place of the print */
 export const expectedFiles = (p: P, v: CalcValues) =>
   v.shirt ? (v.places?.length ?? 0) : (p.templateKey === 'booklet' ? 1 + (v.inserts?.length ?? 0) : Math.max(1, v.sets ?? 1))
+/** the files of a T-shirt: the design, every original by sides, the file for printing that the backend makes later */
+export function designFiles(p: P, v: CalcValues, ix: SourceIndex): Pick<OrderItemFiles, 'layout' | 'design' | 'layouts' | 'print'> {
+  const layouts = (v.places ?? []).flatMap((x) => v.design?.layouts?.filter((l) => l.key === x.key) ?? []).flatMap((l) => l.files.map((f) => ({ label: PLACE_LABEL[l.key], original: f.name, name: f.name })))
+  const cfg = getParam(p, 'print')
+  const shirt = Object.keys(v.shirt?.cells ?? {}).map((id) => ix.items.get(Number(id)))[0]
+  const roll = cfg && pickOption(ix, 'print', shirt, cfg, v.printKey, v.machineId)?.machine.carrier === 'roll'
+  return {
+    layout: layouts[0]?.name ?? null,
+    design: v.places?.length ? v.places.map((x) => PLACE_LABEL[x.key]).join(', ') : null,
+    layouts,
+    print: { label: `${roll ? 'Рулон' : 'Друк'} ${v.printKey ?? ''}`.trim(), name: null },
+  }
+}
 export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => getParam(p, 'custom')?.groups.find((g) => g.groupId === w.groupId)?.dataFile))

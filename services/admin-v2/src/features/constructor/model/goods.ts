@@ -112,3 +112,10 @@ export function colorsOf(ix: SourceIndex, p: VariantsParam): { name: string; hex
   const hex = Object.assign({}, ...p.groups.map((g) => ix.groups.get(g.groupId)?.swatches[key] ?? {})) as Record<string, string[]>
   return valuesOf(ix, p, variantItems(ix, p), key).flatMap((name) => (hex[name]?.length ? [{ name, hex: hex[name][0] }] : []))
 }
+
+/** hex of the chosen colour of the shirt */
+export function shirtFill(ix: SourceIndex, param: VariantsParam | null | undefined, v: ShirtValue | undefined): string {
+  const key = param && colorKeyOf(ix, param)
+  const name = key ? (v?.choice[key] ?? singleShirt(ix, param, v).item?.attributes[key]) : null
+  return (param && colorsOf(ix, param).find((c) => c.name === name)?.hex) ?? '#ffffff'
+}

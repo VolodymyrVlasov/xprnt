@@ -10,6 +10,7 @@ import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderD
 
 import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { db, saveDb } from '../db'
+import { nameLayouts } from '../layoutNames'
 import { sourceIndex } from '../products'
 import { API, error, handle } from './utils'
 
@@ -215,7 +216,7 @@ export const orderDocHandlers = [
       if (!o) return error(404, 'Замовлення не знайдено')
       if (!editable(o, user)) return error(409, 'Замовлення в роботі — вироби змінюються через «Створити на підставі»')
       const { items } = (await request.json()) as { items: DocItem[] }
-      db.items[o.id] = items
+      db.items[o.id] = nameLayouts(o.number, items)
       const total = items.reduce((s, i) => s + i.price - i.discount, 0)
       o.total_price = Math.max(0, total - (o.discount_auto ?? 0)).toFixed(2)
       o.summary = items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; ')
@@ -318,7 +319,7 @@ export const orderDocHandlers = [
         executor_names: [],
       }
       db.orders.unshift(r)
-      db.items[r.id] = lines
+      db.items[r.id] = nameLayouts(r.number, lines)
       log(o, user, { group: 'documents', text: `Створено повтор ${r.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
       log(r, user, { group: 'origin', text: `Повтор замовлення ${o.number} · ${with_changes ? 'зі змінами' : 'без змін'}` })
       saveDb()
@@ -363,7 +364,7 @@ export const orderDocHandlers = [
         manager_name: o.manager_name ?? nameOf(user),
       }
       db.orders.unshift(r)
-      db.items[r.id] = lines
+      db.items[r.id] = nameLayouts(r.number, lines)
       log(o, user, { group: 'documents', text: `Створено передрук ${r.number} · ${b.reason}` })
       log(r, user, { group: 'origin', text: `Передрук (брак) замовлення ${o.number} · ${b.reason}` })
       if (b.comment) db.comments.push({ id: crypto.randomUUID(), order_id: r.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: b.comment, created_at: now().toISOString() })
