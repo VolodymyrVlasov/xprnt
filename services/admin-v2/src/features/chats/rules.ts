@@ -1,4 +1,4 @@
-import type { Channel, ReplyState, ReplyTemplate } from './types'
+import type { Channel, ChatMessage, ReplyState, ReplyTemplate } from './types'
 
 /** Rules of the channels, checked in their documentation on 27.12.2026 (specs/10-notif.md). The server decides; the screen only shows. */
 export const HOUR = 3_600_000
@@ -33,6 +33,16 @@ export function replyState(channel: Channel, lastInAt: string | null, at: Date, 
 }
 
 export const canWrite = (r: ReplyState) => r.mode === 'free' || r.mode === 'paid' || r.mode === 'human'
+
+/** The feed of one conversation: every channel in time order, or one of them. */
+export interface FeedView {
+  channel: Channel
+  /** how many messages there were when the channel was picked */
+  seen: number
+}
+/** A later message in another channel brings the whole feed back: it must not arrive unseen. */
+export const feedChannel = (messages: Pick<ChatMessage, 'channel' | 'direction'>[], view: FeedView | null): Channel | null =>
+  view && !messages.slice(view.seen).some((m) => m.direction !== 'system' && m.channel !== view.channel) ? view.channel : null
 
 export const phoneKey = (x: string) => {
   const d = x.replace(/\D/g, '')

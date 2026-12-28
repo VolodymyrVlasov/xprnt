@@ -1,7 +1,7 @@
 import { getResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { replyState, workMinutes } from '@/features/chats/rules'
+import { feedChannel, replyState, workMinutes } from '@/features/chats/rules'
 import type { ChatRow, ChatView, IdentityView, RoomRow } from '@/features/chats/types'
 import type { AppNotification } from '@/types/notifications'
 
@@ -158,5 +158,22 @@ describe('chats', { timeout: 30_000 }, () => {
     expect((await bell('manager')).filter((n) => n.chatId === late.id)).toHaveLength(1)
     await call('manager', 'PATCH', `/chats/${late.id}`, { settled: true })
     expect((await named(late.name)).waiting).toBe(false)
+  })
+})
+
+describe('feed of a conversation', () => {
+  const m = (channel: 'telegram' | 'email', direction: 'in' | 'system' = 'in') => ({ channel, direction })
+  it('mixes channels in time order', async () => {
+    const row = (await list()).find((r) => r.name === 'Ірина Мельник')!
+    const v = await call<ChatView>('manager', 'GET', `/chats/${row.id}`)
+    expect(v.messages.map((x) => x.at)).toEqual(v.messages.map((x) => x.at).toSorted())
+    expect(v.messages.slice(-4).map((x) => x.channel)).toEqual(['telegram', 'telegram', 'email', 'telegram'])
+  })
+  it('shows one channel until another one brings a message', () => {
+    const was = [m('email'), m('telegram')]
+    const view = { channel: 'telegram' as const, seen: 2 }
+    expect(feedChannel(was, null)).toBeNull()
+    expect(feedChannel([...was, m('telegram'), m('email', 'system')], view)).toBe('telegram')
+    expect(feedChannel([...was, m('email')], view)).toBeNull()
   })
 })
