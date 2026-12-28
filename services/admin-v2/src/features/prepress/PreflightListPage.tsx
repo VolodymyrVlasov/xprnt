@@ -25,9 +25,9 @@ import type { PreflightProfile, PreflightRow, PreflightTab } from './types'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
 const COLS: Column<PreflightRow, PreflightCol>[] = [
-  { id: 'at', label: 'Перевірено', width: 112, cell: (r) => <Two a={formatDate(r.checkedAt)} b={time(r.checkedAt)} /> },
-  { id: 'order', label: 'Замовлення', width: 160, cell: (r) => <Two a={<span className="mono">{r.order}</span>} b={r.client} /> },
-  { id: 'item', label: 'Виріб · файл', cell: (r) => <Two a={`${r.item} · ${formatInt(r.qty)} ${r.unit}`} b={<span title={r.file}>{r.file}</span>} /> },
+  { id: 'at', label: 'Перевірено', m: 'm-r2', width: 112, cell: (r) => <Two a={formatDate(r.checkedAt)} b={time(r.checkedAt)} /> },
+  { id: 'order', label: 'Замовлення', m: 'm-l1', width: 160, cell: (r) => <Two a={<span className="mono">{r.order}</span>} b={r.client} /> },
+  { id: 'item', label: 'Виріб · файл', m: 'm-l2', cell: (r) => <Two a={`${r.item} · ${formatInt(r.qty)} ${r.unit}`} b={<span title={r.file}>{r.file}</span>} /> },
   { id: 'profile', label: 'Профіль', width: 144, cell: (r) => <span className="block truncate">{r.profile}</span> },
   {
     id: 'issues',
@@ -35,7 +35,7 @@ const COLS: Column<PreflightRow, PreflightCol>[] = [
     width: 256,
     cell: (r) => (r.issues[0] ? <Two a={`${r.issues[0].name}: ${r.issues[0].actual}`} b={`потрібно ${r.issues[0].expected}${r.issues.length > 1 ? ` · ще ${r.issues.length - 1}` : ''}`} /> : <span className="text-muted-foreground">—</span>),
   },
-  { id: 'state', label: 'Результат', width: 148, cell: (r) => <PreflightBadge r={r} /> },
+  { id: 'state', label: 'Результат', m: 'm-r1', width: 148, cell: (r) => <PreflightBadge r={r} /> },
 ]
 const EMPTY: Record<PreflightTab, string> = { errors: 'Помилок немає', warnings: 'Попереджень немає', all: 'Макетів ще немає' }
 
@@ -147,12 +147,12 @@ function Checks({ tab, tabs }: { tab: PreflightTab; tabs: React.ReactNode }) {
 type ProfileCol = 'name' | 'bleed' | 'safe' | 'tolerance' | 'dpi' | 'tac' | 'colors' | 'formats' | 'rules'
 type ProfileRow = PreflightProfile & { id: string }
 const PROFILE_COLS: Column<ProfileRow, ProfileCol>[] = [
-  { id: 'name', label: 'Профіль', cell: (p) => <span className="block truncate font-medium">{p.name}</span> },
-  { id: 'bleed', label: 'Виліт', width: 80, right: true, cell: (p) => `${p.tech.bleedMm} мм` },
+  { id: 'name', label: 'Профіль', m: 'm-l1', cell: (p) => <span className="block truncate font-medium">{p.name}</span> },
+  { id: 'bleed', label: 'Виліт', m: 'm-l2 m-lab', width: 80, right: true, cell: (p) => `${p.tech.bleedMm} мм` },
   { id: 'safe', label: 'До краю', width: 92, right: true, cell: (p) => `${p.tech.safeMm} мм` },
   { id: 'tolerance', label: 'Допуск', width: 92, right: true, cell: (p) => `± ${p.tech.sizeToleranceMm} мм` },
-  { id: 'dpi', label: 'Якість', width: 100, right: true, cell: (p) => `${p.tech.minDpi} dpi` },
-  { id: 'tac', label: 'Фарба', width: 88, right: true, cell: (p) => `${p.tech.tacMax} %` },
+  { id: 'dpi', label: 'Якість', m: 'm-r1', width: 100, right: true, cell: (p) => `${p.tech.minDpi} dpi` },
+  { id: 'tac', label: 'Фарба', m: 'm-r2 m-lab', width: 88, right: true, cell: (p) => `${p.tech.tacMax} %` },
   { id: 'colors', label: 'Кольори', width: 176, cell: (p) => <span className="block truncate">{p.tech.colorModels.map((c) => COLOR_LABEL[c]).join(', ')}</span> },
   { id: 'formats', label: 'Формати', width: 176, cell: (p) => <span className="block truncate">{p.tech.formats.map((x) => FORMAT_LABEL[x]).join(', ')}</span> },
   { id: 'rules', label: 'За опцією', width: 104, right: true, cell: (p) => p.tech.rules.length || <span className="text-muted-foreground">—</span> },

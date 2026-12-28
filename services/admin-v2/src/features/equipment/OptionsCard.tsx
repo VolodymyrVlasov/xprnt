@@ -87,9 +87,9 @@ export function OptionsCard({
           {options.length > 0 && <span className="num inline-flex h-[18px] min-w-5 items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] font-medium text-muted-foreground">{options.length}</span>}
         </>
       }
-      bodyClassName="gap-0 p-0"
+      bodyClassName="gap-0 p-0 phone:overflow-x-auto"
     >
-      <div className="grid grid-cols-[34px_minmax(0,1fr)_24px_110px_92px_92px_32px_40px] items-center">
+      <div className="grid phone:min-w-[620px] grid-cols-[34px_minmax(0,1fr)_24px_110px_92px_92px_32px_40px] items-center">
         <span className={th} />
         <span className={th}>Опція</span>
         <span className={th} />
@@ -109,7 +109,7 @@ export function OptionsCard({
           const cu = optionCostUah({ cost: num(o.cost) || 0, currency: o.currency }, fx)
           return (
             <div>
-              <div className="grid min-h-14 grid-cols-[34px_minmax(0,1fr)_24px_110px_92px_92px_32px_40px] items-center">
+              <div className="grid min-h-14 phone:min-w-[620px] grid-cols-[34px_minmax(0,1fr)_24px_110px_92px_92px_32px_40px] items-center">
                 <span className="flex justify-center">{canEdit && options.length > 1 && <Grip h={h} label={`Перемістити «${o.name || 'опцію'}»`} />}</span>
                 <span className="py-2 pr-2">
                   <Input

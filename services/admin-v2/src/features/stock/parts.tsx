@@ -73,7 +73,7 @@ export function PickItem({ text, onPick, branchId = null, disabled, placeholder 
           <span className={cn('truncate', !text && 'text-muted-foreground')}>{label}</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-[420px] p-0">
+      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-[420px] p-0 phone:min-w-0">
         <Command shouldFilter={false}>
           <CommandInput value={q} onValueChange={setQ} placeholder="Назва або артикул" />
           <CommandList>
@@ -94,9 +94,9 @@ export function PickItem({ text, onPick, branchId = null, disabled, placeholder 
 /** card of a document page: a table that scrolls inside, a footer */
 export function TableCard({ widths, head, children, footer }: { widths: Array<number | null>; head: Array<{ label: string; right?: boolean }>; children: React.ReactNode; footer: React.ReactNode }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card phone:w-full phone:flex-none">
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="tbl num w-full table-fixed border-collapse text-sm">
+        <table className="tbl num [--tbl-min:860px] w-full table-fixed border-collapse text-sm">
           <colgroup>
             {widths.map((w, i) => (
               <col key={i} style={w ? { width: w } : undefined} />
@@ -118,4 +118,4 @@ export function TableCard({ widths, head, children, footer }: { widths: Array<nu
     </section>
   )
 }
-export const Side = ({ children }: { children: React.ReactNode }) => <div className="flex w-80 flex-none flex-col gap-4 overflow-auto">{children}</div>
+export const Side = ({ children }: { children: React.ReactNode }) => <div className="flex w-80 flex-none flex-col gap-4 overflow-auto phone:w-auto">{children}</div>

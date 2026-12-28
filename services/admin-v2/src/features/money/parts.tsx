@@ -8,6 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime, formatInt } from '@/lib/format'
 import { useVirtualRows } from '@/lib/useVirtualRows'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { CONNECTION_LABEL, KIND_LABEL, OPERATION_LABEL, shortAuthor, WAY_LABEL } from './model'
@@ -80,9 +82,9 @@ export function Card({ title, count, children, className, actions }: { title: st
 /** requisites of a document in one line */
 export function Requisites({ label, items }: { label: string; items: Array<{ label: string; value: React.ReactNode; flex?: number }> }) {
   return (
-    <section aria-label={label} className="flex flex-none rounded-lg border bg-card px-4 py-2">
+    <section aria-label={label} className="flex flex-none rounded-lg border bg-card px-4 py-2 phone:grid phone:grid-cols-2 phone:gap-y-2 phone:px-3">
       {items.map((i) => (
-        <div key={i.label} style={{ flex: `${i.flex ?? 1} 1 0` }} className="flex min-w-0 flex-col border-l px-4 py-1 first:border-l-0 first:pl-1">
+        <div key={i.label} style={{ flex: `${i.flex ?? 1} 1 0` }} className="flex min-w-0 flex-col border-l px-4 py-1 first:border-l-0 first:pl-1 phone:border-l-0 phone:px-0 phone:pr-2 phone:first:pl-0">
           <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">{i.label}</span>
           <span className="num truncate text-[13px] leading-[18px]">{i.value}</span>
         </div>
@@ -134,6 +136,8 @@ export interface Column<R, C extends string> {
   label: string
   width?: number
   right?: boolean
+  /** place in the card on a phone (`mob-list` in globals.css); without it the column is not shown there */
+  m?: string
   cell: (r: R) => React.ReactNode
 }
 
@@ -149,6 +153,7 @@ export function JournalTable<R extends { id: string }, C extends string>({
   loading,
   more,
   empty,
+  phoneH = 96,
   children,
 }: {
   cols: Column<R, C>[]
@@ -160,11 +165,15 @@ export function JournalTable<R extends { id: string }, C extends string>({
   loading: boolean
   more: { can: boolean; run: () => void }
   empty: { icon: React.ReactNode; title: string; action?: React.ReactNode } | null
+  /** height of a card on a phone: the same for all, the list is virtual */
+  phoneH?: number
   /** footer */
   children: React.ReactNode
 }) {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const virt = useVirtualRows({ el: scroller, count: rows.length, rowH: ROW_H, offset: 40 })
+  const phone = usePhone()
+  const rowH = phone ? phoneH : ROW_H
+  const virt = useVirtualRows({ el: scroller, count: rows.length, rowH, offset: phone ? 0 : 40 })
   const { can, run } = more
   useEffect(() => {
     if (virt.nearEnd && can) run()
@@ -172,7 +181,7 @@ export function JournalTable<R extends { id: string }, C extends string>({
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={loading || undefined}>
       <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-        <table className="tbl num w-full table-fixed border-collapse text-sm">
+        <table className="tbl mob-list num w-full table-fixed border-collapse text-sm">
           <colgroup>
             {cols.map((c) => (
               <col key={c.id} style={c.width ? { width: c.width } : undefined} />
@@ -190,7 +199,7 @@ export function JournalTable<R extends { id: string }, C extends string>({
           <tbody>
             {loading &&
               Array.from({ length: 10 }, (_, i) => (
-                <tr key={i} style={{ height: ROW_H }} className="[&>td]:border-b [&>td]:px-3">
+                <tr key={i} style={{ height: rowH }} className="[&>td]:border-b [&>td]:px-3">
                   {cols.map((c) => (
                     <td key={c.id}>
                       <Skeleton className="h-3 w-3/4" />
@@ -208,19 +217,20 @@ export function JournalTable<R extends { id: string }, C extends string>({
                   data-id={r.id}
                   aria-selected={isSel}
                   tabIndex={0}
-                  style={{ height: ROW_H }}
+                  style={{ height: rowH }}
                   onClick={() => onSelect(r.id)}
                   onDoubleClick={() => onOpen(r)}
+                  {...rowPress(phone, () => onSelect(r.id), () => onOpen(r))}
                   onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && onOpen(r)}
                   className={cn(
                     'cursor-default outline-none select-none [&>td]:border-b [&>td]:px-3 [&>td:first-child]:pl-4 focus-visible:[&>td]:bg-accent/60',
-                    bad && '[&>td]:bg-destructive-soft',
+                    bad && 'row-bad [&>td]:bg-destructive-soft',
                     isSel && '[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]',
                     !bad && (isSel ? '[&>td]:bg-accent' : 'hover:[&>td]:bg-accent/60'),
                   )}
                 >
                   {cols.map((c) => (
-                    <td key={c.id} className={cn('min-w-0 overflow-hidden', c.right && 'text-right whitespace-nowrap')}>
+                    <td key={c.id} data-l={c.label} className={cn('min-w-0 overflow-hidden', c.right && 'text-right whitespace-nowrap', c.m)}>
                       {c.cell(r)}
                     </td>
                   ))}
@@ -231,7 +241,7 @@ export function JournalTable<R extends { id: string }, C extends string>({
           </tbody>
         </table>
         {empty && !loading && rows.length === 0 && (
-          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card">
+          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card">
             <StateBlock icon={empty.icon} title={empty.title}>
               {empty.action}
             </StateBlock>
@@ -283,7 +293,7 @@ export function Note({ tone, children }: { tone: 'ok' | 'warn' | 'bad'; children
   return (
     <div role="status" className={cn('num flex items-center gap-2.5 rounded-lg px-3.5 py-2.5 text-[13px] leading-[18px]', tone === 'ok' ? OK : tone === 'warn' ? 'bg-warning-soft text-warning' : 'bg-destructive-soft text-destructive')}>
       {tone === 'ok' && <Check className="size-4 flex-none" />}
-      <span className="flex flex-1 items-center justify-between gap-3">{children}</span>
+      <span className="flex flex-1 items-center justify-between gap-3 phone:flex-wrap phone:gap-x-2 phone:gap-y-1">{children}</span>
     </div>
   )
 }

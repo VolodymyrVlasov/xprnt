@@ -1,6 +1,9 @@
-import { ChevronLeft, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, type LucideIcon, SlidersHorizontal } from 'lucide-react'
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@/components/ui/button'
+import { HeaderSlot } from '@/components/shared/HeaderExtra'
+import { usePhone } from '@/lib/usePhone'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
@@ -16,6 +19,24 @@ export interface RailTab {
 
 /** Vertical tabs at the right edge that open the page's right panels (logic/02 «Права панель»). */
 export function RailStack({ tabs }: { tabs: RailTab[] }) {
+  const phone = usePhone()
+  // no room at the edge of a phone: the same panels open from the header
+  if (phone)
+    return (
+      <HeaderSlot id="header-rail">
+        {tabs
+          .filter((t) => !t.disabled)
+          .map((t) => {
+            const Icon = t.icon ?? SlidersHorizontal
+            return (
+              <Button key={t.label} variant="ghost" size="icon" className="relative" aria-label={t.label} onClick={t.onClick}>
+                <Icon />
+                {t.badge ? <span className="num absolute top-0.5 right-0 h-4 min-w-4 rounded-lg bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground">{t.badge}</span> : null}
+              </Button>
+            )
+          })}
+      </HeaderSlot>
+    )
   return (
     <div className="absolute top-[140px] right-0 z-[3] flex flex-col gap-2">
       {tabs.map((t) => {

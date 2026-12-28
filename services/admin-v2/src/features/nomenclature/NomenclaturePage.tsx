@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
+import { PhonePane } from '@/components/shared/PhonePane'
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -144,7 +145,7 @@ export function NomenclaturePage() {
             </Button>
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з позиціями">
           <IconButton label="Масове призначення" hint="Виберіть позиції" icon={ListChecks} disabled={n === 0} onClick={() => setBulkOpen(true)} />
           <IconButton
             label="Дублювати"
@@ -182,18 +183,20 @@ export function NomenclaturePage() {
           onResetFilters={resetFilters}
           hasFilters={nFilters > 0 || tab !== 'all'}
         />
-        <TreeCard
-          nodes={nodes}
-          selection={selection}
-          expanded={prefs.expanded}
-          onToggle={prefs.toggleFolder}
-          onSelectGroup={(id) => select({ kind: 'group', id })}
-          onSettings={(node) => setTarget(node.kind === 'folder' ? { kind: 'folder', id: node.id } : { kind: 'group', id: node.id })}
-          onNewGroup={(folderId) => setTarget({ kind: 'new-group', folderId })}
-          onNewFolder={newFolder}
-          renaming={renaming}
-          onRenaming={setRenaming}
-        />
+        <PhonePane label="Папки й групи" pick={selection ? `${selection.kind}:${selection.id}` : null}>
+          <TreeCard
+            nodes={nodes}
+            selection={selection}
+            expanded={prefs.expanded}
+            onToggle={prefs.toggleFolder}
+            onSelectGroup={(id) => select({ kind: 'group', id })}
+            onSettings={(node) => setTarget(node.kind === 'folder' ? { kind: 'folder', id: node.id } : { kind: 'group', id: node.id })}
+            onNewGroup={(folderId) => setTarget({ kind: 'new-group', folderId })}
+            onNewFolder={newFolder}
+            renaming={renaming}
+            onRenaming={setRenaming}
+          />
+        </PhonePane>
       </div>
 
       <RailStack tabs={[{ label: 'Фільтри й налаштування', badge: nFilters || undefined, onClick: () => setPanelOpen(true) }]} />

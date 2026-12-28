@@ -94,7 +94,7 @@ export function SchedulePage() {
           </StateBlock>
         </section>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-[14px]">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] phone:grid-cols-1 phone:flex-none gap-[14px]">
           <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-card">
             <header className="card-head">
               <h2 className="m-0 min-w-0 flex-1 text-sm leading-5 font-semibold">{scope === 'day' ? (by === 'people' ? 'Люди' : 'Обладнання') : 'Завантаження тижня'}</h2>

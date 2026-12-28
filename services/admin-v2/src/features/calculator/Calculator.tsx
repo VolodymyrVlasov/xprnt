@@ -144,13 +144,13 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   )
 
   return (
-    <div className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-card shadow-[0_16px_40px_rgb(0_0_0/0.14),0_2px_8px_rgb(0_0_0/0.06)]" aria-label="Калькулятор виробу">
+    <div className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-card phone:h-full phone:rounded-none phone:border-0 phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)] shadow-[0_16px_40px_rgb(0_0_0/0.14),0_2px_8px_rgb(0_0_0/0.06)]" aria-label="Калькулятор виробу">
       {/* step scale */}
-      <div className="flex flex-none items-center gap-2 border-b py-3 pr-3 pl-4">
+      <div className="flex flex-none items-center gap-2 border-b py-3 pr-3 pl-4 phone:gap-0 phone:py-2 phone:pr-1 phone:pl-1.5">
         <StepBtn n={1} label="Виріб" sub={s1} state={step === 1 ? 'cur' : productId ? 'done' : 'next'} locked={editing && !replacing} disabled={locked} onClick={() => (editing && !replacing ? setReplaceAsk(true) : setStep(1))} />
-        <span className="h-0.5 min-w-6 flex-1 bg-border" />
+        <span className="h-0.5 min-w-6 flex-1 bg-border phone:hidden" />
         <StepBtn n={2} label="Параметри й розрахунок" sub={s2} state={step === 2 ? 'cur' : step === 3 ? 'done' : 'next'} disabled={!productId} onClick={toParams} />
-        <span className="h-0.5 min-w-6 flex-1 bg-border" />
+        <span className="h-0.5 min-w-6 flex-1 bg-border phone:hidden" />
         <StepBtn n={3} label="Макети" sub={s3} state={step === 3 ? 'cur' : hasLayouts ? 'done' : 'next'} disabled={!ready} onClick={() => setStep(3)} />
         <Button variant="ghost" size="icon-sm" className="ml-2" aria-label="Закрити калькулятор" onClick={ctx.onClose}>
           <X />
@@ -160,7 +160,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       {/* slides */}
       <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         <div className="flex w-[300%] items-start transition-transform duration-300 ease-out" style={{ transform: `translateX(-${(step - 1) * (100 / 3)}%)` }}>
-          <div className={cn('w-1/3', step === 1 && 'px-5 py-4')} aria-hidden={step !== 1}>
+          <div className={cn('w-1/3', step === 1 && 'px-5 py-4 phone:px-3')} aria-hidden={step !== 1}>
             {step === 1 && <StepPick onPick={pick} current={productId} showPrices={showPrices} />}
           </div>
           <div className="w-1/3" aria-hidden={step !== 2}>
@@ -168,7 +168,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
               (q.isError || sources.isError ? (
                 <p className="m-0 p-5 text-destructive">{q.isError ? 'Виріб не знайдено: калькулятор вимкнено або виріб прибрано' : 'Не вдалося завантажити номенклатуру'}</p>
               ) : !product || !ix || !values ? (
-                <div className="grid grid-cols-[35fr_65fr] gap-6 p-4">
+                <div className="grid grid-cols-[35fr_65fr] phone:grid-cols-1 gap-6 p-4">
                   <Skeleton className="h-[320px]" />
                   <Skeleton className="h-[320px]" />
                 </div>
@@ -222,7 +222,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
             {step === 3 && !(product && ix && values && calc.data) && <Skeleton className="m-4 h-[240px]" />}
             {step === 3 && product && ix && values && calc.data && (
               <>
-                <div className="p-4">
+                <div className="p-4 phone:p-3">
                   <StepLayouts
                     product={product}
                     ix={ix}

@@ -107,7 +107,7 @@ export function BaseProfileDialog({ tech, onClose }: { tech: Tech; onClose: () =
   const same = JSON.stringify(t) === JSON.stringify(tech)
   return (
     <FormDialog title="Базовий профіль" width={640} onClose={onClose} action={{ label: 'Зберегти', icon: <Check />, disabled: same || !t.colorModels.length || !t.formats.length, run: () => attempt('Профіль не збережено')(saveBase(t), () => (toast.success('Базовий профіль збережено'), onClose())) }}>
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-3 phone:grid-cols-1 gap-4">
         <NumInput label="Виліт" unit="мм" min={0} value={t.bleedMm} onChange={(bleedMm) => set({ bleedMm })} />
         <NumInput label="Безпечна зона" unit="мм" min={0} value={t.safeMm} onChange={(safeMm) => set({ safeMm })} />
         <NumInput label="Допуск розміру, ±" unit="мм" min={0} value={t.sizeToleranceMm} onChange={(sizeToleranceMm) => set({ sizeToleranceMm })} />
@@ -158,7 +158,7 @@ function ParamsForm({ setup, onClose }: { setup: ImpositionSetup; onClose: () =>
       onClose={onClose}
       action={{ label: 'Застосувати', icon: <Check />, disabled: !fresh || (setup.row.state === 'ready' && same(p, setup.params)), run: () => attempt('Розкладку не змінено')(setParams(setup.row.id, p), (r) => (toast.success('Розкладку змінено', { description: `${r.order} · ${r.layout?.sheets ?? 0} арк` }), onClose())) }}
     >
-      <div className="grid grid-cols-[320px_minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[320px_minmax(0,1fr)] phone:grid-cols-1 gap-6">
         <div className={cn('grid min-h-[440px] place-items-center rounded-lg bg-muted p-4 transition-opacity', q.isPlaceholderData && 'opacity-60')}>
           {layout ? <SheetPicture p={layout} maxW={275} maxH={390} /> : q.isError ? <span className="text-sm text-destructive">Програма не відповіла</span> : q.data ? <span className="text-sm font-medium text-destructive">Не вміщується на аркуш</span> : <Skeleton className="h-[390px] w-[275px]" />}
         </div>

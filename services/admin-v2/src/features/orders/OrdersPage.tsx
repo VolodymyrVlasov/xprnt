@@ -16,6 +16,7 @@ import { formatMoney, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { ORDER_STATUS_LABEL } from '@/lib/status'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import type { Order, OrderColumnId, OrderStatus } from '@/types'
 
@@ -265,6 +266,7 @@ export function OrdersPage() {
 
   const one = selected.length === 1 ? selected[0] : null
   const n = selected.length
+  const phone = usePhone()
 
   return (
     <>
@@ -277,7 +279,7 @@ export function OrdersPage() {
           </Button>
         )}
         <OrderTabs value={tab} onChange={store.setTab} filters={filters} />
-        {n >= 2 && (
+        {(n >= 2 || (phone && n > 0)) && (
           <span className="flex items-center gap-1">
             <span className="text-[13px]">Вибрано {n}</span>
             <Button variant="ghost" size="icon-sm" aria-label="Зняти виділення" onClick={sel.clear}>

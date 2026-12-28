@@ -92,7 +92,7 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
           <div className="flex min-w-0 flex-col gap-[14px]">
             <NomCard title="Філія">
               {text('name', 'Назва', { autoFocus: !branch })}
@@ -109,7 +109,7 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
           <div className="flex min-w-0 flex-col gap-[14px]">
             <NomCard title="Робочі години">
               <WeekDays value={b.hours.days} onChange={(days) => hours({ days })} />
-              <div className="grid grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
                 {time('start', 'Початок')}
                 {time('end', 'Кінець')}
                 {time('lunchStart', 'Обід о')}

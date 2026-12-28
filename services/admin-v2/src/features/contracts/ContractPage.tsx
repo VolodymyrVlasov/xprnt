@@ -169,7 +169,7 @@ function ContractDocument({ c }: { c: ContractView }) {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_372px] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_372px] phone:grid-cols-1 phone:flex-none gap-4">
         <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
           <div className="flex h-10 flex-none items-center justify-between border-b bg-muted px-4">
             <h2 className="m-0 text-sm font-semibold">{a ? docName(c, a) : 'Текст договору'}</h2>

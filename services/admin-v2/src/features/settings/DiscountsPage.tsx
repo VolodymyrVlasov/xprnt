@@ -28,7 +28,7 @@ export function DiscountsPage() {
   )
   return (
     <SettingsPage tab="discounts" ready={Boolean(s)} bar={<SaveBar name="Знижки" dirty={dirty} save={() => save(s!)} reset={reset} />}>
-      <div className="grid flex-none grid-cols-2 items-start gap-4">
+      <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
         <Card title="Найбільша ручна знижка менеджера">
           <div className="grid grid-cols-2 gap-3 p-4">
             {s && field('На позицію', 'managerItemPct')}

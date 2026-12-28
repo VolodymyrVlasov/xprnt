@@ -56,7 +56,7 @@ export function DistributeDialog({ data, from, onClose }: { data: EmployeesState
             <Switch checked={equalDays} onCheckedChange={setEqualDays} />
           </label>
         </div>
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
           <Field label="З">
             <DateInput className="h-10" ariaLabel="З" value={period.from} onChange={(v) => setPeriod({ ...period, from: v })} />
           </Field>

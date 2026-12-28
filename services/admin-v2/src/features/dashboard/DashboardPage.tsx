@@ -187,9 +187,9 @@ export function DashboardPage() {
           </StateBlock>
         </section>
       ) : !layout.data ? (
-        <div className="grid grid-cols-3 gap-4" aria-busy="true">
-          <Skeleton className="col-span-3 h-[260px]" />
-          <Skeleton className="col-span-2 h-[420px]" />
+        <div className="grid grid-cols-3 gap-4 phone:grid-cols-1 phone:gap-3" aria-busy="true">
+          <Skeleton className="col-span-3 phone:col-span-1 h-[260px]" />
+          <Skeleton className="col-span-2 phone:col-span-1 h-[420px]" />
           <Skeleton className="h-[420px]" />
         </div>
       ) : sections.length === 0 ? (
@@ -200,7 +200,7 @@ export function DashboardPage() {
         sections.map((s) => (
           <Fragment key={s.id}>
             <SectionLabel>{SECTION_LABEL[s.id]}</SectionLabel>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-3 gap-4 phone:grid-cols-1 phone:gap-3">
               {s.items.map((w) => (
                 <Fragment key={w.id}>{RENDER[w.id](widgetProps(w))}</Fragment>
               ))}

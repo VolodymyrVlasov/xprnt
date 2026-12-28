@@ -8,6 +8,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useBranchScope } from '@/features/branches/scope'
 import { formatInt, plural } from '@/lib/format'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { EquipPicture } from './EquipIcon'
@@ -84,12 +86,14 @@ function OptionChips({ names }: { names: string[] }) {
 
 function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r: EquipmentRow; selected: boolean; dragging: boolean; canDrag: boolean; onClick: (e: React.MouseEvent) => void; onOpen: () => void; onContext: () => void }) {
   const { showBranch, nameOf } = useBranchScope()
-  const d = useDraggable({ id: `row:${r.id}`, disabled: !canDrag })
+  const phone = usePhone()
+  // on a phone a finger scrolls the list
+  const d = useDraggable({ id: `row:${r.id}`, disabled: !canDrag || phone })
   return (
     <tr
       ref={d.setNodeRef}
       // read-only roles: no drag attributes (dnd-kit would mark the row aria-disabled)
-      {...(canDrag ? { ...d.attributes, ...d.listeners } : {})}
+      {...(canDrag && !phone ? { ...d.attributes, ...d.listeners } : {})}
       role="row"
       data-id={r.id}
       aria-selected={selected}
@@ -97,6 +101,7 @@ function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r
       onClick={onClick}
       onDoubleClick={onOpen}
       onContextMenu={onContext}
+      {...rowPress(phone, onContext, onOpen)}
       className={cn(
         'h-[53px] cursor-default select-none [&>td]:border-b [&>td]:px-3 [&>td]:align-middle',
         selected ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]' : 'hover:[&>td]:bg-accent/60',
@@ -106,14 +111,14 @@ function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r
       <td>
         <EquipPicture imageUrl={r.imageUrl} icon={r.icon} className="size-9" iconClassName="size-4" />
       </td>
-      <td className="overflow-hidden text-sm font-medium whitespace-nowrap">
+      <td className="m-l1 overflow-hidden text-sm font-medium whitespace-nowrap">
         <span className="block truncate">{r.name}</span>
       </td>
-      <td className="overflow-hidden">
+      <td className="m-w2 overflow-hidden">
         <OptionChips names={r.options} />
       </td>
       {showBranch && <td className="truncate">{nameOf(r.branchId)}</td>}
-      <td>
+      <td className="m-r1">
         <StatusChip status={r.status} />
       </td>
     </tr>
@@ -161,7 +166,7 @@ export function EquipmentTable(p: {
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={p.state === 'loading' || undefined}>
       <div data-journal-scroll className={cn('relative min-h-0 flex-1', overlay ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="tbl w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
+        <table className="tbl mob-list w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
           <colgroup>
             <col style={{ width: 72 }} />
             <col style={{ width: '30%' }} />
@@ -216,7 +221,7 @@ export function EquipmentTable(p: {
           </tbody>
         </table>
         {overlay && (
-          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card/85">
+          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card/85">
             {p.state === 'error' ? (
               <StateBlock tone="error" icon={<CircleAlert />} title="Не вдалося завантажити обладнання">
                 <Button onClick={p.onRetry}>

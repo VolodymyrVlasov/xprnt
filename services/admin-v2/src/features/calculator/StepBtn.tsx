@@ -9,7 +9,8 @@ export function StepBtn({ n, label, sub, state, onClick, disabled, locked }: { n
       disabled={disabled}
       aria-current={state === 'cur' ? 'step' : undefined}
       onClick={onClick}
-      className="flex min-w-0 flex-none cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-2.5 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:hover:bg-transparent"
+      aria-label={label}
+      className={cn('flex min-w-0 flex-none cursor-pointer items-center gap-2.5 rounded-lg border-none bg-transparent px-2.5 py-1.5 text-left text-foreground hover:bg-accent disabled:cursor-default disabled:hover:bg-transparent phone:px-1.5', state === 'cur' && 'phone:flex-1')}
     >
       <span
         className={cn(
@@ -20,12 +21,12 @@ export function StepBtn({ n, label, sub, state, onClick, disabled, locked }: { n
       >
         {state === 'done' ? <Check className="size-3.5" /> : n}
       </span>
-      <span className="flex min-w-0 flex-col">
+      <span className={cn('flex min-w-0 flex-col', state !== 'cur' && 'phone:hidden')}>
         <span className={cn('inline-flex items-center gap-1 text-[13px] font-semibold', state === 'next' && 'font-medium text-muted-foreground')}>
           {label}
           {locked && <Lock className="size-3" />}
         </span>
-        <span className="num max-w-[300px] truncate text-xs text-muted-foreground">{sub}</span>
+        <span className="num max-w-[300px] truncate phone:max-w-full text-xs text-muted-foreground">{sub}</span>
       </span>
     </button>
   )

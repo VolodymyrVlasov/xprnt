@@ -69,7 +69,7 @@ export function MessagesPage() {
               </tbody>
             </table>
           </Card>
-          <div className="grid flex-none grid-cols-2 items-start gap-4">
+          <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
             <Card title="Куди">
               <div className="flex flex-col gap-4 p-4">
                 <Pick label="Спершу" value={s.first} options={[{ value: 'last', label: 'Канал останнього звʼязку' }, ...SPARE]} onPick={(first) => set({ first })} />

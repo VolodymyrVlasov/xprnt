@@ -45,7 +45,7 @@ function BranchPrint({ branchId, choice }: { branchId: string; choice: React.Rea
         </div>
       }>
       {s && (
-        <div className="grid flex-none grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-4">
+        <div className="grid flex-none grid-cols-[minmax(0,5fr)_minmax(0,7fr)] phone:grid-cols-1 items-start gap-4">
           <Card
             title="Принтери"
             actions={

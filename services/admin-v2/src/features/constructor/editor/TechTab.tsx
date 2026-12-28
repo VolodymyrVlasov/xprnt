@@ -143,7 +143,7 @@ function Card({ title, caption, children }: { title: string; caption: string; ch
         <h2 className="m-0 text-sm font-semibold">{title}</h2>
         <span className="truncate text-xs font-normal text-muted-foreground">{caption}</span>
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_420px] phone:grid-cols-1">
         <div className="p-4">{children[0]}</div>
         <div className="flex items-center justify-center border-l p-4">{children[1]}</div>
       </div>

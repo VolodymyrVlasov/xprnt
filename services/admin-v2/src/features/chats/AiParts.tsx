@@ -47,7 +47,7 @@ export function DraftBox({ draft, busy, onInsert, onSendNow, onHold, onHide }: {
         )}
       </div>
       <span className="max-h-[100px] overflow-auto">{text}</span>
-      <div className="flex gap-2">
+      <div className="flex gap-2 phone:gap-1 phone:[&>button]:px-2.5">
         {draft.sendAt && (
           <Button variant="outline" size="sm" disabled={busy} onClick={onSendNow}>
             Надіслати зараз

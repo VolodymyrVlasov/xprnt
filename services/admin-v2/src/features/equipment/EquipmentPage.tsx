@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
+import { PhonePane } from '@/components/shared/PhonePane'
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -179,7 +180,7 @@ export function EquipmentPage() {
             </Button>
           </span>
         )}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з обладнанням">
           <DropdownMenu open={basisOpen} onOpenChange={setBasisOpen}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -259,7 +260,9 @@ export function EquipmentPage() {
             {n > 1 && <ContextMenuLabel className="text-xs font-normal text-muted-foreground">Вибрано {n} — перетягніть рядки на папку</ContextMenuLabel>}
           </ContextMenuContent>
         </ContextMenu>
-        <FoldersCard folders={folders.data ?? []} total={undefined} selected={folderId} onSelect={setFolder} canEdit={access.canEdit} />
+        <PhonePane label="Папки" pick={folderId}>
+          <FoldersCard folders={folders.data ?? []} total={undefined} selected={folderId} onSelect={setFolder} canEdit={access.canEdit} />
+        </PhonePane>
       </div>
 
       <DragOverlay dropAnimation={null}>

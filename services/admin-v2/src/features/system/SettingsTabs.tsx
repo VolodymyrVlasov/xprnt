@@ -20,5 +20,5 @@ const TABS = [
 export type SettingsTab = (typeof TABS)[number]['value']
 export function SettingsTabs({ value }: { value: SettingsTab }) {
   const go = useNavigate()
-  return <Segmented<SettingsTab> ariaLabel="Налаштування" className="w-full flex-wrap" value={value} onChange={(v) => v !== value && void go(TABS.find((t) => t.value === v)!.path)} options={[...TABS]} />
+  return <Segmented<SettingsTab> ariaLabel="Налаштування" className="w-full flex-wrap phone:flex-nowrap phone:justify-start phone:overflow-x-auto phone:*:flex-none" value={value} onChange={(v) => v !== value && void go(TABS.find((t) => t.value === v)!.path)} options={[...TABS]} />
 }

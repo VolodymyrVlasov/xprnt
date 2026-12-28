@@ -84,7 +84,7 @@ function Settings() {
       ) : (
         <>
           <Fonts s={s} set={set} />
-          <div className="grid grid-cols-3 items-start gap-4">
+          <div className="grid grid-cols-3 phone:grid-cols-1 items-start gap-4">
             <TextColors s={s} set={set} />
             <Card title="Якість">
               <div className="grid grid-cols-2 gap-x-2 gap-y-4">

@@ -21,7 +21,7 @@ export function ChannelMega({ value, onChange, editable }: { value: ReqChannel |
           </>
         }
       />
-      <div role="radiogroup" aria-label="Канал звернення" className="grid grid-cols-5 gap-2.5">
+      <div role="radiogroup" aria-label="Канал звернення" className="grid grid-cols-5 phone:grid-cols-2 gap-2.5">
         {REQ_CHANNELS.map((c) => {
           const on = value === c.id
           const Icon = c.icon

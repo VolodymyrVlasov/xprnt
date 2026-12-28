@@ -2,6 +2,7 @@ import { CircleAlert, LayoutGrid, Package, Search, SearchX } from 'lucide-react'
 import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 
+import { usePhone } from '@/lib/usePhone'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +21,7 @@ import { CartRail } from './CartRail'
 export function ProductsPage() {
   const navigate = useNavigate()
   const caps = CAPABILITIES[useRole()]
+  const phone = usePhone()
   const [params, setParams] = useSearchParams()
   const products = useCalcProducts()
   const categories = useCategories()
@@ -57,10 +59,10 @@ export function ProductsPage() {
   return (
     <>
       <div className="flex min-h-10 flex-none flex-wrap items-center gap-2">
-        <div className="relative flex w-[360px] items-center">
+        <div className="relative flex w-[360px] items-center phone:w-full">
           <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
           <Input
-            autoFocus
+            autoFocus={!phone}
             value={search}
             onChange={(e) => show({ q: e.target.value })}
             onKeyDown={(e) => e.key === 'Enter' && s && shown[0] && open(shown[0].items[0].id)}
@@ -74,8 +76,8 @@ export function ProductsPage() {
           <RecentChip key={p.id} name={p.name} onClick={() => open(p.id)} />
         ))}
       </div>
-      <section className="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card" aria-busy={!ready || undefined}>
-        <nav aria-label="Категорії" className="flex flex-col gap-0.5 overflow-auto border-r p-3">
+      <section className="grid min-h-0 flex-1 grid-cols-[264px_minmax(0,1fr)] phone:grid-cols-1 phone:flex-none overflow-hidden rounded-lg border bg-card" aria-busy={!ready || undefined}>
+        <nav aria-label="Категорії" className="flex flex-col gap-0.5 overflow-auto border-r p-3 phone:flex-row phone:border-r-0 phone:border-b phone:p-2 phone:*:w-auto phone:*:flex-none">
           {!ready ? (
             <Skeleton className="h-64" />
           ) : (
@@ -94,7 +96,7 @@ export function ProductsPage() {
             shown.map((g) => (
               <section key={g.id} aria-label={g.name} className="flex flex-col gap-2.5">
                 <h2 className="m-0 text-sm leading-5 font-semibold">{g.name}</h2>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
                   {g.items.map((p) => (
                     <ProductTile key={p.id} product={p} showPrice={caps.canSeePrices} onClick={() => open(p.id)} />
                   ))}

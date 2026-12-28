@@ -112,7 +112,7 @@ function Draft({ doc }: { doc: TransferView | null }) {
           </Button>
         )}
       </div>
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4 phone:flex-none phone:flex-col phone:gap-3">
         <TableCard widths={[null, 140, 200, 52]} head={[{ label: 'Позиція' }, { label: 'На складі', right: true }, { label: 'Відправити', right: true }, { label: '' }]} footer={`${lines.length} ${plural(lines.length, forms)}`}>
           {form.rows.map((r) => (
             <tr key={r.id} style={{ height: 60 }}>
@@ -208,7 +208,7 @@ function Accept({ doc }: { doc: TransferView }) {
         )}
         <DocBadge state={doc.state} type="transfer" />
       </div>
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4 phone:flex-none phone:flex-col phone:gap-3">
         <TableCard widths={[null, 130, 160, 110]} head={[{ label: 'Позиція' }, { label: 'Відправлено', right: true }, { label: 'Прийнято', right: true }, { label: 'Різниця', right: true }]} footer={`${doc.lines.length} ${plural(doc.lines.length, forms)}`}>
           {doc.lines.map((l) => {
             const b = item(l)

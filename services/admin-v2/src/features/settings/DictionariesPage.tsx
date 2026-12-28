@@ -25,7 +25,7 @@ export function DictionariesPage() {
   return (
     <SettingsPage tab="dictionaries" ready={Boolean(all)} bar={<SaveBar name="Довідники" dirty={dirty} error={Boolean(all && DICTIONARY_KEYS.some((k) => dictionaryError(k, all[k])))} save={() => save(all!)} reset={reset} />}>
       {all && (
-        <div className="grid flex-none grid-cols-[360px_minmax(0,1fr)] items-start gap-4">
+        <div className="grid flex-none grid-cols-[360px_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
           <Card title="Довідники" className="overflow-hidden">
             <nav aria-label="Довідники" className="divide-y">
               {DICTIONARY_KEYS.map((k) => (

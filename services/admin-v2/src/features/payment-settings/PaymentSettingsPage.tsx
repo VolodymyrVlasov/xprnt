@@ -105,7 +105,7 @@ export function PaymentSettingsPage() {
               </tbody>
             </table>
           </Card>
-          <div className="grid flex-none grid-cols-2 items-start gap-4">
+          <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
             <Card title="Чеки">
               <div className="flex flex-col gap-4 p-4">
                 <Toggle label="Фіскалізувати після оплати LiqPay" on={rules.receiptAfterLiqpay} onChange={(v) => up({ receiptAfterLiqpay: v })} />

@@ -9,7 +9,7 @@ import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 import type { WidgetWidth } from '@/types'
 
-const SPAN: Record<WidgetWidth, string> = { 1: 'col-span-1', 2: 'col-span-2', 3: 'col-span-3' }
+const SPAN: Record<WidgetWidth, string> = { 1: 'col-span-1', 2: 'col-span-2 phone:col-span-1', 3: 'col-span-3 phone:col-span-1' }
 
 export interface EditProps {
   editing: boolean
@@ -76,7 +76,7 @@ export function WidgetCard({
           </button>
         </h2>
         {badge}
-        {controls}
+        {controls && <div className="contents phone:order-last phone:flex phone:basis-full phone:items-center phone:gap-1 phone:overflow-x-auto">{controls}</div>}
         {editing ? (
           <span className="flex items-center gap-0.5">
             <Button variant="ghost" size="icon-sm" aria-label="Сховати віджет" title="Сховати віджет" onClick={edit?.onHide}>

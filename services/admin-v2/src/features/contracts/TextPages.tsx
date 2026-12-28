@@ -198,7 +198,7 @@ function Editor({ saved, url, kind, title, back, backLabel, offerVersion }: Prop
         </Warning>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[272px_minmax(0,1fr)_minmax(0,1fr)] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[272px_minmax(0,1fr)_minmax(0,1fr)] phone:grid-cols-1 phone:flex-none gap-4">
         <Panel
           title="Розділи"
           action={

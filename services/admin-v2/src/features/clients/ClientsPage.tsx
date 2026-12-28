@@ -19,6 +19,8 @@ import { useSelection } from '@/features/orders/useSelection'
 import { formatInt, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { useVirtualRows } from '@/lib/useVirtualRows'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import type { ClientKind, CompanyRow, ContactRow } from '@/types/clients'
 
@@ -32,23 +34,23 @@ const THEAD = 40
 const phoneFmt = (p: string | null) => (p ? p.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4') : '—')
 const money = (n: number) => <span className={cn('num', n < 0 && 'text-destructive', n > 0 && 'text-success')}>{n > 0 ? '+' : ''}{formatMoney(n)}</span>
 
-const CONTACT_COLS: Array<{ id: ContactCol; label: string; width?: number; align?: 'right' }> = [
-  { id: 'contact', label: 'Контакт' },
-  { id: 'phone', label: 'Телефон', width: 260 },
+const CONTACT_COLS: Array<{ id: ContactCol; label: string; width?: number; align?: 'right'; /** place in the card on a phone */ m?: string }> = [
+  { id: 'contact', label: 'Контакт', m: 'm-l1' },
+  { id: 'phone', label: 'Телефон', m: 'm-w2', width: 260 },
   { id: 'companies', label: 'Компанії', width: 280 },
-  { id: 'balance', label: 'Баланс', width: 140, align: 'right' },
+  { id: 'balance', label: 'Баланс', m: 'm-r1', width: 140, align: 'right' },
   { id: 'sum', label: 'Сума замовлень', width: 160, align: 'right' },
   { id: 'orders', label: 'Замовлень', width: 110, align: 'right' },
   { id: 'last', label: 'Останнє', width: 120 },
   { id: 'manager', label: 'Менеджер', width: 160 },
 ]
-const COMPANY_COLS: Array<{ id: CompanyCol; label: string; width?: number; align?: 'right' }> = [
-  { id: 'company', label: 'Компанія' },
-  { id: 'code', label: 'ЄДРПОУ / ІПН', width: 130 },
-  { id: 'contact', label: 'Основний контакт', width: 220 },
+const COMPANY_COLS: Array<{ id: CompanyCol; label: string; width?: number; align?: 'right'; /** place in the card on a phone */ m?: string }> = [
+  { id: 'company', label: 'Компанія', m: 'm-l1' },
+  { id: 'code', label: 'ЄДРПОУ / ІПН', m: 'm-l2', width: 130 },
+  { id: 'contact', label: 'Основний контакт', m: 'm-r2', width: 220 },
   { id: 'edo', label: 'ЕДО', width: 70 },
   { id: 'contract', label: 'Договір', width: 120 },
-  { id: 'balance', label: 'Баланс', width: 140, align: 'right' },
+  { id: 'balance', label: 'Баланс', m: 'm-r1', width: 140, align: 'right' },
   { id: 'sum', label: 'Сума замовлень', width: 160, align: 'right' },
   { id: 'orders', label: 'Замовлень', width: 110, align: 'right' },
   { id: 'manager', label: 'Менеджер', width: 160 },
@@ -76,7 +78,9 @@ export function ClientsPage() {
   const [panel, setPanel] = useState(false)
   const [merge, setMerge] = useState<[string, string] | null>(null)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const virt = useVirtualRows({ el: scroller, count: items.length, rowH: ROW_H, offset: THEAD })
+  const phone = usePhone()
+  const rowH = phone ? 84 : ROW_H
+  const virt = useVirtualRows({ el: scroller, count: items.length, rowH, offset: phone ? 0 : THEAD })
   const canMore = q.hasNextPage && !q.isFetchingNextPage
   useEffect(() => {
     if (virt.nearEnd && canMore) void q.fetchNextPage()
@@ -108,7 +112,7 @@ export function ClientsPage() {
           {kind === 'companies' ? 'Новий контакт' : 'Нова компанія'}
         </Button>
         <ClientTabs value={tab} />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з клієнтом">
           <Button variant="ghost" size="icon" aria-label="Обʼєднати дублікати" title={canMerge ? 'Обʼєднати дублікати' : 'Виберіть 2 контакти'} disabled={!canMerge} onClick={() => setMerge([selected[0].id, selected[1].id])}>
             <Merge />
           </Button>
@@ -125,7 +129,7 @@ export function ClientsPage() {
         <ContextMenuTrigger asChild>
           <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
             <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-              <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+              <table className="tbl mob-list num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                 <colgroup>
                   {cols.map((c) => (
                     <col key={c.id} style={c.width ? { width: c.width } : undefined} />
@@ -143,7 +147,7 @@ export function ClientsPage() {
                 <tbody>
                   {!q.data &&
                     Array.from({ length: 10 }, (_, i) => (
-                      <tr key={i} style={{ height: ROW_H }} className="[&>td]:border-b [&>td]:px-3">
+                      <tr key={i} style={{ height: rowH }} className="[&>td]:border-b [&>td]:px-3">
                         {cols.map((c) => (
                           <td key={c.id}>
                             <Skeleton className="h-3 w-3/4" />
@@ -160,15 +164,16 @@ export function ClientsPage() {
                         data-id={x.id}
                         aria-selected={isSel}
                         tabIndex={-1}
-                        style={{ height: ROW_H }}
+                        style={{ height: rowH }}
                         onClick={(e) => sel.click(x.id, e)}
                         onDoubleClick={() => open(x.id)}
                         onKeyDown={(e) => e.key === 'Enter' && open(x.id)}
                         onContextMenu={() => !isSel && sel.selectOnly(x.id)}
+                        {...rowPress(phone, () => sel.selectOnly(x.id), () => open(x.id))}
                         className={cn('cursor-default select-none [&>td]:border-b [&>td]:px-3', isSel ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]' : 'hover:[&>td]:bg-accent/60')}
                       >
                         {cols.map((c) => (
-                          <td key={c.id} className={cn('min-w-0 overflow-hidden', c.align === 'right' && 'text-right')}>
+                          <td key={c.id} className={cn('min-w-0 overflow-hidden', c.align === 'right' && 'text-right', c.m)}>
                             {kind === 'contacts' ? <ContactCell row={x as ContactRow} col={c.id as ContactCol} /> : <CompanyCell row={x as CompanyRow} col={c.id as CompanyCol} />}
                           </td>
                         ))}
@@ -179,7 +184,7 @@ export function ClientsPage() {
                 </tbody>
               </table>
               {q.data && total === 0 && (
-                <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card/85">
+                <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card/85">
                   <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
                     <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
                       <SearchX className="size-7" />

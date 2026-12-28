@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Building2, Printer, ReceiptText, RefreshCw, Search, Send, Undo2 } from 'lucide-react'
+import { ArrowLeft, ArrowDownToLine, ArrowUpFromLine, Building2, Printer, ReceiptText, RefreshCw, Search, Send, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -26,6 +26,7 @@ import { ReturnDialog } from '@/features/money/ReturnDialog'
 import type { PayWay } from '@/features/money/types'
 import { formatDateTime, formatInt, formatMoney } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { usePosOrder, usePosOrders } from './api'
@@ -71,6 +72,10 @@ export function PosPage() {
 function Counter() {
   const [params, setParams] = useSearchParams()
   const number = params.get('order')
+  const phone = usePhone()
+  /** on a phone: what belongs to the open order, and what to the list */
+  const inOrder = number ? '' : 'phone:hidden'
+  const inList = number ? 'phone:hidden' : ''
   const [tab, setTab] = useState<PosTab>('pay')
   const [form, setForm] = useState(freshForm)
   /** change of the payment that has just been taken */
@@ -94,7 +99,8 @@ function Counter() {
     if (n === number) return
     setForm(freshForm())
     setChange(null)
-    setParams({ order: n }, { replace: true })
+    // on a phone an order is a screen of its own
+    setParams({ order: n }, { replace: !(phone && !number) })
   }
   const run = async (request: Promise<void>) => {
     setBusy(true)
@@ -128,32 +134,39 @@ function Counter() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
+        {number && (
+          <Button variant="ghost" size="icon" aria-label="До списку" className="hidden phone:inline-flex" onClick={() => setParams({}, { replace: true })}>
+            <ArrowLeft />
+          </Button>
+        )}
         {step === 'receipt' ? (
           <Button disabled={busy} aria-busy={busy || undefined} onClick={() => void issue()}>
             <RefreshCw />
             {failedSale(money!) ? 'Повторити фіскалізацію' : 'Фіскалізувати'}
           </Button>
         ) : (
-          <Button disabled={busy || !canPay} aria-busy={busy || undefined} onClick={() => void pay()}>
+          <Button className={inOrder} disabled={busy || !canPay} aria-busy={busy || undefined} onClick={() => void pay()}>
             <ReceiptText />
             Фіскалізувати
           </Button>
         )}
-        <CashTabs value="pay" />
-        <span className="flex-1" />
-        <Button variant="outline" disabled={!money || (money.fiscalized <= 0 && !(money.baf && money.baf.paid > money.baf.refunded))} onClick={() => setDialog('return')}>
+        <div className={cn('contents phone:block phone:w-full', inList)}>
+          <CashTabs value="pay" />
+        </div>
+        <span className="flex-1 phone:hidden" />
+        <Button variant="outline" className={inOrder} disabled={!money || (money.fiscalized <= 0 && !(money.baf && money.baf.paid > money.baf.refunded))} onClick={() => setDialog('return')}>
           <Undo2 />
           Повернення
         </Button>
-        <Button variant="outline" disabled={!drawers.length} onClick={() => setDialog('cashIn')}>
+        <Button variant="outline" className={cn('phone:flex-1', inList)} disabled={!drawers.length} onClick={() => setDialog('cashIn')}>
           <ArrowDownToLine />
           Внесення
         </Button>
-        <Button variant="outline" disabled={!drawers.length} onClick={() => setDialog('cashOut')}>
+        <Button variant="outline" className={cn('phone:flex-1', inList)} disabled={!drawers.length} onClick={() => setDialog('cashOut')}>
           <ArrowUpFromLine />
           Видача готівки
         </Button>
-        <div className="flex items-center gap-1" role="group" aria-label="Дії з чеком">
+        <div className={cn('flex items-center gap-1', inOrder)} role="group" aria-label="Дії з чеком">
           <Button variant="ghost" size="icon" aria-label="Друкувати чек" title="Друкувати чек" disabled={!sale} onClick={() => printReceipt(sale!.id)}>
             <Printer />
           </Button>
@@ -163,7 +176,7 @@ function Counter() {
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-[300px_minmax(0,1fr)_320px] gap-4">
+      <div className={cn('grid min-h-0 flex-1 grid-cols-[300px_minmax(0,1fr)_320px] gap-4 phone:grid-cols-1 phone:gap-3', number ? 'phone:flex-none phone:[&>*:first-child]:hidden' : 'phone:[&>*:not(:first-child)]:hidden')}>
         <OrderList tab={tab} onTab={setTab} selected={number} onOpen={open} />
         {!number ? (
           <Blank title="Виберіть замовлення" />
@@ -174,7 +187,7 @@ function Counter() {
         ) : (
           <OrderCard o={o} />
         )}
-        <div className="flex min-h-0 flex-col gap-4 overflow-auto">
+        <div className="flex min-h-0 flex-col gap-4 overflow-auto phone:-order-1 phone:gap-3 phone:[&>*:last-child:not(:first-child)]:hidden">
           {o && step && (
             <PaymentCard o={o} step={step} change={change?.number === o.money.number ? change.sum : 0}>
               <Segmented ariaLabel="Спосіб оплати" value={method} onChange={(m) => setForm({ ...form, method: m })} className="w-full [&>button]:flex-1 [&>button]:justify-center" options={ways.map((m) => ({ value: m, label: <WayLabel m={m} /> }))} />
@@ -219,6 +232,7 @@ const Blank = ({ title }: { title: string }) => (
 )
 
 function OrderList({ tab, onTab, selected, onOpen }: { tab: PosTab; onTab: (t: PosTab) => void; selected: string | null; onOpen: (number: string) => void }) {
+  const phone = usePhone()
   const [text, setText] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => {
@@ -239,7 +253,7 @@ function OrderList({ tab, onTab, selected, onOpen }: { tab: PosTab; onTab: (t: P
       <h2 className="m-0 flex h-10 flex-none items-center border-b bg-muted px-4 text-sm font-semibold">Замовлення</h2>
       <div className="flex flex-none flex-col gap-3 border-b p-4">
         <div className="relative">
-          <Input autoFocus className="pr-10" placeholder="Номер, телефон, імʼя" aria-label="Пошук замовлення" value={text} onChange={(e) => setText(e.target.value)} />
+          <Input autoFocus={!phone} className="pr-10" placeholder="Номер, телефон, імʼя" aria-label="Пошук замовлення" value={text} onChange={(e) => setText(e.target.value)} />
           <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
         </div>
         <Segmented
@@ -300,7 +314,7 @@ function OrderCard({ o }: { o: PosOrder }) {
         <KeyValue label="Компанія">{m.companyName}</KeyValue>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="tbl num w-full table-fixed border-collapse text-sm">
+        <table className="tbl mob-fit num w-full table-fixed border-collapse text-sm">
           <thead>
             <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-9 [&>th]:border-b [&>th]:bg-card [&>th]:text-xs [&>th]:font-medium [&>th]:text-muted-foreground">
               <th className="pl-4 text-left">Товар</th>

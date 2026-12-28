@@ -8,6 +8,8 @@ import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { notImplemented } from '@/lib/notImplemented'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import type { Order, OrderColumnId } from '@/types'
 
@@ -17,6 +19,7 @@ import { DeadlineCell } from './cells'
 import { deadlineInfo } from './deadline'
 import { COLUMN_META, journalColumns, journalFeatures, WIDTH_WITH_BRANCH } from './columns'
 import type { JournalSort } from './filters'
+import { CARD_H, CARD_H_BRANCH, OrderCard } from './OrderCard'
 import { ROW_MIN, THEAD } from './useJournalLayout'
 
 const EMPTY: Order[] = []
@@ -74,9 +77,11 @@ export function OrdersTable(p: OrdersTableProps) {
   const rows = table.getRowModel().rows
   const byId = new Map(rows.map((r) => [r.id, r]))
   const leaf = table.getVisibleLeafColumns()
-  const rowH = ROW_MIN
+  const phone = usePhone()
+  const showBranch = p.columns.includes('branch')
+  const rowH = !phone ? ROW_MIN : showBranch ? CARD_H_BRANCH : CARD_H
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const virt = useVirtualRows({ el: scroller, count: recRows.length, rowH, offset: THEAD })
+  const virt = useVirtualRows({ el: scroller, count: recRows.length, rowH, offset: phone ? 0 : THEAD })
   // each tab keeps its own scroll position (Orders-Tab-*)
   useEffect(() => {
     if (!scroller) return
@@ -116,18 +121,23 @@ export function OrdersTable(p: OrdersTableProps) {
         onClick={(e) => p.onRowClick(o, e)}
         onDoubleClick={() => p.onRowOpen(o)}
         onContextMenu={() => p.onRowContext(o)}
+        {...rowPress(phone, () => p.onRowContext(o), () => p.onRowOpen(o))}
         style={{ height: h }}
         className={cn(
           'cursor-default select-none [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5 [&>td]:align-middle',
           sel && !hot && info.kind !== 'urgent' && '[&>td]:bg-accent',
           sel && '[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]',
-          hot && '[&>td]:bg-destructive-soft',
+          hot && 'row-bad [&>td]:bg-destructive-soft',
           info.kind === 'urgent' && 'row-urgent',
           p.highlight.includes(o.id) && 'row-flash',
           !sel && !hot && info.kind !== 'urgent' && 'hover:[&>td]:bg-accent/60',
         )}
       >
-        {row.getVisibleCells().map((cell) => {
+        {phone ? (
+          <td className="m-w1">
+            <OrderCard order={o} info={info} showPrices={p.columns.includes('sum')} showBranch={showBranch} />
+          </td>
+        ) : row.getVisibleCells().map((cell) => {
           const meta = COLUMN_META[cell.column.id as OrderColumnId]
           return (
             <td key={cell.id} className={cn('min-w-0 overflow-hidden', meta.align === 'right' && 'text-right', meta.align === 'center' && 'text-center')}>
@@ -155,7 +165,7 @@ export function OrdersTable(p: OrdersTableProps) {
   return (
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={p.state === 'loading' || undefined}>
       <div ref={setScroller} data-journal-scroll className={cn('relative min-h-0 flex-1', showOverlay ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+        <table className="tbl mob-list num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
           {colgroup}
           <thead>
             <tr>

@@ -60,13 +60,13 @@ function Order({ o, onConfirm }: { o: OperationRow; onConfirm: (o: OperationRow)
 }
 
 const columns = (onConfirm: (o: OperationRow) => void): Column<OperationRow, BankCol>[] => [
-  { id: 'at', label: 'Дата', width: 112, cell: (o) => <Two a={formatDate(o.at)} b={time(o.at)} /> },
+  { id: 'at', label: 'Дата', m: 'm-l2 m-one', width: 112, cell: (o) => <Two a={formatDate(o.at)} b={time(o.at)} /> },
   { id: 'company', label: 'Компанія · рахунок', width: 196, cell: (o) => <Two a={o.companyName} b={`${BANK_LABEL[o.bank]} ${o.account}`} /> },
-  { id: 'party', label: 'Контрагент · призначення', cell: (o) => <Two a={<span title={o.party}>{o.party}</span>} b={<span title={o.purpose}>{o.purpose}</span>} /> },
+  { id: 'party', label: 'Контрагент · призначення', m: 'm-l1', cell: (o) => <Two a={<span title={o.party}>{o.party}</span>} b={<span title={o.purpose}>{o.purpose}</span>} /> },
   { id: 'document', label: '№ документа', width: 120, cell: (o) => o.documentNo },
   { id: 'code', label: 'Код платника', width: 120, cell: (o) => o.partyCode ?? '—' },
-  { id: 'amount', label: 'Сума', width: 128, right: true, cell: (o) => formatMoney(o.amount) },
-  { id: 'order', label: 'Замовлення', width: 204, cell: (o) => <Order o={o} onConfirm={onConfirm} /> },
+  { id: 'amount', label: 'Сума', m: 'm-r1', width: 128, right: true, cell: (o) => formatMoney(o.amount) },
+  { id: 'order', label: 'Замовлення', m: 'm-r2', width: 204, cell: (o) => <Order o={o} onConfirm={onConfirm} /> },
   {
     id: 'state',
     label: 'Стан · провів',

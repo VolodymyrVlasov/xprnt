@@ -53,7 +53,7 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
         <WidgetSkeleton rows={5} height={28} />
       ) : (
         <>
-          <div className={cn('grid gap-3', w === 1 ? 'grid-cols-2' : 'grid-cols-4')}>
+          <div className={cn('grid gap-3', w === 1 ? 'grid-cols-2 phone:grid-cols-2' : 'grid-cols-4 phone:grid-cols-2 phone:gap-2')}>
             {KPIS.map((k) => (
               <div key={k.key} className="flex flex-col gap-0.5 rounded-md border px-3.5 py-3">
                 <span className="text-xs leading-4 text-muted-foreground">{k.label}</span>

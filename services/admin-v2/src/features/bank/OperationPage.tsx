@@ -72,7 +72,7 @@ function Document({ o }: { o: OperationView }) {
           { label: 'Стан', value: <OperationBadge state={o.state} /> },
         ]}
       />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] phone:grid-cols-1 phone:flex-none gap-4">
         {o.payout ? <PayoutPayments p={o.payout} /> : <Targets o={o} />}
         <div className="flex min-h-0 flex-col gap-4 overflow-auto">
           <Card title="Платіж">

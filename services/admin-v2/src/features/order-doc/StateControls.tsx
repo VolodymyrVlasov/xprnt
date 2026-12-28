@@ -33,7 +33,7 @@ export function StateButtons({
   const prev = back[0]
   const next = forward[0]
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 phone:w-full phone:*:min-w-0 phone:*:flex-1">
       {prev && (
         <div className="flex">
           <StepButton option={prev} variant="outline" busy={busy} onClick={() => onPick(prev.status, 'back')} icon="left" />
@@ -84,7 +84,7 @@ export function StateButtons({
 function StepButton({ option, variant, onClick, icon, busy }: { option: StateOption; variant: 'outline' | 'default'; onClick: () => void; icon: 'left' | 'right'; busy?: boolean }) {
   const label = ORDER_STATUS_LABEL[option.status]
   const btn = (
-    <Button variant={variant} className="w-[160px] justify-between rounded-r-none" disabled={Boolean(option.disabled) || busy} onClick={onClick} title={option.disabled ? undefined : label}>
+    <Button variant={variant} className="w-[160px] justify-between rounded-r-none phone:w-auto phone:min-w-0 phone:flex-1 phone:px-3" disabled={Boolean(option.disabled) || busy} onClick={onClick} title={option.disabled ? undefined : label}>
       {icon === 'left' && <ChevronLeft />}
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {icon === 'right' && <ChevronRight />}
@@ -93,7 +93,7 @@ function StepButton({ option, variant, onClick, icon, busy }: { option: StateOpt
   return option.disabled ? (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span>{btn}</span>
+        <span className="phone:flex phone:min-w-0 phone:flex-1">{btn}</span>
       </TooltipTrigger>
       <TooltipContent>{option.disabled}</TooltipContent>
     </Tooltip>
@@ -125,7 +125,7 @@ export function StateStepper({ status, times }: { status: OrderStatus; times?: P
   const cur = stageIndex(status)
   const canceled = status === 'canceled' || status === 'returned'
   return (
-    <ol aria-label="Етапи замовлення" className="flex min-w-0 flex-1 items-start">
+    <ol aria-label="Етапи замовлення" className="flex min-w-0 flex-1 items-start phone:order-last phone:basis-full">
       {LIFECYCLE.map((s, i) => {
         const done = !canceled && i < cur
         const now = !canceled && i === cur
@@ -142,7 +142,7 @@ export function StateStepper({ status, times }: { status: OrderStatus; times?: P
             >
               {done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
             </span>
-            <span className={cn('w-full truncate text-center text-[11px] leading-[14px]', now ? 'font-semibold text-primary' : done ? 'text-foreground' : 'text-muted-foreground')}>
+            <span className={cn('w-full truncate text-center text-[11px] leading-[14px]', now ? 'phone:w-max phone:overflow-visible' : 'phone:invisible', now ? 'font-semibold text-primary' : done ? 'text-foreground' : 'text-muted-foreground')}>
               {s === 'successful' ? 'Видано' : ORDER_STATUS_LABEL[s]}
             </span>
           </li>

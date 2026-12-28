@@ -84,7 +84,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
         </div>
       )}
 
-      <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+      <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card phone:flex-none">
         <div className="min-h-0 flex-1 overflow-auto">
           {items.length === 0 && pending.length === 0 && (
             <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
@@ -95,15 +95,15 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
           {items.map((it, idx) => {
             const isOpen = open.includes(it.id)
             const row = (
-              <div className={cn('flex items-center gap-3 py-3 pr-5 pl-3', !isOpen && 'border-b', focusId === it.id && 'bg-destructive-soft')}>
+              <div className={cn('flex items-center gap-3 py-3 pr-5 pl-3 phone:flex-wrap phone:gap-x-2 phone:gap-y-1.5 phone:pr-3 phone:pl-1', !isOpen && 'border-b', focusId === it.id && 'bg-destructive-soft')}>
                 <Button variant="ghost" size="icon-sm" aria-label={isOpen ? 'Згорнути' : 'Розгорнути виріб'} aria-expanded={isOpen} onClick={() => toggle(it.id)}>
                   {isOpen ? <ChevronDown /> : <ChevronRight />}
                 </Button>
-                <span className="num w-4 text-muted-foreground">{idx + 1}</span>
+                <span className="num w-4 text-muted-foreground phone:hidden">{idx + 1}</span>
                 <div className="grid size-14 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
                   <ItemPicture item={it} />
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 phone:basis-[calc(100%-110px)]">
                   <span className="truncate font-medium">{it.name}</span>
                   <span className="truncate text-xs leading-4 text-muted-foreground">{it.params}</span>
                   <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
@@ -115,7 +115,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                   </span>
                 </div>
                 {renderNote?.(it.id)}
-                <div className="flex flex-col items-end gap-0.5">
+                <div className="flex flex-col items-end gap-0.5 phone:ml-10 phone:mr-auto phone:flex-row-reverse phone:items-baseline phone:gap-2">
                   {showPrices && <span className="num font-semibold">{formatMoney(it.price - it.discount)}</span>}
                   <span className="num text-xs leading-4 text-muted-foreground">
                     {formatInt(it.qty)} {it.unit}
@@ -164,7 +164,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
             )
           })}
           {pending.map((l, i) => (
-            <div key={l.id} className="flex min-h-[81px] items-center gap-3 border-b py-3 pr-5 pl-3">
+            <div key={l.id} className="flex min-h-[81px] items-center gap-3 border-b py-3 pr-5 pl-3 phone:flex-wrap phone:pr-3">
               <span className="size-8 flex-none" />
               <span className="num w-4 text-muted-foreground">{items.length + i + 1}</span>
               <div className="grid size-14 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
@@ -190,7 +190,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
 
         {panel && (
           // drop-down panel over the items list (Calc-*): the body draws its own card (height by the step)
-          <div className="pointer-events-none absolute -inset-x-px -top-2 bottom-0 z-10 flex flex-col" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
+          <div className="pointer-events-none absolute -inset-x-px -top-2 bottom-0 z-10 flex flex-col phone:pointer-events-auto phone:fixed phone:inset-0 phone:z-50 phone:bg-background" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
             {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, quantity: panel.pending?.qty, locked: panel.locked })}
           </div>
         )}
@@ -248,7 +248,7 @@ function FileRow({ icon: Icon, label, file }: { icon: typeof FileText; label: st
 /** Expanded item: two tree columns «Матеріали й операції» and «Файли» (one line per entry). */
 function ItemTree({ item }: { item: OrderItem }) {
   return (
-    <div className="grid grid-cols-2 gap-8 pr-5 pb-3 pl-[52px] text-[13px]">
+    <div className="grid grid-cols-2 gap-8 pr-5 pb-3 pl-[52px] phone:grid-cols-1 phone:gap-4 phone:px-3 text-[13px]">
       <div>
         <div className="flex min-h-[34px] items-center gap-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
           <Layers className="size-4" />

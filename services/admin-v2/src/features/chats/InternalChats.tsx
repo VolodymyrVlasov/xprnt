@@ -11,30 +11,32 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { useDocWrites, useOrderDoc } from '@/features/order-doc/api'
 import { formatDate } from '@/lib/format'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { type RoomFilter, useReadRoom, useRoom, useRooms, useSayInRoom } from './api'
-import { AttachButton, Empty, Feed, FileTile, LinkedText, PickedFile, SearchField, SystemLine, Unread } from './parts'
+import { BackButton, chatFrame, sideFrame, AttachButton, Empty, Feed, FileTile, LinkedText, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { attachments } from './rules'
 import { SentPanel } from './SentPanel'
 import type { ChatContext, ChatFile, ChatPerson } from './types'
 import { bubble, hm, onEnter, rowClass, shortTime, textareaClass } from './view'
 
-export function InternalChats({ ctx, active, onOpen }: { ctx: ChatContext; active: string | null; onOpen: (id: string) => void }) {
+export function InternalChats({ ctx, active, onOpen }: { ctx: ChatContext; active: string | null; onOpen: (id: string | null) => void }) {
   const [tab, setTab] = useState<RoomFilter>('all')
   const [q, setQ] = useState('')
   // stays open from one conversation to another
   const [sent, setSent] = useState(false)
   const list = useRooms(tab, q.trim())
-  const id = active ?? list.data?.[0]?.id ?? null
+  const phone = usePhone()
+  const id = active ?? (phone ? null : list.data?.[0]?.id) ?? null
   const unread = list.data?.find((r) => r.id === id)?.unread ?? 0
   const read = useReadRoom().mutate
   useEffect(() => {
     if (id && unread > 0) read(id)
   }, [id, unread, read])
   return (
-    <section className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card">
-      <div className="flex min-h-0 flex-col border-r">
+    <section className={cn('grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card', chatFrame(Boolean(active)))}>
+      <div className="flex min-h-0 flex-col border-r phone:border-r-0">
         <div className="flex flex-none flex-col gap-2.5 border-b p-3">
           <SearchField value={q} onChange={setQ} />
           <Segmented<RoomFilter>
@@ -72,7 +74,7 @@ export function InternalChats({ ctx, active, onOpen }: { ctx: ChatContext; activ
           {list.data?.length === 0 && <Empty>Розмов немає</Empty>}
         </div>
       </div>
-      {!id ? <div className="flex">{list.data && <Empty>Розмов немає</Empty>}</div> : id.startsWith('order:') ? <OrderRoom key={id} id={id} number={id.slice(6)} people={ctx.people} sent={sent} onSent={setSent} /> : <Room key={id} id={id} people={ctx.people} sent={sent} onSent={setSent} />}
+      {!id ? <div className="flex">{list.data && <Empty>Розмов немає</Empty>}</div> : id.startsWith('order:') ? <OrderRoom key={id} id={id} number={id.slice(6)} people={ctx.people} sent={sent} onSent={setSent} onBack={() => onOpen(null)} /> : <Room key={id} id={id} people={ctx.people} sent={sent} onSent={setSent} onBack={() => onOpen(null)} />}
     </section>
   )
 }
@@ -83,6 +85,8 @@ interface RoomProps {
   /** «Медіа й файли» beside the feed */
   sent: boolean
   onSent: (open: boolean) => void
+  /** to the list, on a phone */
+  onBack: () => void
 }
 function OrderRoom({ number, ...room }: RoomProps & { number: string }) {
   const navigate = useNavigate()
@@ -96,9 +100,9 @@ function OrderRoom({ number, ...room }: RoomProps & { number: string }) {
         <span className="truncate text-xs text-muted-foreground">{[doc?.customer_name, doc?.finish_at && `до ${formatDate(doc.finish_at)}`].filter(Boolean).join(' · ')}</span>
       </div>
       {doc && <StatusBadge status={doc.status} />}
-      <Button variant="outline" onClick={() => void navigate(`/orders/${number}`)}>
+      <Button variant="outline" aria-label="Відкрити замовлення" className="phone:px-2.5" onClick={() => void navigate(`/orders/${number}`)}>
         <ArrowRight />
-        Відкрити замовлення
+        <span className="phone:hidden">Відкрити замовлення</span>
       </Button>
     </Talk>
   )
@@ -113,7 +117,7 @@ function Room(room: RoomProps) {
   )
 }
 
-function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (text: string, file?: ChatFile) => Promise<unknown>; children: React.ReactNode }) {
+function Talk({ id, people, sent, onSent, onBack, say, children }: RoomProps & { say: (text: string, file?: ChatFile) => Promise<unknown>; children: React.ReactNode }) {
   const user = useCurrentUser()
   const me = `${user.name} ${user.lastname ?? ''}`.trim()
   const room = useRoom(id)
@@ -149,7 +153,8 @@ function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (t
   return (
     <div className="flex min-h-0 min-w-0">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
+        <header className="flex h-16 flex-none items-center gap-3 border-b px-5 phone:h-14 phone:gap-1.5 phone:px-2">
+          <BackButton onClick={onBack} />
           {children}
           <Button variant={sent ? 'secondary' : 'ghost'} aria-pressed={sent} title="Медіа й файли" aria-label="Медіа й файли" className="px-2.5" onClick={() => onSent(!sent)}>
             <Images />
@@ -166,7 +171,7 @@ function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (t
               m.kind === 'system' ? (
                 <SystemLine text={m.text} at={m.at} />
               ) : (
-                <div className={cn('flex max-w-[75%] items-end gap-2', m.author === me && 'self-end')}>
+                <div className={cn('flex max-w-[75%] phone:max-w-[88%] items-end gap-2', m.author === me && 'self-end')}>
                   {m.author !== me && <Avatar name={m.author} />}
                   <div className={cn('flex min-w-0 flex-col gap-1', m.author === me && 'items-end')}>
                     <span className="num text-xs text-muted-foreground">{[...(m.author === me ? [] : [m.author, m.role]), hm(m.at)].filter(Boolean).join(' · ')}</span>
@@ -188,7 +193,7 @@ function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (t
             }
           </Feed>
         )}
-        <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
+        <div className="flex flex-none flex-col gap-3 border-t px-5 py-4 phone:gap-2 phone:px-3 phone:py-2.5">
           {offer.length > 0 && (
             <div role="group" aria-label="Згадати колегу" className="flex flex-wrap gap-1.5">
               {offer.map((p) => (
@@ -210,7 +215,7 @@ function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (t
         </div>
       </div>
       {sent && (
-        <aside aria-label="Медіа й файли" className="flex min-h-0 w-[300px] flex-none flex-col border-l">
+        <aside aria-label="Медіа й файли" className={cn('flex min-h-0 w-[300px] flex-none flex-col border-l', sideFrame(true))}>
           <div className="flex h-16 flex-none items-center justify-between border-b pr-3 pl-4">
             <h2 className="m-0 text-sm font-semibold">Медіа й файли</h2>
             <Button variant="ghost" size="icon-sm" aria-label="Закрити панель" title="Закрити панель" onClick={() => onSent(false)}>

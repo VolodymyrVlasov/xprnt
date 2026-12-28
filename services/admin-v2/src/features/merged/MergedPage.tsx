@@ -20,6 +20,8 @@ import { useSelection } from '@/features/orders/useSelection'
 import { now } from '@/lib/clock'
 import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format'
 import { useVirtualRows } from '@/lib/useVirtualRows'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { type MergedCol, useMerged, useMergedCounts, useMergedFacets, useMergedList, useMergedStore, useMergedWrites } from './api'
@@ -36,15 +38,15 @@ const TABS: Array<{ id: MergedTab; label: string }> = [
   { id: 'due', label: 'До оплати' },
   { id: 'all', label: 'Усі' },
 ]
-const COLS: Array<{ id: MergedCol; label: string; width?: number; right?: boolean; sort?: 'created' | 'due' }> = [
-  { id: 'number', label: 'Зведене · створено', width: 164, sort: 'created' },
-  { id: 'payer', label: 'Платник' },
+const COLS: Array<{ id: MergedCol; label: string; width?: number; right?: boolean; /** place in the card on a phone */ m?: string; sort?: 'created' | 'due' }> = [
+  { id: 'number', label: 'Зведене · створено', m: 'm-l2', width: 164, sort: 'created' },
+  { id: 'payer', label: 'Платник', m: 'm-l1' },
   { id: 'period', label: 'Період', width: 152 },
   { id: 'orders', label: 'Замовлень', width: 96, right: true },
-  { id: 'total', label: 'Сума', width: 116, right: true },
+  { id: 'total', label: 'Сума', m: 'm-r1', width: 116, right: true },
   { id: 'received', label: 'Надійшло', width: 116, right: true },
   { id: 'due', label: 'Залишок', width: 116, right: true },
-  { id: 'state', label: 'Стан', width: 108 },
+  { id: 'state', label: 'Стан', m: 'm-r2', width: 108 },
   { id: 'invoice', label: 'Рахунок', width: 148, sort: 'due' },
   { id: 'manager', label: 'Відповідальний', width: 160 },
 ]
@@ -75,7 +77,9 @@ export function MergedPage() {
   const [historyOf, setHistoryOf] = useState<MergedRow | null>(null)
   const facets = useMergedFacets(tab, filters, panel)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
-  const virt = useVirtualRows({ el: scroller, count: items.length, rowH: ROW_H, offset: THEAD })
+  const phone = usePhone()
+  const rowH = phone ? 96 : ROW_H
+  const virt = useVirtualRows({ el: scroller, count: items.length, rowH, offset: phone ? 0 : THEAD })
   const canMore = q.hasNextPage && !q.isFetchingNextPage
   useEffect(() => {
     if (virt.nearEnd && canMore) void q.fetchNextPage()
@@ -134,7 +138,7 @@ export function MergedPage() {
         <ContextMenuTrigger asChild>
           <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
             <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-              <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+              <table className="tbl mob-list num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                 <colgroup>
                   {cols.map((c) => (
                     <col key={c.id} style={c.width ? { width: c.width } : undefined} />
@@ -163,7 +167,7 @@ export function MergedPage() {
                 <tbody>
                   {!q.data &&
                     Array.from({ length: 10 }, (_, i) => (
-                      <tr key={i} style={{ height: ROW_H }} className="[&>td]:border-b [&>td]:px-3">
+                      <tr key={i} style={{ height: rowH }} className="[&>td]:border-b [&>td]:px-3">
                         {cols.map((c) => (
                           <td key={c.id}>
                             <Skeleton className="h-3 w-3/4" />
@@ -180,20 +184,21 @@ export function MergedPage() {
                         data-id={r.number}
                         aria-selected={isSel}
                         tabIndex={0}
-                        style={{ height: ROW_H }}
+                        style={{ height: rowH }}
                         onClick={(e) => sel.click(r.number, e)}
                         onDoubleClick={() => open(r.number)}
                         onKeyDown={(e) => e.key === 'Enter' && open(r.number)}
                         onContextMenu={() => !isSel && sel.selectOnly(r.number)}
+                        {...rowPress(phone, () => sel.selectOnly(r.number), () => open(r.number))}
                         className={cn(
                           'cursor-default outline-none select-none [&>td]:border-b [&>td]:px-3 [&>td:first-child]:pl-4 focus-visible:[&>td]:bg-accent/60',
-                          r.overdue && '[&>td]:bg-destructive-soft',
+                          r.overdue && 'row-bad [&>td]:bg-destructive-soft',
                           isSel ? '[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]' : !r.overdue && 'hover:[&>td]:bg-accent/60',
                           isSel && !r.overdue && '[&>td]:bg-accent',
                         )}
                       >
                         {cols.map((c) => (
-                          <td key={c.id} className={cn('min-w-0 overflow-hidden', c.right && 'text-right')}>
+                          <td key={c.id} className={cn('min-w-0 overflow-hidden', c.right && 'text-right', c.m)}>
                             <Cell row={r} col={c.id} />
                           </td>
                         ))}
@@ -204,7 +209,7 @@ export function MergedPage() {
                 </tbody>
               </table>
               {q.data && total === 0 && (
-                <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card">
+                <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card">
                   <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
                     <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">{active ? <SearchX className="size-7" /> : <Layers className="size-7" />}</div>
                     <h2 className="m-0 text-base font-semibold">{active ? 'Нічого не знайдено' : 'Зведених замовлень ще немає'}</h2>

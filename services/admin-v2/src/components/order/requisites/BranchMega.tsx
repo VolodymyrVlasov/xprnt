@@ -46,7 +46,7 @@ export function BranchMega({
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-2 phone:grid-cols-1 gap-6">
         <Choice title="Приймає й видає">
           {branches
             .filter((b) => b.pickup || b.id === branchId)

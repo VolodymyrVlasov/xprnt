@@ -87,7 +87,7 @@ export function Breakdown({ calc, values, extra, showPrices }: { calc: Calculate
   if (calc.minutes > 0) figures.push(['Час виготовлення', `≈ ${formatMinutes(calc.minutes)}`])
 
   return (
-    <div className={cn('grid gap-x-8 gap-y-3 px-4 pb-3.5', showPrices ? 'grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]' : 'grid-cols-2')}>
+    <div className={cn('grid gap-x-8 gap-y-3 px-4 pb-3.5', showPrices ? 'grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] phone:grid-cols-1' : 'grid-cols-2')}>
       <Branch icon={<Layers className="size-4" />} title="Матеріали й операції">
         {rows.map((x) => (
           <Leaf key={x.key}>

@@ -41,9 +41,9 @@ const COLS: Column<ContractRow, ContractCol>[] = [
       />
     ),
   },
-  { id: 'buyer', label: 'Покупець', cell: (r) => <Two a={<span className="font-medium">{r.buyerName}</span>} b={r.contactName ?? 'особисто'} /> },
+  { id: 'buyer', label: 'Покупець', m: 'm-l1', cell: (r) => <Two a={<span className="font-medium">{r.buyerName}</span>} b={r.contactName ?? 'особисто'} /> },
   { id: 'seller', label: 'Продавець', width: 206, cell: (r) => <span className="block truncate">{r.sellerName}</span> },
-  { id: 'terms', label: 'Умови оплати', width: 212, cell: (r) => <Two a={PAY_LABEL[r.terms.pay.kind]} b={paySub(r.terms.pay)} /> },
+  { id: 'terms', label: 'Умови оплати', m: 'm-l2', width: 212, cell: (r) => <Two a={PAY_LABEL[r.terms.pay.kind]} b={paySub(r.terms.pay)} /> },
   {
     id: 'debt',
     label: 'Борг',
@@ -56,8 +56,8 @@ const COLS: Column<ContractRow, ContractCol>[] = [
       />
     ),
   },
-  { id: 'until', label: 'Діє до', width: 108, cell: (r) => formatDate(r.terms.until) },
-  { id: 'state', label: 'Стан', width: 132, cell: (r) => <ContractBadge state={r.state} /> },
+  { id: 'until', label: 'Діє до', m: 'm-r2 m-lab', width: 108, cell: (r) => formatDate(r.terms.until) },
+  { id: 'state', label: 'Стан', m: 'm-r1', width: 132, cell: (r) => <ContractBadge state={r.state} /> },
   { id: 'manager', label: 'Менеджер', width: 160, cell: (r) => <span className="block truncate">{r.managerName}</span> },
 ]
 const ANY = 'any'
@@ -89,7 +89,7 @@ export function ContractsPage() {
           Новий договір
         </Button>
         <ClientTabs value={CONTRACTS_TAB} />
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з договором">
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={!row} onClick={() => setHistory(true)}>
             <RotateCcw />
           </Button>

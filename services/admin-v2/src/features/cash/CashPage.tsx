@@ -25,13 +25,13 @@ import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format
 
 
 const COLS: Column<ReceiptRow, ReceiptCol>[] = [
-  { id: 'number', label: 'Чек · час', width: 176, cell: (r) => <Two mono={Boolean(r.number)} a={r.number ? `ФН ${r.number}` : <span className="text-muted-foreground">Без номера</span>} b={formatDateTime(r.at)} /> },
+  { id: 'number', label: 'Чек · час', m: 'm-l1', width: 176, cell: (r) => <Two mono={Boolean(r.number)} a={r.number ? `ФН ${r.number}` : <span className="text-muted-foreground">Без номера</span>} b={formatDateTime(r.at)} /> },
   { id: 'company', label: 'Компанія', cell: (r) => <span className="block truncate">{r.companyName}</span> },
   { id: 'branch', label: 'Філія', width: 128, cell: (r) => <span className="block truncate">{r.branchName}</span> },
-  { id: 'order', label: 'Замовлення · клієнт', cell: (r) => (r.orderNumber ? <Two mono a={r.orderNumber} b={r.client} /> : '—') },
-  { id: 'method', label: 'Спосіб оплати', width: 196, cell: (r) => <Way r={r} /> },
+  { id: 'order', label: 'Замовлення · клієнт', m: 'm-r2', cell: (r) => (r.orderNumber ? <Two mono a={r.orderNumber} b={r.client} /> : '—') },
+  { id: 'method', label: 'Спосіб оплати', m: 'm-l2', width: 196, cell: (r) => <Way r={r} /> },
   { id: 'comment', label: 'Причина', width: 200, cell: (r) => <span className="block truncate">{r.posting.reason ?? r.comment ?? '—'}</span> },
-  { id: 'amount', label: 'Сума', width: 124, right: true, cell: (r) => formatMoney(signed(r)) },
+  { id: 'amount', label: 'Сума', m: 'm-r1', width: 124, right: true, cell: (r) => formatMoney(signed(r)) },
   { id: 'sent', label: 'Надіслано', width: 144, cell: (r) => (r.sentAt ? formatDateTime(r.sentAt) : '—') },
   {
     id: 'state',

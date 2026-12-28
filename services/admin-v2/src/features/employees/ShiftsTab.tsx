@@ -56,7 +56,7 @@ export function ShiftsTab({ data, tabs }: { data: EmployeesState; tabs: React.Re
         <div className="ml-auto">{tabs}</div>
       </div>
       <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
-        <div role="table" aria-label="Зміни працівників" className="min-h-0 overflow-auto">
+        <div role="table" aria-label="Зміни працівників" className="min-h-0 overflow-auto phone:*:min-w-[1080px] phone:**:[[role=row]]:min-w-[1080px]">
           <div role="row" className="sticky top-0 z-[1] grid h-10 items-center border-b bg-muted text-[13px] font-medium text-muted-foreground" style={grid}>
             <span role="columnheader" className="pl-4">
               Працівник

@@ -21,6 +21,8 @@ import { ApiError } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
 import { useUiStore } from '@/lib/uiStore'
 import { useVirtualRows } from '@/lib/useVirtualRows'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import { duplicateProduct, productKeys, setProductStatus, useCategories, useProductFacets, useProducts, useTemplates } from './api'
 import { changedText } from './changed'
@@ -36,6 +38,8 @@ const THEAD = 40
 
 const features = tableFeatures({ columnVisibilityFeature })
 const helper = createColumnHelper<typeof features, ProductRow>()
+/** places in the card on a phone (`mob-list` in globals.css) */
+const PHONE_PLACE: Record<string, string> = { name: 'm-l1', status: 'm-r1', category: 'm-l2 m-one', changed: 'm-r2 m-one' }
 const EMPTY: ProductRow[] = []
 
 /** Spacer rows around the rendered window of a virtualized table body. */
@@ -61,7 +65,9 @@ export function ConstructorListPage() {
 
   const first = q.data?.pages[0]
   const items = useMemo(() => q.data?.pages.flatMap((pg) => pg.items) ?? EMPTY, [q.data])
-  const virt = useVirtualRows({ el: scroller, count: items.length, rowH: ROW_H, offset: THEAD })
+  const phone = usePhone()
+  const rowH = phone ? 64 : ROW_H
+  const virt = useVirtualRows({ el: scroller, count: items.length, rowH, offset: phone ? 0 : THEAD })
   const canMore = q.hasNextPage && !q.isFetchingNextPage
   // auto-load the next portion when the end of the list comes into view
   useEffect(() => {
@@ -182,7 +188,7 @@ export function ConstructorListPage() {
           <ContextMenuTrigger asChild>
             <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={!q.data || undefined}>
               <div ref={setScroller} className="relative min-h-0 flex-1 overflow-auto">
-                <table className="tbl num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
+                <table className="tbl mob-list num w-full table-fixed border-collapse text-sm" aria-multiselectable="true">
                   <colgroup>
                     <col />
                     <col style={{ width: 170 }} />
@@ -206,7 +212,7 @@ export function ConstructorListPage() {
                   <tbody>
                     {!q.data
                       ? Array.from({ length: 12 }, (_, i) => (
-                          <tr key={i} style={{ height: ROW_H }} className="[&>td]:border-b [&>td]:px-3">
+                          <tr key={i} style={{ height: rowH }} className="[&>td]:border-b [&>td]:px-3">
                             {Array.from({ length: 7 }, (__, j) => (
                               <td key={j}>
                                 <Skeleton className="h-3 w-3/4" />
@@ -222,16 +228,17 @@ export function ConstructorListPage() {
                               key={row.id}
                               data-id={p.id}
                               aria-selected={isSel}
-                              style={{ height: ROW_H }}
+                              style={{ height: rowH }}
                               onClick={(e) => (e.metaKey || e.ctrlKey || e.shiftKey ? sel.click(p.id, e) : navigate(`/catalog/constructor/${p.id}`))}
                               onContextMenu={() => !isSel && sel.selectOnly(p.id)}
+                              {...rowPress(phone, () => sel.selectOnly(p.id), () => void navigate(`/catalog/constructor/${p.id}`))}
                               className={cn(
                                 'cursor-pointer select-none [&>td]:border-b [&>td]:px-3 [&>td]:py-1.5',
                                 isSel ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]' : 'hover:[&>td]:bg-accent/60',
                               )}
                             >
                               {row.getVisibleCells().map((c) => (
-                                <td key={c.id} className={cn('min-w-0 overflow-hidden', c.column.id === 'params' && 'text-right')}>
+                                <td key={c.id} className={cn('min-w-0 overflow-hidden', c.column.id === 'params' && 'text-right', PHONE_PLACE[c.column.id])}>
                                   <table.FlexRender cell={c} />
                                 </td>
                               ))}
@@ -241,7 +248,7 @@ export function ConstructorListPage() {
                   </tbody>
                 </table>
                 {empty && (
-                  <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card/85">
+                  <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card/85">
                     <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
                       <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
                         <SearchX className="size-7" />

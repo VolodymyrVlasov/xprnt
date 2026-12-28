@@ -106,7 +106,7 @@ export interface MenuActions {
   onAddToMerged: () => void
 }
 
-const kbdClass = 'ml-auto inline-flex h-5 items-center rounded-sm border bg-muted px-1.5 font-mono text-[11px] tracking-normal text-muted-foreground'
+const kbdClass = 'ml-auto inline-flex h-5 items-center rounded-sm border bg-muted px-1.5 font-mono text-[11px] tracking-normal text-muted-foreground phone:hidden'
 
 function Two({ title, sub }: { title: string; sub?: string }) {
   return (

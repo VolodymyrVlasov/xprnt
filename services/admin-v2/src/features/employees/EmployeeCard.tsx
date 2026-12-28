@@ -103,7 +103,7 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
           <div className="flex min-w-0 flex-col gap-[14px]">
             <NomCard title="Працівник">
               <div className="grid grid-cols-2 gap-2.5">

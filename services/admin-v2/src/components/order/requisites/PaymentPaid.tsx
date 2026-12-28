@@ -69,7 +69,7 @@ export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: O
           )
         }
       />
-      <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-0 [&>*]:min-w-0 [&>*]:border-l [&>*]:px-5 [&>*:first-child]:border-l-0 [&>*:first-child]:pl-0">
+      <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] phone:grid-cols-1 gap-0 phone:gap-4 phone:[&>*]:border-l-0 phone:[&>*]:px-0 [&>*]:min-w-0 [&>*]:border-l [&>*]:px-5 [&>*:first-child]:border-l-0 [&>*:first-child]:pl-0">
         <div className="flex flex-col gap-1">
           <span className="text-xs leading-4 text-muted-foreground">Оплачено</span>
           <span className="flex items-baseline gap-2">

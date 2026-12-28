@@ -88,11 +88,11 @@ export function StockPage() {
 }
 
 const COLS: Record<BalanceCol, Column<Balance, BalanceCol>> = {
-  name: { id: 'name', label: 'Позиція', cell: (b) => <Two a={<span title={b.name}>{b.name}</span>} b={b.groupName} /> },
-  size: { id: 'size', label: 'Розмір', width: 100, cell: (b) => b.size || <Dash /> },
-  onHand: { id: 'onHand', label: 'На складі', width: 124, right: true, cell: (b) => <Zero n={b.onHand} unit={UNIT[b.unit]} /> },
+  name: { id: 'name', label: 'Позиція', m: 'm-l1', cell: (b) => <Two a={<span title={b.name}>{b.name}</span>} b={b.groupName} /> },
+  size: { id: 'size', label: 'Розмір', m: 'm-l2 m-one', width: 100, cell: (b) => b.size || <Dash /> },
+  onHand: { id: 'onHand', label: 'На складі', m: 'm-r1', width: 124, right: true, cell: (b) => <Zero n={b.onHand} unit={UNIT[b.unit]} /> },
   reserved: { id: 'reserved', label: 'У резерві', width: 104, right: true, cell: (b) => <Zero n={b.reserved} /> },
-  available: { id: 'available', label: 'Доступно', width: 104, right: true, cell: (b) => <Zero n={b.available} bold /> },
+  available: { id: 'available', label: 'Доступно', m: 'm-r2 m-lab', width: 104, right: true, cell: (b) => <Zero n={b.available} bold /> },
   value: { id: 'value', label: 'Вартість, ₴', width: 124, right: true, cell: (b) => (b.value ? sum(b.value) : <span className="text-muted-foreground">0</span>) },
   lastAt: { id: 'lastAt', label: 'Останній рух', width: 156, cell: (b) => (b.lastAt ? <span className="text-xs text-muted-foreground">{formatDateTime(b.lastAt)}</span> : <Dash />) },
 }
@@ -130,7 +130,7 @@ function Balances({ head, onPick }: { head: (icons: React.ReactNode) => React.Re
         COLS.size,
         ...branches.map((x): Column<Balance, string> => ({ id: `b:${x.id}`, label: x.name, width: 104, right: true, cell: (b) => <Zero n={b.byBranch?.[x.id] ?? 0} /> })),
         { id: 'transit', label: 'У дорозі', width: 92, right: true, cell: (b) => <Zero n={b.inTransit} /> },
-        { id: 'onHand', label: 'Разом', width: 124, right: true, cell: (b) => <Zero n={Math.round((b.onHand + b.inTransit) * 100) / 100} bold unit={UNIT[b.unit]} /> },
+        { id: 'onHand', label: 'Разом', m: 'm-r1', width: 124, right: true, cell: (b) => <Zero n={Math.round((b.onHand + b.inTransit) * 100) / 100} bold unit={UNIT[b.unit]} /> },
         COLS.available,
       ]
     : Object.values(COLS)
@@ -158,6 +158,7 @@ function Balances({ head, onPick }: { head: (icons: React.ReactNode) => React.Re
         </>,
       )}
       <JournalTable
+        phoneH={84}
         cols={own.filter((c) => !hidden.includes(c.id as BalanceCol))}
         rows={rows}
         selected={row?.id ?? null}
@@ -272,13 +273,13 @@ function Documents({ counts, head }: { counts: boolean; head: (icons?: React.Rea
   const [doc, setDoc] = useState<string | null>(null)
   const active = counts ? 0 : [f.q, f.from || f.to, f.types, f.states].filter(Boolean).length
   const cols: Column<DocRow, DocCol>[] = [
-    { id: 'at', label: 'Дата', width: 112, cell: (d) => <Two a={formatDate(d.at)} b={time(d.at)} /> },
-    { id: 'number', label: 'Документ', width: 168, cell: (d) => <Two a={DOC_LABEL[d.type]} b={<span className="mono text-foreground">{d.number}</span>} /> },
-    { id: 'summary', label: 'Зміст', cell: (d) => <span className="block truncate" title={d.summary}>{d.summary}</span> },
+    { id: 'at', label: 'Дата', m: 'm-l3 m-one', width: 112, cell: (d) => <Two a={formatDate(d.at)} b={time(d.at)} /> },
+    { id: 'number', label: 'Документ', m: 'm-l1', width: 168, cell: (d) => <Two a={DOC_LABEL[d.type]} b={<span className="mono text-foreground">{d.number}</span>} /> },
+    { id: 'summary', label: 'Зміст', m: 'm-l2', cell: (d) => <span className="block truncate" title={d.summary}>{d.summary}</span> },
     ...(showBranch ? [{ id: 'branch', label: 'Філія', width: 112, cell: (d: DocRow) => <span className="block truncate">{nameOf(d.branchId)}</span> } as const] : []),
-    ...(money ? [{ id: 'amount', label: 'Сума, ₴', width: 116, right: true, cell: (d: DocRow) => (d.amount === null ? <Dash /> : <span className={cn(d.state === 'canceled' && 'text-muted-foreground line-through')}>{sum(d.amount)}</span>) } as const] : []),
+    ...(money ? [{ id: 'amount', label: 'Сума, ₴', m: 'm-r1', width: 116, right: true, cell: (d: DocRow) => (d.amount === null ? <Dash /> : <span className={cn(d.state === 'canceled' && 'text-muted-foreground line-through')}>{sum(d.amount)}</span>) } as const] : []),
     { id: 'author', label: 'Хто', width: 156, cell: (d) => <span className="block truncate">{d.author}</span> },
-    { id: 'state', label: 'Стан', width: 128, cell: (d) => <DocBadge state={d.state} type={d.type} /> },
+    { id: 'state', label: 'Стан', m: 'm-r2', width: 128, cell: (d) => <DocBadge state={d.state} type={d.type} /> },
   ]
   const open = (d: DocRow) => {
     const id = encodeURIComponent(d.id)
@@ -292,6 +293,7 @@ function Documents({ counts, head }: { counts: boolean; head: (icons?: React.Rea
     <>
       {head()}
       <JournalTable
+        phoneH={108}
         cols={cols.filter((c) => counts || !hidden.includes(c.id))}
         rows={rows}
         selected={row?.id ?? null}

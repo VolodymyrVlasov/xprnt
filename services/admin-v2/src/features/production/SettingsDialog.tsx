@@ -50,7 +50,7 @@ function Form({ value, onDone }: { value: PlanSettingsForm; onDone: () => void }
       <section className="flex flex-col gap-3">
         <h3 className="m-0 text-sm font-semibold">Робочий день філії</h3>
         <WeekDays value={s.branch.days} onChange={(days) => branch({ days })} />
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
           {time('Початок', s.branch.start, (start) => branch({ start }))}
           {time('Кінець', s.branch.end, (end) => branch({ end }))}
           {time('Обід о', s.branch.lunchStart, (lunchStart) => branch({ lunchStart }))}

@@ -64,7 +64,7 @@ function Kpi({ label, icon: Icon, value, children }: { label: string; icon: type
         {label}
         <Icon className="size-4" />
       </span>
-      <span className="num text-[26px] leading-8 font-semibold">{value}</span>
+      <span className="num text-[26px] leading-8 font-semibold whitespace-nowrap phone:text-[20px]">{value}</span>
       {children}
     </div>
   )
@@ -120,7 +120,7 @@ export function ReportFinance() {
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 phone:grid-cols-2 gap-4">
         {f && total ? (
           <>
             <Kpi label="Виручка" icon={CreditCard} value={formatMoney(total.revenue, 0)}>
@@ -235,7 +235,7 @@ export function ReportRevenue() {
           <PeriodControl value={period} onChange={setPeriod} />
         </div>
       </div>
-      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start gap-4">
+      <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
         <Card
           title="Дохід по днях"
           right={
@@ -288,7 +288,7 @@ export function ReportRevenue() {
               <span className="text-xs text-muted-foreground">
                 Темп {formatPercent((fact / expected) * 100)} від очікуваного на сьогодні (позначка — {formatMoney(Math.round(expected), 0)})
               </span>
-              <div className="grid grid-cols-3 gap-3 text-[13px]">
+              <div className="grid grid-cols-3 phone:grid-cols-2 gap-3 text-[13px]">
                 <div className="flex flex-col">
                   <span className="text-xs text-muted-foreground">План на день</span>
                   <b className="num">{formatMoney(Math.round(perDay), 0)} · рівномірно</b>
@@ -360,7 +360,7 @@ export function ReportCategories() {
           <PeriodControl value={period} onChange={setPeriod} />
         </div>
       </div>
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-2 phone:grid-cols-1 items-start gap-4">
         <Card
           title="Категорії"
           right={<Segmented ariaLabel="Метрика" value={metric} onChange={setMetric} options={[{ value: 'revenue', label: 'Виручка' }, { value: 'qty', label: 'К-сть' }, { value: 'orders', label: 'Замовлення' }]} />}
@@ -455,7 +455,7 @@ export function ReportChannels() {
           <PeriodControl value={period} onChange={setPeriod} />
         </div>
       </div>
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 phone:grid-cols-2 gap-4">
         {keys.map((k, i) => {
           const r = rows.find((x) => x.channel === k)
           const I = CHANNEL[k].icon
@@ -468,7 +468,7 @@ export function ReportChannels() {
                 </span>
                 <I className="size-4" />
               </span>
-              <span className="num text-[26px] leading-8 font-semibold">{r ? formatPercent((r.orders / Math.max(1, totalOrders)) * 100) : '—'}</span>
+              <span className="num text-[26px] leading-8 font-semibold whitespace-nowrap phone:text-[20px]">{r ? formatPercent((r.orders / Math.max(1, totalOrders)) * 100) : '—'}</span>
               <span className="num text-xs text-muted-foreground">{r ? `${formatInt(r.orders)} замовлень · ${formatMoney(r.revenue, 0)}` : ''}</span>
             </div>
           )

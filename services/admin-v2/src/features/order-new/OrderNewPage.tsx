@@ -338,7 +338,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   return (
     <>
       {/* actions row: «Оформити замовлення» is the leftmost primary button */}
-      <div className="flex min-h-9 flex-none items-center gap-2">
+      <div className="flex min-h-9 flex-none items-center gap-2 phone:flex-wrap">
         <Button onClick={place} disabled={busy !== null || left.length > 0} title={left.length ? 'Виберіть вироби для всіх рядків BAF' : undefined} aria-busy={busy === 'place' || undefined}>
           {busy === 'place' ? <LoaderCircle className="animate-spin" /> : <Check />}
           {busy === 'place' ? 'Оформлюємо…' : 'Оформити замовлення'}
@@ -353,7 +353,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         {baf && <span className="num ml-auto inline-flex h-[22px] items-center rounded-sm bg-muted px-2 text-xs font-medium text-muted-foreground">З BAF · {baf.number}</span>}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 phone:flex-none phone:gap-3">
         <MegaMenu
           cells={cells}
           open={open}
@@ -412,9 +412,9 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         />
 
         {/* bottom: checklist + summary, glued to the bottom of the screen */}
-        <div className="grid flex-none grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4">
-          <section aria-label="Чекліст оформлення" className="flex h-[76px] flex-col justify-center rounded-lg border bg-card px-5 py-3">
-            <div className="grid w-full grid-cols-3 gap-x-5 gap-y-1">
+        <div className="grid flex-none grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] phone:grid-cols-1 gap-4 phone:gap-3">
+          <section aria-label="Чекліст оформлення" className="flex h-[76px] flex-col justify-center rounded-lg border bg-card px-5 py-3 phone:h-auto phone:px-3">
+            <div className="grid w-full grid-cols-3 phone:grid-cols-2 gap-x-5 gap-y-1 phone:gap-y-2">
               {checklist.map((c) => (
                 <button
                   key={c.label}
@@ -429,7 +429,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
             </div>
           </section>
           {canSeePrices && baf && (
-            <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-4 rounded-lg border bg-card px-5 py-3">
+            <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-4 rounded-lg border bg-card px-5 py-3 phone:h-auto phone:flex-wrap phone:px-3">
               <Sum label="Сума в BAF" value={baf.total} />
               <Sum label="Оплачено в BAF" value={baf.paid} />
               <Button variant="outline" aria-pressed={baf.same} disabled={left.length > 0 || !items.length || sum - lineDiscounts <= baf.total} className={cn(baf.same && 'border-primary text-primary')} onClick={() => set('baf', { ...baf, same: !baf.same })}>
@@ -440,7 +440,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
             </section>
           )}
           {canSeePrices && !baf && (
-            <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
+            <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3 phone:gap-3 phone:px-3">
               <Stat label="Сума" value={formatMoney(sum)} />
               <div className="flex flex-col">
                 <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">Ручна знижка</span>

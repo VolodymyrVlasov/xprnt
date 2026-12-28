@@ -20,9 +20,9 @@ export function Timeline({ rows, branch, day, compact, renderTask }: { rows: Tim
   const at = now()
   const nowMin = at.getHours() * 60 + at.getMinutes()
   const showNow = ymd(at) === day && nowMin >= a && nowMin <= b
-  const cols = compact ? 'grid-cols-[104px_minmax(0,1fr)]' : 'grid-cols-[190px_minmax(0,1fr)]'
+  const cols = compact ? 'grid-cols-[104px_minmax(0,1fr)]' : 'grid-cols-[190px_minmax(0,1fr)] phone:grid-cols-[120px_minmax(0,1fr)]'
   return (
-    <div role="table" aria-label={`Графік на ${dayLabel(day)}`} className="flex flex-col">
+    <div role="table" aria-label={`Графік на ${dayLabel(day)}`} className={cn('flex flex-col', !compact && 'phone:min-w-[760px]')}>
       <div role="row" className={cn('grid', cols)}>
         <span role="columnheader" aria-label="Виконавець" />
         <div role="columnheader" aria-label="Години" className="relative h-5">

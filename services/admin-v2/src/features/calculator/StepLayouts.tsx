@@ -72,7 +72,7 @@ export function StepLayouts({
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,690fr)_minmax(0,372fr)] gap-6">
+    <div className="grid grid-cols-[minmax(0,690fr)_minmax(0,372fr)] phone:grid-cols-1 gap-6">
       <div className="flex flex-col gap-2.5">
         {locked && (
           <div className="flex items-start gap-3 rounded-md bg-warning-soft px-4 py-3 text-[13px] text-warning">

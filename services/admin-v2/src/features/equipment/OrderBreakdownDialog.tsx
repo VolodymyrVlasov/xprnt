@@ -87,7 +87,7 @@ function Body({ target, onClose }: { target: { orderRef: string; number: string;
         <DialogTitle className="text-xl leading-7">Поломка обладнання · {target.number}</DialogTitle>
         <DialogDescription className="sr-only">Подія «Поломка» із замовлення</DialogDescription>
       </DialogHeader>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 phone:grid-cols-1 gap-4">
         <Field label="Виріб">
           <Select value={itemId} onValueChange={setItemId}>
             <SelectTrigger className={TRIGGER}>

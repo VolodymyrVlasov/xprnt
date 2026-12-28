@@ -147,8 +147,8 @@ function MergedDocument({ doc }: { doc: MergedView }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <section aria-label="Реквізити зведеного" className="flex flex-none items-center gap-3 rounded-lg border bg-card px-4 py-2">
-        <div className="flex min-w-0 flex-1">
+      <section aria-label="Реквізити зведеного" className="flex flex-none items-center gap-3 rounded-lg border bg-card px-4 py-2 phone:px-3">
+        <div className="flex min-w-0 flex-1 phone:grid phone:grid-cols-2 phone:gap-y-2">
           <Req label="Платник" value={doc.payerName} flex={1.4} />
           <Req label="Назва" value={doc.title} flex={2} />
           <Req label="Умова рахунку" value={ruleText(doc.rule)} flex={1.2} />
@@ -172,7 +172,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] phone:grid-cols-1 phone:flex-none gap-4">
         <section className="flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
           <CardHead title="Замовлення">
             <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] text-muted-foreground">{formatInt(doc.orders.length)}</span>
@@ -298,7 +298,7 @@ function InvoiceInfo({ doc }: { doc: MergedView }) {
 function OrdersTable({ orders, onOpen, onRemove, busy }: { orders: MergedOrder[]; onOpen: (number: string) => void; onRemove?: (o: MergedOrder) => void; busy: boolean }) {
   const th = 'sticky top-0 z-[1] h-9 border-b bg-card px-3 text-xs font-medium whitespace-nowrap text-muted-foreground'
   return (
-    <table className="tbl num w-full table-fixed border-collapse text-sm">
+    <table className="tbl num [--tbl-min:860px] w-full table-fixed border-collapse text-sm">
       <thead>
         <tr>
           <th className={cn(th, 'w-14 text-center')} title="Стан оплати">
@@ -360,7 +360,7 @@ function CardHead({ title, children }: { title: string; children?: React.ReactNo
 
 function Req({ label, value, flex }: { label: string; value: string; flex: number }) {
   return (
-    <div style={{ flex: `${flex} 1 0` }} className="flex min-w-0 flex-col border-l px-4 py-1 first:border-l-0 first:pl-1">
+    <div style={{ flex: `${flex} 1 0` }} className="flex min-w-0 flex-col border-l px-4 py-1 first:border-l-0 first:pl-1 phone:border-l-0 phone:px-0">
       <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">{label}</span>
       <span className="num truncate text-[13px] leading-[18px]" title={value}>
         {value}

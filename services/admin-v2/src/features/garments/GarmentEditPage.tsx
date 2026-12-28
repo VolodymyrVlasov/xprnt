@@ -208,7 +208,7 @@ function Editor({ id, initial, side, ix }: { id: string | null; side: ShirtSide 
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-        <div className={cn('grid items-start gap-4', columns.length > 5 && shown !== 'marks' ? 'grid-cols-[minmax(0,1fr)_640px]' : 'grid-cols-[minmax(0,1fr)_480px]')}>
+        <div className={cn('grid items-start gap-4 phone:grid-cols-1', columns.length > 5 && shown !== 'marks' ? 'grid-cols-[minmax(0,1fr)_640px]' : 'grid-cols-[minmax(0,1fr)_480px]')}>
           <section aria-label="Малюнок" className="overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center gap-2 px-3 py-2">
               <Segmented<View>

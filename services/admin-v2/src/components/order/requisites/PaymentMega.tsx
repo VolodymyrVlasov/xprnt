@@ -60,7 +60,7 @@ export function PaymentMega({
         }
         right={action}
       />
-      <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-6">
+      <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] phone:grid-cols-1 gap-6">
         <div className="flex flex-col gap-2">
           <span className="anno">Метод оплати</span>
           <div role="radiogroup" aria-label="Метод оплати" className="grid grid-cols-2 gap-2.5">

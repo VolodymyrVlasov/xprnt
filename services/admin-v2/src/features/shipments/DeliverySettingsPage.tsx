@@ -102,7 +102,7 @@ export function DeliverySettingsPage() {
               </tbody>
             </table>
           </Card>
-          <div className="grid flex-none grid-cols-2 items-start gap-4">
+          <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
             <Card title="Нові ТТН">
               <div className="flex flex-col gap-4 p-4">
                 <Field label="Відправник">

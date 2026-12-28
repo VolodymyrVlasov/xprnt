@@ -51,7 +51,7 @@ export function MergedMega({ info, order, editable }: { info: OrderMergedInfo; o
           </>
         }
       />
-      <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-6 text-sm">
+      <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] phone:grid-cols-1 gap-6 text-sm">
         <div className="flex flex-col gap-2.5">
           <span className="anno">Зведене {info.number}</span>
           <KeyValue label="Платник">{info.payerName}</KeyValue>
