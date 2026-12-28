@@ -91,7 +91,7 @@ function Forms({ s, onChange }: { s: PrintSettings; onChange: (k: FormKey, p: Pa
         <thead>
           <tr className={HEAD}>
             <th>Форма</th>
-            <th className="w-52">Принтер</th>
+            <th className="w-56">Принтер</th>
             <th className="w-20">Копій</th>
             <th className="w-24 text-center!">Без вікна</th>
           </tr>
