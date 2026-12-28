@@ -5,8 +5,8 @@
 import { cents } from '@/features/merged/model'
 import { costUah } from '@/features/nomenclature/pricing'
 import type { Group, Item, Movement, Roll } from '@/features/nomenclature/types'
-import { DOC_LABEL, lineQty, parseFact, qtyUnit, roundQty, validQty } from '@/features/stock/model'
-import type { Balance, Consumption, CountLine, CountReason, CountRow, CountStart, CountView, DocRow, DocView, OrderMaterial, ReceiptSave, ReceiptView, StockDoc, StockLine, StockUnit, TransferSave, TransferView, WriteoffBody } from '@/features/stock/types'
+import { DOC_LABEL, fromScan, lineQty, openScanLines, parseFact, qtyUnit, roundQty, validQty, vatFactor } from '@/features/stock/model'
+import type { Balance, Consumption, CountLine, CountReason, CountRow, CountStart, CountView, DocRow, DocView, OrderMaterial, ReceiptLine, ReceiptSave, ReceiptScan, ReceiptView, RelatedDraft, ScanFile, StockDoc, StockLine, StockUnit, TransferSave, TransferView, WriteoffBody } from '@/features/stock/types'
 import { now } from '@/lib/clock'
 import { plural } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
@@ -15,6 +15,7 @@ import type { Order } from '@/types'
 import { FX, SUPPLIERS } from './data/nomenclature'
 import { generateItems } from './data/orderDoc'
 import { SEED_COUNT, SEED_DOCS, seedDoc } from './data/stock'
+import type { Reading } from './data/stockScan'
 import { db } from './db'
 import { liveRolls, nomState } from './nomenclatureStore'
 
@@ -72,8 +73,10 @@ interface StockState {
   /** sheets and pieces of the branches other than the first one; the first has the rest of `sizes[].stock` */
   others: Record<string, Record<string, number>>
   perPack: Record<string, number>
+  /** supplier + name in its documents → the item chosen the last time */
+  aliases: Record<string, { itemId: number; sizeId: string; perPack: number }>
 }
-export const stockState: StockState = { docs: [], others: {}, perPack: {} }
+export const stockState: StockState = { docs: [], others: {}, perPack: {}, aliases: {} }
 
 const mainBranch = () => db.branches[0].id
 /** a deleted branch leaves its stock to the first one */
@@ -281,7 +284,7 @@ function linesText(lines: Array<Pick<StockLine, 'itemId' | 'sizeId' | 'qty'>>): 
   return p ? [p.item.name, sizeLabel(p), qtyUnit(Math.abs(lines[0].qty), unitOf(p))].filter(Boolean).join(' · ') : 'Позицію видалено'
 }
 function summary(d: StockDoc): string {
-  if (d.receipt) return [supplierName(d.receipt.supplierId), d.receipt.invoiceNo ? `накладна ${d.receipt.invoiceNo}` : positions(d.receipt.lines.length)].join(' · ')
+  if (d.receipt) return [supplierName(d.receipt.supplierId), d.receipt.invoiceNo ? `${d.receipt.scan?.kind === 'invoice' ? 'рахунок' : 'накладна'} ${d.receipt.invoiceNo}` : positions(d.receipt.lines.length)].join(' · ')
   if (d.count) {
     const names = [...new Set(d.count.lines.flatMap((l) => place(l.itemId, l.sizeId)?.group.name ?? []))]
     return `${d.count.scope === 'all' ? 'Весь склад' : names.length > 2 ? `${names.slice(0, 2).join(', ')} та інші` : names.join(', ')} · ${positions(d.count.lines.length)}`
@@ -372,10 +375,66 @@ export function receiptView(id: string, branches: string[], money: boolean): Rec
     ...row(d, money),
     ...r,
     lines: r.lines.map((l) => ({ ...l, price: money ? l.price : null })),
+    scan: r.scan ? (money ? r.scan : withoutMoney(r.scan)) : null,
     comment: d.comment,
     items: balances([branchOf(d.branchId)], money).filter((b) => keys.has(b.id)),
     duplicate: duplicateOf(r.supplierId, r.invoiceNo, d.id),
+    related: relatedOf(d),
   }
+}
+/** the file shows the prices too */
+const withoutMoney = (s: ReceiptScan): ReceiptScan => ({ ...s, net: null, vat: null, total: null, files: [], lines: s.lines.map((l) => ({ ...l, price: null, sum: null })) })
+
+// ---- a document read by the AI (Stock-Scan*): it only fills a draft
+const aliasKey = (supplierId: string, text: string) => `${supplierId}|${text.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim()}`
+
+/** `r` = null — nothing could be read: the draft has only the files */
+export function draftFromScan(r: Reading | null, files: ScanFile[], date: string, branchId: string, by: string): StockDoc {
+  const supplierId = SUPPLIERS.find((x) => x.name.toLowerCase() === r?.supplierName.toLowerCase())?.id ?? null
+  const all = new Map(balances([branchId], true).map((b) => [b.id, b]))
+  const lines = (r?.lines ?? []).flatMap((l): ReceiptLine[] => {
+    const known = supplierId ? stockState.aliases[aliasKey(supplierId, l.text)] : undefined
+    const guess = r!.guesses[l.id]
+    const b = (known && all.get(keyOf(known.itemId, known.sizeId))) ?? (guess && all.get(keyOf(guess.itemId, guess.sizeId)))
+    if (!b) return []
+    const mine = known && b.id === keyOf(known.itemId, known.sizeId)
+    const { sure, ...qty } = fromScan(l, b, vatFactor(r!), mine ? known.perPack : null)
+    return [{ id: crypto.randomUUID(), itemId: b.itemId, sizeId: b.sizeId, ...qty, scanId: l.id, check: !sure || !(mine || guess.sure) }]
+  })
+  const scan: ReceiptScan = { kind: r?.kind ?? 'waybill', supplierName: r?.supplierName ?? '', withVat: r?.withVat ?? true, vatRate: r?.vatRate ?? null, net: r?.net ?? null, vat: r?.vat ?? null, total: r?.total ?? null, lines: r?.lines ?? [], skipped: [], files, failed: !r }
+  return add(newDoc({ ...numbered('receipt'), branchId, author: by, state: 'draft', receipt: { supplierId, invoiceNo: r?.number ?? '', date, updateCost: true, lines, scan } }))
+}
+
+/** a waybill for the goods of a draft made from an invoice */
+function relatedOf(d: StockDoc): RelatedDraft | null {
+  const r = d.receipt!
+  if (d.state !== 'draft' || r.scan?.kind !== 'waybill' || !r.supplierId) return null
+  const came = new Map<string, number>()
+  for (const l of r.lines) came.set(keyOf(l.itemId, l.sizeId), (came.get(keyOf(l.itemId, l.sizeId)) ?? 0) + lineQty(l))
+  const into = stockState.docs.find((x) => x.state === 'draft' && x.branchId === d.branchId && x.receipt?.scan?.kind === 'invoice' && x.receipt.supplierId === r.supplierId && x.receipt.lines.some((l) => came.has(keyOf(l.itemId, l.sizeId))))
+  if (!into) return null
+  const { invoiceNo, lines, scan } = into.receipt!
+  const missing = lines.flatMap((l) => {
+    const key = keyOf(l.itemId, l.sizeId)
+    const p = placeByKey(key)
+    const have = Math.min(lineQty(l), came.get(key) ?? 0)
+    came.set(key, (came.get(key) ?? 0) - have)
+    const rest = cents(lineQty(l) - have)
+    return p && rest > 0 ? [[p.item.name, sizeLabel(p), qtyUnit(rest, unitOf(p))].filter(Boolean).join(' · ')] : []
+  })
+  return { id: into.id, number: into.number, invoiceNo, missing: [...missing, ...openScanLines(scan, lines).map((l) => `${l.text} · ${l.qty} ${l.unit}`)] }
+}
+/** the draft of the invoice takes what is in the waybill and keeps its own number; the second draft goes */
+export function mergeReceipt(id: string): Result<StockDoc> {
+  const d = docOf(id, 'receipt')
+  const to = d && relatedOf(d)
+  const into = to && docOf(to.id, 'receipt')
+  if (!d || !into) return no(409, 'Чернетки з рахунку вже немає')
+  const [from, old] = [d.receipt!, into.receipt!]
+  into.receipt = { ...from, scan: { ...from.scan!, files: [...from.scan!.files, ...old.scan!.files] } }
+  into.comment = [into.comment, d.comment, `Рахунок ${old.invoiceNo}`, to.missing.length && `Не приїхало: ${to.missing.join('; ')}`].filter(Boolean).join('\n')
+  stockState.docs = stockState.docs.filter((x) => x !== d)
+  return ok(into)
 }
 export function duplicateOf(supplierId: string | null, invoiceNo: string, except?: string): string | null {
   const no = invoiceNo.trim()
@@ -390,22 +449,33 @@ export function saveReceipt(id: string | null, b: ReceiptSave, branchId: string,
   if (b.post && !money) return no(403, 'Провести надходження може адміністратор')
   const known = new Map(old?.receipt!.lines.map((l) => [l.id, l.price]))
   // who does not see the prices does not change them
-  const lines = b.lines.map((l) => ({ ...l, price: money ? l.price : (known.get(l.id) ?? null) }))
+  const was = old?.receipt!.scan
+  const scan = was ? { ...was, skipped: (b.skipped ?? []).filter((x) => was.lines.some((l) => l.id === x)) } : null
+  // … and the price of a row recognised in the document comes from the document
+  const fromDocument = (l: ReceiptLine) => {
+    const row = scan?.lines.find((x) => x.id === l.scanId)
+    const p = row && place(l.itemId, l.sizeId)
+    return p ? fromScan(row, { unit: unitOf(p), areaWidth: areaWidth(p), perPack: l.perPack, carrier: p.item.carrier }, vatFactor(scan!), l.perPack).price : null
+  }
+  const lines = b.lines.map((l) => ({ ...l, price: money ? l.price : (known.get(l.id) ?? fromDocument(l)) }))
   for (const l of lines) {
     const p = place(l.itemId, l.sizeId)
     if (!p) return no(422, 'Позицію не знайдено')
     if (!(l.packs >= 0) || !(l.perPack >= 0) || (l.price !== null && !(l.price >= 0))) return no(422, `${p.item.name}: перевірте кількість і ціну`)
     if (!b.post) continue
+    if (l.check) return no(422, `${p.item.name}: перевірте рядок`)
     if (!(lineQty(l) > 0) || !validQty(lineQty(l), unitOf(p)) || (p.width !== null && !Number.isInteger(l.packs))) return no(422, `${p.item.name}: перевірте кількість`)
     if (!l.price) return no(422, `${p.item.name}: вкажіть ціну`)
   }
   if (b.post && !b.supplierId) return no(422, 'Виберіть постачальника')
+  const open = openScanLines(scan, lines)
+  if (b.post && open.length) return no(422, `Виберіть позицію: ${open[0].text}`)
   if (b.post && !lines.length) return no(422, 'Додайте позиції')
 
   const d = old ?? add(newDoc({ ...numbered('receipt'), branchId, author: by, state: 'draft' }))
   d.branchId = branchId
   d.comment = b.comment.trim()
-  d.receipt = { supplierId: b.supplierId, invoiceNo: b.invoiceNo.trim(), date: b.date, updateCost: b.updateCost, lines }
+  d.receipt = { supplierId: b.supplierId, invoiceNo: b.invoiceNo.trim(), date: b.date, updateCost: b.updateCost, lines, scan }
   if (!b.post) return ok(d)
 
   d.at = now().toISOString()
@@ -414,6 +484,8 @@ export function saveReceipt(id: string | null, b: ReceiptSave, branchId: string,
     const p = place(l.itemId, l.sizeId)!
     const base = { branchId, itemId: l.itemId, sizeId: l.sizeId, cost: (l.price! * (areaWidth(p) ?? 1000)) / 1000 }
     stockState.perPack[p.key] = l.perPack
+    const row = scan?.lines.find((x) => x.id === l.scanId)
+    if (row) stockState.aliases[aliasKey(b.supplierId!, row.text)] = { itemId: l.itemId, sizeId: l.sizeId, perPack: l.perPack }
     if (p.width === null) return [{ ...base, roll: null, qty: lineQty(l) }]
     return Array.from({ length: l.packs }, () => {
       const no = nextRoll()

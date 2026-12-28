@@ -478,6 +478,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 |---|---|---|---|
 | Stock-List, Stock-Docs | `/stock` | ✅ ×2 | пошук за штрихкодом — коли в позиції зʼявиться штрихкод |
 | Stock-Receipt | `/stock/receipts/:id` | ✅ | — |
+| Stock-Scan | `/stock` → «Розпізнати документ» | ✅ | підключити модель разом із бекендом |
+| Stock-Scan-Review, -Invoice | `/stock/receipts/:id` | ✅ ×2 | — |
 | Stock-Writeoff | `/stock` → «Списання» | ✅ | — |
 | Count-New, -Fill, -Review | `/stock`, `/stock/counts/:id` | ✅ ×3 | — |
 | Stock-Branches | `/stock` з двома філіями | ✅ | — |

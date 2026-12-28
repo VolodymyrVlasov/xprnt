@@ -1,11 +1,13 @@
 import { http, HttpResponse } from 'msw'
 
-import type { Balance, CountReason, CountStart, ReceiptSave, StockDoc, StockGroup, TransferSave, WriteoffBody } from '@/features/stock/types'
+import type { Balance, CountReason, CountStart, ReceiptSave, ScanFile, StockDoc, StockGroup, TransferSave, WriteoffBody } from '@/features/stock/types'
 import { cents } from '@/features/merged/model'
+import { now } from '@/lib/clock'
 import { CAPABILITIES } from '@/lib/permissions'
 import type { User } from '@/types'
 
 import { oneBranch, scopeOf, visibleBranches } from '../branchScope'
+import { SCAN_SAMPLES, sampleFile } from '../data/stockScan'
 import { db } from '../db'
 import * as store from '../stockStore'
 import { API, cursorPage, error, handle } from './utils'
@@ -28,6 +30,7 @@ function branchFor(ctx: Ctx, asked: string | null): string | null {
   return oneBranch(ctx)
 }
 const NO_BRANCH = 'Виберіть філію'
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 /** a document of a branch the person does not see does not exist for them */
 const sees = (ctx: Ctx, docId: string) => store.documentView(docId, visibleBranches(ctx.user), false) !== null
 
@@ -77,10 +80,7 @@ export const stockHandlers = [
       const [types, states] = [many(url, 'types'), many(url, 'states')]
       const [from, to] = [url.searchParams.get('from'), url.searchParams.get('to')]
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
-      const day = (iso: string) => {
-        const d = new Date(iso)
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-      }
+      const day = (iso: string) => dayOf(new Date(iso))
       const rows = store
         .documents(scopeOf(ctx), money(user))
         .filter((d) => (!types || types.includes(d.type)) && (!states || states.includes(d.state)) && (!from || day(d.at) >= from) && (!to || day(d.at) <= to) && (!q || [d.number, d.summary, d.author].some((x) => x.toLowerCase().includes(q))))
@@ -103,6 +103,23 @@ export const stockHandlers = [
   ),
 
   http.get(`${S}/receipts/duplicate`, handle(({ url }) => HttpResponse.json({ number: store.duplicateOf(url.searchParams.get('supplierId'), url.searchParams.get('invoiceNo') ?? '', url.searchParams.get('except') ?? undefined) }))),
+  // the pages of one document → a draft. No model here: only the examples are read (data/stockScan.ts), `sample` is not a part of the contract
+  http.post(
+    `${S}/receipts/scan`,
+    handle(async (ctx) => {
+      const form = await ctx.request.formData()
+      const branch = branchFor(ctx, String(form.get('branchId') ?? '') || null)
+      if (!branch) return error(422, NO_BRANCH)
+      const own = form.getAll('files').filter((f): f is File => f instanceof File)
+      const sample = String(form.get('sample') ?? '')
+      if (!own.length && !SCAN_SAMPLES[sample]) return error(422, 'Додайте файл')
+      const date = dayOf(now())
+      const files = own.map((f): ScanFile => ({ id: crypto.randomUUID(), name: f.name, type: f.type, url: URL.createObjectURL(f), paper: null }))
+      const d = SCAN_SAMPLES[sample] ? store.draftFromScan(SCAN_SAMPLES[sample].reading, [sampleFile(sample, date), ...files], date, branch, nameOf(ctx.user)) : store.draftFromScan(null, files, date, branch, nameOf(ctx.user))
+      return HttpResponse.json({ id: d.id, number: d.number })
+    }),
+  ),
+  http.post(`${S}/receipts/:id/merge`, handle((ctx) => (sees(ctx, id(ctx.params)) ? number(store.mergeReceipt(id(ctx.params))) : error(404, 'Документ не знайдено')))),
   http.get(`${S}/receipts/:id`, handle((ctx) => found(store.receiptView(id(ctx.params), visibleBranches(ctx.user), money(ctx.user))))),
   ...(['post', 'put'] as const).map((method) =>
     http[method](
