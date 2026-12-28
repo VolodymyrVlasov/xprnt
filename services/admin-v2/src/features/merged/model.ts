@@ -32,12 +32,13 @@ export function allocate<T extends { id: string; createdAt: string; sum: number 
 }
 
 /** why the order cannot join a document, null: it can */
-export function joinBlock(o: Pick<Order, 'super_order_id' | 'status' | 'is_reprint'>): string | null {
+export function joinBlock(o: Pick<Order, 'super_order_id' | 'status' | 'is_reprint' | 'baf'>): string | null {
   if (o.super_order_id) return `вже у ${o.super_order_id}`
   if (o.status === 'canceled') return 'скасовано'
   if (o.status === 'returned') return 'повернено'
   if (o.status === 'calculation' || o.status === 'remind') return 'ще розрахунок'
   if (o.is_reprint) return 'передрук без оплати'
+  if (o.baf?.paid) return 'частину оплачено в BAF'
   return null
 }
 

@@ -264,6 +264,8 @@ export interface OrderMoney {
   missing: number
   payments: Payment[]
   receipts: Receipt[]
+  /** paid before the import from BAF: received, but not in «Каса», «Банк» and the income limit */
+  baf: { number: string; paid: number } | null
 }
 
 // ---------------------------------------------------------------- settings

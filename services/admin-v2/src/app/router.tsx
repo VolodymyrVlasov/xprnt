@@ -7,6 +7,8 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
+  BafImportPage,
+  BafOrderPage,
   BankPage,
   BranchCardPage,
   BranchesPage,
@@ -33,6 +35,7 @@ import {
   GarmentListPage,
   ImpositionListPage,
   ImpositionPage,
+  IntegrationsPage,
   MergedDocPage,
   MergedPage,
   MessagesPage,
@@ -85,6 +88,8 @@ export const router = createBrowserRouter([
               { path: '/orders/new', element: <OrderNewPage /> },
               // :id is the order number (W-2481), resolved by the API
               { path: '/orders/:id', element: <OrderDetailPage /> },
+              // an order imported from BAF, read only
+              { path: '/orders/baf/:id', element: <BafOrderPage /> },
               { path: '/orders/:id/history', element: <OrderHistoryPage /> },
               { path: '/orders/:id/documents', element: <OrderRelatedPage /> },
               { path: '/preflight/:id', element: <PreflightPage /> },
@@ -111,6 +116,8 @@ export const router = createBrowserRouter([
               { path: '/system/settings/designer', element: <DesignerSettingsPage /> },
               { path: '/system/settings/modules', element: <ModulesPage /> },
               { path: '/system/settings/delivery', element: <DeliverySettingsPage /> },
+              { path: '/system/settings/integrations', element: <IntegrationsPage /> },
+              { path: '/system/settings/import-baf', element: <BafImportPage /> },
               { path: '/system/settings/payments', element: <PaymentSettingsPage /> },
               { path: '/system/settings/print', element: <PrintSettingsPage /> },
               { path: '/system/settings/messages', element: <MessagesPage /> },

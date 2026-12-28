@@ -76,7 +76,7 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
   // closed by a payment of its super-order: the money is there, not here
   const merged = Boolean(o.super_order_id && findMerged(db, o.super_order_id)?.covered.includes(o.id))
   const net = (ps: Payment[]) => sum(ps.map((p) => p.amount - sum(p.refunds.map((r) => r.amount))))
-  const received = merged ? total : sum(live.map((p) => p.amount))
+  const received = merged ? total : sum([o.baf?.paid ?? 0, ...live.map((p) => p.amount)])
   const needs = (merged && o.payment_method !== 'bank' ? total : 0) + net(live.filter((p) => needsReceipt(p.method)))
   const issued = receipts.filter((r) => r.state === 'done')
   const fiscalized = sum(issued.map((r) => (r.kind === 'return' ? -r.amount : r.amount)))
@@ -97,6 +97,7 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
     missing: Math.max(0, cents(needs - fiscalized)),
     payments,
     receipts,
+    baf: o.baf?.paid ? { number: o.baf.number, paid: o.baf.paid } : null,
   }
 }
 

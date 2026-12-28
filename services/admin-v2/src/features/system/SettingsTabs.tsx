@@ -9,6 +9,7 @@ const TABS = [
   { value: 'payments', label: 'Каса і банк', path: '/system/settings/payments' },
   { value: 'chats', label: 'Чати', path: '/system/settings/chats' },
   { value: 'delivery', label: 'Доставка', path: '/system/settings/delivery' },
+  { value: 'integrations', label: 'Інтеграції', path: '/system/settings/integrations' },
   { value: 'print', label: 'Друк', path: '/system/settings/print' },
   { value: 'messages', label: 'Повідомлення', path: '/system/settings/messages' },
   { value: 'discounts', label: 'Знижки', path: '/system/settings/discounts' },

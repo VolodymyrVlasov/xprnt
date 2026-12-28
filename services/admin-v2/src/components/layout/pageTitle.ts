@@ -7,6 +7,8 @@ export function pageTitle(pathname: string): string {
   if (order) return `Замовлення ${decodeURIComponent(order[1])}`
   const sub = pathname.match(/^\/orders\/([^/]+)\/(history|documents)$/)
   if (sub) return `${sub[2] === 'history' ? 'Хронологія змін' : 'Повʼязані документи'} · ${decodeURIComponent(sub[1])}`
+  if (pathname.startsWith('/orders/baf/')) return 'Замовлення BAF'
+  if (pathname === '/system/settings/import-baf') return 'Імпорт з BAF'
   const merged = pathname.match(/^\/super-orders\/([^/]+)$/)
   if (merged) return `Зведене ${decodeURIComponent(merged[1])}`
   const report = pathname.match(/^\/(preflight|imposition)\/(.+)-\d+$/)

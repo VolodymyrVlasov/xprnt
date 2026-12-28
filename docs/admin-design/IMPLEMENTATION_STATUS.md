@@ -38,7 +38,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 36 ТТН Нової Пошти | 9 | 9 | 0 | 0 |
 | 37 Налаштування, профіль | 13 | 13 | 0 | 0 |
 | 38 РМК | 11 | 11 | 0 | 0 |
-| **Разом** | **330** | **324** | **5** | **0** (⛔ 1) |
+| 39 Імпорт з BAF | 9 | 9 | 0 | 0 |
+| **Разом** | **339** | **333** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -418,6 +419,16 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Pos-In, -Out | `/pos` | ✅ ×2 | — |
 | Help-Pos | Sheet | ✅ | — |
 
+## 39. Імпорт з BAF
+
+| Екран | Маршрут | Стан | Що зробити |
+|---|---|---|---|
+| Baf-Import-1, -2, -4 | `/system/settings/import-baf` | ✅ ×3 | звірити назви колонок зі справжнім файлом; фоновий імпорт — на бекенді |
+| Baf-Check-Clients, -Nom, -Orders | `/system/settings/import-baf` | ✅ ×3 | — |
+| Baf-Client-Orders | `/clients/...`, вкладка «Замовлення» | ✅ | глобальний пошук старих замовлень |
+| Baf-Order | `/orders/baf/:id` | ✅ | — |
+| Baf-Order-Convert | `/orders/new?baf=` | ✅ | — |
+
 ## 41. Цех: Префлайт, Імпозинг
 
 | Екран | Маршрут | Стан | Що зробити |
@@ -524,6 +535,11 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 
 ### Вироби (розділ 30)
 - Швидкий розрахунок: наявні `GET /products?calculator=on` і `POST /products/:id/calculate`. Кошик — `localStorage` за користувачем; потрібен `GET/PUT /users/me/cart` (назву погодити).
+
+### Імпорт з BAF (розділ 39, модель — `features/baf/types.ts`)
+- API вигадане: `GET /baf/index` (коди, телефони, ЄДРПОУ й групи для перевірки), `POST /baf/import` (усі три види разом), `GET /baf/orders?open=1`, `GET /baf/orders/{id}`; `POST /orders` приймає `baf_order_id`.
+- Перевірку (`features/baf/model.ts`) і запис (`mocks/bafStore.ts`) має повторити бекенд: великий файл — у фоні, одна транзакція на вид.
+- Потрібні таблиця старих замовлень, `bafCode` у клієнтах і позиціях, оплата з BAF окремо від каси.
 
 ### Графік робіт і працівники (розділи 08, 31, модель — `features/production/types.ts`)
 - API вигадане: `GET /production/plan?from&to`, `POST /production/ready` {items, order?}, `PUT /production/tasks/{id}`, `GET / PUT /production/settings`; `GET /employees`, `PUT /employees/{id|new}`, `PUT / DELETE /work-schedules/{id}`, `PUT /shifts/{employeeId}/{day}`, `POST /shifts/distribute`, `GET / PUT /work-ops`.
