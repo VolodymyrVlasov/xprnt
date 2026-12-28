@@ -34,10 +34,12 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 30 Вироби | 6 | 6 | 0 | 0 |
 | 31 Працівники | 9 | 9 | 0 | 0 |
 | 33 Каса, Банк і налаштування | 32 | 32 | 0 | 0 |
+| 34 Друковані форми | 16 | 16 | 0 | 0 |
 | 36 ТТН Нової Пошти | 9 | 9 | 0 | 0 |
+| 37 Налаштування, профіль | 13 | 13 | 0 | 0 |
 | 38 РМК | 11 | 11 | 0 | 0 |
 | 39 Імпорт з BAF | 9 | 9 | 0 | 0 |
-| **Разом** | **310** | **304** | **5** | **0** (⛔ 1) |
+| **Разом** | **339** | **333** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -395,6 +397,18 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Ttn-Label | `/orders/:id`, `/orders` | ✅ | справжній PDF Нової Пошти — за бекендом |
 | Ttn-Set, -Set-Np | `/system/settings/delivery` | ✅ ×2 | — |
 
+## 37. Налаштування: друк, повідомлення, знижки, курси, довідники. Профіль
+
+| Екран | Маршрут | Стан | Що зробити |
+|---|---|---|---|
+| Set-Print, -Printer | `/system/settings/print` | ✅ ×2 | програма друку на компʼютері; кількість копій підставити у вікно друку після «Друкованих форм» |
+| Set-Messages, -Edit | `/system/settings/messages` | ✅ ×2 | надсилання — за бекендом |
+| Set-Discounts | `/system/settings/discounts` | ✅ | — |
+| Set-Rates, -Apply | `/system/settings/rates` | ✅ ×2 | курс НБУ — за бекендом |
+| Set-Dictionaries, -Reasons | `/system/settings/dictionaries` | ✅ ×2 | — |
+| Profile, -Password | `/profile` | ✅ ×2 | підтвердження телефону й e-mail кодом — за бекендом |
+| Help-Settings, Help-Profile | Sheet довідки | ✅ ×2 | — |
+
 ## 38. РМК: робоче місце касира
 
 | Екран | Маршрут | Стан | Що зробити |
@@ -529,6 +543,10 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 ### Графік робіт і працівники (розділи 08, 31, модель — `features/production/types.ts`)
 - API вигадане: `GET /production/plan?from&to`, `POST /production/ready` {items, order?}, `PUT /production/tasks/{id}`, `GET / PUT /production/settings`; `GET /employees`, `PUT /employees/{id|new}`, `PUT / DELETE /work-schedules/{id}`, `PUT /shifts/{employeeId}/{day}`, `POST /shifts/distribute`, `GET / PUT /work-ops`.
 - Планувальник і розподіл змін (`model/plan.ts`, `model/shifts.ts`) — чисті функції з тестами, їх має виконувати бекенд. Виріб замовлення має зберігати операції й обсяги (`work`), а початок і кінець операції мають відмічати в цеху: зараз це виводиться зі стану замовлення.
+
+### Друковані форми (розділ 34, модель — `features/print-forms/types.ts`)
+- API вигадане: `GET /print-forms/documents?refs|merged`, `GET /print-forms/receipts/{id}`, `GET /print-forms/reconciliation?clientId&companyId&from&to`, `POST /print-forms/issued`. PDF і нумерацію документів має робити бекенд; реквізити фіксувати в документі.
+- Чек: посилання для QR і фіскальний номер ПРРО має повертати Вчасно.Каса, у моках їх немає.
 
 ### Інше
 - Сповіщення: `GET /notifications?cursor`, `GET /notifications/threads?tab&q`, `PATCH /notifications/read`, push (WebSocket `orders.created` тощо).

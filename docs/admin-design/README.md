@@ -198,11 +198,23 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/money/`, `features/cash/`, `features/bank/`, `features/payment-settings/`.
 
+### 34. Друковані форми
+Логіка: [specs/34-print-forms.md](specs/34-print-forms.md)  
+[Print-Invoice](screens/Print-Invoice.html) · [Print-Missing](screens/Print-Missing.html) · [Print-Waybill](screens/Print-Waybill.html) · [Print-Ttn](screens/Print-Ttn.html) · [Print-Recon](screens/Print-Recon.html) · [Print-Label-60](screens/Print-Label-60.html) · [Print-Label-80](screens/Print-Label-80.html) · [Form-Invoice](screens/Form-Invoice.html) · [Form-Waybill](screens/Form-Waybill.html) · [Form-Ttn](screens/Form-Ttn.html) · [Form-Recon](screens/Form-Recon.html) · [Form-Labels](screens/Form-Labels.html) · [Print-Receipt](screens/Print-Receipt.html) · [Print-Receipt-Return](screens/Print-Receipt-Return.html) · [Form-Receipt](screens/Form-Receipt.html) · [Help-Print](screens/Help-Print.html) · [Orders-Print](screens/Orders-Print.html) · [Client-Company](screens/Client-Company.html)
+
+Реалізація: `services/admin-v2/src/features/print-forms/`.
+
 ### 36. ТТН Нової Пошти
 Логіка: [specs/36-shipments.md](specs/36-shipments.md)  
 [Ttn-New](screens/Ttn-New.html) · [Ttn-Text](screens/Ttn-Text.html) · [Ttn-Address](screens/Ttn-Address.html) · [Ttn-Locker](screens/Ttn-Locker.html) · [Ttn-Edit](screens/Ttn-Edit.html) · [Ttn-Delete](screens/Ttn-Delete.html) · [Ttn-Label](screens/Ttn-Label.html) · [Ttn-Set](screens/Ttn-Set.html) · [Ttn-Set-Np](screens/Ttn-Set-Np.html)
 
 Реалізація: `services/admin-v2/src/features/shipments/`.
+
+### 37. Налаштування: друк, повідомлення, знижки, курси, довідники. Профіль
+Логіка: [specs/37-settings.md](specs/37-settings.md)  
+[Set-Print](screens/Set-Print.html) · [Set-Print-Printer](screens/Set-Print-Printer.html) · [Set-Messages](screens/Set-Messages.html) · [Set-Messages-Edit](screens/Set-Messages-Edit.html) · [Set-Discounts](screens/Set-Discounts.html) · [Set-Rates](screens/Set-Rates.html) · [Set-Rates-Apply](screens/Set-Rates-Apply.html) · [Set-Dictionaries](screens/Set-Dictionaries.html) · [Set-Dictionaries-Reasons](screens/Set-Dictionaries-Reasons.html) · [Profile](screens/Profile.html) · [Profile-Password](screens/Profile-Password.html) · [Help-Settings](screens/Help-Settings.html) · [Help-Profile](screens/Help-Profile.html)
+
+Реалізація: `services/admin-v2/src/features/settings/`, `services/admin-v2/src/features/profile/`.
 
 ### 38. РМК: робоче місце касира
 Логіка: [specs/38-pos.md](specs/38-pos.md)  

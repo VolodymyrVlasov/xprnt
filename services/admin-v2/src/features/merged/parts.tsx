@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { uk } from 'date-fns/locale'
-import { CircleAlert, FileText, History, ListOrdered, Receipt, X } from 'lucide-react'
+import { CircleAlert, FileText, History, Receipt, X } from 'lucide-react'
 
 import { Avatar } from '@/components/order/requisites/parts'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -8,8 +8,9 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
+import { openPrint } from '@/features/print-forms/api'
+import { FORM_LABEL } from '@/features/print-forms/model'
 import { formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { ORDER_STATUS_CLASS } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
@@ -70,20 +71,20 @@ export function Collected({ total, rule, ruleEndsAt, ready }: { total: number; r
   )
 }
 
-const FORMS = [
-  { icon: Receipt, title: 'Рахунок-фактура', invoice: true },
-  { icon: FileText, title: 'Видаткова накладна', invoice: false },
-  { icon: ListOrdered, title: 'Реєстр замовлень', invoice: false },
-]
-
-/** «Друковані форми» of the document; the forms themselves are a separate section */
-export function PrintForms({ hasInvoice }: { hasInvoice: boolean }) {
-  return FORMS.map(({ icon: Icon, title, invoice }) => (
-    <DropdownMenuItem key={title} disabled={invoice && !hasInvoice} onSelect={() => notImplemented(`Друк «${title}»`)}>
-      <Icon />
-      {title}
-    </DropdownMenuItem>
-  ))
+/** «Друковані форми» of the document: one invoice and one waybill for all its orders */
+export function PrintForms({ number, hasInvoice }: { number: string; hasInvoice: boolean }) {
+  return (
+    <>
+      <DropdownMenuItem disabled={!hasInvoice} onSelect={() => openPrint({ type: 'merged', form: 'invoice', ref: number })}>
+        <Receipt />
+        {FORM_LABEL.invoice}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => openPrint({ type: 'merged', form: 'waybill', ref: number })}>
+        <FileText />
+        {FORM_LABEL.waybill}
+      </DropdownMenuItem>
+    </>
+  )
 }
 
 /** «Хронологія змін» (Merged-History): days, time · author · event */

@@ -15,9 +15,11 @@ import { mergedHandlers } from './merged'
 import { moneyHandlers } from './money'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
+import { officeHandlers } from './office'
 import { orderDocHandlers } from './orderDoc'
 import { posHandlers } from './pos'
 import { prepressHandlers } from './prepress'
+import { printHandlers } from './print'
 import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productHandlers } from './products'
@@ -33,6 +35,7 @@ import { userHandlers } from './users'
 export const handlers = [
   ...authHandlers,
   ...userHandlers,
+  ...officeHandlers,
   ...analyticsHandlers,
   ...productionHandlers,
   ...employeeHandlers,
@@ -45,6 +48,7 @@ export const handlers = [
   ...mergedHandlers,
   ...moneyHandlers,
   ...posHandlers,
+  ...printHandlers,
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,

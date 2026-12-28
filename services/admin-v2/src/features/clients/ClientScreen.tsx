@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Archive, Building2, Check, ChevronDown, ChevronRight, ExternalLink, FileText, History, Link2, LoaderCircle, Merge, Plus, Search, TrendingUp, Unlink, X } from 'lucide-react'
+import { Archive, Building2, Check, ChevronDown, ChevronRight, ExternalLink, FileText, History, Link2, LoaderCircle, Merge, Plus, Printer, Search, TrendingUp, Unlink, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { openPrint } from '@/features/print-forms/api'
 import { api, ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
 import { formatMoney } from '@/lib/format'
@@ -310,6 +311,9 @@ function Screen({
           </div>
         )}
         <div className="ml-auto flex gap-1">
+          <Button variant="ghost" size="icon" aria-label="Акт звірки" title="Акт звірки" disabled={mode === 'new'} onClick={() => openPrint({ type: 'client', clientId: (leftIsCompany ? company?.id : contact?.id)!, name: title })}>
+            <Printer />
+          </Button>
           <Button variant="ghost" size="icon" aria-label="Хронологія" title="Хронологія" onClick={() => notImplemented('Хронологія дій з клієнтом')}>
             <History />
           </Button>

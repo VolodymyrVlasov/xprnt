@@ -1,6 +1,6 @@
 import {
   Banknote,
-  ClipboardList,
+  Barcode,
   Eye,
   FilePlus2,
   FileText,
@@ -9,6 +9,7 @@ import {
   MessageSquarePlus,
   Printer,
   Receipt,
+  ReceiptText,
   RefreshCw,
   Repeat,
   RotateCcw,
@@ -27,7 +28,11 @@ import { toast } from 'sonner'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useOrderBreakdown } from '@/features/equipment/orderMachines'
 import { joinBlock } from '@/features/merged/model'
+import { useCurrentUser } from '@/features/auth/authStore'
 import { useOrderDoc } from '@/features/order-doc/api'
+import { openPrint } from '@/features/print-forms/api'
+import { FORM_LABEL } from '@/features/print-forms/model'
+import type { OrderForm } from '@/features/print-forms/types'
 import { useShipmentDialog } from '@/features/shipments/api'
 import {
   ContextMenuItem,
@@ -47,9 +52,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useRole } from '@/features/auth/authStore'
 import { api, ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
+import { CAPABILITIES } from '@/lib/permissions'
 import { ORDER_STATUSES } from '@/lib/status'
 import type { Order, OrderStatus, TransitionInfo } from '@/types'
 
@@ -282,22 +288,31 @@ function BreakdownItems({ kind, order, onPick }: { kind: MenuKind; order: Order;
   )
 }
 
-/** Друковані форми — Orders-Print. «3» / «1 з 3»; none → disabled with a reason. */
+/** Друковані форми — Orders-Print. «3» / «1 з 3»; none → disabled with a reason. Workers print only labels. */
 export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order[] }) {
   const P = PRIMS[kind]
+  const navigate = useNavigate()
   const m = selected.length
   const openShipment = useShipmentDialog((s) => s.open)
-  const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn)
-  const fiscal = selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank').length
+  const admin = useRole() === 'admin'
+  const money = CAPABILITIES[useCurrentUser().role.role].canSeePrices
+  const live = selected.filter((o) => !['canceled', 'returned'].includes(o.status) && Number(o.total_price) > 0)
   const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
-  const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string; run?: () => void }> = [
-    { icon: FileText, title: 'Видаткова накладна', n: m },
-    { icon: Receipt, title: 'Рахунок-фактура', n: m },
-    { icon: Tag, title: 'Етикетка замовлення', n: m },
-    { icon: Truck, title: 'Маркування ТТН', n: withTtn.length, reason: 'немає ТТН', run: () => openShipment({ type: 'labels', orders: withTtn.map((o) => o.number) }) },
-    { icon: Receipt, title: 'Фіскальний чек', n: fiscal, reason: 'немає фіскалізованої оплати' },
-    { icon: ClipboardList, title: 'Перелік замовлення', n: m },
-    { icon: RotateCcw, title: 'Хронологія змін', n: m },
+  const print = (form: OrderForm, orders: Order[]) => ({ n: orders.length, run: () => openPrint({ type: 'orders', form, refs: orders.map((o) => o.number) }) })
+  const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn)
+  const free = 'скасоване або на 0 ₴'
+  const own = live.filter((o) => !o.super_order_id)
+  const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string; run: () => void }> = [
+    ...(money
+      ? [
+          { icon: Receipt, title: FORM_LABEL.invoice, ...print('invoice', own), reason: live.length ? `рахунок у зведеному ${live[0].super_order_id}` : free },
+          { icon: FileText, title: FORM_LABEL.waybill, ...print('waybill', live), reason: free },
+          { icon: Truck, title: FORM_LABEL.ttn, ...print('ttn', live), reason: free },
+        ]
+      : []),
+    { icon: Tag, title: FORM_LABEL.label, ...print('label', selected) },
+    { icon: Barcode, title: 'Маркування ТТН', n: withTtn.length, reason: 'немає ТТН', run: () => openShipment({ type: 'labels', orders: withTtn.map((o) => o.number) }) },
+    ...(money ? [{ icon: ReceiptText, title: FORM_LABEL.receipt, ...print('receipt', selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank')), reason: 'немає фіскалізованої оплати' }] : []),
   ]
   return (
     <>
@@ -305,7 +320,7 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
       {forms.map((f) => {
         const Icon = f.icon
         return (
-          <P.Item key={f.title} disabled={f.n === 0} onSelect={f.run ?? (() => notImplemented(`Друк «${f.title}»`))}>
+          <P.Item key={f.title} disabled={f.n === 0} onSelect={f.run}>
             <Icon />
             {f.n === 0 ? <Two title={f.title} sub={f.reason} /> : f.title}
             {f.n > 0 && <span className="num ml-auto text-xs text-muted-foreground">{count(f.n)}</span>}
@@ -313,10 +328,16 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
         )
       })}
       <P.Separator />
-      <P.Item onSelect={() => notImplemented('Налаштування друку')}>
-        <Settings />
-        Налаштування друку
+      <P.Item disabled={m !== 1} onSelect={() => navigate(`/orders/${selected[0].number}/history`)}>
+        <RotateCcw />
+        Хронологія змін
       </P.Item>
+      {admin && (
+        <P.Item onSelect={() => navigate('/system/settings/print')}>
+          <Settings />
+          Налаштування друку
+        </P.Item>
+      )}
     </>
   )
 }

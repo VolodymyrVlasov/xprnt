@@ -2,6 +2,7 @@ import { addMinutes } from 'date-fns'
 import { delay, http, HttpResponse } from 'msw'
 
 import { companyFor, takes } from '@/features/companies/model'
+import { eventOf } from '@/features/settings/model'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
@@ -26,7 +27,8 @@ import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
-import { collect, logDocument } from './orderDoc'
+import { discountRefusal } from './office'
+import { autoMessage, collect, logDocument } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -221,6 +223,7 @@ interface CreateOrderBody {
   channel: SalesChannel
   urgent: boolean
   as_quote?: boolean
+  /** the discount of the whole order, ₴; the lines have their own */
   discount?: number
   /** made from an old order (/baf/orders) */
   baf_order_id?: string
@@ -290,6 +293,7 @@ export const orderHandlers = [
           o.status = status
           if (confirmed) collect(o, user)
           if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
+          autoMessage(o, user, eventOf(status, o.delivery.type) ?? (confirmed ? 'accepted' : null))
           changed.push(o.number)
         } else skipped.push(o.number)
       }
@@ -333,6 +337,7 @@ export const orderHandlers = [
       const me = staffForUser(user)
       o.manager_id = me.id
       o.manager_name = me.name
+      autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o)
     }),
@@ -354,6 +359,10 @@ export const orderHandlers = [
       if (b.baf_order_id && !old) return error(404, 'Замовлення BAF не знайдено')
       const twin = old?.orderId ? db.orders.find((x) => x.id === old.orderId) : undefined
       if (twin) return error(409, `Замовлення BAF ${old!.number} вже перетворено: ${twin.number}`)
+      const net = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0) - (b.discount ?? 0)
+      // the price agreed in BAF is not a discount of the manager
+      const refusal = discountRefusal(user, b.items, old && net >= old.total ? 0 : (b.discount ?? 0))
+      if (refusal) return error(422, refusal)
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
@@ -364,8 +373,7 @@ export const orderHandlers = [
       const settled = covered && !b.as_quote
       const o: Order = {
         ...db.orders[0],
-        baf: old ? { id: old.id, number: old.number, paid } : null,
-        ...(old ? { discount_auto: b.discount ?? 0 } : {}),
+        baf: old ? { id: old.id, number: old.number, paid, discount: b.discount ?? 0 } : null,
         company_id: seller.id,
         id: crypto.randomUUID(),
         order_number_id: num,
@@ -414,6 +422,7 @@ export const orderHandlers = [
         payer.orders_sum += total
         payer.last_order_at = o.created_at
       }
+      if (!b.as_quote) autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),

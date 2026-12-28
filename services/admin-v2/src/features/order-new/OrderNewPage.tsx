@@ -28,6 +28,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { companyFor } from '@/features/companies/model'
+import { useDiscountLimits } from '@/features/settings/api'
+import { maxDiscount } from '@/features/settings/model'
 import { api, ApiError } from '@/lib/api'
 import type { BafOrderView } from '@/features/baf/types'
 import { useReady } from '@/features/production/api'
@@ -85,9 +87,6 @@ const quoteSchema = z.object({
   items: z.array(z.any()).min(1, 'items'),
 })
 
-/** Volume discount: 5,5 % from 5 000 ₴ (Order-New: 11 590 → −640). */
-const autoDiscount = (sum: number) => (sum >= 5000 ? Math.round((sum * 0.055) / 10) * 10 : 0)
-
 const CHANNEL_TO_SALES: Record<NonNullable<Requisites['channel']>, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
 
 /** Нове замовлення (screens/08-order-new, logic/08-order-new.md, mega-menus logic/09). */
@@ -123,9 +122,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const baf = v.baf ?? null
   const left = waiting(baf)
   // the price of an old order is agreed: only «Сума як у BAF» changes the calculated one
-  const auto = baf ? 0 : autoDiscount(sum)
-  const manual = baf ? lineDiscounts + bafDiscount(baf, sum - lineDiscounts) : v.discount ? (v.discount.kind === 'pct' ? Math.round(((sum - auto) * v.discount.value) / 100) : v.discount.value) + lineDiscounts : lineDiscounts
-  const total = Math.max(0, sum - auto - manual)
+  const manual = lineDiscounts + (baf ? bafDiscount(baf, sum - lineDiscounts) : v.discount ? (v.discount.kind === 'pct' ? Math.round((sum * v.discount.value) / 100) : v.discount.value) : 0)
+  const total = Math.max(0, sum - manual)
   const dirty = form.formState.isDirty || items.length > 0
   const overdue = Boolean(v.deadline && new Date(v.deadline).getTime() <= now().getTime())
 
@@ -274,7 +272,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         urgent: values.urgent,
         as_quote: asQuote,
         // the discounts of the lines are in the lines
-        discount: values.baf ? manual - lineDiscounts : auto + manual,
+        discount: manual - lineDiscounts,
         baf_order_id: values.baf?.id,
         // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
         items: values.items.map(({ id: _id, ...i }) => i),
@@ -426,12 +424,11 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           {canSeePrices && !baf && (
             <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
               <Stat label="Сума" value={formatMoney(sum)} />
-              <Stat label="Автознижка" value={auto ? `−${formatMoney(auto)}` : formatMoney(0)} />
               <div className="flex flex-col">
                 <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">Ручна знижка</span>
                 <span className="flex items-center gap-1">
                   <span className="num">{manual ? `−${formatMoney(manual)}` : formatMoney(0)}</span>
-                  <DiscountPopover value={values.discount} onApply={(d) => set('discount', d)} />
+                  <DiscountPopover sum={sum} given={lineDiscounts} value={values.discount} onApply={(d) => set('discount', d)} />
                 </span>
               </div>
               <div className="flex flex-col items-end">
@@ -493,13 +490,18 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Manual order discount: % or ₴ + required reason (manager / admin). */
-function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: (d: Discount | null) => void }) {
+function DiscountPopover({ sum, given, value, onApply }: { /** of the positions, ₴ */ sum: number; /** discounts of the positions */ given: number; value: Discount | null; onApply: (d: Discount | null) => void }) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Discount['kind']>(value?.kind ?? 'pct')
   const [amount, setAmount] = useState(value ? String(value.value) : '')
   const [reason, setReason] = useState(value?.reason ?? '')
   const num = Number(amount.replace(',', '.'))
-  const valid = num > 0 && (kind === 'uah' || num <= 100) && reason.trim().length >= 3
+  const { managerOrderPct } = useDiscountLimits()
+  // together with the discounts of the positions
+  const max = Math.max(0, maxDiscount(sum, managerOrderPct) - given)
+  const over = (kind === 'pct' ? Math.round((sum * num) / 100) : num) > max + 0.01
+  const limit = kind === 'pct' ? `${String(sum > 0 ? Math.floor((max / sum) * 1000) / 10 : 0).replace('.', ',')} %` : formatMoney(max)
+  const valid = num > 0 && !over && (kind === 'uah' || num <= 100) && reason.trim().length >= 3
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -512,8 +514,8 @@ function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: 
       <PopoverContent align="end" className="flex w-72 flex-col gap-3">
         <span className="font-medium">Ручна знижка на замовлення</span>
         <Segmented ariaLabel="Тип знижки" value={kind} onChange={setKind} className="self-start" options={[{ value: 'pct', label: '%' }, { value: 'uah', label: '₴' }]} />
-        <Field label="Розмір знижки">
-          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" />
+        <Field label="Розмір знижки" error={over ? `До ${limit}` : undefined}>
+          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" aria-invalid={over || undefined} />
         </Field>
         <Field label="Причина">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />
