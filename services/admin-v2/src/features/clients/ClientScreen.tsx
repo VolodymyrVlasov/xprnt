@@ -564,7 +564,7 @@ function ContractLink({ clientId, name, company }: { clientId: string | null; na
                 {STATE_LABEL[c.state].toLowerCase()} · {PAY_LABEL[c.terms.pay.kind].toLowerCase()} · до {formatDate(c.terms.until)}
               </span>
             </>
-          ) : (
+          ) : q.isLoading ? null : (
             <>
               <span className="font-medium">Публічна оферта</span>
               <span className="text-xs text-muted-foreground">передоплата 100 %</span>

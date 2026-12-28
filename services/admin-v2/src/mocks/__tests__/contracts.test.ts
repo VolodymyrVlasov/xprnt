@@ -204,6 +204,13 @@ describe('addendum and end', () => {
     expect(s.rule).toEqual({ kind: 'sum', amount: 10_000 })
     expect(store.viewOf(db, c, new Date(2026, 11, 1)).ownTerms.pay.kind).toBe('period')
   })
+  it('the limit counts only under a signed contract', () => {
+    const over = (no: string) => store.rowOf(db, db.contractBook.contracts.find((c) => c.number === no)!, at)
+    expect(over('19/2026')).toMatchObject({ state: 'signed', over: true })
+    const draft = over('22/2026')
+    expect(draft.debt).toBeGreaterThan(draft.terms.limit)
+    expect(draft).toMatchObject({ state: 'draft', over: false })
+  })
   it('after the end the buyer is back on the offer', () => {
     fill()
     const c = signed()
