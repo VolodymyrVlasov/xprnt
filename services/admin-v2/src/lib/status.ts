@@ -134,7 +134,7 @@ export interface StateOption {
  * «‹ назад» / «вперед ›» menus of the document: one step by click, any earlier / later stage from the menu
  * (skipped stages are logged). Blocked moves carry the reason.
  */
-export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; in_merged?: boolean; imposed?: boolean }) {
+export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; start_block?: { text: string; adminMay: boolean } | null; in_merged?: boolean; imposed?: boolean }) {
   const cur = stageIndex(o.status)
   const range = DOC_ROLE_RANGE[role]
   const roleOk = (to: OrderStatus) => range === 'all' || (range.includes(o.status) && range.includes(to))
@@ -142,7 +142,10 @@ export function stateOptions(role: Role, o: { status: OrderStatus; payment_statu
     if (!roleOk(to)) return 'Недоступно для вашої ролі'
     if (to === 'paid' && o.in_merged && o.payment_status !== 'paid') return 'Оплата через зведене замовлення'
     const i = stageIndex(to)
-    if (i >= stageIndex('execution') && cur < stageIndex('execution') && o.payment_status !== 'paid' && !o.on_contract) return 'Немає оплати (публічна оферта)'
+    if (i >= stageIndex('execution') && cur < stageIndex('execution') && o.payment_status !== 'paid') {
+      if (!o.on_contract) return o.start_block?.text ?? 'Немає оплати (публічна оферта)'
+      if (o.start_block && !(o.start_block.adminMay && role === 'admin')) return o.start_block.text
+    }
     if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.imposed === false) return 'Немає спуску для всіх виробів'
     return null
   }

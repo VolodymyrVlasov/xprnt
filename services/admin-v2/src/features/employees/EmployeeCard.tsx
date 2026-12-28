@@ -30,7 +30,7 @@ import { Preview, RuleEditor } from './RuleEditor'
 import { ScheduleDialog } from './ScheduleDialog'
 import { ABSENCE_LABEL, fullName, newRule, PLAN_LABEL, ruleText } from './view'
 
-const BLANK: Employee = { id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', plan: 'main', scheduleId: null, otherJob: null, absences: [] }
+const BLANK: Employee = { id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', plan: 'main', scheduleId: null, otherJob: null, absences: [], branchId: '', extraBranchIds: [] }
 const TRAVEL_MIN = 60
 const NO_SCHEDULE = 'none'
 

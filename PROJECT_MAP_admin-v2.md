@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-22fk6o (print forms; based on develop cd58d52)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-wesjnd (contracts and public offer; based on develop 127f535)_
 
 ## Service overview
 | Item | Value |
@@ -10,10 +10,10 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-22fk6o (print form
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 246 екранів: 240 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 352 екрани: 346 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 33 файли, 469 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
-| Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
+| Tests | vitest: 35 файлів, 495 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
 
 ## Run
 ```bash
@@ -57,6 +57,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
+| features/contracts | Договори з клієнтами й публічна оферта: журнал, документ, додаткові угоди, редактор тексту, налаштування — див. «Contracts module» |
 | features/settings | «Налаштування»: друк, повідомлення, знижки, курси валют, довідники — див. «Settings module» |
 | features/profile | «Профіль»: свої дані, пароль, сеанси, графік, тема |
 | features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
@@ -80,7 +81,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 35; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 41; `contractBook` — договори, шаблони, версії оферти; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -94,6 +95,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /orders, /orders/new, /orders/:id, /orders/:id/history, /orders/:id/documents | Журнал, нове, документ, історія, повʼязані |
 | /preflight/:id, /imposition/:id | Звіти перевірки макета й спуску |
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
+| /clients/contracts, /clients/contracts/:id, /clients/contracts/:id/text | Договори: журнал (вкладка «Клієнтів»), документ, власний текст |
+| /system/settings/contracts, …/contracts/offer, …/contracts/templates/:id | Налаштування договорів, текст оферти, текст шаблону (admin) |
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
 | /production/preflight, /production/imposition | Журнали префлайту й імпозингу (admin, prepress) |
@@ -132,9 +135,10 @@ npm run lint · npx tsc -b · npm test · npm run build
 | orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, notify, repeat, reprint} · GET /orders/:ref/{history, related} | order-service |
 | shipments.ts | GET/POST/PUT/DELETE /orders/:ref/shipment · POST /shipments/quote · GET /shipments/labels · GET/PUT /delivery-settings · PUT/DELETE /delivery-settings/:companyId · POST /delivery-settings/:companyId/check · GET /references/np-streets (в orders.ts) | order-service (nova) |
 | merged.ts | GET /super-orders (tab, фільтри, cursor), /super-orders/{count, facets, payers, candidates} · POST /super-orders · GET/PATCH/DELETE /super-orders/:number · GET /:number/history · POST /:number/orders · DELETE /:number/orders/:orderId · POST/PUT/DELETE /:number/invoice · POST /:number/invoice/send, /:number/payments | order-service (погодити з наявними `/super-orders`) |
+| contracts.ts | GET /contracts (q, states, pay, sellerId, buyerId, manager, until, over), /contracts/count, /managers, /buyers, /contracts/:id, /:id/history, /:id/text · POST /contracts, /:id/{text/preview, send, recall, sign, addenda, end, files} · PATCH, DELETE /contracts/:id · DELETE /:id/addenda/:addendumId · /contract-files, /contract-settings, /contract-templates (+ /:id, /:id/preview) · /offer, /offer/versions, /offer/draft (+ /preview), /offer/publish · GET /contacts/:id/offer-acceptances. Логіка — mocks/contractStore.ts | новий |
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
 | notifications.ts | GET /notifications · PATCH /notifications/read | новий (WebSocket) |
-| products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
+| products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · GET /products/:id/history · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
 | designs.ts | GET /designs/settings, /designs/files · POST /designs/files (multipart), /designs/files/:id/remove-background → `{url}`, /designs/files/:id/preflight → `{ok, colorModel, pages, warnings}` · GET/PUT /designs/:id `{sides}` | design-service (таблиця fpd_designs є, маршрутів немає) |
 | garments.ts | GET/POST /garment-templates · POST /garment-templates/import (усе або нічого) · PUT/DELETE /garment-templates/:id (зміни — admin; 409 на ту саму назву або пару модель + стать) | новий (catalog) |
 | search.ts | GET /search?q&limit → клієнти, замовлення (і з BAF), ТТН, вироби за правами ролі; логіка — mocks/searchStore.ts | новий |
@@ -162,6 +166,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Модель (`features/constructor/types.ts`): виріб = Основне (назва, категорія, шаблон, опис, стан Чернетка / Увімкнено / Вимкнено, іконка або фото) + `params[]` (18 типів, кожен раз на виріб, порядок = порядок полів калькулятора) + `calculation {code, isDefault, extras[], examples[]}` + `tech` (розкладка, вимоги до макета, `rules[]` за опцією). Шаблон дає лише початкові значення.
 - Варіанти беруться з груп номенклатури; зберігаються виключення (`excludedItemIds`, `disabledOptionKeys`, `disabledItemIds`), тож нові позиції групи зʼявляються увімкненими. Друк і порізка — опції машин, що підходять до матеріалу; ключ опції — її назва (один рядок на назву по всіх машинах). Покриття, постобробка, кастомізація — за id позиції.
 - `model/`: `sources.ts` (індекс знімка `/products/sources`, опції матеріалу, покриття, «X з Y»), `params.ts` (підписи, змінні параметрів, `derivationItems`, `configsOf`), `inputs.ts` (тестові значення за замовчуванням, `buildCalc` → входи коду, `runProduct`), `validate.ts` (перевірка для ввімкнення: варіанти, типові значення, межі, ціни, код, контрольні приклади з допуском 0,01 ₴ і станом «ціни змінились», тех. вимоги; імена додаткової номенклатури).
+- Хронологія виробу: `ProductHistory.tsx`, `model/history.ts` (`productChanges`, `lineDiff`), `GET /products/:id/history` (лише admin); події пише `logProduct` у `mocks/products.ts`. Тести: `mocks/__tests__/productHistory.test.ts`.
 - `editor/`: MainTab, ParamsTab + `panels/` (ParamPanel і 17 панелей; зміни лише після «Застосувати»), CalcTab (CodeEditor на CodeMirror 6 — lazy-чанк; `code/reference.ts` — довідник і підказки; `code/format.ts` — значення рядків; TestValues; приклади; результат), TechTab (`layout.ts` — розкладка тим самим `itemsOnSheet`, `schemes.tsx` — SVG-схеми, `rules.ts` — вимоги за опцією), `summary.ts` (чипи списку параметрів).
 - `ConstructorEditPage.tsx`: одна чернетка на всі вкладки, вкладка в `?tab=`, банер перевірки з посиланнями (панель параметра / рядок коду), захист незбережених змін, заміна шаблону до першого збереження з підтвердженням.
 - `view/`: `CalcView.tsx` — один калькулятор для конструктора (`?mode=desktop&view=site`), замовлення й сайту; блоки, їх порядок і видимість беруться з `product.view[audience]` (`mocks/data/calcViews.ts`); `controls.tsx` (MenuField, BigNumber), `schemes.tsx` (розкладка аркуша, схема виробу), `goods.tsx` (перемикачі, кружечки кольорів, таблиця стать × розмір, малюнки чашки й рулону), `breakdown.tsx` («Розрахунок»). Широкоформат — блок `fields` (TestValues), доки його вигляд не затверджено.
@@ -215,6 +220,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 ## Merged orders module (28.12.2026)
 - `mocks/mergedStore.ts` — усі правила чистими функціями (тести `mocks/__tests__/merged.test.ts`): склад, автозбір замовлень за договором (`autoCollect`), рахунок, часткова оплата від найстаршого замовлення, стан і залишок. Має переїхати на бекенд.
 - `features/merged/`: `MergedPage.tsx` (журнал), `MergedDocPage.tsx` (документ), `dialogs.tsx`, `MergedMega.tsx` (мегаменю «Оплата» в замовленні), `parts.tsx`, `model.ts`, `api.ts`.
+- Друк зі зведеного: `PrintForms` у `parts.tsx` (меню кнопки й контекстне); ТТН і маркування відкривають пакет із `SuperOrder.orderNumbers`. `PrintDoc.superOrder` ховає власний рахунок замовлення.
 - Звʼязок: `Order.super_order_id`; умова рахунку й строк — `billing` договору компанії (`types/clients.ts`). Стан «Оплачено» замовленню у зведеному руками не ставиться (`canMove`).
 - Дизайн: docs/admin-design/specs/29-merged-orders.md, screens/Merged-*, Orders-Merge-Add, Order-Detail-Merged, Help-Merged.
 
@@ -235,6 +241,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 
 ## Chats module (28.12.2026)
 - Одна розмова = один клієнт у всіх каналах. `SentPanel.tsx` — медіа, файли й посилання розмови з переходом до повідомлення (`attachments`); «Написати клієнту» пропонує канал останнього звʼязку (`offeredChannel`). Стрічка спільна для всіх каналів, над нею вибір одного каналу (`feedChannel`). `features/chats/rules.ts` — правила каналів (вікно відповіді, шаблони, робочі хвилини), `view.ts` — тексти станів, `parts.tsx` — спільні частини.
+- Файли у внутрішніх розмовах: `RoomMessage.file`, `OrderComment.file`; кнопка й плитка `AttachButton`, `PickedFile` у `chats/parts.tsx`, спільні з клієнтськими чатами й `order-doc/CommentsSheet.tsx`. Моки зберігають лише назву й розмір.
 - Моки: `mocks/chatModel.ts` (доступ, збіги, привʼязка, злиття, вхідне повідомлення), `mocks/chatStore.ts` — окремий ключ localStorage `xprnt-mock-chats`, `db` VERSION не чіпає; `mocks/data/chats.ts` — початкові дані.
 - Повідомлення обговорення замовлення = коментар замовлення (`order:<номер>`). Згадка `@Імʼя` → дзвіночок (`notifyMentions`).
 - ШІ: `features/chats/aiTypes.ts` (контракт), `ai.ts` (`topicOf`, `compareForm`), `AiParts.tsx` (пропозиція, підсумок, діалоги). Моки: `mocks/data/chatAi.ts` — приклади відповідей моделі, `mocks/aiModel.ts` — автовідповідь після тиші, перевірка форми замовлення, ціна з калькулятора. Модель змінна (`settings.ai.model`), справжньої немає; ціну й строк модель не вигадує.
@@ -271,6 +278,17 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Моки: `mocks/officeStore.ts` (localStorage `xprnt-mock-office`) записує курс у `FX` і постачальників у `SUPPLIERS`; `mocks/orderMessages.ts` — текст і канал для замовлення; `autoMessage` в orderDoc.ts пише автоматичні повідомлення в хронологію.
 - Умовне: назви принтерів, курс НБУ, другий сеанс у профілі, межа 20 %.
 - Дизайн: docs/admin-design/specs/37-settings.md, screens/Set-*, Profile*.
+
+## Contracts module (28.12.2026)
+- `features/contracts/model.ts` — чисті правила: умови оплати, стан на дату, номер, складання тексту (`buildSheet`: `{змінна}` заповнює система, `[місце]` ще не вирішене), порівняння версій, заборонені слова «послуги», «роботи». `types.ts` — модель API.
+- `mocks/contractStore.ts` — усі правила без HTTP (тести `mocks/__tests__/contracts.test.ts`): чернетка → надіслано → підписано, додаткові угоди, завершення, борг, оферта. Після надсилання текст заморожено (`frozen`).
+- **`Company.contract` і `Contact.contract` пише лише `syncBuyer`**: умови, чинні сьогодні; без підпису там порожньо. Їх читають оплата, зведені замовлення, друковані форми. Руками не змінювати.
+- Зведене: самі додаються замовлення за договором із рахунком за період або за сумою (`billing`); відстрочка й частини — ні. Нова компанія договору не отримує.
+- `startBlock`: неоплачене замовлення не йде в роботу без договору або понад ліміт (адміністратор може понад ліміт). Те саме в груповій зміні стану.
+- `parts.tsx` — `Paper` (аркуш, стилі `.ct` у `print-forms/sheets.css`), поля умов; друк — `printSheets` з формою `contract`.
+- Спільне: `components/shared/HistorySheet.tsx` (хронологія документа поверх `HistoryPanel.tsx` — панель із подіями по днях, спільна для обладнання, зведених, виробів і договорів), `features/clients/ClientTabs.tsx` (вкладки «Клієнтів»).
+- Тексти — чернетки, юрист їх не перевіряв; п. 8.2 оферти (повернення передоплати після початку друку) відкритий.
+- Дизайн: docs/admin-design/specs/43-contracts-offer.md, screens/Contr-*, Offer-*, Help-Contracts.
 
 ## Shipments module (28.12.2026)
 - `features/shipments/model.ts` (чисті функції): обмеження поштомата, перевірка форми, розрахункова вага, `editScope` (що можна змінити в якому стані), `recognize` (імітація ШІ регулярними виразами).
@@ -311,6 +329,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/calculator | ціна змінних даних ще не вирішена; старі рядки замовлень без `config` відкриваються з типовими значеннями |
 | features/constructor | Режим «Мобільний» — неактивна кнопка; «Хронологія змін виробу» — заглушка; резерв позицій у моках = 0; умовні дані: висота й діаметр чашок, ціни футболок, плівки DTF і полотна, найбільший друк 350 × 450 мм |
 | features/designer | Чернетки сервера й файли — до перезавантаження сторінки; видалення фону — мок для однотонного фону; прев'ю PDF — заглушка; після перезавантаження дизайн відновлюється з прев'ю; префлайт — мок (ловить лише порожнє зображення), «Повний звіт» — заглушка; файли для друку (рулон DTF, поштучно DTG) не створюються; висоти й діаметри чашок, загин полотна умовні; зміна розміру футболки після дизайну не перевіряється до відкриття редактора; модулі спрощені; схема в калькуляторі завжди біла; усі мірки лекал умовні; розгорнутий рукав — постійний контур, не з мірок; зовнішні модулі — лише тестові адреси |
+| features/contracts | Файли живуть до перезавантаження сторінки; лист і Вчасно.ЕДО не підключено, PDF — через вікно друку; версія оферти замовлення виводиться з дати, у замовленні її немає; умови додаткової угоди після створення не редагуються, лише видалити й створити нову |
 | features/merged | Друковані форми — заглушка; «Надіслати» рахунок лише пишеться в хронологію; сповіщення про виконану умову й рознесення виписки банку немає; умови рахунку в демо-договорах умовні |
 | features/equipment/orderMachines.ts | Вироби замовлення не зберігають машину; машини виробу вгадуються з тексту розрахунку |
 | Deploy | Немає prod Dockerfile (build + nginx) і сервісу в docker-compose.prod.yml |

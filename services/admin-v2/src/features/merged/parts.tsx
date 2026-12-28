@@ -1,8 +1,7 @@
 import { format } from 'date-fns'
 import { FileText, Receipt, Scale, Tag, Truck } from 'lucide-react'
 
-import { Avatar } from '@/components/order/requisites/parts'
-import { HistoryPanel } from '@/components/shared/HistoryPanel'
+import { HistorySheet } from '@/components/shared/HistorySheet'
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from '@/components/ui/context-menu'
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { openPrint } from '@/features/print-forms/api'
@@ -114,21 +113,8 @@ export function PrintForms({ kind, doc }: { kind: keyof typeof PRIMS; doc: Pick<
   )
 }
 
-/** «Хронологія змін» (Merged-History): days, time · author · event */
+/** «Хронологія змін» (Merged-History) */
 export function MergedHistory({ doc, onClose }: { doc: { number: string; payerName: string } | null; onClose: () => void }) {
   const q = useMergedHistory(doc?.number ?? null)
-  return (
-    <HistoryPanel open={doc !== null} onClose={onClose} name={doc ? `${doc.number} · ${doc.payerName}` : undefined} events={q.data} failed={q.isError}>
-      {(e) => (
-        <div className="flex items-start gap-3 border-b py-3 last:border-b-0">
-          <span className="num w-11 flex-none pt-1.5 text-[13px] text-muted-foreground">{format(new Date(e.at), 'HH:mm')}</span>
-          <Avatar name={e.author} />
-          <div className="flex min-w-0 flex-1 flex-col text-[13px]" title={e.author}>
-            <span className="num pt-1.5">{e.text}</span>
-            {e.sub && <span className="num text-xs text-muted-foreground">{e.sub}</span>}
-          </div>
-        </div>
-      )}
-    </HistoryPanel>
-  )
+  return <HistorySheet open={doc !== null} context={doc && `${doc.number} · ${doc.payerName}`} events={q.data} failed={q.isError} onClose={onClose} />
 }

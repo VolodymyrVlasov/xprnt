@@ -7,6 +7,7 @@ import type { CompaniesState, Organization, OwnCompany } from '@/features/compan
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
+import { myBranches } from '../branchScope'
 import { db, saveDb } from '../db'
 import { incomeOf, openShift } from '../moneyStore'
 import { API, error, handle } from './utils'
@@ -61,6 +62,8 @@ export const companyHandlers = [
 ]
 
 export const branchHandlers = [
+  // the branches the person sees: the choice in the header
+  http.get(`${API}/branches/mine`, handle(({ user }) => HttpResponse.json(myBranches(user)), { failable: false })),
   http.get(`${API}/branches`, handle(({ user }) => denied(user) ?? HttpResponse.json(db.branches))),
   http.put(
     `${API}/branches/:id`,

@@ -72,8 +72,12 @@ describe('documents', () => {
   it('a company of the client is the buyer, its contract is the basis', () => {
     const doc = docOf(order('W-2481'))
     expect(doc.buyer.name).toContain('Кавова гільдія')
-    expect(basisOf({ ...doc, buyer: { ...doc.buyer, contract: '08/2025' }, issued: [{ kind: 'invoice', ref: 'W-2481', number: 'W-2481', date: '2026-11-25', companyId: 'x', at: '', author: '' }] }, 'waybill')).toBe('Договір № 08/2025, рахунок-фактура № W-2481 від 25.11.2026')
-    expect(basisOf({ ...doc, buyer: { ...doc.buyer, contract: null } }, 'invoice')).toBe('Замовлення W-2481')
+    expect(basisOf({ ...doc, buyer: { ...doc.buyer, contract: '08/2025', contractSeller: 'x' }, issued: [{ kind: 'invoice', ref: 'W-2481', number: 'W-2481', date: '2026-11-25', companyId: 'x', at: '', author: '' }] }, 'waybill', { id: 'x', offer: false })).toBe('Договір № 08/2025, рахунок-фактура № W-2481 від 25.11.2026')
+    const free = { ...doc, buyer: { ...doc.buyer, contract: null } }
+    expect(basisOf(free, 'invoice', { id: 'x', offer: false })).toBe('Замовлення W-2481')
+    expect(basisOf(free, 'invoice', { id: 'x', offer: true })).toBe('Публічна оферта, замовлення W-2481')
+    // another company of ours is not a side of the contract
+    expect(basisOf({ ...doc, buyer: { ...doc.buyer, contract: '08/2025', contractSeller: 'x' } }, 'invoice', { id: 'y', offer: false })).toBe('Замовлення W-2481')
   })
   it('the invoice of a super-order holds the goods it is issued for', () => {
     for (const s of d.superOrders) {

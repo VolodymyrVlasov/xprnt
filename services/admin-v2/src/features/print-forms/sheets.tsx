@@ -12,7 +12,7 @@ import { format } from 'date-fns'
 import { uk } from 'date-fns/locale'
 import type { ReactNode } from 'react'
 
-import { dayText, type LabelSize, moneyText, numberWords, priceText, purposeText, sumWords, tonnes, vatOf } from './model'
+import { contractWith, dayText, type LabelSize, moneyText, numberWords, priceText, purposeText, sumWords, tonnes, vatOf } from './model'
 import type { PrintBranch, PrintBuyer, PrintDoc, PrintLine, PrintSeller, Reconciliation } from './types'
 
 /** fields of the window that belong to one document */
@@ -476,7 +476,7 @@ export function ReconSheet({ r, seller, date }: { r: Reconciliation; seller: Pri
       </h1>
       <p style={{ margin: '0 0 12px' }}>
         м. {r.branch.city}, {dayText(date)}. Ми, що підписалися нижче, <b>{seller.fullName}</b>, {sellerCode(seller)}, та <b>{r.buyer.name}</b>
-        {r.buyer.code && `, ${buyerCode(r.buyer)}`}, склали цей акт про те, що стан взаємних розрахунків за товар{r.buyer.contract && ` за договором № ${r.buyer.contract}`} такий:
+        {r.buyer.code && `, ${buyerCode(r.buyer)}`}, склали цей акт про те, що стан взаємних розрахунків за товар{contractWith(r.buyer, seller.id) && ` за договором № ${contractWith(r.buyer, seller.id)}`} такий:
       </p>
       <table>
         <thead>

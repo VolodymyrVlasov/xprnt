@@ -10,7 +10,7 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 | calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Stub (price 0.00), not deployed |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
 | admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
-| admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site, T-shirt design editor — map 2026-12-27 |
+| admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site, T-shirt design editor, client contracts and public offer — map 2026-12-28 |
 
 ## Repository structure
 ```
@@ -21,7 +21,7 @@ xprnt/
 ├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
 ├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
-├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v50, CHANGELOG, IMPLEMENTATION_STATUS)
+├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v63, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
 │   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)

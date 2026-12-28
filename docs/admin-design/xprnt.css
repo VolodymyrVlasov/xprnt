@@ -2284,3 +2284,18 @@ a.gt-row:hover { background: var(--accent); }
 .ba-f { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 12px; padding: 20px 16px 16px; } .ba-f .w2 { grid-column: span 2; }
 .ba-raw { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--muted-foreground); } .ba-raw .mono { font-family: var(--font-mono, monospace); color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ba-it { min-height: 72px; } .ba-it .ba-old { font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+
+/* v63 — договори й публічна оферта: документ, умови, редактор тексту, версії */
+.tabs[aria-label="Налаштування"] .tab { padding: 0 9px; }
+.ct-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .ct-b { display: flex; flex-direction: column; gap: 20px; padding: 20px 16px 16px; }
+.ct-doc { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; } .ct-doc > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; } .ct-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
+.ct-sheet { flex: 1; min-height: 0; overflow: auto; background: var(--muted); padding: 20px; display: flex; justify-content: center; align-items: flex-start; }
+.ct-t h2 { margin: 16px 0 4px; font: 700 13px/18px var(--font-sans); } .ct-t p { margin: 0 0 4px; } .ct-t .ct-city { display: flex; justify-content: space-between; margin: 0 0 12px; }
+.ct-v { background: color-mix(in oklab, var(--primary) 12%, transparent); border-radius: 3px; padding: 0 3px; } .ct-q { background: #ffe9a8; border-radius: 3px; padding: 0 3px; }
+.ct-kv { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px 12px; margin: 0; font-size: 13px; line-height: 20px; } .ct-kv dt { color: var(--muted-foreground); } .ct-kv dd { margin: 0; font-weight: 500; }
+.ct-sw { gap: 12px; min-height: 24px; } .ct-warn { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 6px; background: var(--warning-soft); font-size: 13px; line-height: 20px; flex: none; } .ct-warn > span { flex: 1; } .ct-warn .ico { color: var(--warning); flex: none; }
+.ct-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; } .card-head + .ct-row { border-top: 0; } .ct-row > .g { flex: 1; min-width: 0; }
+.ct-ed { flex: 1; min-height: 0; display: grid; grid-template-columns: 288px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; } .ct-ed > .card { min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ct-sec { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 8px 0 12px; border: 0; border-top: 1px solid var(--border); background: none; font: 400 13px/18px var(--font-sans); color: var(--foreground); text-align: left; cursor: pointer; } .card-head + .ct-sec { border-top: 0; } .ct-sec.on { background: var(--accent); box-shadow: inset 3px 0 var(--primary); font-weight: 600; } .ct-sec > span { flex: 1; } .ct-sec .n { flex: none; width: 18px; color: var(--muted-foreground); }
+.ct-tf { flex: 1; min-height: 0; display: flex; flex-direction: column; } .field > textarea.ct-ta { height: auto; padding: 14px; }
+.ct-ta { box-sizing: border-box; width: 100%; flex: 1; min-height: 0; resize: none; padding: 14px; line-height: 22px; font-size: 14px; } .ct-chips { display: flex; flex-wrap: wrap; gap: 8px; }

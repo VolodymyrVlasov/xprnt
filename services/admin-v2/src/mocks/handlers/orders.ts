@@ -21,8 +21,10 @@ import type {
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
 import { NP_CITIES } from '../data/journal'
 import { carriedPayment } from '../bafStore'
+import { homeBranch, oneBranch } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
+import { startBlock } from '../contractStore'
 import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
 import { pointsOf } from '../shipmentStore'
@@ -161,6 +163,8 @@ export function createSiteOrder(): Order {
     total_price: (Math.round((300 + Math.random() * 6000) / 10) * 10).toFixed(2),
     manager_id: null,
     manager_name: null,
+    branch_id: db.branches[0].id,
+    production_branch_id: db.branches[0].id,
     executor_ids: [],
     executor_names: [],
     channel: Math.random() > 0.4 ? 'site' : 'telegram',
@@ -228,10 +232,18 @@ interface CreateOrderBody {
   /** made from an old order (/baf/orders) */
   baf_order_id?: string
   items: Array<Omit<MockItem, 'id'>>
+  /** who hands it over and who makes it; missing — the branch of the manager */
+  branch_id?: string
+  production_branch_id?: string
 }
 
+/** an unpaid order starts only under a contract and within its limit */
+function startStopped(user: User, o: Order, to: OrderStatus) {
+  const block = to === 'execution' ? startBlock(db, o, now()) : null
+  return block !== null && !(block.adminMay && user.role.role === 'admin')
+}
 /** orders of a super-order become paid only through its invoice */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o))
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !startStopped(user, o, to)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
@@ -347,7 +359,7 @@ export const orderHandlers = [
 
   http.post(
     `${API}/orders`,
-    handle(async ({ request, user }) => {
+    handle(async ({ request, url, user }) => {
       const b = (await request.json()) as CreateOrderBody
       const contact = db.contacts.find((c) => c.id === b.contact_id)
       if (!contact) return error(422, 'Контакт не знайдено')
@@ -368,11 +380,14 @@ export const orderHandlers = [
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
+      const branch = b.branch_id ?? oneBranch({ request, url, user }) ?? homeBranch(user)
       const paid = old ? carriedPayment(old) : 0
       const covered = paid > 0 && paid >= total
       const settled = covered && !b.as_quote
       const o: Order = {
         ...db.orders[0],
+        branch_id: branch,
+        production_branch_id: b.production_branch_id ?? branch,
         baf: old ? { id: old.id, number: old.number, paid, method: old.method, discount: b.discount ?? 0 } : null,
         company_id: seller.id,
         id: crypto.randomUUID(),
