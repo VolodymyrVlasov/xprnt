@@ -299,7 +299,7 @@ export interface ReadyOrder {
 }
 
 export interface NavCounters {
-  notifications: number
+  chats: number
   orders: number
   preflight: number
 }

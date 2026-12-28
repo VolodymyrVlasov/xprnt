@@ -2,6 +2,7 @@ import { delay, http, HttpResponse } from 'msw'
 
 import type { ClientFilter, ClientKind, ClientSearchResult, ClientTab, Company, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
 
+import { mergeChats } from '../chatModel'
 import { db, saveDb } from '../db'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -332,6 +333,7 @@ clientsHandlers.push(
       keep.orders_sum += drop.orders_sum
       for (const m of db.members.filter((x) => x.contact_id === drop.id)) if (!db.members.some((x) => x.contact_id === keep.id && x.company_id === m.company_id)) m.contact_id = keep.id
       for (const o of db.orders) if (o.contact_id === drop.id) o.contact_id = keep.id
+      mergeChats(keep.id, drop.id)
       db.contacts = db.contacts.filter((c) => c.id !== drop.id)
       for (const c of db.contacts) if (c.duplicate_of === drop.id || c.duplicate_of === keep.id) c.duplicate_of = null
       saveDb()
