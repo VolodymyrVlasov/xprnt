@@ -72,6 +72,62 @@ export interface ReceiptLine {
   perPack: number
   /** ₴ per unit, per m² for the materials priced by the area; null — not entered yet */
   price: number | null
+  /** the row of the recognised document it comes from */
+  scanId?: string
+  /** «Перевірте»: the model is not sure about the item or the quantity */
+  check?: boolean
+}
+
+// ---------------------------------------------------------------- a document read by the AI (Stock-Scan*)
+/** «Накладна» or «Рахунок»: with the second one the goods are not here yet */
+export type ScanKind = 'waybill' | 'invoice'
+/** a row as the supplier wrote it */
+export interface ScanLine {
+  id: string
+  text: string
+  /** «пач», «рул», «арк», «шт», «м²» */
+  unit: string
+  qty: number
+  /** as printed: with or without the VAT (`ReceiptScan.withVat`); null — hidden from who does not see the cost */
+  price: number | null
+  sum: number | null
+}
+export interface ScanTotals {
+  /** the prices of the document include the VAT */
+  withVat: boolean
+  /** %, null — the supplier does not pay it */
+  vatRate: number | null
+  net: number | null
+  vat: number | null
+  /** to pay, with the VAT */
+  total: number | null
+}
+export interface ScanFile {
+  id: string
+  name: string
+  type: string
+  url: string | null
+  /** an example of the prototype: drawn instead of a file */
+  paper: (ScanTotals & { title: string; supplierName: string; lines: ScanLine[] }) | null
+}
+export interface ReceiptScan extends ScanTotals {
+  kind: ScanKind
+  /** as in the document; the directory may not have it */
+  supplierName: string
+  lines: ScanLine[]
+  /** rows the person took away */
+  skipped: string[]
+  files: ScanFile[]
+  /** nothing could be read: the draft is filled by hand */
+  failed: boolean
+}
+/** a draft made from the invoice for the same goods */
+export interface RelatedDraft {
+  id: string
+  number: string
+  invoiceNo: string
+  /** in the invoice, but not in the waybill */
+  missing: string[]
 }
 export interface ReceiptData {
   supplierId: string | null
@@ -80,6 +136,7 @@ export interface ReceiptData {
   date: string
   updateCost: boolean
   lines: ReceiptLine[]
+  scan?: ReceiptScan | null
 }
 
 export const COUNT_REASONS = ['Брак не списано', 'Помилка накладної', 'Помилка підрахунку', 'Інше'] as const
@@ -181,8 +238,11 @@ export interface ReceiptView extends DocRow, ReceiptData {
   items: Balance[]
   /** the same supplier and invoice in another document */
   duplicate: string | null
+  related: RelatedDraft | null
 }
-export interface ReceiptSave extends ReceiptData {
+export interface ReceiptSave extends Omit<ReceiptData, 'scan'> {
+  /** rows of the recognised document that are not needed */
+  skipped?: string[]
   branchId: string | null
   comment: string
   post: boolean

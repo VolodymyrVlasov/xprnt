@@ -60,11 +60,11 @@ export function BranchField({ value, onChange, label = 'Філія', except, dis
 }
 
 /** finds an item of the stock by its name or article */
-export function PickItem({ text, onPick, branchId = null, disabled }: { text: string | null; onPick: (b: Balance) => void; branchId?: string | null; disabled?: boolean }) {
+export function PickItem({ text, onPick, branchId = null, disabled, placeholder = 'Додати позицію: назва або артикул' }: { text: string | null; onPick: (b: Balance) => void; branchId?: string | null; disabled?: boolean; placeholder?: string }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const found = useBalanceSearch(q, branchId, open)
-  const label = text ?? 'Додати позицію: назва або артикул'
+  const label = text ?? placeholder
   return (
     <Popover open={open} onOpenChange={(v) => (setOpen(v), setQ(''))} modal>
       <PopoverTrigger asChild disabled={disabled}>

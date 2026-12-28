@@ -2,7 +2,7 @@ import { cents } from '@/features/merged/model'
 import { nInt, nNum } from '@/features/nomenclature/format'
 import { formatMoney } from '@/lib/format'
 
-import type { Balance, CountRow, DocState, DocType, ReceiptLine, StockUnit } from './types'
+import type { Balance, CountRow, DocState, DocType, ReceiptLine, ReceiptScan, ScanLine, ScanTotals, StockUnit } from './types'
 
 export const UNIT: Record<StockUnit, string> = { sheet: 'арк', pcs: 'шт', mp: 'м.п.' }
 export const DOC_LABEL: Record<DocType, string> = { receipt: 'Надходження', writeoff: 'Списання', order: 'Замовлення', close: 'Закриття рулону', count: 'Переоблік', transfer: 'Переміщення' }
@@ -39,6 +39,59 @@ export function priceFromSum(sum: number, l: Pick<ReceiptLine, 'packs' | 'perPac
   const q = pricedQty(l, b)
   return q > 0 ? Math.round((sum / q) * 10_000) / 10_000 : null
 }
+
+// ---------------------------------------------------------------- a recognised document
+/** what the price of the document is multiplied by: the cost is always with the VAT */
+export const vatFactor = (t: Pick<ScanTotals, 'withVat' | 'vatRate'>) => (t.withVat ? 1 : 1 + (t.vatRate ?? 0) / 100)
+/** the sum of a row with the VAT, null — unknown */
+export function scanSum(l: Pick<ScanLine, 'qty' | 'price' | 'sum'>, factor: number): number | null {
+  const s = l.sum ?? (l.price === null ? null : l.qty * l.price)
+  return s === null ? null : cents(s * factor)
+}
+
+type UnitKind = 'pack' | 'sheet' | 'pcs' | 'm' | 'm2' | 'other'
+function unitKind(unit: string): UnitKind {
+  const u = unit.toLowerCase().replace(/[\s.]/g, '')
+  if (/^(пач|уп|кор|ящ|рул|набір)/.test(u)) return 'pack'
+  if (/^(арк|лист)/.test(u)) return 'sheet'
+  if (/^шт/.test(u)) return 'pcs'
+  if (/^(м2|м²|квм)/.test(u)) return 'm2'
+  if (/^(м|мп|пм|погм)$/.test(u)) return 'm'
+  return 'other'
+}
+/** what one pack holds, from the text of the row: «пач. 250 арк», «0,610×30 м», «кор. 36 шт» */
+export function packOf(text: string, unit: StockUnit): number | null {
+  const re = unit === 'mp' ? /[×xх*]\s*(\d+(?:[.,]\d+)?)\s*м(?![а-яіїєґ\d²])/i : unit === 'sheet' ? /(\d+)\s*(?:арк|лист)/i : /(\d+)\s*шт/i
+  const m = re.exec(text)
+  return m ? Number(m[1].replace(',', '.')) : null
+}
+
+/** a row of the document in the units of the stock; `known` — how many were in the pack the last time */
+export function fromScan(l: ScanLine, b: Pick<Balance, 'unit' | 'areaWidth' | 'perPack' | 'carrier'>, factor: number, known: number | null = null): { packs: number; perPack: number; price: number | null; sure: boolean } {
+  const kind = unitKind(l.unit)
+  const pack = known ?? packOf(l.text, b.unit) ?? b.perPack
+  const done = (packs: number, perPack: number, sure: boolean) => {
+    const sum = scanSum(l, factor)
+    const line = { packs, perPack }
+    return { ...line, price: sum === null ? null : priceFromSum(sum, line, b), sure: sure && lineQty(line) > 0 && validQty(lineQty(line), b.unit) }
+  }
+  // rolls are often counted by pieces
+  if (kind === 'pack' || (kind === 'pcs' && b.carrier === 'roll')) return done(l.qty, pack ?? 0, pack !== null)
+  const right = b.unit === 'mp' ? kind === 'm' || (kind === 'm2' && b.areaWidth !== null) : b.unit === kind
+  const qty = kind === 'm2' && b.areaWidth !== null ? cents(l.qty / (b.areaWidth / 1000)) : l.qty
+  const packs = pack ? qty / pack : 0
+  if (pack && packs >= 1 && Number.isInteger(packs)) return done(packs, pack, right)
+  // the metres of several rolls cannot be told apart
+  return done(1, qty, right && b.carrier !== 'roll')
+}
+
+/** rows of the document that still have no item */
+export function openScanLines(scan: ReceiptScan | null | undefined, lines: Array<Pick<ReceiptLine, 'scanId'>>, skipped = scan?.skipped ?? []): ScanLine[] {
+  const taken = new Set([...skipped, ...lines.map((l) => l.scanId)])
+  return (scan?.lines ?? []).filter((l) => !taken.has(l.id))
+}
+/** up to 1 ₴ is the rounding of the supplier */
+export const totalsMatch = (sum: number, total: number) => Math.abs(sum - total) <= 1
 
 /** the prices of the receipt that differ from the cost of the item; the last line of an item wins */
 export function costChanges<L extends ReceiptLine>(lines: L[], balanceOf: (l: L) => Balance | undefined): Array<{ balance: Balance; from: number; to: number }> {

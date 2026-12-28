@@ -71,7 +71,8 @@ export function useDocuments(f: DocFilters) {
 }
 export const useOpenCounts = () => useQuery({ queryKey: [KEY, 'counts-open'], queryFn: ({ signal }) => api.get<{ count: number }>('/stock/counts/open', undefined, signal), ...LIVE }).data?.count
 export const useDocument = (id: string | null) => useQuery({ queryKey: [KEY, 'doc', id], queryFn: ({ signal }) => api.get<DocView>(`/stock/documents/${enc(id!)}`, undefined, signal), enabled: Boolean(id) })
-export const useReceiptDoc = (id: string | null) => useQuery({ queryKey: [KEY, 'receipt', id], queryFn: ({ signal }) => api.get<ReceiptView>(`/stock/receipts/${enc(id!)}`, undefined, signal), enabled: Boolean(id) })
+/** the form starts from the answer: an old copy of a draft must not come back */
+export const useReceiptDoc = (id: string | null) => useQuery({ queryKey: [KEY, 'receipt', id], queryFn: ({ signal }) => api.get<ReceiptView>(`/stock/receipts/${enc(id!)}`, undefined, signal), enabled: Boolean(id), gcTime: 0 })
 export const useDuplicate = (supplierId: string | null, invoiceNo: string, except: string | null) =>
   useQuery({
     queryKey: [KEY, 'duplicate', supplierId, invoiceNo, except],
@@ -99,6 +100,20 @@ export function useStockWrites() {
   const save = <B>(path: string, id: string | null, b: B) => w(id ? api.put<Saved>(`/stock/${path}/${enc(id)}`, b) : api.post<Saved>(`/stock/${path}`, b))
   return {
     saveReceipt: (id: string | null, b: ReceiptSave) => save('receipts', id, b),
+    /** pages of one document; the answer is a draft filled by the AI */
+    scanReceipt: (files: File[], branchId: string | null, sample: string | null) => {
+      const form = new FormData()
+      for (const f of files) form.append('files', f)
+      if (branchId) form.append('branchId', branchId)
+      if (sample) form.append('sample', sample)
+      return w(api.post<Saved>('/stock/receipts/scan', form))
+    },
+    /** the draft of this page goes: it is not asked for again */
+    mergeReceipt: async (id: string) => {
+      const r = await api.post<Saved>(`/stock/receipts/${enc(id)}/merge`)
+      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === KEY && !(q.queryKey[1] === 'receipt' && q.queryKey[2] === id) })
+      return r
+    },
     saveTransfer: (id: string | null, b: TransferSave) => save('transfers', id, b),
     acceptTransfer: (id: string, received: Record<string, number>) => w(api.post<Saved>(`/stock/transfers/${enc(id)}/accept`, { received })),
     cancelTransfer: (id: string) => w(api.post<Saved>(`/stock/transfers/${enc(id)}/cancel`)),

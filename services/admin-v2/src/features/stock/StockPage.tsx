@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Boxes, ClipboardCheck, History, Plus, Printer, RefreshCw, SearchX, SquareArrowUpRight } from 'lucide-react'
+import { ArrowLeftRight, Boxes, ClipboardCheck, History, Plus, Printer, RefreshCw, ScanText, SearchX, SquareArrowUpRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 
@@ -25,6 +25,7 @@ import { CountDialog, DocDialog, MovementDialog, WriteoffDialog } from './dialog
 import { DOC_LABEL, DOC_STATES, DOC_TYPES, qtyUnit, STATE_LABEL, sum, UNIT } from './model'
 import { Dash, DocBadge, Zero } from './parts'
 import { printTable } from './print'
+import { ScanDialog } from './scan'
 import type { Balance, DocRow } from './types'
 
 const POSITIONS: [string, string, string] = ['позиція', 'позиції', 'позицій']
@@ -36,13 +37,17 @@ export function StockPage() {
   const { multi } = useBranchScope()
   const open = useOpenCounts()
   const navigate = useNavigate()
-  const [dialog, setDialog] = useState<'writeoff' | 'count' | null>(null)
+  const [dialog, setDialog] = useState<'scan' | 'writeoff' | 'count' | null>(null)
   const [picked, setPicked] = useState<Balance | null>(null)
   const head = (icons?: React.ReactNode) => (
     <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
       <Button onClick={() => void navigate('/stock/receipts/new')}>
         <Plus />
         Надходження
+      </Button>
+      <Button variant="outline" onClick={() => setDialog('scan')}>
+        <ScanText />
+        Розпізнати документ
       </Button>
       {multi && (
         <Button variant="outline" onClick={() => void navigate('/stock/transfers/new')}>
@@ -54,12 +59,6 @@ export function StockPage() {
         <SquareArrowUpRight />
         Списання
       </Button>
-      {!multi && (
-        <Button variant="outline" onClick={() => setDialog('count')}>
-          <ClipboardCheck />
-          Новий переоблік
-        </Button>
-      )}
       <Tabs<StockTab>
         label="Склад"
         value={tab}
@@ -71,11 +70,9 @@ export function StockPage() {
         ]}
       />
       <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії зі складом">
-        {multi && (
-          <Button variant="ghost" size="icon" aria-label="Новий переоблік" title="Новий переоблік" onClick={() => setDialog('count')}>
-            <ClipboardCheck />
-          </Button>
-        )}
+        <Button variant="ghost" size="icon" aria-label="Новий переоблік" title="Новий переоблік" onClick={() => setDialog('count')}>
+          <ClipboardCheck />
+        </Button>
         {icons}
       </div>
     </div>
@@ -83,6 +80,7 @@ export function StockPage() {
   return (
     <>
       {tab === 'balances' ? <Balances head={head} onPick={setPicked} /> : <Documents key={tab} counts={tab === 'counts'} head={head} />}
+      {dialog === 'scan' && <ScanDialog onClose={() => setDialog(null)} />}
       {dialog === 'writeoff' && <WriteoffDialog initial={picked} onClose={() => setDialog(null)} />}
       {dialog === 'count' && <CountDialog picked={picked ? [picked] : []} onClose={() => setDialog(null)} />}
     </>
