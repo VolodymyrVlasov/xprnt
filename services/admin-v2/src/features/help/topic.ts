@@ -7,6 +7,7 @@ export function helpKeyFor(pathname: string): string {
   if (/^\/orders\/[^/]+$/.test(pathname)) return 'Order-Detail'
   if (pathname.startsWith('/super-orders')) return 'Merged'
   if (pathname.startsWith('/orders')) return 'Orders'
+  if (pathname.startsWith('/pos')) return 'Pos'
   if (pathname.startsWith('/cash') || pathname === '/system/settings/payments') return 'Cash'
   if (pathname.startsWith('/bank')) return 'Bank'
   if (pathname.startsWith('/dashboard')) return 'Dashboard'
