@@ -7,17 +7,11 @@ import type { Finishing, Group, GroupOption, Item, Movement, NomNode, Roll, Roll
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
+/** own rates, set in «Налаштування» → «Курси валют» (officeStore.ts) */
 export const FX = { EUR: 55, USD: 50, UAH: 1 }
 
-export const SUPPLIERS: Supplier[] = [
-  { id: 'sp-pmu', name: 'ПМУ' },
-  { id: 'sp-papirus', name: 'Папірус Україна' },
-  { id: 'sp-fedrigoni', name: 'Fedrigoni' },
-  { id: 'sp-antalis', name: 'Antalis Україна' },
-  { id: 'sp-igepa', name: 'Igepa Україна' },
-  { id: 'sp-ritrama', name: 'Ritrama Україна' },
-  { id: 'sp-print', name: 'Принт-Сервіс' },
-]
+/** filled by officeStore.ts («Налаштування» → «Довідники») */
+export const SUPPLIERS: Supplier[] = []
 
 // ---------------------------------------------------------------- tree
 const f = (id: string, name: string, parentId: string | null, order: number, description = ''): NomNode => ({ id, parentId, kind: 'folder', name, description, order })

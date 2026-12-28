@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
+import type { MessageChannel, MessageEvent, OrderMessage } from '@/features/settings/types'
 import { api } from '@/lib/api'
 import type { Order, OrderStatus } from '@/types'
 import type { DocItem, ImpositionReport, OrderComment, OrderDoc, OrderHistory, PreflightReport, RelatedResponse } from '@/types/orderDoc'
@@ -36,7 +37,9 @@ export function useDocWrites(ref: string) {
       await qc.invalidateQueries({ queryKey: docKey(ref) })
       return c
     },
-    notify: (channel: string, text: string) => api.post<{ ok: boolean }>(`/orders/${enc(ref)}/notify`, { channel, text }),
+    /** the text of an event for this order, by «Налаштування» → «Повідомлення» */
+    message: (event: MessageEvent) => api.get<OrderMessage>(`/orders/${enc(ref)}/message`, { event }),
+    notify: (channel: MessageChannel, text: string) => api.post<{ ok: boolean }>(`/orders/${enc(ref)}/notify`, { channel, text }),
     reprint: async (b: { items: Array<{ id: string; qty: number }>; reason: string; responsible: string; comment: string }) => {
       const o = await api.post<Order>(`/orders/${enc(ref)}/reprint`, b)
       await qc.invalidateQueries({ queryKey: ['orders'] })

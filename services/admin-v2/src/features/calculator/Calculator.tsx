@@ -210,7 +210,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                     <>
                       <span className="min-w-0 truncate">Ручна знижка{discount.reason && <span className="text-muted-foreground"> · {discount.reason}</span>}</span>
                       <span className="ml-auto flex flex-none items-center gap-1">
-                        {canDiscount && !locked && <DiscountEdit value={discount.value} reason={discount.reason} onApply={(value, reason) => setDiscount({ value, reason })} />}
+                        {canDiscount && !locked && <DiscountEdit price={calc.data?.total ?? 0} value={discount.value} reason={discount.reason} onApply={(value, reason) => setDiscount({ value, reason })} />}
                         <span className="num min-w-[96px] text-right">{discount.value ? `−${formatMoney(discount.value)}` : formatMoney(0)}</span>
                       </span>
                     </>

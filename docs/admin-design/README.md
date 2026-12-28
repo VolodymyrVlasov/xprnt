@@ -210,6 +210,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/shipments/`.
 
+### 37. Налаштування: друк, повідомлення, знижки, курси, довідники. Профіль
+Логіка: [specs/37-settings.md](specs/37-settings.md)  
+[Set-Print](screens/Set-Print.html) · [Set-Print-Printer](screens/Set-Print-Printer.html) · [Set-Messages](screens/Set-Messages.html) · [Set-Messages-Edit](screens/Set-Messages-Edit.html) · [Set-Discounts](screens/Set-Discounts.html) · [Set-Rates](screens/Set-Rates.html) · [Set-Rates-Apply](screens/Set-Rates-Apply.html) · [Set-Dictionaries](screens/Set-Dictionaries.html) · [Set-Dictionaries-Reasons](screens/Set-Dictionaries-Reasons.html) · [Profile](screens/Profile.html) · [Profile-Password](screens/Profile-Password.html) · [Help-Settings](screens/Help-Settings.html) · [Help-Profile](screens/Help-Profile.html)
+
+Реалізація: `services/admin-v2/src/features/settings/`, `services/admin-v2/src/features/profile/`.
+
 ### 38. РМК: робоче місце касира
 Логіка: [specs/38-pos.md](specs/38-pos.md)  
 [Pos-Start](screens/Pos-Start.html) · [Pos-Cash](screens/Pos-Cash.html) · [Pos-Card](screens/Pos-Card.html) · [Pos-Done](screens/Pos-Done.html) · [Pos-Print](screens/Pos-Print.html) · [Pos-Error](screens/Pos-Error.html) · [Pos-Return](screens/Pos-Return.html) · [Pos-Return-Part](screens/Pos-Return-Part.html) · [Pos-In](screens/Pos-In.html) · [Pos-Out](screens/Pos-Out.html) · [Help-Pos](screens/Help-Pos.html)
