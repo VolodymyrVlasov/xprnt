@@ -1,4 +1,4 @@
-import { Banknote, Check, CreditCard, Landmark, Mail, MessageCircle, Phone, QrCode, Send, Store, TriangleAlert } from 'lucide-react'
+import { Banknote, Check, CreditCard, Landmark, Mail, MessageCircle, Phone, QrCode, Send, Smartphone, Store, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -17,6 +17,7 @@ const CH: Array<[ReqChannel, typeof Mail]> = [
 ]
 const PM: Array<[PaymentMethod, typeof Mail]> = [
   ['cash', Banknote],
+  ['card', Smartphone],
   ['liqpay', CreditCard],
   ['monopay', QrCode],
   ['bank', Landmark],
@@ -77,7 +78,7 @@ export function MissingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[560px] gap-4 sm:max-w-[560px]" showCloseButton={false}>
+      <DialogContent className="w-[620px] gap-4 sm:max-w-[620px]" showCloseButton={false}>
         <DialogHeader className="gap-1">
           <DialogTitle className="text-xl leading-7 tracking-[-0.01em]">{missing ? 'Заповніть, щоб оформити' : 'Оформити не можна'}</DialogTitle>
           <DialogDescription>

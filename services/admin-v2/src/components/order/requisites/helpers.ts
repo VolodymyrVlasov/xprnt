@@ -14,7 +14,7 @@ export const REQ_CHANNELS: Array<{ id: ReqChannel; icon: typeof Mail }> = [
   { id: 'office', icon: Store },
 ]
 
-export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'liqpay', 'monopay', 'bank']
+export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 
 export function emptyDelivery(type: DeliveryType, recipient = '', phone = ''): ReqDelivery {
   return { type, city: null, warehouse: null, branchId: null, address: null, time: null, payer: 'recipient', recipient, phone, comment: '' }

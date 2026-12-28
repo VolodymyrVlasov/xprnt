@@ -3,18 +3,18 @@
  * a person go through the same functions, so a manual action can never make a second payment or a second receipt.
  * order-service will own this logic; the tests describe it.
  */
-import { shortName } from '@/features/companies/model'
+import { otherIncome, shortName, takes } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { needsReceipt, numbersIn, operationLeft, SYSTEM, WAY_LABEL } from '@/features/money/model'
+import { needsReceipt, numbersIn, operationLeft, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
 import type { Allocation, BankOperation, Connection, Hint, MoneyData, OrderMoney, Payment, PayWay, Posting, Receipt, ReceiptKind, ServiceError, ServiceId, Shift, ShiftTotals, Target } from '@/features/money/types'
 import { formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
 import type { Order } from '@/types'
 import type { OrderEvent } from '@/types/orderDoc'
 
-import { addPayment as payMerged, find as findMerged, type MergedDb, type Result, rowOf } from './mergedStore'
+import { addPayment as payMerged, find as findMerged, type MergedDb, onContract, type Result, rowOf } from './mergedStore'
 
 export interface MoneyDb extends MergedDb {
   money: MoneyData
@@ -46,6 +46,23 @@ function log(db: MoneyDb, o: Order, who: Actor, at: Date, group: OrderEvent['gro
   db.history.push({ id: crypto.randomUUID(), order_id: o.id, at: at.toISOString(), author: who.name, group, text, ...more })
 }
 
+export const canTake = (db: MoneyDb, companyId: string, m: PayWay) => {
+  const c = db.ownCompanies.find((x) => x.id === companyId)
+  return !c || takes(c, m)
+}
+
+/** money received in the year without what was returned: the limit of the tax group is counted from it */
+export function incomeOf(db: MoneyDb, c: OwnCompany, year: number): number {
+  const inYear = (iso: string) => new Date(iso).getFullYear() === year
+  const own = db.money.payments.filter((p) => p.companyId === c.id && !p.canceled)
+  return sum([
+    otherIncome(c, year),
+    ...own.filter((p) => inYear(p.at)).map((p) => p.amount),
+    ...own.flatMap((p) => p.refunds.filter((r) => inYear(r.posting.at)).map((r) => -r.amount)),
+    ...db.superOrders.filter((s) => s.invoice?.companyId === c.id).flatMap((s) => s.payments.filter((p) => inYear(p.at)).map((p) => p.amount)),
+  ])
+}
+
 // ---------------------------------------------------------------- money of an order
 
 export const paymentsOf = (db: MoneyDb, orderId: string) => db.money.payments.filter((p) => p.orderId === orderId).sort((a, b) => a.at.localeCompare(b.at))
@@ -70,6 +87,8 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
     companyId: o.company_id,
     companyName: companyName(db, o.company_id),
     method: o.payment_method,
+    ways: WAYS.filter((m) => canTake(db, o.company_id, m)),
+    onContract: onContract(db, o.customer_id),
     total,
     received,
     refunded: sum(live.flatMap((p) => p.refunds.map((r) => r.amount))),
@@ -129,9 +148,12 @@ export function addPayment(db: MoneyDb, o: Order, b: NewPayment, at: Date, who: 
   const { due } = moneyOf(db, o)
   if (due <= 0) return fail(409, 'Замовлення вже оплачено')
   if (b.amount > due) return fail(422, `До сплати лишилось ${formatMoney(due)}`)
+  if (!canTake(db, o.company_id, b.method)) return fail(409, `${companyName(db, o.company_id)} приймає лише оплату на рахунок`)
+  // money that has come to the account is a fact and may be short; what a person takes is the whole sum
+  if (who.manual && !b.operationId && b.amount < due && !onContract(db, o.customer_id)) return fail(422, `Без договору лише повна оплата: ${formatMoney(due)}`)
   const p: Payment = { id: crypto.randomUUID(), key: b.key, number: nextPaymentNo(db), orderId: o.id, companyId: o.company_id, method: b.method, amount: cents(b.amount), at: (b.at ?? at).toISOString(), externalId, operationId: b.operationId ?? null, posting: posting(who, at, b.reason), canceled: null, refunds: [] }
   db.money.payments.push(p)
-  if (b.method !== 'card') o.payment_method = b.method
+  o.payment_method = b.method
   log(db, o, who, at, 'payment', `${who.manual ? 'Оплату проведено вручну' : 'Оплату зараховано'} · ${p.number} · ${WAY_LABEL[p.method]} · ${formatMoney(p.amount)}${p.posting.reason ? ` · ${p.posting.reason}` : ''}`)
   refresh(db, o, who, at)
   return ok(p)
@@ -440,12 +462,15 @@ export function targets(db: MoneyDb, op: Pick<BankOperation, 'amount' | 'allocat
   return list.sort((a, b) => mine(a) - mine(b) || Number(b.same) - Number(a.same) || a.createdAt.localeCompare(b.createdAt))
 }
 
+/** less than the debt of an order that has to be paid at once */
+const short = (db: MoneyDb, t: Pick<Target, 'target' | 'id' | 'due'>, amount: number) => t.target === 'order' && amount < t.due && !onContract(db, db.orders.find((o) => o.id === t.id)!.customer_id)
+
 export function hintOf(db: MoneyDb, op: BankOperation, at: Date): Hint | null {
   if (op.kind !== 'income' || op.allocations.length || operationLeft(op) <= 0) return null
   const hint = (t: Omit<Target, 'same'>, why: string): Hint => ({ target: t.target, id: t.id, number: t.number, due: t.due, why })
   for (const n of numbersIn(op.purpose)) {
     const t = byNumber(db, n, at)
-    if (t && t.due > 0) return hint(t, sellerOf(db, t) === op.companyId ? 'номер у призначенні' : 'інша компанія')
+    if (t && t.due > 0) return hint(t, sellerOf(db, t) !== op.companyId ? 'інша компанія' : short(db, t, operationLeft(op)) ? `менше за борг на ${formatMoney(cents(t.due - operationLeft(op)))}` : 'номер у призначенні')
   }
   // somebody has posted this transfer in the order already
   const typed = db.money.payments.find((p) => p.companyId === op.companyId && p.method === 'bank' && p.posting.manual && !p.operationId && !p.canceled && p.amount === operationLeft(op))
@@ -579,7 +604,10 @@ function allocateByNumber(db: MoneyDb, op: BankOperation, at: Date): boolean {
     const t = byNumber(db, n, at)
     const left = operationLeft(op)
     if (!t || left <= 0 || sellerOf(db, t) !== op.companyId || op.allocations.some((a) => a.id === t.id)) continue
-    const amount = enteredByHand(db, t, left) ? left : Math.min(left, t.due)
+    const known = enteredByHand(db, t, left)
+    // a short transfer waits for a person
+    if (!known && short(db, t, left)) continue
+    const amount = known ? left : Math.min(left, t.due)
     if (amount > 0 && allocate(db, op, [{ id: t.id, amount }], at, system).ok) done = true
   }
   return done

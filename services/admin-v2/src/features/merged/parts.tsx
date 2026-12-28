@@ -73,7 +73,6 @@ export function Collected({ total, rule, ruleEndsAt, ready }: { total: number; r
 const FORMS = [
   { icon: Receipt, title: 'Рахунок-фактура', invoice: true },
   { icon: FileText, title: 'Видаткова накладна', invoice: false },
-  { icon: FileText, title: 'Акт виконаних робіт', invoice: false },
   { icon: ListOrdered, title: 'Реєстр замовлень', invoice: false },
 ]
 

@@ -33,7 +33,7 @@ import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 27
+const VERSION = 28
 const SEED = 20261125
 
 export interface MockCategory {
@@ -206,7 +206,7 @@ const CHANNELS: Array<{ value: SalesChannel; weight: number }> = [
   { value: 'email', weight: 10 },
 ]
 
-const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'liqpay', 'monopay', 'bank']
+const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 
 function paymentFor(status: OrderStatus): PaymentStatus {
   if (['calculation', 'remind', 'pending'].includes(status)) return faker.datatype.boolean(0.08) ? 'failed' : 'pending'
@@ -279,6 +279,9 @@ function seed(): MockDb {
 
   const orders: Order[] = []
 
+  // the ТОВ takes only transfers: its other orders go to the ФОП Власов
+  const sellerFor = (method: PaymentMethod | null, id: string) => (method && method !== 'bank' && id === companies[0].id ? companies[1].id : id)
+
   const push = (p: {
     number: string
     created: Date
@@ -304,11 +307,11 @@ function seed(): MockDb {
       source,
       number: p.number,
       customer_id: p.client.id,
-      company_id: faker.helpers.weightedArrayElement([
+      company_id: sellerFor(p.method, faker.helpers.weightedArrayElement([
         { value: companies[0].id, weight: 67 },
         { value: companies[1].id, weight: 25 },
         { value: companies[2].id, weight: 8 },
-      ]),
+      ])),
       seller_id: companies[0].id,
       status: p.status,
       total_price: p.total.toFixed(2),

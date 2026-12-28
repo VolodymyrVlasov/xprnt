@@ -2,6 +2,8 @@
  * Компанії друкарні — legal entities orders are sold from (docs/admin-design/specs/32-companies-branches.md).
  * Not the companies of clients (types/clients.ts). Mock contract until a backend exists.
  */
+import type { LimitState } from './model'
+
 export type CompanyForm = 'fop' | 'tov'
 /** single tax of the 2nd or the 3rd group, or the general system */
 export type TaxSystem = 'single2' | 'single3' | 'general'
@@ -27,6 +29,10 @@ export interface OwnCompany {
   director: string
   tax: TaxSystem
   vat: boolean
+  /** takes cash, cards and online payments, so it has a cash register; false — only transfers to the account */
+  retail: boolean
+  /** income of the year the system does not know about: before its launch or from another business */
+  otherIncome: { year: number; amount: number }
   /** offered first in a new order */
   isDefault: boolean
   accounts: CompanyAccount[]
@@ -34,13 +40,16 @@ export interface OwnCompany {
 
 export interface CompaniesState {
   companies: OwnCompany[]
-  /** paid orders of this year, ₴, by company */
+  /** received this year without what was returned, ₴, by company; includes `otherIncome` */
   income: Record<string, number>
 }
 
 /** short data for orders and invoices: GET /references/organizations */
-export interface Organization extends Pick<OwnCompany, 'id' | 'tax' | 'vat' | 'isDefault'> {
+export interface Organization extends Pick<OwnCompany, 'id' | 'tax' | 'vat' | 'retail' | 'isDefault'> {
   name: string
   /** «2 група ЄП · без ПДВ» */
   sub: string
+  limit: LimitState
+  /** left of the yearly limit, ₴; only for the admin */
+  limitLeft?: number | null
 }

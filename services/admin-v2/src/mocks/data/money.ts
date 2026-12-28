@@ -23,7 +23,8 @@ const connections = (): Record<string, Partial<Record<ServiceId, Connection>>> =
   [VLASOV]: { prro: on('4e7b', 'Каса №1'), liqpay: on('f3a1', ''), monopay: on('90be', ''), privat: on('77c2', '1164', { from: '2026-09-01' }), mono: on('02d8', '5590', { from: '2026-09-01' }) },
   // the failed receipt of the seed: it is repeated once the key is changed in the settings
   [SMOLOV]: { prro: on('a913', 'Каса №2', { state: 'error', error: NO_KEY }), liqpay: on('7c20', ''), monopay: on('14d8', ''), privat: on('5e16', '2208', { from: '2026-09-01' }) },
-  [TOV]: { prro: on('c65d', 'Каса №3'), liqpay: on('b652', ''), monopay: on('e07f', ''), privat: on('9a40', '7031', { from: '2026-09-01' }), mono: on('6b3e', '4417', { from: '2026-09-01' }) },
+  // takes no cash and no cards
+  [TOV]: { privat: on('9a40', '7031', { from: '2026-09-01' }), mono: on('6b3e', '4417', { from: '2026-09-01' }) },
 })
 
 const fiscalNo = (id: string) => String(4_000_000_000 + (hash(id) % 999_983))
@@ -91,7 +92,7 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
     const online = method === 'liqpay' || method === 'monopay'
     // a transfer without the number of the order is posted by a person
     const unnamed = method === 'bank' && hash(o.number) % 6 === 0
-    const who = method === 'cash' ? (o.manager_name ?? ADMIN) : unnamed ? ADMIN : SYSTEM
+    const who = method === 'cash' || method === 'card' ? (o.manager_name ?? ADMIN) : unnamed ? ADMIN : SYSTEM
     const p: Payment = {
       id: `${o.id}-p`,
       number: demo ? 'НР-00731' : number(),
@@ -116,7 +117,7 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
           companyId: o.company_id,
           at: at.toISOString(),
           party: o.customer_name,
-          purpose: unnamed ? 'Оплата за поліграфічні послуги' : `Оплата за замовлення ${o.number}`,
+          purpose: unnamed ? 'Оплата за друковану продукцію' : `Оплата за замовлення ${o.number}`,
           amount: total + extra,
           allocations: [{ target: 'order', id: o.id, number: o.number, amount: total, paymentId: p.id, posting: p.posting }],
         }),
@@ -156,19 +157,20 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
   // what a person has to look at: no number in the purpose
   const waiting = orders.filter((o) => o.status === 'pending' && o.payment_status === 'pending' && o.payment_method === 'bank' && !o.super_order_id)
   const [numbered, ...rest] = [...waiting.filter((o) => o.number === 'W-2492'), ...waiting.filter((o) => o.number !== 'W-2492')]
-  rest.slice(0, 2).forEach((o, i) => operations.push(operation({ id: `op-new-${i}`, companyId: o.company_id, at: subMinutes(DEMO_NOW, 50 + i * 95).toISOString(), party: o.customer_name, purpose: i ? 'Оплата поліграфії' : 'за друк', amount: Number(o.total_price) })))
+  rest.slice(0, 2).forEach((o, i) => operations.push(operation({ id: `op-new-${i}`, companyId: o.company_id, at: subMinutes(DEMO_NOW, 50 + i * 95).toISOString(), party: o.customer_name, purpose: i ? 'Оплата за буклети' : 'за листівки', amount: Number(o.total_price) })))
   operations.push(operation({ id: 'op-own', companyId: VLASOV, at: subMinutes(DEMO_NOW, 190).toISOString(), party: 'Коваленко А. С.', purpose: 'Переказ власних коштів', amount: 1500 }))
 
   // what LiqPay and monopay have paid out, what the print shop has spent
-  for (const company of [VLASOV, TOV]) {
+  for (const company of [VLASOV, SMOLOV]) {
     const day = (d: number) => addDays(startOfDay(DEMO_NOW), -d)
     for (const [method, name] of [['liqpay', 'LiqPay'], ['monopay', 'monopay']] as const)
       for (let d = 1; d <= 20; d++) {
         const of = payments.filter((p) => p.companyId === company && p.method === method && !p.canceled && p.at >= day(d).toISOString() && p.at < day(d - 1).toISOString())
         if (of.length) operations.push(operation({ id: `op-${name}-${company}-${d}`, companyId: company, at: setMinutes(setHours(day(d - 1), 10), 15).toISOString(), party: name, purpose: `Відшкодування за ${format(day(d), 'dd.MM.yyyy')}, оплат: ${of.length}`, amount: cents(of.reduce((n, p) => n + p.amount, 0) * 0.985), kind: 'payout' }))
       }
-    operations.push(operation({ id: `op-paper-${company}`, companyId: company, at: setMinutes(setHours(day(company === TOV ? 0 : 3), 9), 40).toISOString(), party: 'ТОВ «Папір Плюс»', purpose: 'Рах. 8841, папір', amount: company === TOV ? -9260 : -4180, kind: 'expense' }))
   }
+  for (const [company, days, amount] of [[TOV, 0, -9260], [VLASOV, 3, -4180]] as const)
+    operations.push(operation({ id: `op-paper-${company}`, companyId: company, at: setMinutes(setHours(addDays(startOfDay(DEMO_NOW), -days), 9), 40).toISOString(), party: 'ТОВ «Папір Плюс»', purpose: 'Рах. 8841, папір', amount, kind: 'expense' }))
 
   const incoming: BankOperation[] = [
     ...(numbered ? [operation({ id: 'op-in-1', companyId: numbered.company_id, at: subMinutes(DEMO_NOW, 4).toISOString(), party: numbered.customer_name, purpose: `Оплата за замовлення ${numbered.number}`, amount: Number(numbered.total_price) })] : []),
@@ -196,7 +198,7 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
 function seedShifts(receipts: Receipt[]): Shift[] {
   const shifts: Shift[] = []
   const today = format(DEMO_NOW, 'yyyy-MM-dd')
-  for (const companyId of [VLASOV, SMOLOV, TOV]) {
+  for (const companyId of [VLASOV, SMOLOV]) {
     const own = receipts.filter((r) => r.companyId === companyId && r.state === 'done').sort((a, b) => a.at.localeCompare(b.at))
     const days = [...new Set(own.map((r) => format(new Date(r.at), 'yyyy-MM-dd')))]
     let drawer = 0

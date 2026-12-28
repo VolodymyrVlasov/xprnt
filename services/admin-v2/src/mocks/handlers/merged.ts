@@ -9,7 +9,7 @@ import type { User } from '@/types'
 
 import { db, saveDb } from '../db'
 import * as store from '../mergedStore'
-import { nextPaymentNo } from '../moneyStore'
+import { canTake, nextPaymentNo } from '../moneyStore'
 import { logMerged } from './orderDoc'
 import { API, cursorPage, dateParam, error, handle } from './utils'
 
@@ -176,6 +176,7 @@ export const mergedHandlers = [
     onDoc(async (s, { request, user }) => {
       const b = (await request.json()) as { method: MergedPayMethod; amount: number; date: string }
       await delay(400)
+      if (s.invoice && !canTake(db, s.invoice.companyId, b.method)) return error(409, 'Ця організація приймає лише оплату на рахунок')
       const at = now()
       const [y, m, d] = b.date.split('-').map(Number)
       at.setFullYear(y, m - 1, d)

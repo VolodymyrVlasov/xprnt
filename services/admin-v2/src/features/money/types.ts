@@ -2,10 +2,10 @@
  * «Каса і Банк» (docs/admin-design/specs/33-cash-bank.md): payments, fiscal receipts, bank statements and the
  * connections of every own company. Mock contract, camelCase, ours until order-service has one.
  */
-import type { CursorPage } from '@/types'
+import type { CursorPage, PaymentMethod } from '@/types'
 
-/** how the money came: `card` is a bank terminal, `bank` a transfer to the account (needs no receipt) */
-export type PayWay = 'cash' | 'card' | 'liqpay' | 'monopay' | 'bank'
+/** how the money came: `card` — the terminal, an app of monobank on a phone; `bank` — a transfer to the account (needs no receipt) */
+export type PayWay = PaymentMethod
 
 /** who posted a document. The system does it itself; a person may do the same by hand, then `manual` is true */
 export interface Posting {
@@ -102,6 +102,8 @@ export interface CompanyShift {
   register: string
   /** money in the drawer: it stays there between the shifts */
   drawer: number
+  /** left of the yearly limit; only for the admin, null — no limit */
+  limitLeft?: number | null
   shift: ShiftView | null
 }
 
@@ -207,6 +209,10 @@ export interface OrderMoney {
   companyId: string
   companyName: string
   method: PayWay | null
+  /** ways the company of the order takes */
+  ways: PayWay[]
+  /** the payer has a contract: only then a part of the sum may be paid */
+  onContract: boolean
   total: number
   received: number
   refunded: number

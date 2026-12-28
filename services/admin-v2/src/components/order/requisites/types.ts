@@ -46,6 +46,6 @@ export interface Requisites {
 
 export type ReqKey = 'client' | 'payment' | 'delivery' | 'deadline' | 'channel'
 
-export const PAYMENT_LABEL: Record<PaymentMethod, string> = { cash: 'Готівка', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'Безготівка' }
-export const PAYMENT_SUB: Record<PaymentMethod, string> = { cash: 'каса філії', liqpay: 'посилання / картка', monopay: 'посилання / QR', bank: 'рахунок-фактура' }
+export const PAYMENT_LABEL: Record<PaymentMethod, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'Безготівка' }
+export const PAYMENT_SUB: Record<PaymentMethod, string> = { cash: 'каса філії', card: 'monobank на телефоні', liqpay: 'посилання / картка', monopay: 'посилання / QR', bank: 'рахунок-фактура' }
 export const CHANNEL_REQ_LABEL: Record<ReqChannel, string> = { viber: 'Viber', telegram: 'Telegram', email: 'E-mail', phone: 'Телефон', office: 'Офіс' }

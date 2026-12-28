@@ -7,27 +7,28 @@ import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { Segmented } from '@/components/shared/Segmented'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
-import { Field } from '@/components/ui/field'
+import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useMoneySettings } from '@/features/money/api'
-import { SERVICE_LABEL, SERVICES } from '@/features/money/model'
+import { SERVICE_LABEL, servicesOf } from '@/features/money/model'
 import { ConnectionBadge } from '@/features/money/parts'
 import { KV, NomCard } from '@/features/nomenclature/parts'
 import { ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
 import { now } from '@/lib/clock'
+import { formatInt } from '@/lib/format'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 import { useCompanies, useSaveCompany } from './api'
 import { IncomeBar } from './IncomeBar'
-import { canPayVat, cleanIban, codeLabel, companyErrors, FORM_LABEL, formatIban, incomeLimit, normalize, shortName, TAX_LABEL, taxOptions } from './model'
+import { canPayVat, cleanIban, codeLabel, companyErrors, FORM_LABEL, formatIban, incomeLimit, normalize, otherIncome, shortName, TAX_LABEL, taxOptions } from './model'
 import type { CompanyAccount, CompanyForm, OwnCompany, TaxSystem } from './types'
 
-const BLANK: OwnCompany = { id: '', form: 'fop', name: '', code: '', vatCode: '', address: '', director: '', tax: 'single2', vat: false, isDefault: false, accounts: [] }
+const BLANK: OwnCompany = { id: '', form: 'fop', name: '', code: '', vatCode: '', address: '', director: '', tax: 'single2', vat: false, retail: false, otherIncome: { year: 0, amount: 0 }, isDefault: false, accounts: [] }
 
 /** /system/companies/:id — Comp-Card, Comp-Card-Vat, Comp-New. */
 export function CompanyCard() {
@@ -87,6 +88,8 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
     )
   }
   const year = now().getFullYear()
+  const other = otherIncome(c, year)
+  const savedOther = otherIncome(initial, year)
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
@@ -107,6 +110,10 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
               {text('address', c.form === 'fop' ? 'Адреса реєстрації' : 'Юридична адреса')}
               {c.form === 'tov' && text('director', 'Директор')}
               <label className="flex cursor-pointer items-center justify-between gap-3 pt-1 text-sm">
+                Приймає готівку й картки
+                <Switch checked={c.retail} onCheckedChange={(retail) => up({ retail })} />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
                 За замовчуванням у замовленнях
                 <Switch checked={c.isDefault} disabled={initial.isDefault} onCheckedChange={(isDefault) => up({ isDefault })} />
               </label>
@@ -131,11 +138,12 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
                 <Switch checked={c.vat} disabled={!canPayVat(c.tax)} onCheckedChange={(vat) => up({ vat })} />
               </label>
               {c.vat && digits('vatCode', 'ІПН платника ПДВ', 12)}
-              <KV label="Послуги">{c.tax === 'single2' ? 'людям і платникам ЄП' : 'усім'}</KV>
-              <KV label="Товар">усім</KV>
+              <Field label={`Дохід поза системою за ${year}`}>
+                <InputWithUnit unit="₴" inputMode="numeric" aria-label={`Дохід поза системою за ${year}`} value={other ? formatInt(other) : ''} onChange={(x) => up({ otherIncome: { year, amount: Number(x.target.value.replace(/\D/g, '').slice(0, 9)) } })} />
+              </Field>
               {company && (
-                <KV label={`Оплачено за ${year}`} block>
-                  <IncomeBar income={income} limit={incomeLimit(c.tax, year)} />
+                <KV label={`Отримано за ${year}`} block>
+                  <IncomeBar income={income - savedOther + other} limit={incomeLimit(c.tax, year)} />
                 </KV>
               )}
             </NomCard>
@@ -143,7 +151,7 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
           <div className="flex min-w-0 flex-col gap-[14px]">
             <Accounts value={c.accounts} errors={errors.accounts} left={left} onLeave={leave} onChange={(accounts) => up({ accounts })} />
             <NomCard title="Каса й платіжні сервіси" bodyClassName="gap-0 p-0">
-              {SERVICES.map((s) => (
+              {servicesOf(c).map((s) => (
                 <Link key={s} to="/system/settings/payments" className="flex h-11 items-center justify-between border-b px-4 text-sm text-foreground no-underline last:border-b-0 hover:bg-accent">
                   {SERVICE_LABEL[s]}
                   {money && <ConnectionBadge c={money.connections[c.id]?.[s]} />}
