@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw'
 import type { ItemCalcConfig } from '@/features/calculator/types'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import type { CalcValues } from '@/features/constructor/types'
+import { takes } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
@@ -192,6 +193,9 @@ export const orderDocHandlers = [
       const onlyDeadline = Object.keys(b).every((k) => k === 'finish_at')
       const staff = user.role.role === 'admin' || user.role.role === 'manager'
       if (!(editable(o, user) || (onlyDeadline && staff && !['successful', 'canceled', 'returned'].includes(o.status)))) return error(409, 'Замовлення в роботі — реквізити не змінюються')
+      const seller = db.ownCompanies.find((c) => c.id === (b.organization_id ?? o.company_id))
+      const method = b.payment_method ?? o.payment_method
+      if ((b.organization_id || b.payment_method) && seller && method && !takes(seller, method)) return error(422, 'Ця організація приймає лише оплату на рахунок')
       const field = (label: string, old: string, nw: string) => {
         if (old !== nw) log(o, user, { group: 'status', text: `Змінено поле «${label}»`, old, new: nw })
       }

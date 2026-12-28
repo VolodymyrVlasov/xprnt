@@ -1,12 +1,16 @@
+import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import { formatMoney } from '@/lib/format'
 
 import type { BankId, BankOperation, Connection, OperationState, PayWay, Posting, ReceiptKind, ServiceId } from './types'
 
-export const WAY_LABEL: Record<PayWay, string> = { cash: 'Готівка', card: 'Картка', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'На рахунок' }
+export const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
+export const WAY_LABEL: Record<PayWay, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'На рахунок' }
 export const KIND_LABEL: Record<ReceiptKind, string> = { sale: 'Чек', return: 'Чек повернення', cashIn: 'Службове внесення', cashOut: 'Службова видача' }
 export const BANK_LABEL: Record<BankId, string> = { privat: 'ПриватБанк', mono: 'monobank' }
 export const SERVICES: ServiceId[] = ['prro', 'liqpay', 'monopay', 'privat', 'mono']
+/** a company without the cash register needs only the statements */
+export const servicesOf = (c: Pick<OwnCompany, 'retail'>) => SERVICES.filter((s) => c.retail || s === 'privat' || s === 'mono')
 export const SERVICE_LABEL: Record<ServiceId, string> = { prro: 'ПРРО', liqpay: 'LiqPay', monopay: 'Monopay', privat: 'Виписка ПриватБанку', mono: 'Виписка monobank' }
 export const OPERATION_LABEL: Record<OperationState, string> = { new: 'Нерозпізнано', done: 'Рознесено', over: 'Переплата', payout: 'Виплата сервісу', expense: 'Витрата', refund: 'Повернення' }
 export const CONNECTION_LABEL: Record<Connection['state'], string> = { off: 'Не підключено', on: 'Підключено', error: 'Помилка' }

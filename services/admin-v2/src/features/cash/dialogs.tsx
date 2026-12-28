@@ -68,7 +68,7 @@ export function ReturnDialog({ receipt: r, onClose }: { receipt: ReceiptView; on
       <Field label="Коментар">
         <Input aria-label="Коментар" value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>
-      <KeyValue label={r.method === 'cash' ? 'Готівкою з каси' : `На картку клієнта через ${WAY_LABEL[r.method]}`} strong>
+      <KeyValue label={r.method === 'cash' ? 'Готівкою з каси' : `На картку клієнта, ${WAY_LABEL[r.method]}`} strong>
         {amount ? formatMoney(amount) : '—'}
       </KeyValue>
     </FormDialog>

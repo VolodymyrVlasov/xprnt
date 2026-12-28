@@ -50,7 +50,7 @@ export type OrderSource = 'W' | 'O'
 
 export type SalesChannel = 'site' | 'telegram' | 'viber' | 'email' | 'offline'
 
-export type PaymentMethod = 'cash' | 'liqpay' | 'monopay' | 'bank'
+export type PaymentMethod = 'cash' | 'card' | 'liqpay' | 'monopay' | 'bank'
 export type DeliveryType = 'np' | 'pickup' | 'taxi'
 
 export interface OrderDelivery {

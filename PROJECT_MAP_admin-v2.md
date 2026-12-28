@@ -72,7 +72,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 28; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 29; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -206,7 +206,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Дизайн: docs/admin-design/specs/10-notif.md, screens/Chat-*.
 
 ## Companies and branches module (28.12.2026)
-- `features/companies/model.ts` (чисті функції): `suggestCompany` і `saleCheck` — хто може продати цьому платнику (2 група ЄП: послуги лише людям і платникам ЄП); `incomeLimit` — річний ліміт з мінімальної зарплати, новий рік додається в `MIN_WAGE`; контрольні цифри ЄДРПОУ, РНОКПП, IBAN; `missing` — чого бракує для рахунка.
+- `features/companies/model.ts` (чисті функції): `takes`, `defaultCompany`, `companyFor` — хто приймає вибраний спосіб оплати (`retail`: готівка, термінал, онлайн; без нього лише рахунок); `limitLeft`, `limitState`, `otherIncome` — залишок річного ліміту, менеджер бачить лише попередження; `incomeLimit` — річний ліміт з мінімальної зарплати, новий рік додається в `MIN_WAGE`; контрольні цифри ЄДРПОУ, РНОКПП, IBAN; `missing` — чого бракує для рахунка.
 - Оплата замовлення (`PaymentMega`) бере платника (`Payer.tax`) з картки компанії клієнта; `organizationId: null` = запропонована компанія. Попередження не блокує.
 - Не плутати: `/companies` — компанії клієнтів, `/own-companies` — свої.
 - Робочі години — лише у філії з цехом (`db.workshop()`); «Налаштування розрахунку» й планувальник читають і пишуть їх там же.
@@ -218,6 +218,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - `mocks/moneyStore.ts` — усі правила без HTTP: оплата, чек, повернення, зміна, рознесення. Система й людина йдуть через ті самі функції (`Actor.manual`), тому ручна дія не створює другої оплати чи чека. Тести: `mocks/__tests__/money.test.ts`.
 - Стан оплати й стан замовлення рахуються з оплат (`refresh`). Стан «Оплачено», вибраний вручну в журналі, створює оплату на залишок (`payByStatus`).
 - Кожна форма має ключ (`useFormKey`) — повторний запит повертає вже створений документ.
+- Передоплата 100 %: частинами платять лише платники з договором (не офертою). Менший переказ без договору лишається в «Нерозпізнаних», рознести його може людина. `card` — «Термінал» (застосунок monobank, із системою не звʼязаний).
 - Оплати й чеки замовлення: `GET /orders/:ref/money` → `OrderMoney` (`due`, `received`, `fiscalized`, `missing`).
 - Оплата зведеного лишається в `mergedStore`; нумерація НР- спільна.
 - MOCK: `gateway` (оплати, сповіщення про які загубилось: W-2479, W-2491), `incoming` (операції наступного «Оновити виписку»). Каса ФОП Смолова в помилці 1019.

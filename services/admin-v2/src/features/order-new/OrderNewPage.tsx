@@ -16,7 +16,7 @@ import { deliveryComplete, emptyDelivery, planItems } from '@/components/order/r
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { getContact, useBranches, useOrganizations } from '@/components/order/requisites/api'
-import { CHANNEL_REQ_LABEL, clientValue, defaultPayer, PAYMENT_LABEL, payerOf, type ReqClient, type ReqKey, type Requisites } from '@/components/order/requisites/types'
+import { CHANNEL_REQ_LABEL, clientValue, defaultPayer, PAYMENT_LABEL, type ReqClient, type ReqKey, type Requisites } from '@/components/order/requisites/types'
 import type { OrderItem } from '@/components/order/types'
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { Segmented } from '@/components/shared/Segmented'
@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { saleCheck, suggestCompany } from '@/features/companies/model'
+import { companyFor } from '@/features/companies/model'
 import { api, ApiError } from '@/lib/api'
 import { useReady } from '@/features/production/api'
 import { now } from '@/lib/clock'
@@ -108,11 +108,10 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const [focusItem, setFocusItem] = useState<string | null>(null)
   const [busy, setBusy] = useState<'place' | 'quote' | null>(null)
 
-  // who sells: chosen by hand, else the company that may sell to this payer
+  // who sells: chosen by hand, else the default one that takes this way of payment
   const orgs = useOrganizations().data ?? []
   const branches = useBranches().data
-  const payer = v.client ? (payerOf(v.client)?.company ?? null) : null
-  const seller = orgs.find((o) => o.id === v.organizationId) ?? suggestCompany(orgs, payer)
+  const seller = orgs.find((o) => o.id === v.organizationId) ?? companyFor(orgs, undefined, v.payment)
   const items = v.items ?? []
   const sum = items.reduce((s, i) => s + i.price, 0)
   const lineDiscounts = items.reduce((s, i) => s + i.discount, 0)
@@ -186,7 +185,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
 
   const cells: ReqCell[] = [
     { key: 'client', label: 'Контакт · Платник', flex: 2, value: v.client ? clientValue(v.client) : null },
-    { key: 'payment', label: 'Оплата', flex: 1, value: v.payment ? PAYMENT_LABEL[v.payment] : null, danger: Boolean(seller && saleCheck(seller, payer) === 'goods') },
+    { key: 'payment', label: 'Оплата', flex: 1, value: v.payment ? PAYMENT_LABEL[v.payment] : null, danger: seller?.limit === 'over' },
     { key: 'delivery', label: 'Доставка', flex: 1, value: deliveryValue },
     { key: 'deadline', label: 'Дедлайн', flex: 1, value: v.deadline ? <span className="num">{format(new Date(v.deadline), 'dd.MM · HH:mm')}</span> : null, danger: overdue },
     { key: 'channel', label: 'Канал звернення', flex: 1, value: v.channel ? CHANNEL_REQ_LABEL[v.channel] : null },
@@ -322,7 +321,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
             <PaymentMega
               method={v.payment}
               organizationId={v.organizationId}
-              payer={payer}
               editable
               onChange={(p) => {
                 if (p.method) set('payment', p.method)

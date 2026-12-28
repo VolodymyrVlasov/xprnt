@@ -2,12 +2,13 @@ import { http, HttpResponse } from 'msw'
 
 import { branchError, fullAddress, hoursText } from '@/features/branches/model'
 import type { Branch } from '@/features/branches/types'
-import { cleanIban, companyErrors, firstError, normalize, shortName, taxText } from '@/features/companies/model'
+import { cleanIban, companyErrors, firstError, incomeLimit, limitLeft, limitState, normalize, shortName, taxText } from '@/features/companies/model'
 import type { CompaniesState, Organization, OwnCompany } from '@/features/companies/types'
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
 import { db, saveDb } from '../db'
+import { incomeOf, openShift } from '../moneyStore'
 import { API, error, handle } from './utils'
 
 const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
@@ -18,11 +19,17 @@ export const shortNameOf = (id: string) => {
   return c && shortName(c)
 }
 
+const thisYear = () => now().getFullYear()
+
 function state(): CompaniesState {
-  const year = String(now().getFullYear())
-  const income: Record<string, number> = {}
-  for (const o of db.orders) if (o.payment_status === 'paid' && o.created_at.startsWith(year)) income[o.company_id] = (income[o.company_id] ?? 0) + Number(o.total_price)
-  return { companies: db.ownCompanies, income }
+  return { companies: db.ownCompanies, income: Object.fromEntries(db.ownCompanies.map((c) => [c.id, incomeOf(db, c, thisYear())])) }
+}
+
+/** the income itself is shown to the admin, a manager sees only that the limit is close */
+function organization(c: OwnCompany, user: User): Organization {
+  const income = incomeOf(db, c, thisYear())
+  const admin = user.role.role === 'admin'
+  return { id: c.id, name: shortName(c), sub: taxText(c), tax: c.tax, vat: c.vat, retail: c.retail, isDefault: c.isDefault, limit: limitState(income, incomeLimit(c.tax, thisYear())), ...(admin && { limitLeft: limitLeft(c.tax, thisYear(), income) }) }
 }
 
 export const companyHandlers = [
@@ -41,6 +48,7 @@ export const companyHandlers = [
       const i = db.ownCompanies.findIndex((x) => x.id === c.id)
       if (!isNew && i < 0) return error(404, 'Компанію не знайдено')
       if (c.code && db.ownCompanies.some((x) => x.id !== c.id && x.code === c.code)) return error(409, 'Компанія з таким кодом уже є')
+      if (!c.retail && openShift(db, c.id)) return error(409, 'Спершу закрийте зміну в «Касі»')
       if (!c.isDefault && !db.ownCompanies.some((x) => x.id !== c.id && x.isDefault)) return error(422, 'Одна компанія має бути за замовчуванням')
       if (c.isDefault) for (const x of db.ownCompanies) x.isDefault = false
       if (isNew) db.ownCompanies.push(c)
@@ -49,7 +57,7 @@ export const companyHandlers = [
       return HttpResponse.json(c)
     }),
   ),
-  http.get(`${API}/references/organizations`, handle(() => HttpResponse.json(db.ownCompanies.map((c): Organization => ({ id: c.id, name: shortName(c), sub: taxText(c), tax: c.tax, vat: c.vat, isDefault: c.isDefault }))))),
+  http.get(`${API}/references/organizations`, handle(({ user }) => HttpResponse.json(db.ownCompanies.map((c) => organization(c, user))))),
 ]
 
 export const branchHandlers = [

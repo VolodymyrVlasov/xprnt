@@ -58,17 +58,39 @@ describe('payments by hand', () => {
     expect([p.posting.author, p.posting.manual, r.posting.author, r.state]).toEqual(['Ірина Кардаш', true, 'Ірина Кардаш', 'done'])
     expect(d.history.some((e) => e.order_id === o.id && e.author === 'Ірина Кардаш' && e.text.includes(p.number))).toBe(true)
   })
-  it('a part keeps the order waiting; the rest cannot be exceeded', () => {
+  it('without a contract only the whole sum, under a contract also a part', () => {
     const o = order('W-2494')
+    expect(refused(store.addPayment(d, o, { method: 'cash', amount: 1000 }, at, iryna))).toContain('Без договору лише повна оплата')
+    const c = d.clientCompanies.find((x) => x.contract && x.contract.type !== 'offer')!
+    o.customer_id = c.id
     must(store.addPayment(d, o, { method: 'cash', amount: 1000 }, at, iryna))
     expect([o.status, o.payment_status]).toEqual(['pending', 'pending'])
     expect(refused(store.addPayment(d, o, { method: 'cash', amount: 500 }, at, iryna))).toContain('До сплати лишилось')
     must(store.addPayment(d, o, { method: 'cash', amount: 480 }, at, iryna))
     expect(refused(store.addPayment(d, o, { method: 'cash', amount: 1 }, at, iryna))).toBe('Замовлення вже оплачено')
   })
+  it('the ТОВ takes only transfers', () => {
+    const o = order('W-2494')
+    o.company_id = d.ownCompanies.find((c) => !c.retail)!.id
+    expect(store.moneyOf(d, o).ways).toEqual(['bank'])
+    expect(refused(store.addPayment(d, o, { method: 'card', amount: 1480 }, at, iryna))).toContain('лише оплату на рахунок')
+    expect(d.money.receipts.some((r) => r.companyId === o.company_id)).toBe(false)
+  })
+  it('the income of the year: received without what was returned', () => {
+    const o = order('W-2494')
+    const c = d.ownCompanies.find((x) => x.id === o.company_id)!
+    const income = () => store.incomeOf(d, c, at.getFullYear())
+    const before = income()
+    must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
+    const r = must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
+    must(store.returnSale(d, r, { amount: 480, reason: 'Брак' }, at, iryna))
+    c.otherIncome = { year: at.getFullYear(), amount: 5000 }
+    expect(Math.round(income() - before)).toBe(6000)
+    expect(store.incomeOf(d, c, at.getFullYear() + 1)).toBe(0)
+  })
   it('the same form sent twice makes one payment and one receipt', () => {
     const o = order('W-2494')
-    const twice = () => [store.addPayment(d, o, { key: 'k', method: 'cash', amount: 100 }, at, iryna), store.issueSale(d, o, { key: 'k', method: 'cash', amount: 100 }, at, iryna)].map((r) => must<{ id: string }>(r).id)
+    const twice = () => [store.addPayment(d, o, { key: 'k', method: 'cash', amount: 1480 }, at, iryna), store.issueSale(d, o, { key: 'k', method: 'cash', amount: 1480 }, at, iryna)].map((r) => must<{ id: string }>(r).id)
     expect(twice()).toEqual(twice())
     expect([store.paymentsOf(d, o.id).length, sales(o).length]).toEqual([1, 1])
   })
@@ -181,6 +203,14 @@ describe('bank', () => {
     const [a, b] = ['t1', 't2'].map((id) => d.money.operations.find((x) => x.id === id)!)
     expect([operationState(a), store.hintOf(d, a, at)?.why, store.hintOf(d, b, at)?.number]).toEqual(['new', 'інша компанія', 'W-2492'])
     expect(o.payment_status).toBe('pending')
+  })
+  it('a short transfer waits for a person, then the rest is paid', () => {
+    const o = order('W-2492')
+    const op = transfer(o, { amount: 9000 })
+    expect(store.loadOperations(d, [op], at)).toEqual({ added: 1, allocated: 0, confirmed: 0 })
+    expect(store.hintOf(d, op, at)?.why).toContain('менше за борг на 350')
+    must(store.allocate(d, op, [{ id: o.id, amount: 9000 }], at, iryna))
+    expect([o.payment_status, store.moneyOf(d, o).due]).toEqual(['pending', 350])
   })
   it('income entered by hand is confirmed by the statement, not doubled', () => {
     const o = order('W-2492')

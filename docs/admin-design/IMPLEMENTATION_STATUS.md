@@ -371,7 +371,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Cash-Receipt, -Receipt-Error, -Return | `/cash/:id` | ✅ ×3 | — |
 | Cash-Shifts, -Withdraw, -Close | `/cash/shifts` | ✅ ×3 | автозакриття — за бекендом |
 | Cash-Manual, -Manual-Done, -Manual-Exists | «Провести чек» | ✅ ×3 | — |
-| Cash-Fiscal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×3 | — |
+| Cash-Fiscal, Cash-Terminal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×4 | — |
 | Bank-List, -List-All, -List-Filters | `/bank` | ✅ ×3 | — |
 | Bank-Match, -Split, -Over, -Refund, -Income | діалоги `/bank` | ✅ ×5 | платіж у банку — за бекендом |
 | Bank-Op | `/bank/:id` | ✅ | — |

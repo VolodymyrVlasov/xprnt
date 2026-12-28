@@ -11,7 +11,7 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
-import { CONNECTION_LABEL, SERVICE_LABEL, SERVICES } from '@/features/money/model'
+import { CONNECTION_LABEL, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
 import { Card, ConnectionBadge, Note } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
@@ -74,6 +74,7 @@ export function PaymentSettingsPage() {
                     <td className="truncate font-medium pl-4!">{o.name}</td>
                     {SERVICES.map((s) => {
                       const c = settings.connections[o.id]?.[s]
+                      if (!servicesOf(o).includes(s)) return <td key={s} className="px-3! text-muted-foreground">—</td>
                       return (
                         <td key={s}>
                           <button

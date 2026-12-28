@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { Banknote, Check, ChevronDown, CreditCard, Landmark, Layers, ListPlus, ReceiptText, Ungroup } from 'lucide-react'
+import { Banknote, Check, ChevronDown, Smartphone, Landmark, Layers, ListPlus, ReceiptText, Ungroup } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useOrganizations } from '@/components/order/requisites/api'
@@ -17,7 +17,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { SALE_TEXT, saleCheck, suggestCompany } from '@/features/companies/model'
+import { defaultCompany, LIMIT_TEXT } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import { formatDate, formatInt, formatMoney, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -283,9 +283,8 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
   const [date, setDate] = useState<string | null>(day(now()))
   const [due, setDue] = useState<string | null>(day(addWorkdays(now(), 5)))
   const [off, setOff] = useState<MergedChannel[]>([])
-  const seller = orgs.data?.find((o) => o.id === org) ?? suggestCompany(orgs.data ?? [], doc.payer)
+  const seller = orgs.data?.find((o) => o.id === org) ?? defaultCompany(orgs.data ?? [])
   const companyId = seller?.id ?? null
-  const check = seller ? saleCheck(seller, doc.payer) : 'ok'
   const wrong = Boolean(date && due && due < date)
   return (
     <FormDialog
@@ -299,7 +298,7 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
         run: () => onIssue({ companyId: companyId!, date: date!, dueDate: due!, channels: doc.channels.map((c) => c.id).filter((c) => !off.includes(c)) }),
       }}
     >
-      <Field label="Організація" hint={check !== 'ok' && <span className="text-foreground">{SALE_TEXT[check]}</span>}>
+      <Field label="Організація" hint={seller && seller.limit !== 'ok' && <span className="text-foreground">{LIMIT_TEXT[seller.limit]}</span>}>
         <Select value={companyId ?? ''} onValueChange={setOrg}>
           <SelectTrigger className="w-full" aria-label="Організація">
             <SelectValue />
@@ -342,6 +341,8 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
 
 /** «Внести оплату» (Merged-Payment): the list shows what this sum closes */
 export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClose: () => void; onPay: (b: { method: MergedPayMethod; amount: number; date: string }) => Promise<unknown> }) {
+  const orgs = useOrganizations().data
+  const seller = orgs?.find((o) => o.id === doc.invoice?.companyId)
   const [method, setMethod] = useState<MergedPayMethod>('bank')
   const [text, setText] = useState(amountText(doc.due))
   const [date, setDate] = useState<string | null>(day(now()))
@@ -360,8 +361,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
         className="w-full [&>button]:flex-1 [&>button]:justify-center"
         options={[
           { value: 'bank', label: <><Landmark />На рахунок</> },
-          { value: 'cash', label: <><Banknote />Готівка</> },
-          { value: 'card', label: <><CreditCard />Картка</> },
+          ...(seller?.retail ? [{ value: 'cash' as const, label: <><Banknote />Готівка</> }, { value: 'card' as const, label: <><Smartphone />Термінал</> }] : []),
         ]}
       />
       <div className="grid grid-cols-2 gap-3">

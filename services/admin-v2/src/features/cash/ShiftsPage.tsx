@@ -57,8 +57,8 @@ export function ShiftsPage() {
         </Button>
         <CashTabs value="shifts" />
       </div>
-      <div className="grid flex-none grid-cols-3 gap-4">
-        {open.data ? open.data.map((c) => <ShiftCard key={c.companyId} c={c} onAction={(kind) => setAction({ kind, company: c })} />) : [0, 1, 2].map((i) => <Skeleton key={i} className="h-[288px] rounded-lg" />)}
+      <div className="grid flex-none grid-cols-2 gap-4">
+        {open.data ? open.data.map((c) => <ShiftCard key={c.companyId} c={c} onAction={(kind) => setAction({ kind, company: c })} />) : [0, 1].map((i) => <Skeleton key={i} className="h-[316px] rounded-lg" />)}
       </div>
       <JournalTable cols={COLS} rows={rows} selected={row?.id ?? null} onSelect={select} onOpen={() => undefined} loading={!closed.data} more={{ can: closed.hasNextPage && !closed.isFetchingNextPage, run: closed.fetchNextPage }} empty={{ icon: <Lock />, title: 'Закритих змін ще немає' }}>
         <JournalFooter total={closed.data?.pages[0].total ?? 0} forms={['закрита зміна', 'закриті зміни', 'закритих змін']} loading={!closed.data} hasMore={Boolean(closed.hasNextPage)} fetchingMore={closed.isFetchingNextPage} onMore={() => void closed.fetchNextPage()} />
@@ -94,6 +94,7 @@ function ShiftCard({ c, onAction }: { c: CompanyShift; onAction: (k: Action['kin
             <KeyValue label="Повернення">{formatMoney(0 - s.returned)}</KeyValue>
           </>
         )}
+        {c.limitLeft != null && <KeyValue label="До ліміту доходу за рік">{formatMoney(c.limitLeft)}</KeyValue>}
       </div>
       <div className="flex h-[52px] flex-none items-center justify-between border-t px-3">
         <Button variant="outline" size="sm" disabled={!s} onClick={() => onAction('close')}>
