@@ -33,9 +33,9 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 28 Лекала футболок і 3D | 5 | 5 | 0 | 0 |
 | 30 Вироби | 6 | 6 | 0 | 0 |
 | 31 Працівники | 9 | 9 | 0 | 0 |
-| 33 Каса, Банк і налаштування | 29 | 29 | 0 | 0 |
+| 33 Каса, Банк і налаштування | 32 | 32 | 0 | 0 |
 | 36 ТТН Нової Пошти | 9 | 9 | 0 | 0 |
-| **Разом** | **287** | **281** | **5** | **0** (⛔ 1) |
+| **Разом** | **290** | **284** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -368,15 +368,16 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 
 | Екран | Маршрут | Стан | Що зробити |
 |---|---|---|---|
-| Cash-List, -Errors, -List-Filters | `/cash` | ✅ ×3 | друк чека — за бекендом |
+| Cash-List, -Errors, -List-Filters | `/cash` | ✅ ×3 | форма чека 58 мм — «Друковані форми» |
 | Cash-Receipt, -Receipt-Error, -Return | `/cash/:id` | ✅ ×3 | — |
 | Cash-Shifts, -Withdraw, -Close | `/cash/shifts` | ✅ ×3 | автозакриття — за бекендом |
-| Cash-Manual, -Manual-Done, -Manual-Exists | «Провести чек» | ✅ ×3 | — |
+| Cash-Manual, -Manual-Done, -Manual-Exists | «Фіскалізувати чек» | ✅ ×3 | — |
+| Cash-Print | вікно після фіскалізації готівки | ✅ | форма чека 58 мм — «Друковані форми» |
 | Cash-Fiscal, Cash-Terminal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×4 | — |
 | Bank-List, -List-All, -List-Filters | `/bank` | ✅ ×3 | — |
 | Bank-Match, -Split, -Over, -Refund, -Income | діалоги `/bank` | ✅ ×5 | платіж у банку — за бекендом |
-| Bank-Op | `/bank/:id` | ✅ | — |
-| Cash-Set, -Set-Prro, -Set-Bank | `/system/settings/payments` | ✅ ×3 | — |
+| Bank-Op, Bank-Payout | `/bank/:id` | ✅ ×2 | текст призначення перевірити на справжній виписці |
+| Cash-Set, -Set-Prro, -Set-Bank, -Set-Acq | `/system/settings/payments` | ✅ ×4 | — |
 | Help-Cash, Help-Bank | Sheet | ✅ ×2 | — |
 
 ## 36. ТТН Нової Пошти

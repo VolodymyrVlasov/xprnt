@@ -14,7 +14,7 @@ import { ApiError } from '@/lib/api'
 import { formatDateTime, formatMoney } from '@/lib/format'
 
 import { useLookup, useMoneyWrites, useReceiptOrders } from './api'
-import { attempt, receiptToast, useFormKey } from './form'
+import { attempt, receiptDone, useFormKey } from './form'
 import { byText, moneyText, needsReceipt, WAY_LABEL, WAYS } from './model'
 import { Note, PickDocument } from './parts'
 import { Toggle } from './PayDialog'
@@ -24,13 +24,13 @@ import { WhenFields } from './WhenFields'
 
 type Mode = 'issue' | 'outside'
 const REASONS: Record<Mode, string[]> = {
-  issue: ['Чек не пробився автоматично', 'Оплату проведено вручну', 'Інше'],
-  outside: ['Пробито в кабінеті Вчасно.Каси', 'Пробито на іншій касі', 'Інше'],
+  issue: ['Чек не фіскалізовано автоматично', 'Оплату проведено вручну', 'Інше'],
+  outside: ['Фіскалізовано в кабінеті Вчасно.Каси', 'Фіскалізовано на іншій касі', 'Інше'],
 }
 const wayOf = (m: OrderMoney | null): PayWay => m?.receipts.find((r) => r.state === 'error')?.method ?? m?.payments.findLast((p) => !p.canceled && needsReceipt(p.method))?.method ?? 'cash'
 
 /**
- * «Провести чек» by hand (Cash-Manual, -Done, -Exists): issue it, or enter the one issued in the cabinet of the
+ * «Фіскалізувати чек» by hand (Cash-Manual, -Done, -Exists): issue it, or enter the one issued in the cabinet of the
  * register. The sum without a receipt is the limit, so money that has a receipt never gets another one.
  */
 export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order?: OrderMoney; mode?: Mode; onClose: () => void }) {
@@ -64,8 +64,8 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
   }
   const run = () =>
     mode === 'issue'
-      ? attempt('Чек не пробито')(writes.issue({ key, orderId: picked!.orderId, method, amount: amount!, reason, send }), (r) => {
-          receiptToast(r)
+      ? attempt('Чек не фіскалізовано')(writes.issue({ key, orderId: picked!.orderId, method, amount: amount!, reason, send }), (r) => {
+          receiptDone(r)
           onClose()
         })
       : attempt('Чек не внесено')(writes.recordOutside({ key, orderId: picked!.orderId, number, at: when.iso!, reason }), (r) => {
@@ -75,11 +75,11 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
 
   return (
     <FormDialog
-      title="Провести чек"
+      title="Фіскалізувати чек"
       width={560}
       onClose={onClose}
       action={{
-        label: mode === 'issue' ? 'Пробити чек' : 'Внести',
+        label: mode === 'issue' ? 'Фіскалізувати' : 'Внести',
         icon: mode === 'issue' ? <ReceiptText /> : <Check />,
         disabled: !free || (mode === 'issue' ? !amount || tooMuch : !known.data || !when.iso || when.future),
         run,
@@ -106,7 +106,7 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
           )}
         />
       </Field>
-      <Segmented ariaLabel="Дія" value={mode} onChange={change} className="w-full [&>button]:flex-1 [&>button]:justify-center" options={[{ value: 'issue', label: 'Пробити' }, { value: 'outside', label: 'Уже пробито' }]} />
+      <Segmented ariaLabel="Дія" value={mode} onChange={change} className="w-full [&>button]:flex-1 [&>button]:justify-center" options={[{ value: 'issue', label: 'Фіскалізувати' }, { value: 'outside', label: 'Уже фіскалізовано' }]} />
       {picked && !free ? (
         <Note tone="warn">
           {last ? (

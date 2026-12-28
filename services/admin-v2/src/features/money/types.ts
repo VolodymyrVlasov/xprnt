@@ -41,6 +41,14 @@ export interface Payment {
 export type ReceiptKind = 'sale' | 'return' | 'cashIn' | 'cashOut'
 export type ReceiptState = 'done' | 'error'
 
+/** what of the order a receipt of a return gives back */
+export interface ReturnedLine {
+  itemId: string
+  name: string
+  quantity: number
+  sum: number
+}
+
 export interface Receipt {
   id: string
   key?: string
@@ -63,6 +71,8 @@ export interface Receipt {
   attempts: Array<{ at: string; author: string; ok: boolean }>
   /** return: the receipt it returns */
   sourceId: string | null
+  /** return: the items given back */
+  returned?: ReturnedLine[]
   comment?: string
   sentAt: string | null
 }
@@ -143,6 +153,21 @@ export interface BankOperation {
   refunds: Array<{ amount: number; iban: string; purpose: string; reason: string; posting: Posting }>
 }
 
+/** a service pays for a day in one sum; its fee is what the statement says */
+export interface PayoutRow {
+  service: AcquiringId
+  /** yyyy-MM-dd */
+  day: string
+  count: number
+  gross: number
+  fee: number
+  /** paid out plus the fee less the payments of the day: 0 when everything is right */
+  gap: number
+}
+export interface Payout extends PayoutRow {
+  payments: Array<{ id: string; number: string; orderNumber: string; client: string; method: PayWay; at: string; amount: number; fee: number }>
+}
+
 /** follows from the allocations */
 export type OperationState = 'new' | 'done' | 'over' | 'payout' | 'expense' | 'refund'
 
@@ -162,8 +187,10 @@ export interface OperationRow extends BankOperation {
   /** not allocated and not returned */
   left: number
   hint: Hint | null
+  payout: PayoutRow | null
 }
 export interface OperationView extends OperationRow {
+  payout: Payout | null
   targets: Array<{ allocation: Allocation; contact: string; status: string | null; total: number }>
 }
 
@@ -191,6 +218,8 @@ export interface ReceiptView extends ReceiptRow {
   vat: number | null
   lines: Array<{ name: string; quantity: number; price: number; sum: number }>
   payment: Payment | null
+  /** how the service has paid this payment out */
+  payout: { operationId: string; at: string; fee: number } | null
   source: { id: string; number: string | null } | null
   returns: Array<{ id: string; number: string | null; amount: number; state: ReceiptState }>
   /** how much may still be returned */
@@ -199,6 +228,18 @@ export interface ReceiptView extends ReceiptRow {
 
 export interface ReceiptPage extends CursorPage<ReceiptRow> {
   facets: { companies: Record<string, number>; methods: Partial<Record<PayWay | 'service', number>>; states: Record<ReceiptState, number>; by: { system: number; manual: number } }
+}
+
+/** what of an order may still be returned: the base of a receipt of a return */
+export interface OrderReturn {
+  orderId: string
+  number: string
+  /** money of the issued receipts that has not been returned */
+  left: number
+  /** `value` — how much of the receipts falls on the whole item, `left` — pieces not returned yet */
+  lines: Array<{ id: string; name: string; unit: string; quantity: number; left: number; value: number }>
+  /** where the money goes back to, in this order */
+  sources: Array<{ id: string; number: string | null; method: PayWay; left: number }>
 }
 
 /** money of one order */
@@ -227,7 +268,8 @@ export interface OrderMoney {
 
 // ---------------------------------------------------------------- settings
 
-export type ServiceId = 'prro' | 'liqpay' | 'monopay' | 'privat' | 'mono'
+export type AcquiringId = 'liqpay' | 'monopay'
+export type ServiceId = 'prro' | AcquiringId | BankId
 export interface Connection {
   state: 'off' | 'on' | 'error'
   /** last characters of the key: the key itself never comes back from the server */
@@ -235,12 +277,14 @@ export interface Connection {
   /** cash register or account */
   name: string
   test: boolean
+  /** LiqPay and monopay: the account of the company they pay out to */
+  account: BankId | null
   /** yyyy-MM-dd, statements: operations from this day */
   from: string | null
   error: ServiceError | null
 }
 /** form of a connection; an empty key leaves the saved one */
-export interface NewConnection extends Pick<Connection, 'name' | 'test' | 'from'> {
+export interface NewConnection extends Pick<Connection, 'name' | 'test' | 'from' | 'account'> {
   key: string
 }
 export interface MoneyRules {

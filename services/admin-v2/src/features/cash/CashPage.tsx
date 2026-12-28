@@ -12,16 +12,16 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useOrganizations } from '@/components/order/requisites/api'
-import { type ReceiptCol, useCashStore, useFailedCount, useMoneyWrites, useReceipt, useReceipts } from '@/features/money/api'
+import { type ReceiptCol, useCashStore, useFailedCount, useMoneyWrites, useReceipts } from '@/features/money/api'
 import { signed, WAY_LABEL } from '@/features/money/model'
 import { attempt, useOne } from '@/features/money/form'
 import { By, CheckList, type Column, JournalTable, ReceiptBadge, Tabs, Two, Way } from '@/features/money/parts'
+import { printReceipt } from '@/features/money/print'
 import { ReceiptDialog } from '@/features/money/ReceiptDialog'
+import { ReturnDialog } from '@/features/money/ReturnDialog'
 import type { PayWay, ReceiptRow } from '@/features/money/types'
 import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 
-import { ReturnDialog } from './dialogs'
 
 const COLS: Column<ReceiptRow, ReceiptCol>[] = [
   { id: 'number', label: 'Чек · час', width: 176, cell: (r) => <Two mono={Boolean(r.number)} a={r.number ? `ФН ${r.number}` : <span className="text-muted-foreground">Без номера</span>} b={formatDateTime(r.at)} /> },
@@ -93,7 +93,7 @@ export function CashPage() {
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
         <Button onClick={() => setIssuing(true)}>
           <Plus />
-          Провести чек
+          Фіскалізувати чек
         </Button>
         <CashTabs value={tab} />
         <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з чеком">
@@ -105,13 +105,13 @@ export function CashPage() {
           <Button variant="ghost" size="icon" aria-label="Відкрити" title="Відкрити" disabled={!row} onClick={() => navigate(`/cash/${row!.id}`)}>
             <ExternalLink />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Друкувати" title="Друкувати" disabled={!done} onClick={() => notImplemented('Друк чека')}>
+          <Button variant="ghost" size="icon" aria-label="Друкувати" title="Друкувати" disabled={!done} onClick={() => printReceipt(row!.id)}>
             <Printer />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Надіслати клієнту" title="Надіслати клієнту" disabled={!done} onClick={() => void attempt('Чек не надіслано')(writes.sendReceipt(row!.id), () => toast.success('Чек надіслано'))}>
             <Send />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Чек повернення" title="Чек повернення" disabled={!done || row?.kind !== 'sale'} onClick={() => setReturning(row!.id)}>
+          <Button variant="ghost" size="icon" aria-label="Чек повернення" title="Чек повернення" disabled={!done || row?.kind !== 'sale' || !row.orderNumber} onClick={() => setReturning(row!.orderNumber)}>
             <Undo2 />
           </Button>
         </div>
@@ -154,8 +154,8 @@ export function CashPage() {
         <FilterSection value="method" title="Спосіб оплати" summary={some(f.methods, (m) => (m === 'service' ? 'Службові' : WAY_LABEL[m]))} changed={f.methods !== null}>
           <CheckList value={f.methods} onChange={(methods) => store.setFilters({ methods })} options={METHODS.map((m) => ({ id: m, label: m === 'service' ? 'Службові' : WAY_LABEL[m], count: first?.facets.methods[m] ?? 0 }))} />
         </FilterSection>
-        <FilterSection value="state" title="Стан" summary={f.states ? some(f.states, (s) => (s === 'done' ? 'Пробито' : 'Помилка')) : 'Будь-який'} changed={f.states !== null}>
-          <CheckList value={f.states} onChange={(states) => store.setFilters({ states })} options={[{ id: 'done', label: 'Пробито', count: first?.facets.states.done }, { id: 'error', label: 'Помилка', count: first?.facets.states.error }]} />
+        <FilterSection value="state" title="Стан" summary={f.states ? some(f.states, (s) => (s === 'done' ? 'Фіскалізовано' : 'Помилка')) : 'Будь-який'} changed={f.states !== null}>
+          <CheckList value={f.states} onChange={(states) => store.setFilters({ states })} options={[{ id: 'done', label: 'Фіскалізовано', count: first?.facets.states.done }, { id: 'error', label: 'Помилка', count: first?.facets.states.error }]} />
         </FilterSection>
         <FilterSection value="by" title="Хто провів" summary={f.by ? some(f.by, (b) => (b === 'system' ? 'Система' : 'Вручну')) : 'Система й люди'} changed={f.by !== null}>
           <CheckList value={f.by} onChange={(by) => store.setFilters({ by })} options={[{ id: 'system', label: 'Система', count: first?.facets.by.system }, { id: 'manual', label: 'Вручну', count: first?.facets.by.manual }]} />
@@ -164,15 +164,9 @@ export function CashPage() {
       </FilterPanel>
 
       {issuing && <ReceiptDialog onClose={() => setIssuing(false)} />}
-      {returning && <ReturnFor id={returning} onClose={() => setReturning(null)} />}
+      {returning && <ReturnDialog orderRef={returning} onClose={() => setReturning(null)} />}
     </>
   )
-}
-
-/** the return needs the whole document: how much is left of it */
-function ReturnFor({ id, onClose }: { id: string; onClose: () => void }) {
-  const r = useReceipt(id).data
-  return r ? <ReturnDialog receipt={r} onClose={onClose} /> : null
 }
 
 export function Period({ from, to, onChange }: { from: string | null; to: string | null; onChange: (p: { from?: string | null; to?: string | null }) => void }) {

@@ -7,12 +7,12 @@ import { otherIncome, shortName, takes } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { needsReceipt, numbersIn, operationLeft, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
-import type { Allocation, BankOperation, Connection, Hint, MoneyData, OrderMoney, Payment, PayWay, Posting, Receipt, ReceiptKind, ServiceError, ServiceId, Shift, ShiftTotals, Target } from '@/features/money/types'
-import { formatMoney } from '@/lib/format'
+import { feeIn, needsReceipt, numbersIn, operationLeft, PAID_BY, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
+import type { AcquiringId, Allocation, BankOperation, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, ServiceId, Shift, ShiftTotals, Target } from '@/features/money/types'
+import { formatInt, formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
 import type { Order } from '@/types'
-import type { OrderEvent } from '@/types/orderDoc'
+import type { DocItem, OrderEvent } from '@/types/orderDoc'
 
 import { addPayment as payMerged, find as findMerged, type MergedDb, onContract, type Result, rowOf } from './mergedStore'
 
@@ -39,7 +39,7 @@ export const companyName = (db: MoneyDb, id: string) => {
   const c = db.ownCompanies.find((x) => x.id === id)
   return c ? shortName(c) : '—'
 }
-const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, from: null, error: null }
+const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, account: null, from: null, error: null }
 export const connection = (db: MoneyDb, companyId: string, service: ServiceId): Connection => db.money.settings.connections[companyId]?.[service] ?? OFF
 
 function log(db: MoneyDb, o: Order, who: Actor, at: Date, group: OrderEvent['group'], text: string, more?: Partial<OrderEvent>) {
@@ -295,7 +295,7 @@ function logReceipt(db: MoneyDb, r: Receipt, at: Date, who: Actor) {
   const o = db.orders.find((x) => x.id === r.orderId)
   if (!o) return
   const what = r.kind === 'return' ? 'чек повернення' : 'чек'
-  log(db, o, who, at, 'documents', r.state === 'error' ? `${what[0].toUpperCase()}${what.slice(1)} не пробито · ${r.error?.text ?? ''}` : `${r.outside ? 'Внесено пробитий' : who.manual ? 'Пробито вручну' : 'Створено фіскальний'} ${what} ФН ${r.number} · ${formatMoney(r.amount)}`)
+  log(db, o, who, at, 'documents', r.state === 'error' ? `${what[0].toUpperCase()}${what.slice(1)} не фіскалізовано · ${r.error?.text ?? ''}` : `${r.outside ? 'Внесено фіскалізований' : who.manual ? 'Фіскалізовано вручну' : 'Створено фіскальний'} ${what} ФН ${r.number} · ${formatMoney(r.amount)}`)
 }
 
 const failedSale = (db: MoneyDb, orderId: string): Receipt | undefined => db.money.receipts.find((r) => r.orderId === orderId && r.kind === 'sale' && r.state === 'error')
@@ -374,7 +374,7 @@ export function lookupReceipt(db: MoneyDb, o: Order, number: string): Result<{ n
 }
 
 export function retryReceipt(db: MoneyDb, r: Receipt, at: Date, who: Actor): Result<Receipt> {
-  if (r.state === 'done') return fail(409, `Чек уже пробито: ФН ${r.number}`)
+  if (r.state === 'done') return fail(409, `Чек уже фіскалізовано: ФН ${r.number}`)
   if (send(db, r, at, who)) r.posting = posting(who, at, 'Повтор після помилки')
   logReceipt(db, r, at, who)
   return ok(r)
@@ -382,35 +382,99 @@ export function retryReceipt(db: MoneyDb, r: Receipt, at: Date, who: Actor): Res
 
 export const returnable = (db: MoneyDb, r: Receipt) => (r.kind === 'sale' && r.state === 'done' ? cents(r.amount - sum(db.money.receipts.filter((x) => x.sourceId === r.id).map((x) => x.amount))) : 0)
 
-/** the money goes back the way it came, and the return gets a receipt */
-export function returnSale(db: MoneyDb, r: Receipt, b: { key?: string; amount: number; reason: string; comment?: string }, at: Date, who: Actor): Result<Receipt> {
-  const same = b.key && db.money.receipts.find((x) => x.key === b.key)
-  if (same) return ok(same)
-  const left = returnable(db, r)
-  if (left <= 0) return fail(409, 'Чек уже повернено')
-  if (!(b.amount > 0)) return fail(422, 'Вкажіть суму')
-  if (b.amount > left) return fail(422, `Повернути можна до ${formatMoney(left)}`)
+type Item = Pick<DocItem, 'id' | 'name' | 'unit' | 'qty' | 'price' | 'discount'>
+
+/** what of the order may be returned: its receipts are split by the items, a discount of the order falls on all of them */
+export function orderReturn(db: MoneyDb, o: Order, items: Item[]): OrderReturn {
+  const receipts = receiptsOf(db, o.id)
+  const sales = receipts.filter((r) => r.kind === 'sale' && r.state === 'done')
+  const back = receipts.flatMap((r) => (r.kind === 'return' ? (r.returned ?? []) : []))
+  const values = splitSum(sum(sales.map((r) => r.amount)), items.map((i) => i.price - i.discount))
+  const sources = sales.map((r) => ({ id: r.id, number: r.number, method: r.method, left: returnable(db, r) })).filter((r) => r.left > 0)
+  return {
+    orderId: o.id,
+    number: o.number,
+    left: sum(sources.map((r) => r.left)),
+    lines: items.map((i, n) => ({ id: i.id, name: i.name, unit: i.unit, quantity: i.qty, left: Math.max(0, i.qty - back.filter((l) => l.itemId === i.id).reduce((k, l) => k + l.quantity, 0)), value: values[n] })),
+    sources,
+  }
+}
+
+export interface NewReturn {
+  key?: string
+  items: Array<{ id: string; quantity: number }>
+  reason: string
+  comment?: string
+}
+
+/**
+ * Receipt of a return on the basis of the order: chosen items or all of them. The money goes back the way it came;
+ * an order paid in two ways gets a receipt for each of them.
+ */
+export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, at: Date, who: Actor): Result<Receipt[]> {
+  const same = b.key ? db.money.receipts.filter((x) => x.kind === 'return' && x.key === b.key) : []
+  if (same.length) return ok(same)
+  const base = orderReturn(db, o, items)
+  if (base.left <= 0) return fail(409, receiptsOf(db, o.id).some((r) => r.kind === 'sale' && r.state === 'done') ? 'Чек уже повернено' : 'Чека продажу немає')
+  const picked: Record<string, number> = {}
+  for (const i of b.items) {
+    const l = base.lines.find((x) => x.id === i.id)
+    if (!l) return fail(422, 'Виробу немає в замовленні')
+    if (!Number.isInteger(i.quantity) || i.quantity <= 0 || picked[i.id]) return fail(422, `${l.name}: вкажіть кількість`)
+    if (i.quantity > l.left) return fail(422, l.left ? `${l.name}: повернути можна до ${formatInt(l.left)} ${l.unit}` : `${l.name}: уже повернено`)
+    picked[i.id] = i.quantity
+  }
+  if (!b.items.length) return fail(422, 'Виберіть вироби')
   if (!b.reason.trim()) return fail(422, 'Вкажіть причину')
-  const inDrawer = drawerOf(db, r.companyId)
-  if (r.method === 'cash' && b.amount > inDrawer) return fail(409, `У касі лише ${formatMoney(inDrawer)}`)
-  const o = db.orders.find((x) => x.id === r.orderId)
-  // the sum may be collected from several payments
-  let rest = cents(b.amount)
-  for (const p of o ? paymentsOf(db, o.id).filter((x) => !x.canceled && x.method === r.method) : []) {
+  const total = returnSum(base, picked)
+  if (!(total > 0)) return fail(422, 'Вибрані вироби нічого не коштують')
+  const chosen = base.lines.filter((l) => picked[l.id])
+  const parts = splitSum(total, chosen.map((l) => (l.value * picked[l.id]) / l.quantity))
+  const lines = chosen.map((l, i) => ({ itemId: l.id, name: l.name, quantity: picked[l.id], sum: parts[i] }))
+
+  const plan = returnParts(base, total).filter((s) => s.part > 0).map((s) => ({ sale: db.money.receipts.find((r) => r.id === s.id)!, amount: s.part }))
+  const cash = sum(plan.filter((x) => x.sale.method === 'cash').map((x) => x.amount))
+  const inDrawer = drawerOf(db, o.company_id)
+  if (cash > inDrawer) return fail(409, `У касі лише ${formatMoney(inDrawer)}`)
+
+  const receipts = plan.map(({ sale, amount }) => {
+    const r = newReceipt({ key: b.key, kind: 'return', companyId: sale.companyId, orderId: o.id, method: sale.method, amount, sourceId: sale.id, comment: b.comment, reason: b.reason }, at, who)
+    r.returned = takeLines(lines, amount)
+    refundPayments(db, o, sale.method, amount, b.reason, at, who)
+    db.money.receipts.push(r)
+    send(db, r, at, who)
+    logReceipt(db, r, at, who)
+    return r
+  })
+  log(db, o, who, at, 'payment', `Повернено ${formatMoney(total)} · ${[...new Set(plan.map((x) => WAY_LABEL[x.sale.method]))].join(', ')} · ${b.reason.trim()}`)
+  refresh(db, o, who, at)
+  return ok(receipts)
+}
+
+/** takes lines for this sum; the pieces of a line split between two receipts are counted in the first one */
+function takeLines(lines: ReturnedLine[], amount: number): ReturnedLine[] {
+  const out: ReturnedLine[] = []
+  let need = amount
+  for (const l of lines) {
+    const part = Math.min(need, l.sum)
+    if (part <= 0) continue
+    out.push({ ...l, sum: part })
+    l.sum = cents(l.sum - part)
+    l.quantity = 0
+    need = cents(need - part)
+  }
+  return out
+}
+
+/** the sum may be collected from several payments */
+function refundPayments(db: MoneyDb, o: Order, method: PayWay, amount: number, reason: string, at: Date, who: Actor) {
+  let rest = amount
+  for (const p of paymentsOf(db, o.id).filter((x) => !x.canceled && x.method === method)) {
     const part = Math.min(rest, cents(p.amount - sum(p.refunds.map((x) => x.amount))))
     if (part <= 0) continue
-    p.refunds.push({ id: crypto.randomUUID(), number: nextRefundNo(db), amount: part, posting: posting(who, at, b.reason) })
+    p.refunds.push({ id: crypto.randomUUID(), number: nextRefundNo(db), amount: part, posting: posting(who, at, reason) })
     rest = cents(rest - part)
   }
-  const back = newReceipt({ key: b.key, kind: 'return', companyId: r.companyId, orderId: r.orderId ?? undefined, method: r.method, amount: b.amount, sourceId: r.id, comment: b.comment, reason: b.reason }, at, who)
-  db.money.receipts.push(back)
-  send(db, back, at, who)
-  logReceipt(db, back, at, who)
-  if (o) {
-    log(db, o, who, at, 'payment', `Повернено ${formatMoney(b.amount)} · ${WAY_LABEL[r.method]} · ${b.reason.trim()}`)
-    refresh(db, o, who, at)
-  }
-  return ok(back)
 }
 
 export function moveCash(db: MoneyDb, companyId: string, b: { key?: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }, at: Date, who: Actor): Result<Receipt> {
@@ -590,6 +654,8 @@ export function loadOperations(db: MoneyDb, incoming: BankOperation[], at: Date)
       res.confirmed++
       continue
     }
+    // money of the service is not a payment of a client
+    if (op.kind === 'income' && payoutService(db, op)) op.kind = 'payout'
     db.money.operations.push(op)
     res.added++
     if (op.kind === 'income' && db.money.settings.rules.allocateByNumber && allocateByNumber(db, op, at)) res.allocated++
@@ -611,6 +677,57 @@ function allocateByNumber(db: MoneyDb, op: BankOperation, at: Date): boolean {
     if (amount > 0 && allocate(db, op, [{ id: t.id, amount }], at, system).ok) done = true
   }
   return done
+}
+
+// ---------------------------------------------------------------- payouts of LiqPay and monopay
+
+const PARTY: Record<AcquiringId, RegExp> = { liqpay: /liq\s?pay|відшкодування[^.]*еквайринг/i, monopay: /mono\s?pay|plata by mono/i }
+
+/** whose payout it is: the service has to pay to the very account it is tied to */
+export const payoutService = (db: MoneyDb, op: Pick<BankOperation, 'companyId' | 'bank' | 'party' | 'purpose' | 'amount'>): AcquiringId | null =>
+  op.amount > 0 ? ((['liqpay', 'monopay'] as const).find((s) => connection(db, op.companyId, s).account === op.bank && PARTY[s].test(`${op.party} ${op.purpose}`)) ?? null) : null
+
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString('sv-SE')
+/** «за 24.11.2026», otherwise the day before the money came */
+function payoutDay(op: BankOperation): string {
+  const m = op.purpose.match(/(\d{2})\.(\d{2})\.(\d{4})/)
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`
+  const d = new Date(op.at)
+  d.setDate(d.getDate() - 1)
+  return dayOf(d.toISOString())
+}
+
+/** the payments a payout is for; the fee is taken from the statement, else it is what is missing in the payout */
+export function payoutOf(db: MoneyDb, op: BankOperation): Payout | null {
+  const service = op.kind === 'payout' ? payoutService(db, op) : null
+  if (!service) return null
+  const day = payoutDay(op)
+  const payments = db.money.payments.filter((p) => p.companyId === op.companyId && !p.canceled && PAID_BY[service].includes(p.method) && dayOf(p.at) === day).sort((a, b) => a.at.localeCompare(b.at))
+  const gross = sum(payments.map((p) => p.amount))
+  const fee = feeIn(op.purpose) ?? Math.max(0, cents(gross - op.amount))
+  const fees = splitSum(fee, payments.map((p) => p.amount))
+  return {
+    service,
+    day,
+    count: payments.length,
+    gross,
+    fee,
+    gap: cents(op.amount + fee - gross),
+    payments: payments.map((p, i) => {
+      const o = db.orders.find((x) => x.id === p.orderId)
+      return { id: p.id, number: p.number, orderNumber: o?.number ?? '—', client: o?.customer_name ?? '—', method: p.method, at: p.at, amount: p.amount, fee: fees[i] }
+    }),
+  }
+}
+
+/** the payout that has brought this payment to the account */
+export function paidOut(db: MoneyDb, p: Payment): { operationId: string; at: string; fee: number } | null {
+  for (const op of db.money.operations) {
+    if (op.kind !== 'payout' || op.companyId !== p.companyId || op.at < p.at) continue
+    const fee = payoutOf(db, op)?.payments.find((x) => x.id === p.id)?.fee
+    if (fee !== undefined) return { operationId: op.id, at: op.at, fee }
+  }
+  return null
 }
 
 export const allocationStatus = (db: MoneyDb, a: Allocation) => db.orders.find((o) => o.id === a.id)?.status ?? null

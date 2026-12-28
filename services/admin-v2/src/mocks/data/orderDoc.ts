@@ -225,7 +225,7 @@ function moneyNodes(m: OrderMoney): RelatedDoc[] {
     number: r.number ? `ФН ${r.number}` : 'без номера',
     datetime: r.at,
     amount: r.kind === 'return' ? -r.amount : r.amount,
-    state: r.state === 'done' ? 'Фіскалізовано' : 'Не пробито',
+    state: r.state === 'done' ? 'Фіскалізовано' : 'Не фіскалізовано',
     canceled: r.state === 'error' || undefined,
     source: `ПРРО · ${m.companyName}`,
     url: `/cash/${r.id}`,

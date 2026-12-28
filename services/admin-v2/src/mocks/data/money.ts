@@ -6,29 +6,33 @@ import { addDays, addMinutes, format, setHours, setMinutes, startOfDay, subMinut
 
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { needsReceipt, SYSTEM } from '@/features/money/model'
-import type { BankId, BankOperation, Connection, MoneyData, Payment, PayWay, Posting, Receipt, ServiceId, Shift } from '@/features/money/types'
+import { needsReceipt, PAID_BY, SYSTEM } from '@/features/money/model'
+import type { BankId, BankOperation, Connection, MoneyData, Payment, PayWay, Posting, Receipt, ReturnedLine, ServiceId, Shift } from '@/features/money/types'
 import { DEMO_NOW } from '@/lib/clock'
 import type { Order } from '@/types'
 
 import { SELLER_COMPANIES } from './artboard'
-import { hash } from './orderDoc'
+import { generateItems, hash } from './orderDoc'
 
 const [TOV, VLASOV, SMOLOV] = SELLER_COMPANIES.map((c) => c.id)
 const ADMIN = 'Володимир Власов'
 const NO_KEY = { code: 1019, text: 'Ключ підпису не зареєстровано в податковій' }
-const on = (keyEnd: string, name: string, more: Partial<Connection> = {}): Connection => ({ state: 'on', keyEnd, name, test: false, from: null, error: null, ...more })
+const on = (keyEnd: string, name: string, more: Partial<Connection> = {}): Connection => ({ state: 'on', keyEnd, name, test: false, account: null, from: null, error: null, ...more })
 
 const connections = (): Record<string, Partial<Record<ServiceId, Connection>>> => ({
-  [VLASOV]: { prro: on('4e7b', 'Каса №1'), liqpay: on('f3a1', ''), monopay: on('90be', ''), privat: on('77c2', '1164', { from: '2026-09-01' }), mono: on('02d8', '5590', { from: '2026-09-01' }) },
+  [VLASOV]: { prro: on('4e7b', 'Каса №1'), liqpay: on('f3a1', '', { account: 'privat' }), monopay: on('90be', '', { account: 'mono' }), privat: on('77c2', '1164', { from: '2026-09-01' }), mono: on('02d8', '5590', { from: '2026-09-01' }) },
   // the failed receipt of the seed: it is repeated once the key is changed in the settings
-  [SMOLOV]: { prro: on('a913', 'Каса №2', { state: 'error', error: NO_KEY }), liqpay: on('7c20', ''), monopay: on('14d8', ''), privat: on('5e16', '2208', { from: '2026-09-01' }) },
+  [SMOLOV]: { prro: on('a913', 'Каса №2', { state: 'error', error: NO_KEY }), liqpay: on('7c20', '', { account: 'privat' }), monopay: on('14d8', '', { account: 'mono' }), privat: on('5e16', '2208', { from: '2026-09-01' }), mono: on('3c71', '6612', { from: '2026-09-01' }) },
   // takes no cash and no cards
   [TOV]: { privat: on('9a40', '7031', { from: '2026-09-01' }), mono: on('6b3e', '4417', { from: '2026-09-01' }) },
 })
 
 const fiscalNo = (id: string) => String(4_000_000_000 + (hash(id) % 999_983))
 const by = (author: string, at: Date, reason?: string): Posting => ({ author, manual: author !== SYSTEM, at: at.toISOString(), ...(reason ? { reason } : {}) })
+
+/** the whole order, or the one item that costs the returned sum */
+const returned = (o: Order, amount: number): ReturnedLine[] =>
+  generateItems(o).filter((i) => amount === Number(o.total_price) || i.price - i.discount === amount).map((i) => ({ itemId: i.id, name: i.name, quantity: i.qty, sum: cents(i.price - i.discount) }))
 
 export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrders: SuperOrder[] }): MoneyData {
   const payments: Payment[] = []
@@ -130,7 +134,7 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
     const backAt = new Date(Math.min(addMinutes(at, 60 * 26).getTime(), last.getTime()))
     const posted = by(o.manager_name ?? ADMIN, backAt, demo ? 'Брак' : 'Клієнт відмовився')
     p.refunds.push({ id: `${o.id}-f`, number: `ПП-${String(demo ? 52 : refundNo--).padStart(5, '0')}`, amount: back, posting: posted })
-    if (sale) receipts.push(receipt(o, p, backAt, { id: `${o.id}-rr`, tag: `xprnt-${o.id}-r`, number: demo ? '4000272210' : fiscalNo(`${o.id}-rr`), kind: 'return', amount: back, posting: posted, sourceId: sale.id, attempts: [{ at: backAt.toISOString(), author: posted.author, ok: true }] }))
+    if (sale) receipts.push(receipt(o, p, backAt, { id: `${o.id}-rr`, tag: `xprnt-${o.id}-r`, number: demo ? '4000272210' : fiscalNo(`${o.id}-rr`), kind: 'return', amount: back, posting: posted, sourceId: sale.id, returned: returned(o, back), attempts: [{ at: backAt.toISOString(), author: posted.author, ok: true }] }))
   }
   // the canceled double of W-2481
   const w2481 = paid.find((o) => o.number === 'W-2481')
@@ -165,8 +169,13 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
     const day = (d: number) => addDays(startOfDay(DEMO_NOW), -d)
     for (const [method, name] of [['liqpay', 'LiqPay'], ['monopay', 'monopay']] as const)
       for (let d = 1; d <= 20; d++) {
-        const of = payments.filter((p) => p.companyId === company && p.method === method && !p.canceled && p.at >= day(d).toISOString() && p.at < day(d - 1).toISOString())
-        if (of.length) operations.push(operation({ id: `op-${name}-${company}-${d}`, companyId: company, at: setMinutes(setHours(day(d - 1), 10), 15).toISOString(), party: name, purpose: `Відшкодування за ${format(day(d), 'dd.MM.yyyy')}, оплат: ${of.length}`, amount: cents(of.reduce((n, p) => n + p.amount, 0) * 0.985), kind: 'payout' }))
+        const of = payments.filter((p) => p.companyId === company && PAID_BY[method].includes(p.method) && !p.canceled && p.at >= day(d).toISOString() && p.at < day(d - 1).toISOString())
+        if (!of.length) continue
+        const gross = cents(of.reduce((n, p) => n + p.amount, 0))
+        const fee = cents(gross * (method === 'liqpay' ? 0.015 : 0.013))
+        const to = conn[company][method]!.account!
+        const sums = (n: number) => n.toFixed(2).replace('.', ',')
+        operations.push(operation({ id: `op-${name}-${company}-${d}`, companyId: company, bank: to, account: conn[company][to]!.name, at: setMinutes(setHours(day(d - 1), 10), 15).toISOString(), party: name, purpose: `Відшкодування за ${format(day(d), 'dd.MM.yyyy')}, оплат: ${of.length}, сума ${sums(gross)}, комісія ${sums(fee)}`, amount: cents(gross - fee), kind: 'payout' }))
       }
   }
   for (const [company, days, amount] of [[TOV, 0, -9260], [VLASOV, 3, -4180]] as const)

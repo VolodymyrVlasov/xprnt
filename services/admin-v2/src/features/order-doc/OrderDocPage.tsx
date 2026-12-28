@@ -29,12 +29,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useCurrentUser } from '@/features/auth/authStore'
 import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
 import { ShipmentDialogs } from '@/features/shipments/dialogs'
-import { ReturnDialog } from '@/features/cash/dialogs'
 import { MergedMega } from '@/features/merged/MergedMega'
-import { useMoneyWrites, useOrderMoney, useReceipt } from '@/features/money/api'
+import { useMoneyWrites, useOrderMoney } from '@/features/money/api'
 import { attempt } from '@/features/money/form'
 import { PayDialog } from '@/features/money/PayDialog'
 import { ReceiptDialog } from '@/features/money/ReceiptDialog'
+import { ReturnDialog } from '@/features/money/ReturnDialog'
 import { BasisItems, type MoneyAction } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { ApiError, api } from '@/lib/api'
@@ -397,7 +397,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                     {money && money.missing > 0 && caps.canEditOrder && (
                       <Button variant="outline" size="sm" onClick={() => setPosting('receipt')}>
                         <ReceiptText />
-                        Провести чек
+                        Фіскалізувати чек
                       </Button>
                     )}
                     {money && <Payments money={money} editable={caps.canEditOrder} />}
@@ -557,21 +557,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       <ShipmentDialogs />
       {posting === 'pay' && money && money.due > 0 && <PayDialog money={money} onClose={() => setPosting(null)} />}
       {posting === 'receipt' && money && <ReceiptDialog order={money} onClose={() => setPosting(null)} />}
-      {posting === 'return' && money && <ReturnLast id={money.receipts.findLast((r) => r.kind === 'sale' && r.state === 'done')?.id ?? null} onClose={() => setPosting(null)} />}
+      {posting === 'return' && <ReturnDialog orderRef={doc.number} onClose={() => setPosting(null)} />}
     </>
   )
-}
-
-/** a return is made from the last receipt of the order */
-function ReturnLast({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const q = useReceipt(id ?? 'none')
-  useEffect(() => {
-    if (q.isError || (q.data && q.data.returnable <= 0)) {
-      toast.error(q.isError ? 'Чека продажу немає' : 'Чек уже повернено')
-      onClose()
-    }
-  }, [q.isError, q.data, onClose])
-  return q.data && q.data.returnable > 0 ? <ReturnDialog receipt={q.data} onClose={onClose} /> : null
 }
 
 /** tracking strip position of the delivery (NP: created → … → received; pickup / taxi: 3 steps) */

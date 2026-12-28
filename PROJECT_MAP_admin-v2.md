@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-1rrfa5 (cash and bank; based on develop 3b22e51)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-1rrfa5 (returns by items, acquiring, receipt print; based on develop 3978f30)_
 
 ## Service overview
 | Item | Value |
@@ -56,7 +56,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/shipments | ТТН Нової Пошти: вікно створення й редагування, видалення, маркування; `/system/settings/delivery` — див. «Shipments module» |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
-| features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Провести чек» — див. «Cash and bank module» |
+| features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
 | features/cash | «Каса»: чеки, помилки, зміни |
 | features/bank | «Банк»: виписки й рознесення |
 | features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
@@ -72,7 +72,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 30; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 31; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -129,7 +129,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
-| money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, return, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
+| money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
@@ -220,6 +220,9 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Кожна форма має ключ (`useFormKey`) — повторний запит повертає вже створений документ.
 - Передоплата 100 %: частинами платять лише платники з договором (не офертою). Менший переказ без договору лишається в «Нерозпізнаних», рознести його може людина. `card` — «Термінал» (застосунок monobank, із системою не звʼязаний).
 - Оплати й чеки замовлення: `GET /orders/:ref/money` → `OrderMoney` (`due`, `received`, `fiscalized`, `missing`).
+- Повернення — лише на підставі замовлення: `orderReturn` (що ще можна повернути за виробами) і `returnOrder` (вироби й кількість; чек на кожен спосіб оплати). Діалог `features/money/ReturnDialog.tsx` `{ orderRef, onClose }`, сума — `returnSum` у `model.ts`, спільна для форми й моків.
+- Друк чека 58 мм — `features/money/print.ts`: `offerPrint(receipt, change)` відкриває вікно `PrintOffer` (змонтоване в `AppLayout`), `printReceipt(id)` друкує (поки заглушка, форма — у «Друкованих формах»). Після чека викликають `receiptDone` з `form.ts`.
+- Еквайринг: `Connection.account` — рахунок для виплат LiqPay і Monopay. Операцію-виплату впізнає `payoutService`, `payoutOf` збирає її оплати й комісію (`feeIn` читає «комісія 72,90» з призначення, інакше різниця), `gap` — розбіжність.
 - Оплата зведеного лишається в `mergedStore`; нумерація НР- спільна.
 - MOCK: `gateway` (оплати, сповіщення про які загубилось: W-2479, W-2491), `incoming` (операції наступного «Оновити виписку»). Каса ФОП Смолова в помилці 1019.
 - `components/shared/FormDialog.tsx` — діалог із кнопкою дії, спільний зі зведеними.

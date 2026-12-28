@@ -26,7 +26,7 @@ const MUTED = 'bg-muted text-muted-foreground'
 
 export function ReceiptBadge({ r }: { r: Pick<Receipt, 'state' | 'kind'> }) {
   if (r.state === 'error') return <Chip className="bg-destructive text-white">Помилка</Chip>
-  return r.kind === 'return' ? <Chip className={MUTED}>Повернення</Chip> : <Chip className={OK}>Пробито</Chip>
+  return r.kind === 'return' ? <Chip className={MUTED}>Повернення</Chip> : <Chip className={OK}>Фіскалізовано</Chip>
 }
 const OPERATION_CLASS: Record<OperationState, string> = { new: 'bg-warning-soft text-warning', done: OK, over: 'bg-primary/12 text-primary', payout: MUTED, expense: MUTED, refund: MUTED }
 export const OperationBadge = ({ state }: { state: OperationState }) => <Chip className={OPERATION_CLASS[state]}>{OPERATION_LABEL[state]}</Chip>

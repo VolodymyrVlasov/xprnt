@@ -33,6 +33,7 @@ const STATES: OperationState[] = ['new', 'done', 'over', 'payout', 'expense', 'r
 /** the document of an operation, or what it is probably for with ✓ «that is right» */
 function Order({ o, onConfirm }: { o: OperationRow; onConfirm: (o: OperationRow) => void }) {
   if (o.allocations.length) return <Two mono a={o.allocations.map((a) => a.number).join(', ')} b={o.left > 0 ? `зайві ${formatMoney(o.left)}` : undefined} />
+  if (o.payout) return <Two a={`Оплат: ${o.payout.count}`} b={`комісія ${formatMoney(o.payout.fee)}`} />
   if (!o.hint) return '—'
   return (
     <span className="flex items-center gap-2">

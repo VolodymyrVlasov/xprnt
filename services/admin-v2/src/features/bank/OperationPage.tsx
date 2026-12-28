@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { KeyValue } from '@/features/merged/parts'
 import { useOperation } from '@/features/money/api'
-import { BANK_LABEL, byText } from '@/features/money/model'
+import { BANK_LABEL, byText, WAY_LABEL } from '@/features/money/model'
 import { Card, OperationBadge, Requisites } from '@/features/money/parts'
-import type { OperationView } from '@/features/money/types'
+import type { OperationView, Payout } from '@/features/money/types'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { usePageTitle } from '@/lib/usePageTitle'
 import type { OrderStatus } from '@/types'
@@ -37,6 +37,9 @@ export function OperationPage() {
   if (!q.data) return <Skeleton className="flex-1 rounded-lg" />
   return <Document o={q.data} />
 }
+
+const HEAD = '[&>th]:sticky [&>th]:top-0 [&>th]:h-9 [&>th]:border-b [&>th]:bg-card [&>th]:px-3 [&>th]:text-xs [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground [&>th:first-child]:pl-4 [&>th:last-child]:pr-4'
+const ROW = 'h-11 [&>td]:border-b [&>td]:px-3 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4'
 
 function Document({ o }: { o: OperationView }) {
   const [action, setAction] = useState<BankAction | null>(null)
@@ -70,42 +73,7 @@ function Document({ o }: { o: OperationView }) {
         ]}
       />
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] gap-4">
-        <Card title="Рознесено" count={o.targets.length} className="flex min-h-0 flex-col overflow-hidden">
-          <div className="min-h-0 flex-1 overflow-auto">
-            <table className="tbl num w-full table-fixed border-collapse text-sm">
-              <thead>
-                <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-9 [&>th]:border-b [&>th]:bg-card [&>th]:px-3 [&>th]:text-xs [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground [&>th:first-child]:pl-4 [&>th:last-child]:pr-4">
-                  <th className="w-36 text-left">Документ</th>
-                  <th className="text-left">Контакт</th>
-                  <th className="w-36 text-left">Стан</th>
-                  <th className="w-32 text-right">Сума</th>
-                  <th className="w-32 text-right">З цієї оплати</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.targets.map((t) => (
-                  <tr key={t.allocation.id} className="h-11 [&>td]:border-b [&>td]:px-3 [&>td:first-child]:pl-4 [&>td:last-child]:pr-4">
-                    <td>
-                      <Link className="mono text-foreground no-underline hover:text-primary hover:underline" to={`${t.allocation.target === 'merged' ? '/super-orders' : '/orders'}/${t.allocation.number}`}>
-                        {t.allocation.number}
-                      </Link>
-                    </td>
-                    <td className="truncate">{t.contact}</td>
-                    <td>{t.status ? <StatusBadge status={t.status as OrderStatus} /> : '—'}</td>
-                    <td className="text-right">{formatMoney(t.total)}</td>
-                    <td className="text-right">{formatMoney(t.allocation.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {o.kind === 'income' && (
-            <footer className="num flex h-12 flex-none items-center justify-between border-t px-4 text-sm">
-              <span className="text-muted-foreground">Нерознесено</span>
-              <span className="text-base font-semibold">{formatMoney(o.left)}</span>
-            </footer>
-          )}
-        </Card>
+        {o.payout ? <PayoutPayments p={o.payout} /> : <Targets o={o} />}
         <div className="flex min-h-0 flex-col gap-4 overflow-auto">
           <Card title="Платіж">
             <div className="flex flex-col gap-2.5 p-4 text-sm">
@@ -113,6 +81,13 @@ function Document({ o }: { o: OperationView }) {
               <KeyValue label="№ документа">{o.documentNo}</KeyValue>
               {o.partyCode && <KeyValue label="Код платника">{o.partyCode}</KeyValue>}
               {o.manual && <KeyValue label="Внесено">{byText(o.manual)}</KeyValue>}
+              {o.payout && (
+                <>
+                  <KeyValue label="Оплати клієнтів">{formatMoney(o.payout.gross)}</KeyValue>
+                  <KeyValue label="Комісія з виписки">{formatMoney(-o.payout.fee)}</KeyValue>
+                  {o.payout.gap !== 0 && <KeyValue label="Розбіжність">{formatMoney(o.payout.gap)}</KeyValue>}
+                </>
+              )}
               <KeyValue label="Сума" strong>
                 {formatMoney(o.amount)}
               </KeyValue>
@@ -145,5 +120,88 @@ function Document({ o }: { o: OperationView }) {
       </div>
       <BankDialog action={action} op={o} onChange={setAction} />
     </>
+  )
+}
+
+/** what the payout is for: the payments of the day with the fee of each (Bank-Payout) */
+function PayoutPayments({ p }: { p: Payout }) {
+  return (
+    <Card title="Оплати" count={p.count} className="flex min-h-0 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="tbl num w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr className={HEAD}>
+              <th className="w-28 text-left">Оплата</th>
+              <th className="w-28 text-left">Замовлення</th>
+              <th className="text-left">Клієнт</th>
+              <th className="w-28 text-left">Спосіб</th>
+              <th className="w-32 text-right">Сума</th>
+              <th className="w-28 text-right">Комісія</th>
+            </tr>
+          </thead>
+          <tbody>
+            {p.payments.map((x) => (
+              <tr key={x.id} className={ROW}>
+                <td className="mono">{x.number}</td>
+                <td>
+                  <Link className="mono text-foreground no-underline hover:text-primary hover:underline" to={`/orders/${x.orderNumber}`}>
+                    {x.orderNumber}
+                  </Link>
+                </td>
+                <td className="truncate">{x.client}</td>
+                <td>{WAY_LABEL[x.method]}</td>
+                <td className="text-right">{formatMoney(x.amount)}</td>
+                <td className="text-right">{formatMoney(x.fee)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <footer className="num flex h-12 flex-none items-center justify-between border-t px-4 text-sm">
+        <span className="text-muted-foreground">Разом</span>
+        <span className="text-base font-semibold">{formatMoney(p.gross)}</span>
+      </footer>
+    </Card>
+  )
+}
+
+function Targets({ o }: { o: OperationView }) {
+  return (
+    <Card title="Рознесено" count={o.targets.length} className="flex min-h-0 flex-col overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-auto">
+        <table className="tbl num w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr className={HEAD}>
+              <th className="w-36 text-left">Документ</th>
+              <th className="text-left">Контакт</th>
+              <th className="w-36 text-left">Стан</th>
+              <th className="w-32 text-right">Сума</th>
+              <th className="w-32 text-right">З цієї оплати</th>
+            </tr>
+          </thead>
+          <tbody>
+            {o.targets.map((t) => (
+              <tr key={t.allocation.id} className={ROW}>
+                <td>
+                  <Link className="mono text-foreground no-underline hover:text-primary hover:underline" to={`${t.allocation.target === 'merged' ? '/super-orders' : '/orders'}/${t.allocation.number}`}>
+                    {t.allocation.number}
+                  </Link>
+                </td>
+                <td className="truncate">{t.contact}</td>
+                <td>{t.status ? <StatusBadge status={t.status as OrderStatus} /> : '—'}</td>
+                <td className="text-right">{formatMoney(t.total)}</td>
+                <td className="text-right">{formatMoney(t.allocation.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {o.kind === 'income' && (
+        <footer className="num flex h-12 flex-none items-center justify-between border-t px-4 text-sm">
+          <span className="text-muted-foreground">Нерознесено</span>
+          <span className="text-base font-semibold">{formatMoney(o.left)}</span>
+        </footer>
+      )}
+    </Card>
   )
 }

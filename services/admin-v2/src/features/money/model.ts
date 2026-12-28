@@ -2,7 +2,7 @@ import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import { formatMoney } from '@/lib/format'
 
-import type { BankId, BankOperation, Connection, OperationState, PayWay, Posting, ReceiptKind, ServiceId } from './types'
+import type { AcquiringId, BankId, BankOperation, Connection, OperationState, OrderReturn, PayWay, Posting, ReceiptKind, ServiceId } from './types'
 
 export const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 export const WAY_LABEL: Record<PayWay, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'На рахунок' }
@@ -14,6 +14,10 @@ export const servicesOf = (c: Pick<OwnCompany, 'retail'>) => SERVICES.filter((s)
 export const SERVICE_LABEL: Record<ServiceId, string> = { prro: 'ПРРО', liqpay: 'LiqPay', monopay: 'Monopay', privat: 'Виписка ПриватБанку', mono: 'Виписка monobank' }
 export const OPERATION_LABEL: Record<OperationState, string> = { new: 'Нерозпізнано', done: 'Рознесено', over: 'Переплата', payout: 'Виплата сервісу', expense: 'Витрата', refund: 'Повернення' }
 export const CONNECTION_LABEL: Record<Connection['state'], string> = { off: 'Не підключено', on: 'Підключено', error: 'Помилка' }
+
+export const isAcquiring = (s: ServiceId): s is AcquiringId => s === 'liqpay' || s === 'monopay'
+/** monobank pays out the phone terminal together with monopay */
+export const PAID_BY: Record<AcquiringId, PayWay[]> = { liqpay: ['liqpay'], monopay: ['monopay', 'card'] }
 
 export const SYSTEM = 'Система'
 
@@ -43,6 +47,40 @@ export function numbersIn(purpose: string): string[] {
   // Latin W, O and the Cyrillic О look the same on a phone; a word before the letter means it is not a number of ours
   for (const m of purpose.toUpperCase().matchAll(/(?<![\p{L}\d])(W|O|О|ЗВ|РФ)[\s№-]*(\d{4,5})(?!\d)/gu)) out.push(`${m[1] === 'О' ? 'O' : m[1]}-${m[2]}`)
   return [...new Set(out)]
+}
+
+/** «комісія 72,90» in the purpose of a payout; null — the bank has not written it */
+export function feeIn(purpose: string): number | null {
+  const m = purpose.match(/коміс[^\d]{0,12}(\d[\d\s\u00a0]*(?:[.,]\d{1,2})?)/iu)
+  return m ? Number(m[1].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null
+}
+
+/** splits a sum by weights to a kopeck: the last part takes the rest */
+export function splitSum(total: number, weights: number[]): number[] {
+  const all = weights.reduce((n, w) => n + w, 0)
+  let left = total
+  return weights.map((w, i) => {
+    const part = i === weights.length - 1 ? cents(left) : all > 0 ? cents((total * w) / all) : 0
+    left = cents(left - part)
+    return part
+  })
+}
+
+/** what is given back for the picked pieces; everything that is left gives all the money that is left */
+export function returnSum(r: OrderReturn, picked: Record<string, number>): number {
+  const some = r.lines.map((l) => ({ l, n: picked[l.id] ?? 0 }))
+  if (some.every(({ l, n }) => n === l.left)) return r.left
+  return Math.min(r.left, cents(some.reduce((n, x) => n + (x.l.value * x.n) / x.l.quantity, 0)))
+}
+
+/** how the sum goes over the receipts it is returned from */
+export function returnParts(r: OrderReturn, amount: number): Array<OrderReturn['sources'][number] & { part: number }> {
+  let rest = amount
+  return r.sources.map((s) => {
+    const part = Math.min(rest, s.left)
+    rest = cents(rest - part)
+    return { ...s, part }
+  })
 }
 
 /** «4 860,00» for a field */
