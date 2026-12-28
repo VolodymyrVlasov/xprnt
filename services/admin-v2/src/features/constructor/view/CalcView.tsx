@@ -887,7 +887,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
                 {values.design ? 'Змінити дизайн' : 'Додати дизайн'}
               </Button>
             )}
-            {footer.has('multiRun') && runs && !locked && (
+            {footer.has('multiRun') && runs && showPrices && !locked && (
               <Button type="button" variant="outline" className="bg-background" onClick={onMultiRun}>
                 <Layers />
                 Кілька тиражів

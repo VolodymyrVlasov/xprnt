@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { useCalcProducts } from '@/features/calculator/api'
+import { MultiRunDialog } from '@/features/calculator/MultiRunDialog'
 import { makeItem, storedConfig } from '@/features/calculator/orderItem'
 import { RecentChip } from '@/features/calculator/pickParts'
 import { loadRecent, rememberRecent } from '@/features/calculator/recent'
@@ -18,7 +19,6 @@ import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
 import { ApiError } from '@/lib/api'
 import { formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -78,6 +78,7 @@ function QuickCalc({ id, line }: { id: string; line: OrderItem | undefined }) {
   const sources = useSources()
   const ix = sources.ix
   const [edited, setEdited] = useState<CalcValues | null>(() => storedConfig(line)?.values ?? null)
+  const [runsOpen, setRunsOpen] = useState(false)
   const defaults = useMemo(() => (product && ix ? defaultValues(product, ix) : null), [product, ix])
   const values = edited ?? defaults
   const calc = useCalculation(id, values, 'admin')
@@ -109,29 +110,32 @@ function QuickCalc({ id, line }: { id: string; line: OrderItem | undefined }) {
   }
 
   return (
-    <CalcView
-      product={product}
-      ix={ix}
-      values={values}
-      onChange={setEdited}
-      calc={calc.data}
-      pending={calc.pending}
-      error={failed}
-      audience="admin"
-      showPrices={CAPABILITIES[user.role.role].canSeePrices}
-      onMultiRun={() => notImplemented('Кілька тиражів')}
-      before={
-        <Button variant="outline" className="bg-background" disabled={!ready} onClick={() => void copyForClient([item()])}>
-          <Copy />
-          Скопіювати
-        </Button>
-      }
-      actions={
-        <Button disabled={!ready} onClick={add}>
-          {line ? <Check /> : <Plus />}
-          {line ? 'Зберегти зміни' : 'Додати в кошик'}
-        </Button>
-      }
-    />
+    <>
+      <CalcView
+        product={product}
+        ix={ix}
+        values={values}
+        onChange={setEdited}
+        calc={calc.data}
+        pending={calc.pending}
+        error={failed}
+        audience="admin"
+        showPrices={CAPABILITIES[user.role.role].canSeePrices}
+        onMultiRun={() => setRunsOpen(true)}
+        before={
+          <Button variant="outline" className="bg-background" disabled={!ready} onClick={() => void copyForClient([item()])}>
+            <Copy />
+            Скопіювати
+          </Button>
+        }
+        actions={
+          <Button disabled={!ready} onClick={add}>
+            {line ? <Check /> : <Plus />}
+            {line ? 'Зберегти зміни' : 'Додати в кошик'}
+          </Button>
+        }
+      />
+      <MultiRunDialog open={runsOpen} onOpenChange={setRunsOpen} product={product} ix={ix} values={values} onPick={setEdited} />
+    </>
   )
 }
