@@ -1,6 +1,6 @@
 import { CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
@@ -13,6 +13,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useMoneySettings } from '@/features/money/api'
+import { SERVICE_LABEL, SERVICES } from '@/features/money/model'
+import { ConnectionBadge } from '@/features/money/parts'
 import { KV, NomCard } from '@/features/nomenclature/parts'
 import { ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
@@ -44,6 +47,7 @@ export function CompanyCard() {
 function Form({ company, income }: { company: OwnCompany | null; income: number }) {
   const navigate = useNavigate()
   const save = useSaveCompany()
+  const money = useMoneySettings().data
   const [initial] = useState<OwnCompany>(company ?? BLANK)
   const [c, setC] = useState(initial)
   // an error is shown when the field is left, not while it is typed
@@ -140,10 +144,10 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
             <Accounts value={c.accounts} errors={errors.accounts} left={left} onLeave={leave} onChange={(accounts) => up({ accounts })} />
             <NomCard title="Каса й платіжні сервіси" bodyClassName="gap-0 p-0">
               {SERVICES.map((s) => (
-                <div key={s} className="flex h-11 items-center justify-between border-b px-4 text-sm last:border-b-0">
-                  {s}
-                  <span className="text-[13px] text-muted-foreground">Не підключено</span>
-                </div>
+                <Link key={s} to="/system/settings/payments" className="flex h-11 items-center justify-between border-b px-4 text-sm text-foreground no-underline last:border-b-0 hover:bg-accent">
+                  {SERVICE_LABEL[s]}
+                  {money && <ConnectionBadge c={money.connections[c.id]?.[s]} />}
+                </Link>
               ))}
             </NomCard>
           </div>
@@ -153,9 +157,6 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
     </>
   )
 }
-
-/** connections are made in «Каса» and «Банк», here is only their state */
-const SERVICES = ['ПРРО', 'LiqPay', 'Monopay', 'Виписка ПриватБанку', 'Виписка monobank']
 
 function Accounts({ value, errors, left, onLeave, onChange }: { value: CompanyAccount[]; errors: Record<string, string>; left: Set<string>; onLeave: (key: string) => () => void; onChange: (a: CompanyAccount[]) => void }) {
   const remove = (id: string) => {

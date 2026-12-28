@@ -8,8 +8,9 @@ import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
 import { db, saveDb } from '../db'
-import { logMerged } from './orderDoc'
 import * as store from '../mergedStore'
+import { nextPaymentNo } from '../moneyStore'
+import { logMerged } from './orderDoc'
 import { API, cursorPage, dateParam, error, handle } from './utils'
 
 // «Зведені замовлення» (docs/admin-design/specs/29-merged-orders.md). Mock contract, ours until order-service has one.
@@ -178,7 +179,7 @@ export const mergedHandlers = [
       const at = now()
       const [y, m, d] = b.date.split('-').map(Number)
       at.setFullYear(y, m - 1, d)
-      const r = store.addPayment(db, s, { ...b, at }, now(), nameOf(user))
+      const r = store.addPayment(db, s, { ...b, at, number: b.method === 'bank' ? nextPaymentNo(db) : undefined }, now(), nameOf(user))
       if (!r.ok) return error(r.status, r.detail)
       for (const o of r.value.closed) logMerged(o, user, `Оплачено через зведене ${s.number}`, 'payment')
       saveDb()

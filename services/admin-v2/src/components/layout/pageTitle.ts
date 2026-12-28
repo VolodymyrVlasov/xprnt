@@ -19,6 +19,8 @@ export function pageTitle(pathname: string): string {
   if (pathname === '/system/companies/new') return 'Нова компанія'
   if (pathname === '/system/branches/new') return 'Нова філія'
   if (pathname === '/system/employees/new') return 'Новий працівник'
+  if (/^\/cash\/(?!shifts$)[^/]+$/.test(pathname)) return 'Чек'
+  if (/^\/bank\/[^/]+$/.test(pathname)) return 'Операція'
   if (pathname === '/forbidden') return 'Немає доступу'
   return navItemForPath(pathname)?.label ?? 'xprnt'
 }

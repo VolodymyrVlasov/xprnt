@@ -1,0 +1,348 @@
+import { delay, http, HttpResponse } from 'msw'
+
+import { operationLeft, operationState, SERVICES } from '@/features/money/model'
+import type { BankOperation, Connection, MoneyRules, NewConnection, OperationRow, OperationView, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView } from '@/features/money/types'
+import { cents } from '@/features/merged/model'
+import { now } from '@/lib/clock'
+import type { Order, User } from '@/types'
+
+import { db, saveDb } from '../db'
+import { find as findMerged, type Result } from '../mergedStore'
+import * as store from '../moneyStore'
+import { orderItemsOf } from './orderDoc'
+import { API, cursorPage, error, handle } from './utils'
+
+// «Каса», «Банк» and their connections (docs/admin-design/specs/33-cash-bank.md). Mock contract, ours until the backend has one.
+
+type Ctx = Parameters<Parameters<typeof handle>[0]>[0]
+type Resolver = (ctx: Ctx) => Response | Promise<Response>
+
+const me = (u: User): store.Actor => ({ name: `${u.name} ${u.lastname ?? ''}`.trim(), manual: true })
+/** the register: admin and manager */
+const staff = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? f(c) : error(403, 'Немає доступу до каси')))
+/** the accounts and the keys: admin only */
+const admin = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' ? f(c) : error(403, 'Доступно лише адміністратору')))
+
+function done<T>(r: Result<T>, view: (v: T) => unknown = (v) => v, status = 200) {
+  if (!r.ok) return error(r.status, r.detail)
+  saveDb()
+  return HttpResponse.json(view(r.value) as object, { status })
+}
+const orderBy = (ref: string) => db.orders.find((o) => o.id === ref || o.number === ref)
+const onOrder = (f: (o: Order, c: Ctx) => Response | Promise<Response>) =>
+  staff((c) => {
+    const o = orderBy(decodeURIComponent(String(c.params.ref)))
+    return o ? f(o, c) : error(404, 'Замовлення не знайдено')
+  })
+const onReceipt = (f: (r: Receipt, c: Ctx) => Response | Promise<Response>) =>
+  staff((c) => {
+    const r = db.money.receipts.find((x) => x.id === decodeURIComponent(String(c.params.id)))
+    return r ? f(r, c) : error(404, 'Чек не знайдено')
+  })
+const onOperation = (f: (o: BankOperation, c: Ctx) => Response | Promise<Response>) =>
+  admin((c) => {
+    const o = db.money.operations.find((x) => x.id === decodeURIComponent(String(c.params.id)))
+    return o ? f(o, c) : error(404, 'Операцію не знайдено')
+  })
+const list = (url: URL, name: string) => url.searchParams.get(name)?.split(',')
+const has = (values: Array<string | null | undefined>, q: string) => values.some((v) => v?.toLowerCase().replace(/\s/g, ' ').includes(q))
+const query = (url: URL) => (url.searchParams.get('q') ?? '').trim().toLowerCase()
+const inPeriod = (url: URL, at: string) => {
+  const day = new Date(at).toLocaleDateString('sv-SE')
+  return day >= (url.searchParams.get('from') ?? '') && day <= (url.searchParams.get('to') ?? '9')
+}
+
+// ---------------------------------------------------------------- views
+
+function receiptRow(r: Receipt): ReceiptRow {
+  const o = r.orderId ? orderBy(r.orderId) : undefined
+  return { ...r, companyName: store.companyName(db, r.companyId), orderNumber: o?.number ?? null, client: o?.customer_name ?? null }
+}
+
+function receiptView(r: Receipt): ReceiptView {
+  const o = r.orderId ? orderBy(r.orderId) : undefined
+  const items = o && r.kind === 'sale' && r.amount === Number(o.total_price) ? orderItemsOf(o.id) : []
+  const itemsSum = cents(items.reduce((n, i) => n + i.price - i.discount, 0))
+  const vat = db.ownCompanies.find((c) => c.id === r.companyId)?.vat
+  return {
+    ...receiptRow(r),
+    register: store.connection(db, r.companyId, 'prro').name || '—',
+    shiftNumber: db.money.shifts.find((s) => s.id === r.shiftId)?.number ?? null,
+    vat: vat && (r.kind === 'sale' || r.kind === 'return') ? cents(r.amount / 6) : null,
+    // a part of the sum, or an order with a discount of its own: one line, the sums of a receipt have to match
+    lines: items.length && itemsSum === r.amount
+      ? items.map((i) => ({ name: i.name, quantity: i.qty, price: cents((i.price - i.discount) / i.qty), sum: cents(i.price - i.discount) }))
+      : o
+        ? [{ name: `${r.kind === 'return' ? 'Повернення' : 'Оплата'} за замовлення ${o.number}`, quantity: 1, price: r.amount, sum: r.amount }]
+        : [],
+    payment: o ? (store.paymentsOf(db, o.id).findLast((p) => !p.canceled && p.method === r.method) ?? null) : null,
+    source: r.sourceId ? { id: r.sourceId, number: db.money.receipts.find((x) => x.id === r.sourceId)?.number ?? null } : null,
+    returns: db.money.receipts.filter((x) => x.sourceId === r.id).map((x) => ({ id: x.id, number: x.number, amount: x.amount, state: x.state })),
+    returnable: store.returnable(db, r),
+  }
+}
+
+const shiftView = (s: (typeof db.money.shifts)[number]): ShiftView => ({ ...s, ...store.shiftTotals(db, s), companyName: store.companyName(db, s.companyId) })
+
+const operationRow = (o: BankOperation, hints = true): OperationRow => ({ ...o, companyName: store.companyName(db, o.companyId), state: operationState(o), left: operationLeft(o), hint: hints ? store.hintOf(db, o, now()) : null })
+function operationView(o: BankOperation): OperationView {
+  return {
+    ...operationRow(o),
+    targets: o.allocations.map((allocation) => {
+      const order = allocation.target === 'order' ? orderBy(allocation.id) : undefined
+      const merged = order ? undefined : findMerged(db, allocation.id)
+      return { allocation, contact: order?.contact_name ?? merged?.payerName ?? '—', status: store.allocationStatus(db, allocation), total: order ? Number(order.total_price) : (merged?.invoice?.amount ?? allocation.amount) }
+    }),
+  }
+}
+
+const BY_METHOD = (r: Receipt): PayWay | 'service' => (r.kind === 'cashIn' || r.kind === 'cashOut' ? 'service' : r.method)
+
+export const moneyHandlers = [
+  // -------------------------------------------------------------- receipts
+  http.get(
+    `${API}/fiscal/receipts`,
+    staff(({ url }) => {
+      const q = query(url)
+      const [companies, methods, states, by] = ['companies', 'methods', 'states', 'by'].map((n) => list(url, n))
+      const period = db.money.receipts.filter((r) => (url.searchParams.get('tab') === 'errors' ? r.state === 'error' : inPeriod(url, r.at))).map(receiptRow)
+      const all = period
+        .filter((r) => !companies || companies.includes(r.companyId))
+        .filter((r) => !methods || methods.includes(BY_METHOD(r)))
+        .filter((r) => !states || states.includes(r.state))
+        .filter((r) => !by || by.includes(r.posting.manual ? 'manual' : 'system'))
+        .filter((r) => !q || has([r.number, r.orderNumber, r.client, r.companyName, String(r.amount)], q))
+        // what is not issued needs a person: first
+        .sort((a, b) => Number(b.state === 'error') - Number(a.state === 'error') || b.at.localeCompare(a.at))
+      const count = <K extends string>(key: (r: ReceiptRow) => K) => period.reduce<Partial<Record<K, number>>>((m, r) => ({ ...m, [key(r)]: (m[key(r)] ?? 0) + 1 }), {})
+      const page: ReceiptPage = {
+        ...cursorPage(url, all),
+        facets: {
+          companies: count((r) => r.companyId) as Record<string, number>,
+          methods: count(BY_METHOD),
+          states: { done: 0, error: 0, ...count((r) => r.state) },
+          by: { system: 0, manual: 0, ...count((r) => (r.posting.manual ? 'manual' : 'system')) },
+        },
+      }
+      return HttpResponse.json(page)
+    }),
+  ),
+  http.get(`${API}/fiscal/receipts/errors/count`, staff(() => HttpResponse.json({ count: db.money.receipts.filter((r) => r.state === 'error').length }))),
+  /** orders for «Провести чек»: those without a receipt first */
+  http.get(
+    `${API}/fiscal/orders`,
+    staff(({ url }) => {
+      const q = query(url)
+      const rows = db.orders.filter((o) => (o.payment_status === 'paid' || db.money.payments.some((p) => p.orderId === o.id && !p.canceled)) && (!q || has([o.number, o.customer_name, o.contact_name], q))).map((o) => store.moneyOf(db, o))
+      return HttpResponse.json(rows.filter((m) => m.missing > 0 || (q && m.fiscalized > 0)).sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)).slice(0, 30))
+    }),
+  ),
+  http.get(`${API}/fiscal/receipts/:id`, onReceipt((r) => HttpResponse.json(receiptView(r)))),
+  http.post(
+    `${API}/fiscal/receipts`,
+    staff(async ({ request, user }) => {
+      const b = (await request.json()) as store.NewSale & { orderId: string }
+      const o = orderBy(b.orderId)
+      if (!o) return error(422, 'Виберіть замовлення')
+      await delay(500)
+      return done(store.issueSale(db, o, b, now(), me(user)), receiptView, 201)
+    }),
+  ),
+  http.get(
+    `${API}/fiscal/lookup`,
+    staff(({ url }) => {
+      const o = orderBy(url.searchParams.get('orderId') ?? '')
+      return o ? done(store.lookupReceipt(db, o, url.searchParams.get('number') ?? ''), (v) => ({ ...v, register: store.connection(db, o.company_id, 'prro').name })) : error(422, 'Виберіть замовлення')
+    }),
+  ),
+  http.post(
+    `${API}/fiscal/receipts/outside`,
+    staff(async ({ request, user }) => {
+      const b = (await request.json()) as { key?: string; orderId: string; number: string; at: string; reason: string }
+      const o = orderBy(b.orderId)
+      return o ? done(store.recordOutside(db, o, { ...b, at: new Date(b.at) }, now(), me(user)), receiptView, 201) : error(422, 'Виберіть замовлення')
+    }),
+  ),
+  http.post(`${API}/fiscal/receipts/:id/retry`, onReceipt(async (r, { user }) => (await delay(500), done(store.retryReceipt(db, r, now(), me(user)), receiptView)))),
+  http.post(
+    `${API}/fiscal/receipts/:id/return`,
+    onReceipt(async (r, { request, user }) => {
+      const b = (await request.json()) as { key?: string; amount: number; reason: string; comment?: string }
+      await delay(500)
+      return done(store.returnSale(db, r, b, now(), me(user)), receiptView, 201)
+    }),
+  ),
+  http.post(
+    `${API}/fiscal/receipts/:id/send`,
+    onReceipt((r) => {
+      if (r.state !== 'done') return error(409, 'Чек ще не пробито')
+      r.sentAt = now().toISOString()
+      saveDb()
+      return HttpResponse.json(receiptView(r))
+    }),
+  ),
+
+  // -------------------------------------------------------------- shifts
+  http.get(
+    `${API}/fiscal/shifts`,
+    staff(() =>
+      HttpResponse.json(
+        db.ownCompanies.map((c) => {
+          const s = store.openShift(db, c.id)
+          return { companyId: c.id, companyName: store.companyName(db, c.id), register: store.connection(db, c.id, 'prro').name, drawer: store.drawerOf(db, c.id), shift: s ? shiftView(s) : null }
+        }),
+      ),
+    ),
+  ),
+  http.get(`${API}/fiscal/shifts/closed`, staff(({ url }) => {
+    const page = cursorPage(url, db.money.shifts.filter((s) => s.closed).sort((a, b) => b.closed!.at.localeCompare(a.closed!.at)))
+    return HttpResponse.json({ ...page, items: page.items.map(shiftView) })
+  })),
+  http.post(
+    `${API}/fiscal/shifts/:companyId/cash`,
+    staff(async ({ params, request, user }) => {
+      const b = (await request.json()) as { key?: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }
+      return done(store.moveCash(db, String(params.companyId), b, now(), me(user)), receiptRow, 201)
+    }),
+  ),
+  http.post(`${API}/fiscal/shifts/:companyId/close`, staff(async ({ params, user }) => (await delay(500), done(store.closeShift(db, String(params.companyId), now(), me(user)), shiftView)))),
+
+  // -------------------------------------------------------------- payments of an order
+  http.get(`${API}/orders/:ref/money`, onOrder((o) => HttpResponse.json(store.moneyOf(db, o)))),
+  http.post(
+    `${API}/orders/:ref/payments`,
+    onOrder(async (o, { request, user }) => {
+      const b = (await request.json()) as Omit<store.NewPayment, 'at'> & { at?: string; receipt?: boolean; send?: boolean }
+      // the service may know about the payment already: then it is posted as its own, and the manual one is not needed
+      const found = b.method === 'liqpay' || b.method === 'monopay' ? store.checkGateway(db, o, now()) : null
+      if (found && (!found.ok || found.value)) return done(found, () => ({ money: store.moneyOf(db, o), found: true, receipt: store.receiptsOf(db, o.id).at(-1) ?? null }))
+      const paid = store.addPayment(db, o, { ...b, at: b.at ? new Date(b.at) : undefined, operationId: undefined }, now(), me(user))
+      if (!paid.ok) return done(paid)
+      // the payment stays even if the register is down: the receipt waits in «Помилки»
+      const issued = b.receipt && b.method !== 'bank' ? store.issueSale(db, o, { key: b.key, method: b.method, amount: b.amount, reason: b.reason, send: b.send }, now(), me(user)) : null
+      return done(paid, () => ({ money: store.moneyOf(db, o), found: false, receipt: issued?.ok ? issued.value : null }), 201)
+    }),
+  ),
+  http.post(`${API}/orders/:ref/payments/check`, onOrder((o) => done(store.checkGateway(db, o, now()), (payment) => ({ payment, money: store.moneyOf(db, o) })))),
+  http.post(
+    `${API}/payments/:id/cancel`,
+    staff(async ({ params, request, user }) => {
+      const p = db.money.payments.find((x) => x.id === decodeURIComponent(String(params.id)))
+      const { reason } = (await request.json()) as { reason: string }
+      return p ? done(store.cancelPayment(db, p, reason, now(), me(user))) : error(404, 'Оплату не знайдено')
+    }),
+  ),
+
+  // -------------------------------------------------------------- bank
+  http.get(
+    `${API}/bank/operations`,
+    admin(({ url }) => {
+      const q = query(url)
+      const tab = url.searchParams.get('tab')
+      const [accounts, states, by] = ['accounts', 'states', 'by'].map((n) => list(url, n))
+      const [min, max] = ['min', 'max'].map((n) => (url.searchParams.has(n) ? Number(url.searchParams.get(n)) : null))
+      const all = db.money.operations
+        .filter((o) => inPeriod(url, o.at))
+        .filter((o) => !accounts || accounts.includes(`${o.companyId}:${o.bank}`))
+        .filter((o) => (min === null || Math.abs(o.amount) >= min) && (max === null || Math.abs(o.amount) <= max))
+        .filter((o) => !by || by.includes(o.allocations.some((a) => a.posting.manual) || o.manual ? 'manual' : 'system'))
+        .filter((o) => !q || has([o.party, o.purpose, o.documentNo, String(Math.abs(o.amount)), ...o.allocations.map((a) => a.number)], q))
+        .filter((o) => {
+          const s = operationState(o)
+          if (states && !states.includes(s)) return false
+          if (tab === 'new') return s === 'new' || s === 'over'
+          return tab === 'in' ? o.amount > 0 : tab === 'out' ? o.amount < 0 : true
+        })
+        .sort((a, b) => b.at.localeCompare(a.at))
+      const page = cursorPage(url, all)
+      return HttpResponse.json({ ...page, items: page.items.map((o) => operationRow(o)) })
+    }),
+  ),
+  http.get(`${API}/bank/operations/new/count`, admin(() => HttpResponse.json({ count: db.money.operations.filter((o) => ['new', 'over'].includes(operationState(o))).length }))),
+  http.get(
+    `${API}/bank/targets`,
+    admin(({ url }) => {
+      const op = db.money.operations.find((o) => o.id === url.searchParams.get('operationId')) ?? null
+      return HttpResponse.json(store.targets(db, op, url.searchParams.get('q') ?? '', now()).slice(0, 30))
+    }),
+  ),
+  http.post(
+    `${API}/bank/operations`,
+    admin(async ({ request, user }) => {
+      const b = (await request.json()) as Omit<Parameters<typeof store.addIncome>[1], 'at'> & { at: string }
+      return done(store.addIncome(db, { ...b, at: new Date(b.at) }, now(), me(user)), operationView, 201)
+    }),
+  ),
+  http.post(
+    `${API}/bank/sync`,
+    admin(async () => {
+      await delay(700)
+      const at = now()
+      // MOCK: the statement now has the transfers entered by hand, and once — two new ones
+      const late = db.money.operations.filter((o) => o.manual && o.externalId === o.id).map((o): BankOperation => ({ ...o, id: `${o.id}-b`, externalId: `REF-${o.id}`, purpose: `Оплата, док. № ${o.documentNo}`, manual: undefined, allocations: [], refunds: [] }))
+      const r = store.loadOperations(db, [...late, ...db.money.incoming], at)
+      db.money.incoming = []
+      saveDb()
+      return HttpResponse.json(r)
+    }),
+  ),
+  http.get(`${API}/bank/operations/:id`, onOperation((o) => HttpResponse.json(operationView(o)))),
+  http.post(
+    `${API}/bank/operations/:id/allocate`,
+    onOperation(async (o, { request, user }) => done(store.allocate(db, o, ((await request.json()) as { items: Array<{ id: string; amount: number }> }).items, now(), me(user)), operationView)),
+  ),
+  http.post(
+    `${API}/bank/operations/:id/unallocate`,
+    onOperation(async (o, { request, user }) => done(store.unallocate(db, o, ((await request.json()) as { reason: string }).reason, now(), me(user)), operationView)),
+  ),
+  http.post(
+    `${API}/bank/operations/:id/refund`,
+    onOperation(async (o, { request, user }) => done(store.refundOperation(o, (await request.json()) as { amount: number; iban: string; purpose: string; reason: string }, now(), me(user)), operationView)),
+  ),
+
+  // -------------------------------------------------------------- settings
+  http.get(`${API}/payment-settings`, admin(() => HttpResponse.json(db.money.settings))),
+  http.put(
+    `${API}/payment-settings`,
+    admin(async ({ request }) => {
+      const b = (await request.json()) as MoneyRules
+      if (b.closeShift && !/^([01]\d|2[0-3]):[0-5]\d$/.test(b.closeAt)) return error(422, 'Вкажіть час закриття зміни')
+      if (!(b.pollMinutes >= 1 && b.pollMinutes <= 60)) return error(422, 'Оновлювати виписку можна кожні 1–60 хв')
+      db.money.settings.rules = b
+      saveDb()
+      return HttpResponse.json(db.money.settings)
+    }),
+  ),
+  http.post(`${API}/payment-settings/:companyId/:service/check`, admin(async ({ params, request }) => onService(params, async (companyId, service) => {
+    await delay(500)
+    const b = (await request.json()) as NewConnection
+    return HttpResponse.json(probe(store.connection(db, companyId, service), b))
+  }))),
+  http.put(`${API}/payment-settings/:companyId/:service`, admin(async ({ params, request }) => onService(params, async (companyId, service) => {
+    const b = (await request.json()) as NewConnection
+    const was = store.connection(db, companyId, service)
+    const e = probe(was, b)
+    if (!e.ok) return error(422, e.text)
+    db.money.settings.connections[companyId] = { ...db.money.settings.connections[companyId], [service]: { state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, from: b.from, error: null } satisfies Connection }
+    saveDb()
+    return HttpResponse.json(db.money.settings)
+  }))),
+  http.delete(`${API}/payment-settings/:companyId/:service`, admin(({ params }) => onService(params, (companyId, service) => {
+    if (service === 'prro' && store.openShift(db, companyId)) return error(409, 'Спершу закрийте зміну')
+    delete db.money.settings.connections[companyId]?.[service]
+    saveDb()
+    return HttpResponse.json(db.money.settings)
+  }))),
+]
+
+function onService(params: Ctx['params'], f: (companyId: string, service: ServiceId) => Response | Promise<Response>) {
+  const service = SERVICES.find((s) => s === params.service)
+  return service && db.ownCompanies.some((c) => c.id === params.companyId) ? f(String(params.companyId), service) : error(404, 'Підключення не знайдено')
+}
+
+/** MOCK of the check: a new key works, the old one answers what it has answered before */
+function probe(was: Connection, b: NewConnection): { ok: boolean; text: string } {
+  if (b.key) return b.key.trim().length >= 8 ? { ok: true, text: 'Звʼязок є' } : { ok: false, text: 'Ключ закороткий' }
+  if (was.state === 'off') return { ok: false, text: 'Вкажіть ключ' }
+  return was.error ? { ok: false, text: `${was.error.text}${was.error.code ? `. Код ${was.error.code}` : ''}` } : { ok: true, text: 'Звʼязок є' }
+}

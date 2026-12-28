@@ -1,0 +1,171 @@
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+
+import { useOrganizations } from '@/components/order/requisites/api'
+import { api } from '@/lib/api'
+import type { CursorPage } from '@/types'
+
+import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target } from './types'
+
+// ---------------------------------------------------------------- journal state (session)
+
+export type ReceiptCol = 'number' | 'company' | 'order' | 'method' | 'amount' | 'state' | 'sent' | 'comment'
+export interface ReceiptFilters {
+  q: string
+  from: string | null
+  to: string | null
+  /** null — all */
+  companies: string[] | null
+  methods: Array<PayWay | 'service'> | null
+  states: ReceiptState[] | null
+  by: Array<'system' | 'manual'> | null
+}
+export type BankTab = 'new' | 'in' | 'out' | 'all'
+export type BankCol = 'at' | 'company' | 'party' | 'amount' | 'order' | 'state' | 'document' | 'code'
+export interface BankFilters {
+  q: string
+  from: string | null
+  to: string | null
+  /** «company:bank» */
+  accounts: string[] | null
+  states: OperationState[] | null
+  by: Array<'system' | 'manual'> | null
+  min: string
+  max: string
+}
+
+interface Journal<T, F, C> {
+  tab: T
+  filters: F
+  hidden: C[]
+  setTab: (t: T) => void
+  setFilters: (p: Partial<F>) => void
+  reset: () => void
+  toggleCol: (c: C) => void
+}
+function journal<T, F extends object, C>(name: string, tab: T, filters: () => F, hidden: C[]) {
+  return create<Journal<T, F, C>>()(
+    persist(
+      (set) => ({
+        tab,
+        filters: filters(),
+        hidden,
+        setTab: (t) => set({ tab: t }),
+        setFilters: (p) => set((s) => ({ filters: { ...s.filters, ...p } })),
+        reset: () => set({ filters: filters() }),
+        toggleCol: (c) => set((s) => ({ hidden: s.hidden.includes(c) ? s.hidden.filter((x) => x !== c) : [...s.hidden, c] })),
+      }),
+      { name, storage: createJSONStorage(() => sessionStorage) },
+    ),
+  )
+}
+export const useCashStore = journal<'all' | 'errors', ReceiptFilters, ReceiptCol>('xprnt-cash', 'all', () => ({ q: '', from: null, to: null, companies: null, methods: null, states: null, by: null }), ['sent', 'comment'])
+export const useBankStore = journal<BankTab, BankFilters, BankCol>('xprnt-bank', 'new', () => ({ q: '', from: null, to: null, accounts: null, states: null, by: null, min: '', max: '' }), ['document', 'code'])
+
+// ---------------------------------------------------------------- queries
+
+const FISCAL = 'fiscal'
+const BANK = 'bank'
+const enc = encodeURIComponent
+const many = (v: string[] | null) => (v ? v.join(',') || 'none' : undefined)
+
+function useJournal<P extends CursorPage<unknown>>(path: string, key: string, query: Record<string, string | undefined>) {
+  return useInfiniteQuery({
+    queryKey: [key, 'list', query],
+    queryFn: ({ signal, pageParam }) => api.get<P>(path, { ...query, limit: 50, cursor: pageParam }, signal),
+    initialPageParam: '0',
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+  })
+}
+export const useReceipts = (tab: 'all' | 'errors', f: ReceiptFilters) =>
+  useJournal<ReceiptPage>('/fiscal/receipts', FISCAL, { tab, q: f.q || undefined, from: f.from ?? undefined, to: f.to ?? undefined, companies: many(f.companies), methods: many(f.methods), states: many(f.states), by: many(f.by) })
+export const useOperations = (tab: BankTab, f: BankFilters, min: number | null, max: number | null) =>
+  useJournal<CursorPage<OperationRow>>('/bank/operations', BANK, { tab, q: f.q || undefined, from: f.from ?? undefined, to: f.to ?? undefined, accounts: many(f.accounts), states: many(f.states), by: many(f.by), min: min === null ? undefined : String(min), max: max === null ? undefined : String(max) })
+
+export const useFailedCount = () => useQuery({ queryKey: [FISCAL, 'failed'], queryFn: ({ signal }) => api.get<{ count: number }>('/fiscal/receipts/errors/count', undefined, signal) }).data?.count
+export const useNewCount = () => useQuery({ queryKey: [BANK, 'new'], queryFn: ({ signal }) => api.get<{ count: number }>('/bank/operations/new/count', undefined, signal) }).data?.count
+
+export const useReceipt = (id: string) => useQuery({ queryKey: [FISCAL, 'doc', id], queryFn: ({ signal }) => api.get<ReceiptView>(`/fiscal/receipts/${enc(id)}`, undefined, signal) })
+export const useOperation = (id: string) => useQuery({ queryKey: [BANK, 'doc', id], queryFn: ({ signal }) => api.get<OperationView>(`/bank/operations/${enc(id)}`, undefined, signal) })
+export const useShifts = () => useQuery({ queryKey: [FISCAL, 'shifts'], queryFn: ({ signal }) => api.get<CompanyShift[]>('/fiscal/shifts', undefined, signal) })
+export const useClosedShifts = () => useJournal<CursorPage<ShiftView>>('/fiscal/shifts/closed', `${FISCAL}-closed`, {})
+export const useOrderMoney = (ref: string, enabled = true) => useQuery({ queryKey: ['orders', 'money', ref], queryFn: ({ signal }) => api.get<OrderMoney>(`/orders/${enc(ref)}/money`, undefined, signal), enabled })
+/** paid orders for «Провести чек» */
+export const useReceiptOrders = (q: string, enabled: boolean) =>
+  useQuery({ queryKey: [FISCAL, 'orders', q], queryFn: ({ signal }) => api.get<OrderMoney[]>('/fiscal/orders', { q: q || undefined }, signal), enabled, placeholderData: keepPreviousData })
+export const useLookup = (orderId: string | undefined, number: string) =>
+  useQuery({ queryKey: ['fiscal-lookup', orderId, number], queryFn: ({ signal }) => api.get<{ number: string; amount: number; register: string }>('/fiscal/lookup', { orderId, number }, signal), enabled: Boolean(orderId) && /^\d{10}$/.test(number), retry: false })
+export const useTargets = (operationId: string | null, q: string) =>
+  useQuery({ queryKey: [BANK, 'targets', operationId, q], queryFn: ({ signal }) => api.get<Target[]>('/bank/targets', { operationId: operationId ?? undefined, q: q || undefined }, signal), placeholderData: keepPreviousData })
+export const useMoneySettings = (enabled = true) => useQuery({ queryKey: ['payment-settings'], queryFn: ({ signal }) => api.get<MoneySettings>('/payment-settings', undefined, signal), enabled })
+
+/** connected accounts: «company:bank» */
+export function useAccounts() {
+  const orgs = useOrganizations().data ?? []
+  const settings = useMoneySettings().data
+  return orgs.flatMap((o) =>
+    (['privat', 'mono'] as BankId[]).flatMap((bank) => {
+      const c = settings?.connections[o.id]?.[bank]
+      return c && c.state !== 'off' ? [{ id: `${o.id}:${bank}`, companyId: o.id, company: o.name, bank, account: c.name }] : []
+    }),
+  )
+}
+
+// ---------------------------------------------------------------- writes
+
+export interface PaymentForm {
+  /** made when the dialog opens: a second click or a repeat after a lost answer changes nothing */
+  key: string
+  method: PayWay
+  amount: number
+  at?: string
+  externalId?: string
+  reason?: string
+  receipt?: boolean
+  send?: boolean
+}
+export interface PaymentResult {
+  money: OrderMoney
+  /** the service has confirmed the payment itself */
+  found: boolean
+  receipt: Receipt | null
+}
+
+/** Money changes orders, journals, super-orders and shifts at once: everything of them is read again. */
+export function useMoneyWrites() {
+  const qc = useQueryClient()
+  const w = async <T>(p: Promise<T>): Promise<T> => {
+    const r = await p
+    await Promise.all([FISCAL, `${FISCAL}-closed`, BANK, 'orders', 'super-orders', 'own-companies'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+    return r
+  }
+  const settings = async (p: Promise<MoneySettings>) => {
+    qc.setQueryData(['payment-settings'], await p)
+    void qc.invalidateQueries({ queryKey: [FISCAL] })
+  }
+  const receipt = (id: string) => `/fiscal/receipts/${enc(id)}`
+  const operation = (id: string) => `/bank/operations/${enc(id)}`
+  return {
+    pay: (ref: string, b: PaymentForm) => w(api.post<PaymentResult>(`/orders/${enc(ref)}/payments`, b)),
+    check: (ref: string) => w(api.post<{ payment: Payment | null; money: OrderMoney }>(`/orders/${enc(ref)}/payments/check`)),
+    cancelPayment: (id: string, reason: string) => w(api.post<Payment>(`/payments/${enc(id)}/cancel`, { reason })),
+    issue: (b: { key: string; orderId: string; method: PayWay; amount: number; reason: string; send: boolean }) => w(api.post<ReceiptView>('/fiscal/receipts', b)),
+    recordOutside: (b: { key: string; orderId: string; number: string; at: string; reason: string }) => w(api.post<ReceiptView>('/fiscal/receipts/outside', b)),
+    retry: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/retry`)),
+    returnSale: (id: string, b: { key: string; amount: number; reason: string; comment: string }) => w(api.post<ReceiptView>(`${receipt(id)}/return`, b)),
+    sendReceipt: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/send`)),
+    moveCash: (companyId: string, b: { key: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }) => w(api.post<ReceiptRow>(`/fiscal/shifts/${enc(companyId)}/cash`, b)),
+    closeShift: (companyId: string) => w(api.post<ShiftView>(`/fiscal/shifts/${enc(companyId)}/close`)),
+    sync: () => w(api.post<{ added: number; allocated: number; confirmed: number }>('/bank/sync')),
+    addIncome: (b: { key: string; companyId: string; service: 'privat' | 'mono'; targetId: string; amount: number; at: string; documentNo: string; party: string }) => w(api.post<OperationView>('/bank/operations', b)),
+    allocate: (id: string, items: Array<{ id: string; amount: number }>) => w(api.post<OperationView>(`${operation(id)}/allocate`, { items })),
+    unallocate: (id: string, reason: string) => w(api.post<OperationView>(`${operation(id)}/unallocate`, { reason })),
+    refund: (id: string, b: Omit<BankOperation['refunds'][number], 'posting'>) => w(api.post<OperationView>(`${operation(id)}/refund`, b)),
+    saveRules: (b: MoneyRules) => settings(api.put<MoneySettings>('/payment-settings', b)),
+    connect: (companyId: string, s: ServiceId, b: NewConnection) => settings(api.put<MoneySettings>(`/payment-settings/${companyId}/${s}`, b)),
+    disconnect: (companyId: string, s: ServiceId) => settings(api.delete<MoneySettings>(`/payment-settings/${companyId}/${s}`)),
+    checkConnection: (companyId: string, s: ServiceId, b: NewConnection) => api.post<{ ok: boolean; text: string }>(`/payment-settings/${companyId}/${s}/check`, b),
+  }
+}

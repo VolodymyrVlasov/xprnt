@@ -12,6 +12,7 @@ import { generateItems, historyFrame, impositionReport, preflightReport, related
 import { db, saveDb } from '../db'
 import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
+import { moneyOf, payByStatus } from '../moneyStore'
 import { sourceIndex } from '../products'
 import { shortNameOf } from './companies'
 import { API, error, handle } from './utils'
@@ -108,6 +109,9 @@ export const orderItemsOf = (orderRef: string): DocItem[] => {
   return o ? itemsOf(o) : []
 }
 
+/** what of the past events is about the money the order was seeded with */
+const seededMoney = (o: Order) => ({ seeded: db.money.payments.some((p) => p.id === `${o.id}-p`), receipt: db.money.receipts.find((r) => r.id === `${o.id}-r`)?.number ?? null })
+
 function sysComment(o: Order, user: User, text: string) {
   db.comments.push({ id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text, created_at: now().toISOString(), system: true })
 }
@@ -155,7 +159,7 @@ export const orderDocHandlers = [
       await delay(300)
       const skipped = back ? [] : LIFECYCLE.slice(stageIndex(from) + 1, stageIndex(b.status))
       o.status = b.status
-      if (b.status === 'paid') o.payment_status = 'paid'
+      if (b.status === 'paid') payByStatus(db, o, now(), { name: nameOf(user), manual: true })
       // a confirmed quote of a payer with a contract joins the super-order
       if ((from === 'calculation' || from === 'remind') && !back) collect(o, user)
       if (b.status === 'successful') o.done_at = now().toISOString()
@@ -409,7 +413,7 @@ export const orderDocHandlers = [
       if (!o) return error(404, 'Замовлення не знайдено')
       const at = now()
       const stored = db.history.filter((e) => e.order_id === o.id)
-      const all = [...(o.reprint_of ? [] : synthesizeHistory(o, itemsOf(o), at)), ...stored].sort((a, b) => a.at.localeCompare(b.at))
+      const all = [...(o.reprint_of ? [] : synthesizeHistory(o, itemsOf(o), at, seededMoney(o))), ...stored].sort((a, b) => a.at.localeCompare(b.at))
       const types = (url.searchParams.get('types') ?? '').split(',').filter(Boolean)
       const events = types.length ? all.filter((e) => e.group === 'origin' || e.group === 'finish' || types.includes(e.group)) : all
       return HttpResponse.json({ number: o.number, ...historyFrame(o, all, at), events })
@@ -421,7 +425,7 @@ export const orderDocHandlers = [
     handle(({ params }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now())))
+      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now())))
     }),
   ),
 

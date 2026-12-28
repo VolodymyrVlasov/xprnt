@@ -1,20 +1,26 @@
-import { Building2, ChevronRight, Copy, CreditCard, FileText, Folder, Hash, Landmark, Link2, Mail, MessageSquare, Printer, ReceiptText, Send, UserRound, Wallet } from 'lucide-react'
+import { Banknote, ChevronRight, CreditCard, FileText, Folder, Hash, Landmark, Mail, Printer, ReceiptText, RefreshCw, Send, Trash2, TriangleAlert, UserRound, Wallet } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
 
+import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { useMoneyWrites } from '@/features/money/api'
+import { byText, needsReceipt, WAY_LABEL } from '@/features/money/model'
+import { attempt } from '@/features/money/form'
+import type { OrderMoney, Payment } from '@/features/money/types'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import type { Order } from '@/types'
 
-import { useOrganizations } from './api'
 import { MegaTop } from './MegaMenu'
 import { IcoTile, Line, SecHead, Stages } from './parts'
 
-const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0
-const at = (o: Order, min: number) => formatDateTime(new Date(new Date(o.created_at).getTime() + min * 60_000).toISOString())
-
-function Act({ icon: Icon, label }: { icon: typeof Printer; label: string }) {
+function Act({ icon: Icon, label, onClick }: { icon: typeof Printer; label: string; onClick?: () => void }) {
   return (
-    <Button variant="outline" size="icon-sm" aria-label={label} title={label} onClick={() => notImplemented(label)}>
+    <Button variant="outline" size="icon-sm" aria-label={label} title={label} onClick={onClick ?? (() => notImplemented(label))}>
       <Icon />
     </Button>
   )
@@ -22,14 +28,15 @@ function Act({ icon: Icon, label }: { icon: typeof Printer; label: string }) {
 
 /**
  * «Оплата» of a paid order (Order-Detail-Paid — card / gateway, Order-Detail-Paid-Bank — bank transfer):
- * paid amount with stages, payment details, the fiscal check or the documents with actions.
+ * paid amount with stages, the payments, the fiscal receipts or the documents with actions.
  */
-export function PaymentPaid({ order }: { order: Order }) {
-  const orgs = useOrganizations()
-  const org = orgs.data?.find((x) => x.id === order.company_id)
-  const bank = order.payment_method === 'bank'
-  const h = hash(order.number)
-  const total = Number(order.total_price)
+export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: Order; money: OrderMoney; editable: boolean; onReceipt: () => void }) {
+  const live = m.payments.filter((p) => !p.canceled)
+  const last = live.at(-1)
+  const bank = live.length ? live.every((p) => !needsReceipt(p.method)) : order.payment_method === 'bank'
+  const receipts = m.receipts.filter((r) => r.kind === 'sale' || r.kind === 'return')
+  const issued = receipts.findLast((r) => r.kind === 'sale' && r.state === 'done')
+  const refunded = m.received > 0 && m.refunded >= m.received
   return (
     <>
       <MegaTop
@@ -39,102 +46,178 @@ export function PaymentPaid({ order }: { order: Order }) {
               <Wallet />
             </IcoTile>
             <span className="text-base leading-6 font-semibold">Оплата</span>
-            <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-success-soft px-2 text-xs font-medium text-success">✓ Оплачено · {bank ? 'Проведено' : 'фіскалізовано'}</span>
+            {refunded ? (
+              <span className="inline-flex h-6 items-center rounded-sm bg-muted px-2 text-xs font-medium text-muted-foreground">Гроші повернено</span>
+            ) : m.missing > 0 ? (
+              <span className="num inline-flex h-6 items-center gap-1 rounded-sm bg-warning-soft px-2 text-xs font-medium text-warning">
+                <TriangleAlert className="size-3" />
+                Оплачено · без чека {formatMoney(m.missing)}
+              </span>
+            ) : (
+              <span className="inline-flex h-6 items-center gap-1 rounded-sm bg-success-soft px-2 text-xs font-medium text-success">✓ Оплачено · {bank ? 'Проведено' : 'фіскалізовано'}</span>
+            )}
           </>
+        }
+        right={
+          editable &&
+          m.missing > 0 && (
+            <Button size="sm" onClick={onReceipt}>
+              <ReceiptText />
+              Провести чек
+            </Button>
+          )
         }
       />
       <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-0 [&>*]:min-w-0 [&>*]:border-l [&>*]:px-5 [&>*:first-child]:border-l-0 [&>*:first-child]:pl-0">
         <div className="flex flex-col gap-1">
           <span className="text-xs leading-4 text-muted-foreground">Оплачено</span>
           <span className="flex items-baseline gap-2">
-            <span className="num text-[26px] leading-8 font-semibold">{formatMoney(total)}</span>
-            <span className="num text-xs text-muted-foreground">{bank ? `зараховано ${at(order, 1440).slice(0, 10)}` : at(order, 95)}</span>
+            <span className="num text-[26px] leading-8 font-semibold">{formatMoney(m.received)}</span>
+            {last && <span className="num text-xs text-muted-foreground">{formatDateTime(last.at)}</span>}
           </span>
+          {m.refunded > 0 && <span className="num text-[13px] text-muted-foreground">Повернено {formatMoney(m.refunded)}</span>}
           <Stages
-            done={3}
+            done={bank ? 2 : m.missing > 0 ? 1 : issued?.sentAt ? 3 : 2}
             steps={
               bank
-                ? [
-                    { label: 'Рахунок', time: at(order, 30) },
-                    { label: 'Оплачено', time: at(order, 1440) },
-                    { label: 'Документи', time: at(order, 1500) },
-                  ]
+                ? [{ label: 'Рахунок' }, { label: 'Оплачено', time: last && formatDateTime(last.at) }, { label: 'Документи' }]
                 : [
-                    { label: 'Оплачено', time: at(order, 95) },
-                    { label: 'Фіскалізовано', time: at(order, 96) },
-                    { label: 'Чек надіслано' },
+                    { label: 'Оплачено', time: last && formatDateTime(last.at) },
+                    { label: 'Фіскалізовано', time: m.missing > 0 || !issued ? undefined : formatDateTime(issued.at) },
+                    { label: 'Чек надіслано', time: issued?.sentAt ? formatDateTime(issued.sentAt) : undefined },
                   ]
             }
           />
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex max-h-56 flex-col gap-1.5 overflow-auto">
           <SecHead icon={<Landmark />}>Оплата</SecHead>
-          {bank ? (
-            <>
-              <span className="text-[13px] font-medium">Безготівка · платіжне доручення</span>
-              <Line icon={<Hash />}>
-                <span className="num">П/д № {1100 + (h % 900)} від {at(order, 1440).slice(0, 10)}</span>
-              </Line>
-              <Line icon={<Landmark />} copy={`UA21305299000002600${h % 10000000}`}>
-                <span className="num">ПриватБанк · UA21 3052 9900 …{String(h % 10000).padStart(4, '0')}</span>
-              </Line>
-              <Line icon={<Building2 />}>на {org?.name}</Line>
-              <Line icon={<UserRound />}>платник {order.customer_name}</Line>
-            </>
-          ) : (
-            <>
-              <Line icon={<CreditCard />}>
-                <span className="num">LiqPay · картка •• {String(1000 + (h % 9000))}</span>
-              </Line>
-              <Line icon={<Link2 />}>оплата за посиланням</Line>
-              <Line icon={<Hash />} copy={String(2810000000 + (h % 9999999))}>
-                <span className="num">ID транзакції {2810000000 + (h % 9999999)}</span>
-              </Line>
-              <Line icon={<Building2 />}>на {org?.name}</Line>
-            </>
-          )}
+          <Payments money={m} editable={editable} />
         </div>
-        <div className="flex flex-col gap-1.5">
-          {bank ? (
-            <>
-              <SecHead icon={<Folder />}>Документи</SecHead>
-              {[
-                ['Рахунок-фактура', `СФ-${order.order_number_id}`, at(order, 30)],
-                ['Видаткова накладна', `РН-${order.order_number_id}`, `${at(order, 1500)} · Вчасно: підписано сторонами`],
-              ].map(([t, n, sub]) => (
-                <button key={n} type="button" onClick={() => notImplemented(`${t} № ${n}`)} className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent p-1 text-left hover:bg-accent">
-                  <FileText className="size-4 flex-none text-muted-foreground" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[13px]">
-                      {t} № {n}
-                    </span>
-                    <span className="num truncate text-xs text-muted-foreground">{sub}</span>
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </button>
-              ))}
-              <div className="mt-1 flex gap-1.5">
-                <Act icon={Printer} label="Друк рахунку" />
-                <Act icon={ReceiptText} label="Друк накладної" />
-                <Act icon={Mail} label="Надіслати e-mail" />
-                <Act icon={Send} label="Надіслати у Вчасно.ЕДО" />
-              </div>
-            </>
-          ) : (
-            <>
-              <SecHead icon={<ReceiptText />}>Чек</SecHead>
-              <span className="num text-[13px] font-medium">Фіскальний чек № {3000000000 + (h % 999999)}</span>
-              <Line icon={<ReceiptText />}>ПРРО «Вчасно.Каса» · {at(order, 96)}</Line>
-              <div className="mt-1 flex gap-1.5">
-                <Act icon={Printer} label="Друк чека" />
-                <Act icon={Copy} label="Копіювати посилання на чек" />
-                <Act icon={Mail} label="Надіслати e-mail" />
-                <Act icon={MessageSquare} label="Надіслати SMS" />
-                <Act icon={Send} label="Надіслати в месенджер" />
-              </div>
-            </>
-          )}
+        <div className="flex max-h-56 flex-col gap-1.5 overflow-auto">
+          {bank ? <BankDocs order={order} /> : <Receipts receipts={receipts} />}
         </div>
+      </div>
+    </>
+  )
+}
+
+/** payments of the order: how much, how, who posted it; one posted by hand may be canceled */
+export function Payments({ money, editable }: { money: OrderMoney; editable: boolean }) {
+  const [canceling, setCanceling] = useState<Payment | null>(null)
+  return (
+    <>
+      {money.payments
+        .filter((p) => !p.canceled)
+        .map((p) => (
+          <div key={p.id} className="flex items-start gap-2 border-b pb-1.5 last:border-b-0">
+            <div className="min-w-0 flex-1">
+              <Line icon={p.method === 'cash' ? <Banknote /> : p.method === 'bank' ? <Landmark /> : <CreditCard />}>
+                <span className="num font-medium">
+                  {WAY_LABEL[p.method]} · {formatMoney(p.amount)}
+                </span>
+              </Line>
+              <Line icon={<Hash />} copy={p.externalId ?? undefined}>
+                <span className="num">
+                  {p.number}
+                  {p.externalId && ` · ${p.method === 'bank' ? 'п/д №' : 'ID'} ${p.externalId}`}
+                </span>
+              </Line>
+              <Line icon={<UserRound />}>
+                <span className="num" title={p.posting.reason}>
+                  {byText(p.posting)} · {formatDateTime(p.posting.at)}
+                </span>
+              </Line>
+            </div>
+            {editable && p.posting.manual && !p.confirmedAt && !p.operationId && (
+              <Button variant="ghost" size="icon-sm" aria-label={`Скасувати ${p.number}`} title="Скасувати оплату" onClick={() => setCanceling(p)}>
+                <Trash2 />
+              </Button>
+            )}
+          </div>
+        ))}
+      {canceling && <CancelPaymentDialog payment={canceling} onClose={() => setCanceling(null)} />}
+    </>
+  )
+}
+
+function CancelPaymentDialog({ payment: p, onClose }: { payment: Payment; onClose: () => void }) {
+  const writes = useMoneyWrites()
+  const [reason, setReason] = useState('')
+  return (
+    <FormDialog
+      title={`Скасувати оплату ${formatMoney(p.amount)}`}
+      width={440}
+      onClose={onClose}
+      action={{
+        label: 'Скасувати оплату',
+        icon: <Trash2 />,
+        destructive: true,
+        disabled: !reason.trim(),
+        run: () =>
+          attempt('Оплату не скасовано')(writes.cancelPayment(p.id, reason), () => {
+            toast.success(`Оплату ${p.number} скасовано`)
+            onClose()
+          }),
+      }}
+    >
+      <Field label="Причина">
+        <Input autoFocus aria-label="Причина" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+    </FormDialog>
+  )
+}
+
+function Receipts({ receipts }: { receipts: OrderMoney['receipts'] }) {
+  const navigate = useNavigate()
+  const writes = useMoneyWrites()
+  const last = receipts.findLast((r) => r.state === 'done')
+  return (
+    <>
+      <SecHead icon={<ReceiptText />}>Чеки</SecHead>
+      {!receipts.length && <span className="text-[13px] text-muted-foreground">Немає</span>}
+      {receipts.map((r) => (
+        <button key={r.id} type="button" onClick={() => navigate(`/cash/${r.id}`)} className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent p-1 text-left hover:bg-accent">
+          {r.state === 'error' ? <RefreshCw className="size-4 flex-none text-destructive" /> : <FileText className="size-4 flex-none text-muted-foreground" />}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="num truncate text-[13px]">
+              {r.kind === 'return' ? 'Повернення' : 'Чек'} {r.number ? `ФН ${r.number}` : 'не пробито'} · {formatMoney(r.amount)}
+            </span>
+            <span className={`num truncate text-xs ${r.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.state === 'error' ? r.error?.text : `${byText(r.posting)} · ${formatDateTime(r.at)}`}</span>
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </button>
+      ))}
+      {last && (
+        <div className="mt-1 flex gap-1.5">
+          <Act icon={Printer} label="Друк чека" />
+          <Act icon={Send} label="Надіслати чек клієнту" onClick={() => void attempt('Чек не надіслано')(writes.sendReceipt(last.id), () => toast.success('Чек надіслано'))} />
+        </div>
+      )}
+    </>
+  )
+}
+
+function BankDocs({ order }: { order: Order }) {
+  return (
+    <>
+      <SecHead icon={<Folder />}>Документи</SecHead>
+      {[
+        ['Рахунок-фактура', `СФ-${order.order_number_id}`],
+        ['Видаткова накладна', `РН-${order.order_number_id}`],
+      ].map(([t, n]) => (
+        <button key={n} type="button" onClick={() => notImplemented(`${t} № ${n}`)} className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent p-1 text-left hover:bg-accent">
+          <FileText className="size-4 flex-none text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-[13px]">
+            {t} № {n}
+          </span>
+          <ChevronRight className="size-4 text-muted-foreground" />
+        </button>
+      ))}
+      <div className="mt-1 flex gap-1.5">
+        <Act icon={Printer} label="Друк рахунку" />
+        <Act icon={ReceiptText} label="Друк накладної" />
+        <Act icon={Mail} label="Надіслати e-mail" />
+        <Act icon={Send} label="Надіслати у Вчасно.ЕДО" />
       </div>
     </>
   )
