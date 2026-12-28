@@ -250,6 +250,7 @@ describe('global search', () => {
     expect(found('admin', 'гнатюк').orders.items.some((o) => o.number === 'ПФ-004218')).toBe(true)
     expect(found('admin', '050 000 00 34').orders.items.map((o) => o.number)).toEqual(['ПФ-004217', 'ПФ-004087'])
     expect(found('prepress', 'пф-0042').orders.total).toBe(0)
+    expect(found('admin', 'гнатюк').clients.items.find((c) => c.kind === 'contacts' && c.name === 'Марія Гнатюк')).toMatchObject({ orders: 1, sum: 3400 })
   })
   it('hides clients and sums from the workshop', () => {
     const o = db.orders.find((x) => x.number === 'W-2481')!

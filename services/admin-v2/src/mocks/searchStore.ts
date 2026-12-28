@@ -3,6 +3,7 @@ import { formatInt } from '@/lib/format'
 import { CAPABILITIES, NAV_ACCESS } from '@/lib/permissions'
 import type { Role } from '@/types'
 
+import { bafOrdersOf } from './bafStore'
 import type { MockDb } from './db'
 import { phoneHas, phoneOf } from './posStore'
 import { stateOf } from './shipmentStore'
@@ -23,6 +24,13 @@ export function search(db: MockDb, role: Role, query: string, limit: number): Se
   const firstPhone = (id: string | null | undefined) => contacts.get(id ?? '')?.points.find((p) => p.kind === 'phone')?.value ?? null
   const price = (n: number) => (caps.canSeePrices ? n : null)
 
+  /** old orders count too, except those already made into ours */
+  const withOld = (kind: ClientHit['kind'], c: { id: string; orders_count: number; orders_sum: number; last_order_at?: string | null }) => {
+    const old = bafOrdersOf(db, kind, c.id).filter((o) => !o.orderId)
+    const dates = [c.last_order_at, ...old.map((o) => new Date(o.date).toISOString())].filter((d): d is string => Boolean(d))
+    return { orders: c.orders_count + old.length, lastOrderAt: dates.sort().at(-1) ?? null, sum: price(c.orders_sum + old.reduce((n, o) => n + o.total, 0)) }
+  }
+
   const clients: ClientHit[] = !sees('clients')
     ? []
     : [
@@ -30,11 +38,11 @@ export function search(db: MockDb, role: Role, query: string, limit: number): Se
           .filter((c) => !c.archived && text(c.name, c.code))
           .map((c): ClientHit => {
             const main = db.members.filter((m) => m.company_id === c.id && !m.until).sort((a, b) => Number(b.is_main) - Number(a.is_main))[0]
-            return { id: c.id, kind: 'companies', name: c.name, sub: [contacts.get(main?.contact_id ?? '')?.name, firstPhone(main?.contact_id), c.code].filter(Boolean).join(' · '), orders: c.orders_count, lastOrderAt: c.last_order_at ?? null, sum: price(c.orders_sum) }
+            return { id: c.id, kind: 'companies', name: c.name, sub: [contacts.get(main?.contact_id ?? '')?.name, firstPhone(main?.contact_id), c.code].filter(Boolean).join(' · '), ...withOld('companies', c) }
           }),
         ...db.contacts
           .filter((c) => !c.archived && (text(c.name, ...c.points.map((p) => p.value)) || c.points.some((p) => p.kind === 'phone' && phoneHas(p.value, q))))
-          .map((c): ClientHit => ({ id: c.id, kind: 'contacts', name: c.name, sub: firstPhone(c.id) ?? c.points[0]?.value ?? '', orders: c.orders_count, lastOrderAt: c.last_order_at, sum: price(c.orders_sum) })),
+          .map((c): ClientHit => ({ id: c.id, kind: 'contacts', name: c.name, sub: firstPhone(c.id) ?? c.points[0]?.value ?? '', ...withOld('contacts', c) })),
       ]
 
   const ours = db.orders
