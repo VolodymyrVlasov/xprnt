@@ -204,6 +204,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/shipments/`.
 
+### 38. РМК: робоче місце касира
+Логіка: [specs/38-pos.md](specs/38-pos.md)  
+[Pos-Start](screens/Pos-Start.html) · [Pos-Cash](screens/Pos-Cash.html) · [Pos-Card](screens/Pos-Card.html) · [Pos-Done](screens/Pos-Done.html) · [Pos-Print](screens/Pos-Print.html) · [Pos-Error](screens/Pos-Error.html) · [Pos-Return](screens/Pos-Return.html) · [Pos-Return-Part](screens/Pos-Return-Part.html) · [Pos-In](screens/Pos-In.html) · [Pos-Out](screens/Pos-Out.html) · [Help-Pos](screens/Help-Pos.html)
+
+Реалізація: `services/admin-v2/src/features/pos/`.
+
 ## Глобальні правила каркаса
 
 ```
