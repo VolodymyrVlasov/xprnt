@@ -195,6 +195,7 @@ export const orderDocHandlers = [
         if (asked.length && !b.writeOff) return error(422, 'Вкажіть, скільки матеріалу списати')
         const written = writeOffCanceled(o, b.writeOff ?? [])
         if (!written.ok) return error(written.status, written.detail)
+        o.canceled_from = from
         o.status = 'canceled'
         sysComment(o, user, `✕ Замовлення скасовано: ${b.reason}${b.comment ? `. ${b.comment}` : ''}`)
         log(o, user, { group: 'status', text: `Замовлення скасовано · ${b.reason}`, from, to: 'canceled' })

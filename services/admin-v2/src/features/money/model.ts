@@ -1,8 +1,10 @@
 import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import { formatMoney } from '@/lib/format'
+import { stageIndex } from '@/lib/status'
+import type { OrderStatus } from '@/types'
 
-import type { AcquiringId, BankId, BankOperation, Connection, OperationState, OrderReturn, PayWay, Posting, ReceiptKind, ServiceId, Till } from './types'
+import type { AcquiringId, BankId, BankOperation, Connection, MadeState, OperationState, OrderReturn, PayWay, Posting, ReceiptKind, ServiceId, Till } from './types'
 
 export const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 export const WAY_LABEL: Record<PayWay, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'На рахунок' }
@@ -67,10 +69,21 @@ export function splitSum(total: number, weights: number[]): number[] {
 }
 
 /** what is given back for the picked pieces; everything that is left gives all the money that is left */
-export function returnSum(r: OrderReturn, picked: Record<string, number>): number {
+export function returnSum(r: OrderReturn, picked: Record<string, number>, materials: Record<string, number> = {}): number {
   const some = r.lines.map((l) => ({ l, n: picked[l.id] ?? 0 }))
   if (some.every(({ l, n }) => n === l.left)) return r.left
-  return Math.min(r.left, cents(some.reduce((n, x) => n + (x.l.value * x.n) / x.l.quantity, 0)))
+  return Math.min(r.left, cents(some.reduce((n, x) => n + piecesSum(x.l, x.n) + (materials[x.l.id] ?? 0), 0)))
+}
+/** for `n` pieces of a line; materials returned before are not paid twice */
+export const piecesSum = (l: OrderReturn['lines'][number], n: number) => Math.min(l.rest, (l.value * n) / l.quantity)
+/** the most that may be returned for the materials of a started item besides `n` of its pieces */
+export const materialsMax = (l: OrderReturn['lines'][number], n: number) => (l.made === 'started' ? Math.floor((l.rest - piecesSum(l, n)) * 100 + 1e-6) / 100 : 0)
+
+/** what is done with an item in an order of this status; `ready` — the executor has marked it */
+export function madeState(status: OrderStatus, ready?: boolean): MadeState {
+  if (status === 'returned' || stageIndex(status) >= stageIndex('done')) return 'made'
+  if (stageIndex(status) < stageIndex('printing')) return 'new'
+  return ready ? 'made' : 'started'
 }
 
 /** how the sum goes over the receipts it is returned from */
