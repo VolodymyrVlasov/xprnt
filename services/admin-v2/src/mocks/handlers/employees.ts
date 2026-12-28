@@ -5,6 +5,7 @@ import { toMin } from '@/features/production/model/calendar'
 import type { DistributeInput, Employee, Hours, SkillLevel, WorkSchedule, Ymd } from '@/features/production/types'
 import type { User } from '@/types'
 
+import { homeBranch, oneBranch } from '../branchScope'
 import { db, saveDb, workshop } from '../db'
 import { workOps } from '../production'
 import { API, error, handle } from './utils'
@@ -35,12 +36,13 @@ export const employeeHandlers = [
 
   http.put(
     `${API}/employees/:id`,
-    handle(async ({ params, request, user }) => {
+    handle(async ({ params, request, url, user }) => {
       const no = denied(user)
       if (no) return no
       const body = (await request.json()) as Employee
       const isNew = params.id === 'new'
-      const e = { ...body, id: isNew ? crypto.randomUUID() : String(params.id) }
+      const branchId = body.branchId || (oneBranch({ request, url, user }) ?? homeBranch(user))
+      const e = { ...body, id: isNew ? crypto.randomUUID() : String(params.id), branchId, extraBranchIds: body.extraBranchIds.filter((x) => x !== branchId) }
       const wrong = checkEmployee(e)
       if (wrong) return error(422, wrong)
       const i = db.employees.findIndex((x) => x.id === e.id)
