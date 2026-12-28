@@ -276,7 +276,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       )}
 
       {/* ---- action row: state buttons · stepper · icons ---- */}
-      <div className="flex min-h-9 flex-none items-center gap-4">
+      <div className="flex min-h-9 flex-none items-center gap-4 phone:flex-wrap phone:gap-x-2 phone:gap-y-3">
         {!accepted && caps.canEditOrder ? (
           <Button onClick={accept} disabled={busy} className="w-[200px]">
             <UserCheck />
@@ -304,7 +304,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
             {readyCount} з {doc.items.length} готово
           </span>
         )}
-        <div className="flex flex-none items-center gap-1" aria-label="Дії із замовленням">
+        <div className="flex flex-none items-center gap-1 phone:ml-auto" aria-label="Дії із замовленням">
           <DropdownMenu open={basisOpen && !doc.view_only} onOpenChange={setBasisOpen}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" disabled={doc.view_only} aria-label="Створити на підставі · F9" title="Створити на підставі · F9">
@@ -335,7 +335,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 phone:flex-none phone:gap-3">
         <MegaMenu
           cells={cells}
           open={open}
@@ -400,7 +400,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                 )}
                 footer={
                   <>
-                    <div className="mt-1 grid grid-cols-3 gap-2 rounded-md bg-muted px-3 py-2.5">
+                    <div className="mt-1 grid grid-cols-3 phone:grid-cols-1 gap-2 rounded-md bg-muted px-3 py-2.5">
                       <Stat label="До сплати" value={formatMoney(money?.due ?? total)} strong />
                       <Stat label="Надійшло" value={formatMoney(money?.received ?? 0)} />
                       <Stat label="Фіскалізовано" value={formatMoney(money?.fiscalized ?? 0)} />
@@ -506,7 +506,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         />
 
         {caps.canSeePrices && (
-          <section aria-label="Підсумок" className="flex h-[76px] flex-none items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
+          <section aria-label="Підсумок" className="flex h-[76px] flex-none items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3 phone:gap-3 phone:px-3">
             <Stat label="Сума" value={formatMoney(total + (doc.baf?.discount ?? 0) + lineDiscounts)} />
             {Boolean(doc.baf?.discount) && <Stat label="Ціна з BAF" value={`−${formatMoney(doc.baf!.discount!)}`} />}
             <Stat label="Ручна знижка" value={lineDiscounts ? `−${formatMoney(lineDiscounts)}` : formatMoney(0)} />

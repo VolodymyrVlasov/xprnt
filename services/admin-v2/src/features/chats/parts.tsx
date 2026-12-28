@@ -1,5 +1,5 @@
 import { isSameDay } from 'date-fns'
-import { FileText, Paperclip, Search, UserRound, X } from 'lucide-react'
+import { ArrowLeft, FileText, Paperclip, Search, UserRound, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 import { Avatar } from '@/components/order/requisites/parts'
@@ -109,6 +109,16 @@ export const PickedFile = ({ file, onRemove }: { file: ChatFile; onRemove: () =>
 )
 
 /** Messages by days; opens at the newest and stays there when a new one comes. */
+/** On a phone the list and the conversation take turns; an open conversation covers the whole screen. */
+export const chatFrame = (open: boolean) => (open ? 'phone:fixed phone:inset-0 phone:z-40 phone:grid-cols-1 phone:rounded-none phone:border-0 phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)] phone:[&>*:first-child]:hidden' : 'phone:grid-cols-1 phone:[&>*:not(:first-child)]:hidden')
+/** The panel beside the feed; on a phone it opens over the conversation. */
+export const sideFrame = (open: boolean) => (open ? 'phone:fixed phone:inset-0 phone:z-50 phone:w-auto phone:border-0 phone:bg-card phone:pt-[env(safe-area-inset-top)] phone:pb-[env(safe-area-inset-bottom)]' : 'phone:hidden')
+export const BackButton = ({ onClick, label = 'До списку' }: { onClick: () => void; label?: string }) => (
+  <Button variant="ghost" size="icon" aria-label={label} className="-ml-1 hidden flex-none phone:inline-flex" onClick={onClick}>
+    <ArrowLeft />
+  </Button>
+)
+
 export function Feed<T extends { id: string; at: string }>({ items, jump, children }: { items: T[]; /** the message to show and mark */ jump?: string | null; children: (m: T) => React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const last = items.at(-1)?.id
@@ -119,11 +129,11 @@ export function Feed<T extends { id: string; at: string }>({ items, jump, childr
     if (jump) box.current?.querySelector(`[data-message="${CSS.escape(jump)}"]`)?.scrollIntoView({ block: 'center' })
   }, [jump])
   return (
-    <div ref={box} role="log" aria-label="Повідомлення" className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-5 py-4">
+    <div ref={box} role="log" aria-label="Повідомлення" className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-5 py-4 phone:px-3">
       {items.map((m, i) => (
         <div key={m.id} data-message={m.id} className="flex flex-col gap-3">
           {(i === 0 || !isSameDay(new Date(items[i - 1].at), new Date(m.at))) && <span className="border-b pb-1.5 text-center text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">{dayTitle(m.at)}</span>}
-          <div className={cn('-mx-5 flex flex-col px-5 transition-colors duration-500', m.id === jump && 'bg-primary/10 py-2')}>{children(m)}</div>
+          <div className={cn('-mx-5 flex flex-col px-5 phone:-mx-3 phone:px-3 transition-colors duration-500', m.id === jump && 'bg-primary/10 py-2')}>{children(m)}</div>
         </div>
       ))}
     </div>

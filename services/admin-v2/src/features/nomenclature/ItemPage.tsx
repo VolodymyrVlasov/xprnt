@@ -77,7 +77,7 @@ export function ItemPage() {
 
 function ItemSkeleton() {
   return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[14px]" aria-busy="true">
+    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 gap-[14px]" aria-busy="true">
       <Skeleton className="h-[540px] rounded-lg" />
       <div className="flex flex-col gap-[14px]">
         <Skeleton className="h-[230px] rounded-lg" />
@@ -224,7 +224,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
         {tab === 'stock' && detail && <StockTab itemId={detail.id} itemName={detail.name} isRoll={detail.carrier === 'roll'} widthIds={detail.rollWidths.map((w) => w.id)} rollWasteMm={rollParams?.rollWasteMm ?? 750} />}
         {tab === 'history' && detail && <PriceHistory versions={detail.priceHistory} />}
         {tab === 'data' && (
-          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-[14px]">
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
             {/* ---- left: Назва і облік ---- */}
             <NomCard title="Назва і облік">
               <Field label="Назва" error={errors.name}>
@@ -247,7 +247,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                   </SelectContent>
                 </Select>
               </Field>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 phone:grid-cols-1 gap-4">
                 <Field label="ID">
                   <Input value={isNew ? '' : String(draft.id)} disabled className={DISABLED} />
                 </Field>
@@ -255,7 +255,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                   <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
                 </Field>
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_256px] gap-4">
+              <div className="grid grid-cols-[minmax(0,1fr)_256px] phone:grid-cols-1 gap-4">
                 <Field label="Артикул">
                   <Input value={draft.article} onChange={(e) => up({ article: e.target.value })} />
                 </Field>

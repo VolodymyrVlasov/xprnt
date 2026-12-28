@@ -25,14 +25,14 @@ import type { ImpositionRow, ImpositionTab } from './types'
 const none = <span className="text-muted-foreground">—</span>
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
 const COLS: Column<ImpositionRow, ImpositionCol>[] = [
-  { id: 'deadline', label: 'Дедлайн', width: 124, cell: (r) => (r.deadline ? <Two a={formatDate(r.deadline)} b={time(r.deadline)} /> : none) },
-  { id: 'order', label: 'Замовлення', width: 156, cell: (r) => <Two a={<span className="mono">{r.order}</span>} b={r.client} /> },
-  { id: 'item', label: 'Виріб · тираж', cell: (r) => <Two a={<span title={r.item}>{r.item}</span>} b={`${formatInt(r.qty)} ${r.unit}`} /> },
+  { id: 'deadline', label: 'Дедлайн', m: 'm-r2', width: 124, cell: (r) => (r.deadline ? <Two a={formatDate(r.deadline)} b={time(r.deadline)} /> : none) },
+  { id: 'order', label: 'Замовлення', m: 'm-l1', width: 156, cell: (r) => <Two a={<span className="mono">{r.order}</span>} b={r.client} /> },
+  { id: 'item', label: 'Виріб · тираж', m: 'm-l2', cell: (r) => <Two a={<span title={r.item}>{r.item}</span>} b={`${formatInt(r.qty)} ${r.unit}`} /> },
   { id: 'sheet', label: 'Аркуш · машина', width: 188, cell: (r) => <Two a={`${r.sheet.name} ${r.sheet.w} × ${r.sheet.h}`} b={r.machine} /> },
   { id: 'per', label: 'На аркуші', width: 92, cell: (r) => (r.layout ? <Two a={`${r.layout.per_sheet} шт`} b={`${r.layout.layout.cols} × ${r.layout.layout.rows}`} /> : none) },
   { id: 'sheets', label: 'Аркушів', width: 92, right: true, cell: (r) => (r.layout ? <Two a={formatInt(r.layout.sheets)} b={`${formatInt(r.layout.sheets - r.layout.overs)} + ${r.layout.overs}`} /> : none) },
   { id: 'fill', label: 'Заповнення', width: 108, right: true, cell: (r) => (r.layout ? percent(r.layout.utilization) : none) },
-  { id: 'state', label: 'Стан', width: 188, cell: (r) => <ImpositionBadge r={r} /> },
+  { id: 'state', label: 'Стан', m: 'm-r1', width: 188, cell: (r) => <ImpositionBadge r={r} /> },
 ]
 const EMPTY: Record<ImpositionTab, string> = { queue: 'Черга порожня', attention: 'Усе розкладено', all: 'Виробів ще немає' }
 

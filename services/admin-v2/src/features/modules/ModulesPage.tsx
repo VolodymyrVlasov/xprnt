@@ -70,7 +70,7 @@ function Modules() {
       ) : !list.data ? (
         <Skeleton className="h-96" />
       ) : (
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
           <div className="flex flex-col gap-4">
             {PLACES.map(({ place, title, icon: Icon }) => (
               <section key={place} aria-label={title} className="overflow-hidden rounded-lg border bg-card">

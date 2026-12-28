@@ -52,17 +52,19 @@ function Results({ q }: { q: string }) {
   const all = tab === 'all'
   return (
     <>
-      <section className="flex items-center gap-4 rounded-lg border bg-card py-3.5 pr-4 pl-5">
+      <section className="flex items-center gap-4 rounded-lg border bg-card py-3.5 pr-4 pl-5 phone:gap-2 phone:py-2.5 phone:pr-2 phone:pl-3">
         <div className="min-w-0 flex-1">
           <div className="num truncate text-base font-semibold">
             «{q}»{r && ` — ${formatInt(total)} ${plural(total, HITS)}${found.length ? ` у ${found.length} ${plural(found.length, ['розділі', 'розділах', 'розділах'])}` : ''}`}
           </div>
           {from && <div className="truncate text-sm text-muted-foreground">Результати замінили екран «{from.title}»</div>}
         </div>
-        <Button variant="outline" onClick={() => (from ? navigate(-1) : navigate('/dashboard', { replace: true }))}>
+        <Button variant="outline" aria-label="Завершити пошук" onClick={() => (from ? navigate(-1) : navigate('/dashboard', { replace: true }))}>
           <X />
-          Завершити пошук
-          <Kbd>Esc</Kbd>
+          <span className="phone:hidden">Завершити пошук</span>
+          <span className="phone:hidden">
+            <Kbd>Esc</Kbd>
+          </span>
         </Button>
       </section>
       {r && total > 0 && (
@@ -114,7 +116,7 @@ function Results({ q }: { q: string }) {
 
 function Clients({ rows, q }: { rows: ClientHit[]; q: string }) {
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid grid-cols-2 gap-4 phone:grid-cols-1 phone:gap-2">
       {rows.map((c) => {
         const Icon = c.kind === 'companies' ? Building2 : UserRound
         const to = `/clients/${c.kind}/${c.id}`
@@ -155,7 +157,7 @@ const TR = 'h-[52px] cursor-pointer hover:bg-accent [&>td]:border-b [&>td]:px-3 
 function Table({ head, children }: { head: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-lg border bg-card">
-      <table className="num w-full table-fixed border-collapse text-sm">
+      <table className="mob-list num w-full table-fixed border-collapse text-sm">
         <thead>
           <tr className={TH}>{head}</tr>
         </thead>
@@ -206,20 +208,20 @@ function Orders({ rows, q }: { rows: OrderHit[]; q: string }) {
         const to = o.status ? `/orders/${o.number}` : `/orders/baf/${o.id}`
         return (
           <tr key={o.id} className={TR} onClick={() => navigate(to)}>
-            <td>
-              <span className="mono block truncate text-primary">
+            <td className="m-l1 m-one">
+              <span className="mono block truncate text-primary phone:inline">
                 <Highlight text={o.number} q={q} />
               </span>
-              <span className="block text-xs text-muted-foreground">{formatDate(o.date)}</span>
+              <span className="block text-xs text-muted-foreground phone:ml-1.5 phone:inline">{formatDate(o.date)}</span>
             </td>
-            <td>
+            <td className="m-l2">
               <span className="block truncate font-medium">
                 <Highlight text={o.client} q={q} />
               </span>
               <span className="block truncate text-xs text-muted-foreground">{o.summary}</span>
             </td>
-            {prices && <td className="text-right whitespace-nowrap">{o.total !== null && formatMoney(o.total)}</td>}
-            <td className="truncate">
+            {prices && <td className="m-r2 text-right whitespace-nowrap">{o.total !== null && formatMoney(o.total)}</td>}
+            <td className="m-r1 truncate">
               {o.status ? <StatusBadge status={o.status} /> : <span className="inline-flex h-[22px] items-center rounded-sm bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground">{`BAF${o.state && ` · ${o.state}`}`}</span>}
             </td>
             <td>{o.payment && <Paid status={o.payment} />}</td>
@@ -250,19 +252,19 @@ function Shipments({ rows, q }: { rows: ShipmentHit[]; q: string }) {
     >
       {rows.map((s) => (
         <tr key={s.ttn + s.order} className={TR} onClick={() => navigate(`/orders/${s.order}`)}>
-          <td className="mono truncate">
+          <td className="mono m-l1 truncate">
             <Highlight text={s.ttn} q={q} />
           </td>
-          <td className="mono truncate text-primary">
+          <td className="mono m-r1 truncate text-primary">
             <Highlight text={s.order} q={q} />
           </td>
-          <td>
+          <td className="m-l2">
             <span className="block truncate">
               <Highlight text={s.recipient} q={q} />
             </span>
             <span className="block truncate text-xs text-muted-foreground">{s.place}</span>
           </td>
-          <td className="truncate text-muted-foreground">{STATE_LABEL[s.state]}</td>
+          <td className="m-r2 truncate text-muted-foreground">{STATE_LABEL[s.state]}</td>
           <td>
             <Open to={`/orders/${s.order}`} label={`Відкрити ${s.order}`} />
           </td>
@@ -285,7 +287,7 @@ function Products({ rows, q }: { rows: ProductHit[]; q: string }) {
     >
       {rows.map((p) => (
         <tr key={p.id} className={TR} onClick={() => navigate(`/catalog/products/${p.id}`)}>
-          <td className="truncate font-medium">
+          <td className="m-l1 truncate font-medium">
             <Highlight text={p.name} q={q} />
           </td>
           <td>

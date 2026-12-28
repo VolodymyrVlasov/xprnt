@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Plus, SendHorizontal, Sparkles, Unlink } from 'lucide-react'
+import { PanelRight, Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Plus, SendHorizontal, Sparkles, Unlink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -14,13 +14,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { MergeContactsDialog } from '@/features/clients/MergeContactsDialog'
 import { formatDayMonth, formatMoney } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { AiOrderDialog, DraftBox, FlagBadge, FormStopDialog, FormTile, RequisitesDialog, SummaryPanel } from './AiParts'
 import type { FormDiff } from './aiTypes'
 import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useSendForm, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
-import { AttachButton, ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, PickedFile, SearchField, SystemLine, Unread } from './parts'
+import { BackButton, chatFrame, sideFrame, AttachButton, ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { SentPanel } from './SentPanel'
 import { attachments, canWrite, feedChannel, type FeedView, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatFile, ChatView } from './types'
@@ -34,7 +35,8 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
   const [channel, setChannel] = useState<Channel | null>(null)
   const [q, setQ] = useState('')
   const list = useClientChats({ tab, channel, q: q.trim() })
-  const id = active ?? list.data?.items[0]?.id ?? null
+  const phone = usePhone()
+  const id = active ?? (phone ? null : list.data?.items[0]?.id) ?? null
   const chat = useChat(id)
   const read = useReadChat().mutate
   const unread = chat.data?.unread ?? 0
@@ -43,8 +45,8 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
   }, [id, unread, read])
 
   return (
-    <section className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_300px] overflow-hidden rounded-lg border bg-card">
-      <div className="flex min-h-0 flex-col border-r">
+    <section className={cn('grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_300px] overflow-hidden rounded-lg border bg-card', chatFrame(Boolean(active)))}>
+      <div className="flex min-h-0 flex-col border-r phone:border-r-0">
         <div className="flex flex-none flex-col gap-2.5 border-b p-3">
           <div className="flex gap-2">
             <SearchField value={q} onChange={setQ} />
@@ -105,11 +107,12 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
       {!id ? (
         <div className="col-span-2 flex">{list.data && <Empty>Розмов немає</Empty>}</div>
       ) : chat.isError ? (
-        <div className="col-span-2 flex">
+        <div className="col-span-2 flex phone:col-span-1">
+          <BackButton onClick={() => onOpen(null)} />
           <Empty>Не вдалося відкрити розмову</Empty>
         </div>
       ) : !chat.data ? (
-        <Skeleton className="col-span-2 m-4" />
+        <Skeleton className="col-span-2 m-4 phone:col-span-1" />
       ) : (
         <>
           <Conversation key={chat.data.id} chat={chat.data} ctx={ctx} onOpen={onOpen} />
@@ -122,6 +125,8 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
 /** The feed and, beside it, the client or everything sent in the conversation. */
 function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; onOpen: (id: string | null) => void }) {
   const [view, setView] = useState<FeedView | null>(null)
+  /** a phone shows the panel over the conversation */
+  const [panel, setPanel] = useState(false)
   const [side, setSide] = useState<'client' | 'summary' | 'sent'>('client')
   const [text, setText] = useState('')
   const [ordering, setOrdering] = useState(false)
@@ -134,6 +139,7 @@ function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext;
   }, [jump])
   const sent = attachments(chat.messages)
   const jumpTo = (id: string) => {
+    setPanel(false)
     const m = chat.messages.find((x) => x.id === id)
     // the message may be hidden by the chosen channel
     if (only && m && only !== m.channel) setView(null)
@@ -142,9 +148,10 @@ function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext;
   const count = sent.media.length + sent.files.length + sent.links.length
   return (
     <>
-      <Thread chat={chat} ctx={ctx} only={only} onView={setView} jump={jump} onJump={jumpTo} text={text} onText={setText} />
-      <aside className="flex min-h-0 flex-col border-l">
-        <div className="flex h-16 flex-none items-center border-b px-4">
+      <Thread chat={chat} ctx={ctx} only={only} onView={setView} jump={jump} onJump={jumpTo} text={text} onText={setText} onBack={() => onOpen(null)} onPanel={() => setPanel(true)} />
+      <aside className={cn('flex min-h-0 flex-col border-l', sideFrame(panel))}>
+        <div className="flex h-16 flex-none items-center gap-1 border-b px-4 phone:px-2">
+          <BackButton label="До розмови" onClick={() => setPanel(false)} />
           <Segmented<'client' | 'summary' | 'sent'>
             ariaLabel="Права панель"
             value={side}
@@ -188,14 +195,15 @@ interface TextState {
   onText: (text: string) => void
   onJump: (messageId: string) => void
 }
-function Thread({ chat, ctx, only, onView, jump, ...text }: { chat: ChatView; ctx: ChatContext; only: Channel | null; onView: (v: FeedView | null) => void; jump: string | null } & TextState) {
+function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { onBack: () => void; onPanel: () => void; chat: ChatView; ctx: ChatContext; only: Channel | null; onView: (v: FeedView | null) => void; jump: string | null } & TextState) {
   const patch = usePatchChat(chat.id)
   const [picked, setPicked] = useState<string | null>(null)
   const [reading, setReading] = useState<string | null>(null)
   const used = CHANNELS.filter((c) => chat.messages.some((m) => m.channel === c && m.direction !== 'system'))
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
-      <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
+      <header className="flex h-16 flex-none items-center gap-3 border-b px-5 phone:h-14 phone:gap-1.5 phone:px-2">
+        <BackButton onClick={onBack} />
         <div className="flex min-w-0 flex-1 flex-col">
           <b className="truncate text-sm font-semibold">{chat.name}</b>
           <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : formatPhone(chat.address)}</span>
@@ -207,7 +215,7 @@ function Thread({ chat, ctx, only, onView, jump, ...text }: { chat: ChatView; ct
         )}
         {chat.orders.length > 0 && (
           <Select value={chat.orderNumber ?? NONE} disabled={!chat.canReply} onValueChange={(v) => patch.mutate({ orderNumber: v === NONE ? null : v }, { onError: failed })}>
-            <SelectTrigger aria-label="Замовлення розмови" className="w-[190px] flex-none">
+            <SelectTrigger aria-label="Замовлення розмови" className="w-[190px] flex-none phone:w-[112px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -220,9 +228,12 @@ function Thread({ chat, ctx, only, onView, jump, ...text }: { chat: ChatView; ct
             </SelectContent>
           </Select>
         )}
+        <Button variant="ghost" size="icon" aria-label="Клієнт, підсумок, файли" className="hidden flex-none phone:inline-flex" onClick={onPanel}>
+          <PanelRight />
+        </Button>
       </header>
       {used.length > 1 && (
-        <div className="flex flex-none border-b px-5 py-2">
+        <div className="flex flex-none overflow-x-auto border-b px-5 py-2 phone:px-3">
           <Segmented<Channel | typeof NONE>
             ariaLabel="Канали стрічки"
             value={only ?? NONE}
@@ -251,7 +262,7 @@ function Thread({ chat, ctx, only, onView, jump, ...text }: { chat: ChatView; ct
           if (m.direction === 'system') return <SystemLine text={m.text} at={m.at} />
           const mine = m.direction === 'out'
           return (
-            <div className={cn('flex max-w-[78%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
+            <div className={cn('flex max-w-[78%] phone:max-w-[88%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
               {m.text && <span className={bubble(mine)}><LinkedText text={m.text} /></span>}
               {m.file && <FileTile file={m.file} />}
               {chat.ai.requisites[m.id] && (
@@ -326,7 +337,7 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
       },
     )
   return (
-    <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
+    <div className="flex flex-none flex-col gap-3 border-t px-5 py-4 phone:gap-2 phone:px-3 phone:py-2.5">
       <div className="flex items-center gap-3">
         <Select value={key(to)} onValueChange={onPick}>
           <SelectTrigger aria-label="Канал відповіді" className="w-[170px] flex-none">

@@ -46,7 +46,7 @@ export function ProfilePage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <SaveBar name="Профіль" dirty={dirty} error={Boolean(profileError(p))} save={() => writes.save(p)} reset={reset} />
-      <div className="grid flex-none grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-4">
+      <div className="grid flex-none grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-4">
         <div className="flex flex-col gap-4">
           <Card title="Мої дані">
             <div className="flex flex-col gap-4 p-4">

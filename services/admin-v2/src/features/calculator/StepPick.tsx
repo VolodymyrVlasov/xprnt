@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { usePhone } from '@/lib/usePhone'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCategories } from '@/features/constructor/api'
@@ -12,6 +13,7 @@ import { loadRecent } from './recent'
 
 /** ① «Виріб» (Calc-Pick): categories, search, recent products, tiles */
 export function StepPick({ onPick, current, showPrices }: { onPick: (id: string) => void; current: string | null; showPrices: boolean }) {
+  const phone = usePhone()
   const products = useCalcProducts()
   const categories = useCategories()
   const [cat, setCat] = useState<string | null>(null)
@@ -20,7 +22,7 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
   if (products.isError || categories.isError) return <p className="m-0 text-destructive">Не вдалося завантажити вироби</p>
   if (!products.data || !categories.data)
     return (
-      <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-5">
+      <div className="grid grid-cols-[240px_minmax(0,1fr)] phone:grid-cols-1 gap-5">
         <Skeleton className="h-64" />
         <Skeleton className="h-64" />
       </div>
@@ -36,8 +38,8 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
   const recentItems = known.length ? known : all.slice(0, 4)
 
   return (
-    <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-5">
-      <div className="flex flex-col gap-0.5 border-r pr-3">
+    <div className="grid grid-cols-[240px_minmax(0,1fr)] phone:grid-cols-1 gap-5 phone:gap-3">
+      <div className="flex flex-col gap-0.5 border-r pr-3 phone:-mx-3 phone:flex-row phone:overflow-x-auto phone:border-r-0 phone:px-3 phone:*:w-auto phone:*:flex-none">
         {categories.data.map((c) => {
           const n = count(c.id)
           return (
@@ -58,7 +60,7 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
       <div className="flex flex-col gap-3">
         <div className="relative flex items-center">
           <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
-          <Input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук виробу" aria-label="Пошук виробу" className="pl-8" />
+          <Input autoFocus={!phone} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Пошук виробу" aria-label="Пошук виробу" className="pl-8" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Недавні:</span>
@@ -66,7 +68,7 @@ export function StepPick({ onPick, current, showPrices }: { onPick: (id: string)
             <RecentChip key={p.id} name={p.name} onClick={() => onPick(p.id)} />
           ))}
         </div>
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
           {items.map((p) => (
             <ProductTile key={p.id} product={p} active={current === p.id} showPrice={showPrices} onClick={() => onPick(p.id)} />
           ))}

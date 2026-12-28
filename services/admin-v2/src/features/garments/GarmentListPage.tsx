@@ -54,7 +54,7 @@ export function GarmentListPage() {
           </StateBlock>
         ) : (
           <div className="min-h-0 flex-1 overflow-auto">
-            <table className="tbl w-full table-fixed border-collapse text-sm">
+            <table className="tbl w-full table-fixed [--tbl-min:1020px] border-collapse text-sm">
               <colgroup>
                 {WIDTHS.map((width, i) => (
                   <col key={i} style={{ width }} />

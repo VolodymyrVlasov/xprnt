@@ -24,11 +24,11 @@ export function JournalFooter({
   onMore: () => void
 }) {
   return (
-    <footer className="flex h-12 flex-none items-center justify-between gap-3 border-t px-4 text-[13px] text-muted-foreground">
+    <footer className="flex h-12 flex-none items-center justify-between gap-3 border-t px-4 phone:px-3 text-[13px] text-muted-foreground">
       {loading ? (
         <Skeleton className="h-3 w-28" />
       ) : (
-        <span className="num">
+        <span className="num min-w-0 truncate">
           {formatInt(total)} {plural(total, forms)}
         </span>
       )}

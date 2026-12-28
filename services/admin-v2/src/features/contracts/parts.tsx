@@ -42,7 +42,7 @@ const Pieces = ({ p }: { p: Piece[] }) =>
 /** A4 page of a contract or the offer; the same markup goes to the printer */
 export function Paper({ sheet, zoom = 0.84, box }: { sheet: Sheet; zoom?: number; box?: React.Ref<HTMLDivElement> }) {
   return (
-    <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-muted p-5">
+    <div className="flex min-h-0 flex-1 items-start justify-center overflow-auto bg-muted p-5 phone:justify-start phone:p-3">
       <style>{sheetsCss}</style>
       <div ref={box} style={{ zoom }}>
         <article className="pf pf-rs ct">
@@ -110,7 +110,7 @@ const STEPS = ['Чернетка', 'Надіслано', 'Підписано']
 export function Steps({ state }: { state: ContractState }) {
   const current = state === 'draft' ? 0 : state === 'sent' ? 1 : 3
   return (
-    <ol aria-label="Етапи договору" className="mx-auto flex w-full max-w-[420px] min-w-0 flex-1 items-start">
+    <ol aria-label="Етапи договору" className="mx-auto flex w-full max-w-[420px] min-w-0 flex-1 items-start phone:order-last phone:basis-full">
       {STEPS.map((s, i) => {
         const done = i < current
         const cur = i === current

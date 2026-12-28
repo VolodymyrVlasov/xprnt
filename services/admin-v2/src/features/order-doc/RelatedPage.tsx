@@ -67,7 +67,7 @@ export function RelatedPage() {
         </div>
       </div>
 
-      <section className="grid flex-none grid-cols-4 gap-6 rounded-lg border bg-card px-5 py-4">
+      <section className="grid flex-none grid-cols-4 gap-6 phone:grid-cols-2 phone:gap-3 phone:px-3 rounded-lg border bg-card px-5 py-4">
         {s ? (
           <>
             <Stat label="Надійшло" value={formatMoney(s.received)} />
@@ -95,7 +95,7 @@ export function RelatedPage() {
 
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table role="treegrid" aria-label="Повʼязані документи" className="tbl num w-full table-fixed border-collapse text-sm">
+          <table role="treegrid" aria-label="Повʼязані документи" className="tbl num [--tbl-min:940px] w-full table-fixed border-collapse text-sm">
             <colgroup>
               <col />
               <col style={{ width: 150 }} />
@@ -183,10 +183,10 @@ export function RelatedPage() {
           </table>
         </div>
         <footer className="flex h-12 flex-none items-center justify-between border-t px-4 text-[13px] text-muted-foreground">
-          <span className="num">
+          <span className="num whitespace-nowrap">
             {formatInt(total)} {plural(total, ['документ', 'документи', 'документів'])}
           </span>
-          <span>Друковані форми — у меню принтера в журналі й деталях замовлення</span>
+          <span className="phone:hidden">Друковані форми — у меню принтера в журналі й деталях замовлення</span>
         </footer>
       </section>
     </>

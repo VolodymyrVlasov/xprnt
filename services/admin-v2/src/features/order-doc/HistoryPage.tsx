@@ -74,7 +74,7 @@ export function HistoryPage() {
         </Button>
       </div>
 
-      <section className="grid flex-none grid-cols-4 gap-6 rounded-lg border bg-card px-5 py-4">
+      <section className="grid flex-none grid-cols-4 gap-6 phone:grid-cols-2 phone:gap-3 phone:px-3 rounded-lg border bg-card px-5 py-4">
         {h ? (
           <>
             <Cell label="Створення">

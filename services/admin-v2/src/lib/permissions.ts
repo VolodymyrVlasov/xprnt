@@ -75,6 +75,8 @@ export type CounterKey = 'chats' | 'orders' | 'preflight'
 export interface NavItem {
   key: NavKey
   label: string
+  /** for the bottom bar of a phone, when the label is long */
+  short?: string
   path: string
   icon: LucideIcon
   counter?: CounterKey
@@ -120,7 +122,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { key: 'preflight', label: 'Префлайт', path: '/production/preflight', icon: FileCheck2, counter: 'preflight' },
       { key: 'imposition', label: 'Імпозинг', path: '/production/imposition', icon: LayoutGrid },
-      { key: 'schedule', label: 'Графік робіт', path: '/production/schedule', icon: CalendarClock },
+      { key: 'schedule', label: 'Графік робіт', short: 'Графік', path: '/production/schedule', icon: CalendarClock },
       { key: 'equipment', label: 'Обладнання', path: '/workshop/equipment', icon: Printer },
       { key: 'stock', label: 'Склад', path: '/stock', icon: Boxes },
     ],
@@ -155,6 +157,14 @@ export function navGroupsFor(role: Role): NavGroup[] {
   return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed.has(i.key)) })).filter(
     (g) => g.items.length > 0,
   )
+}
+
+/** Bottom bar of a phone: the first four of the list that the role may open (assumption, 28.12.2026). */
+const BOTTOM: NavKey[] = ['dashboard', 'orders', 'chats', 'cash', 'schedule', 'stock']
+export function bottomNavFor(role: Role): NavItem[] {
+  return BOTTOM.filter((k) => NAV_ACCESS[role].includes(k))
+    .slice(0, 4)
+    .map((k) => NAV_ITEMS.find((i) => i.key === k)!)
 }
 
 /** Nav item whose path is the longest prefix of the given pathname. */

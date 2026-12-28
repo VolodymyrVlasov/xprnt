@@ -12,10 +12,10 @@ export function BranchSwitch() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" aria-label={`Філія: ${name}`}>
+        <Button variant="outline" aria-label={`Філія: ${name}`} className="phone:border-0 phone:px-2.5 phone:shadow-none">
           <MapPin className="text-muted-foreground" />
-          {name}
-          <ChevronDown className="text-muted-foreground" />
+          <span className="phone:hidden">{name}</span>
+          <ChevronDown className="text-muted-foreground phone:hidden" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">

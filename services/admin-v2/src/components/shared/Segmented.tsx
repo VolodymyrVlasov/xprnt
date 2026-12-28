@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+
 import { cn } from '@/lib/utils'
 
 export interface SegmentedOption<T extends string> {
@@ -20,8 +22,15 @@ export function Segmented<T extends string>({
   ariaLabel: string
   className?: string
 }) {
+  // a row wider than a phone scrolls; the chosen one stays in sight
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = row.current
+    const on = el?.querySelector<HTMLElement>('[aria-checked="true"]')
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
+  }, [value])
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn('inline-flex flex-none gap-0.5 rounded-md bg-muted p-0.5', className)}>
+    <div ref={row} role="radiogroup" aria-label={ariaLabel} className={cn('inline-flex flex-none gap-0.5 rounded-md bg-muted p-0.5', className)}>
       {options.map((o) => {
         const on = o.value === value
         return (

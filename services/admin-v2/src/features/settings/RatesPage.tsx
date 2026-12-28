@@ -60,7 +60,7 @@ export function RatesPage() {
       {s && next && (
         <>
           <Card title="Курс у розрахунках">
-            <table className="tbl num w-full table-fixed border-collapse text-sm">
+            <table className="tbl num [--tbl-min:860px] w-full table-fixed border-collapse text-sm">
               <thead>
                 <tr className={HEAD}>
                   <th>Валюта</th>
@@ -92,7 +92,7 @@ export function RatesPage() {
               </tbody>
             </table>
           </Card>
-          <div className="grid flex-none grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-4">
+          <div className="grid flex-none grid-cols-[minmax(0,1fr)_minmax(0,2fr)] phone:grid-cols-1 items-start gap-4">
             <Card title="Оновлення">
               <div className="flex flex-col gap-4 p-4">
                 <Pick

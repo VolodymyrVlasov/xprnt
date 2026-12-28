@@ -20,13 +20,13 @@ import { CloseShiftDialog } from './dialogs'
 type Col = 'date' | 'company' | 'branch' | 'number' | 'count' | 'cash' | 'card' | 'returned' | 'closed'
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
 const COLS: Column<ShiftView, Col>[] = [
-  { id: 'date', label: 'Дата', width: 112, cell: (s) => formatDate(s.closed!.at) },
-  { id: 'company', label: 'Компанія', cell: (s) => <span className="block truncate">{s.companyName}</span> },
+  { id: 'date', label: 'Дата', m: 'm-r1', width: 112, cell: (s) => formatDate(s.closed!.at) },
+  { id: 'company', label: 'Компанія', m: 'm-l1', cell: (s) => <span className="block truncate">{s.companyName}</span> },
   { id: 'branch', label: 'Філія', width: 128, cell: (s) => <span className="block truncate">{s.branchName}</span> },
-  { id: 'number', label: 'Зміна', width: 84, cell: (s) => `№${s.number}` },
-  { id: 'count', label: 'Чеків', width: 76, right: true, cell: (s) => formatInt(s.count) },
-  { id: 'cash', label: 'Готівка', width: 128, right: true, cell: (s) => formatMoney(s.cash) },
-  { id: 'card', label: 'Картка', width: 128, right: true, cell: (s) => formatMoney(s.card) },
+  { id: 'number', label: 'Зміна', m: 'm-l3 m-one', width: 84, cell: (s) => `№${s.number}` },
+  { id: 'count', label: 'Чеків', m: 'm-r3 m-lab', width: 76, right: true, cell: (s) => formatInt(s.count) },
+  { id: 'cash', label: 'Готівка', m: 'm-l2 m-lab', width: 128, right: true, cell: (s) => formatMoney(s.cash) },
+  { id: 'card', label: 'Картка', m: 'm-r2 m-lab', width: 128, right: true, cell: (s) => formatMoney(s.card) },
   { id: 'returned', label: 'Повернення', width: 128, right: true, cell: (s) => formatMoney(0 - s.returned) },
   {
     id: 'closed',
@@ -58,12 +58,14 @@ export function ShiftsPage() {
         </Button>
         <CashTabs value="shifts" />
       </div>
-      <div className="grid flex-none grid-cols-2 gap-4">
+      <div className="grid flex-none grid-cols-2 gap-4 phone:grid-cols-1 phone:gap-3">
         {open.data ? open.data.map((c) => <ShiftCard key={registerKey(c)} c={c} showBranch={showBranch} onClose={() => setClosing(c.shift)} />) : [0, 1].map((i) => <Skeleton key={i} className="h-[316px] rounded-lg" />)}
       </div>
-      <JournalTable cols={COLS.filter((c) => showBranch || c.id !== 'branch')} rows={rows} selected={row?.id ?? null} onSelect={select} onOpen={() => undefined} loading={!closed.data} more={{ can: closed.hasNextPage && !closed.isFetchingNextPage, run: closed.fetchNextPage }} empty={{ icon: <Lock />, title: 'Закритих змін ще немає' }}>
+      <div className="flex min-h-0 flex-1 flex-col phone:h-[420px] phone:flex-none">
+      <JournalTable phoneH={88} cols={COLS.filter((c) => showBranch || c.id !== 'branch')} rows={rows} selected={row?.id ?? null} onSelect={select} onOpen={() => undefined} loading={!closed.data} more={{ can: closed.hasNextPage && !closed.isFetchingNextPage, run: closed.fetchNextPage }} empty={{ icon: <Lock />, title: 'Закритих змін ще немає' }}>
         <JournalFooter total={closed.data?.pages[0].total ?? 0} forms={['закрита зміна', 'закриті зміни', 'закритих змін']} loading={!closed.data} hasMore={Boolean(closed.hasNextPage)} fetchingMore={closed.isFetchingNextPage} onMore={() => void closed.fetchNextPage()} />
       </JournalTable>
+      </div>
       {issuing && <ReceiptDialog onClose={() => setIssuing(false)} />}
       {closing && <CloseShiftDialog shift={closing} onClose={() => setClosing(null)} />}
     </>

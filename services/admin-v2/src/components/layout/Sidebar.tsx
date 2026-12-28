@@ -26,7 +26,7 @@ export function Sidebar() {
     <nav
       aria-label="Головне меню"
       className={cn(
-        'sticky top-0 flex h-screen flex-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-150',
+        'sticky top-0 flex h-screen phone:hidden flex-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-150',
         collapsed ? 'w-12' : 'w-60',
       )}
     >

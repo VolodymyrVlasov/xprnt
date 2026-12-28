@@ -106,7 +106,7 @@ export function CalcTab({
   const tplName = template?.name ?? ''
 
   return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_460px] items-start gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_460px] phone:grid-cols-1 items-start gap-4">
       <div className="flex min-w-0 flex-col gap-4">
         <section className="flex h-[calc(100dvh-300px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-card">
           <div className="card-head gap-1">

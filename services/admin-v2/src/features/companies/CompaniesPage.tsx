@@ -7,6 +7,8 @@ import { DefaultMark } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { now } from '@/lib/clock'
 import { plural } from '@/lib/format'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 
 import { useCompanies } from './api'
 import { IncomeBar } from './IncomeBar'
@@ -18,6 +20,7 @@ const th = 'sticky top-0 z-[1] h-10 border-b bg-muted px-3 text-left text-[13px]
 /** Система → Компанії (Comp-List). */
 export function CompaniesPage() {
   const navigate = useNavigate()
+  const phone = usePhone()
   const q = useCompanies()
   const year = now().getFullYear()
   if (q.isError)
@@ -44,7 +47,7 @@ export function CompaniesPage() {
       </div>
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="tbl w-full table-fixed border-collapse text-[13px]">
+          <table className="tbl mob-list w-full table-fixed border-collapse text-[13px]">
             <colgroup>
               <col />
               <col style={{ width: 200 }} />
@@ -65,8 +68,8 @@ export function CompaniesPage() {
               {companies.map((c) => {
                 const lacks = missing(c)
                 return (
-                  <tr key={c.id} onDoubleClick={() => open(c)} className="h-[69px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
-                    <td>
+                  <tr key={c.id} onDoubleClick={() => open(c)} {...rowPress(phone, () => undefined, () => open(c))} className="h-[69px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
+                    <td className="m-w1">
                       <span className="flex min-w-0 flex-col">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <button type="button" onClick={() => open(c)} className="cursor-pointer truncate border-none bg-transparent p-0 text-left text-sm leading-5 font-medium hover:underline">
@@ -81,12 +84,12 @@ export function CompaniesPage() {
                         )}
                       </span>
                     </td>
-                    <td>{TAX_LABEL[c.tax]}</td>
-                    <td>{c.vat ? 'Платник' : <span className="text-muted-foreground">Без ПДВ</span>}</td>
-                    <td>
+                    <td className="m-l2">{TAX_LABEL[c.tax]}</td>
+                    <td className="m-r2">{c.vat ? 'Платник' : <span className="text-muted-foreground">Без ПДВ</span>}</td>
+                    <td className="m-w3">
                       <IncomeBar income={income[c.id] ?? 0} limit={incomeLimit(c.tax, year)} />
                     </td>
-                    <td className="truncate" title={lacks.join(', ')}>
+                    <td className="m-w4 truncate" title={lacks.join(', ')}>
                       {lacks.length ? <span className="text-warning">Бракує: {lacks.join(', ')}</span> : isTestCompany(c) ? <span className="text-warning">Тестові</span> : 'Заповнено'}
                     </td>
                   </tr>

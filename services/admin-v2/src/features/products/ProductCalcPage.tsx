@@ -59,8 +59,8 @@ export function ProductCalcPage() {
       {product.isError ? (
         <StateBlock className="flex-1 rounded-lg border bg-card" tone="error" icon={<CircleAlert />} title="Виріб не знайдено" text="Калькулятор вимкнено або виріб прибрано." />
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto">
-          <section aria-label="Калькулятор" className="overflow-hidden rounded-lg border bg-card">
+        <div className="min-h-0 flex-1 overflow-auto phone:flex-none phone:overflow-visible">
+          <section aria-label="Калькулятор" className="overflow-hidden rounded-lg phone:overflow-visible border bg-card">
             <QuickCalc key={`${id}:${line?.id ?? ''}`} id={id} line={line} />
           </section>
         </div>
@@ -87,7 +87,7 @@ function QuickCalc({ id, line }: { id: string; line: OrderItem | undefined }) {
   if (sources.isError) return <StateBlock tone="error" icon={<CircleAlert />} title="Не вдалося завантажити номенклатуру" />
   if (!product || !ix || !values)
     return (
-      <div className="grid grid-cols-[35fr_65fr] gap-6 p-4">
+      <div className="grid grid-cols-[35fr_65fr] phone:grid-cols-1 gap-6 p-4">
         <Skeleton className="h-[320px]" />
         <Skeleton className="h-[320px]" />
       </div>

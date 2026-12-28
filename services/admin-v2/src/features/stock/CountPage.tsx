@@ -267,7 +267,7 @@ function Review({ doc, onBack }: { doc: CountView; onBack: () => void }) {
           </Button>
         )}
       </div>
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4 phone:flex-none phone:flex-col phone:gap-3">
         <TableCard
           widths={[null, 92, 70, 88, 100, 180, 48]}
           head={[{ label: 'Позиція' }, { label: 'Має бути', right: true }, { label: 'Факт', right: true }, { label: 'Різниця', right: true }, { label: 'Сума, ₴', right: true }, { label: 'Причина' }, { label: '' }]}

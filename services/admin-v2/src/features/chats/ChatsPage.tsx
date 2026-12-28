@@ -7,6 +7,7 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { usePhone } from '@/lib/usePhone'
 
 import { useChatContext, useUnread } from './api'
 import { ClientChats } from './ClientChats'
@@ -17,6 +18,7 @@ import type { ChatTab } from './types'
 /** «Чати» (Chat-Clients, Chat-Internal, Chat-Workshop): conversations with clients of every channel, colleagues in their own tab. */
 export function ChatsPage() {
   const navigate = useNavigate()
+  const phone = usePhone()
   const isAdmin = useCurrentUser().role.role === 'admin'
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(false)
@@ -39,8 +41,9 @@ export function ChatsPage() {
   const seesClients = access.clients !== 'none'
   const asked = params.get('tab')
   const tab: ChatTab = !seesClients ? 'internal' : params.has('chat') ? 'clients' : asked === 'clients' || asked === 'internal' ? asked : params.has('room') ? 'internal' : access.first
-  const openChat = (id: string | null) => setParams(id ? { tab: 'clients', chat: id } : { tab: 'clients' }, { replace: true })
-  const openRoom = (id: string) => setParams({ tab: 'internal', room: id }, { replace: true })
+  // on a phone a conversation is a screen of its own, so the back gesture returns to the list
+  const openChat = (id: string | null) => setParams(id ? { tab: 'clients', chat: id } : { tab: 'clients' }, { replace: !(phone && id && !params.has('chat')) })
+  const openRoom = (id: string | null) => setParams(id ? { tab: 'internal', room: id } : { tab: 'internal' }, { replace: !(phone && id && !params.has('room')) })
   const label = (name: string, n?: number) => (
     <>
       {name}
@@ -49,7 +52,7 @@ export function ChatsPage() {
   )
   return (
     <>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 phone:flex-wrap phone:gap-2">
         {(tab === 'internal' || access.clients === 'reply') && (
           <Button onClick={() => setAdding(true)}>
             <Plus />
@@ -61,7 +64,7 @@ export function ChatsPage() {
             ariaLabel="Розділ"
             value={tab}
             onChange={(t) => setParams({ tab: t }, { replace: true })}
-            className="[&>button]:h-8"
+            className="[&>button]:h-8 phone:order-first phone:w-full phone:[&>button]:h-9 phone:[&>button]:flex-1 phone:[&>button]:justify-center"
             options={[
               { value: 'clients', label: label('Клієнти', unread?.clients) },
               { value: 'internal', label: label('Внутрішні', unread?.internal) },

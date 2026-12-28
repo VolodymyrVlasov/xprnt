@@ -147,7 +147,7 @@ function Channels({ items }: { items: ChannelSettings[] }) {
   const c = items.find((x) => x.channel === open)!
   const label = CHANNEL_LABEL[c.channel]
   return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-start gap-4">
+    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
       <section aria-label="Канали" className={card}>
         <h2 className="card-head m-0 text-sm font-semibold">Канали</h2>
         {items.map((x) => (
@@ -301,7 +301,7 @@ function Access({ s, people, change }: { s: ChatSettings; people: ChatPerson[]; 
       </section>
       <section aria-label="Розподіл розмов" className={card}>
         <h2 className="card-head m-0 text-sm font-semibold">Розподіл розмов</h2>
-        <div className="grid grid-cols-3 gap-4 p-4">
+        <div className="grid grid-cols-3 phone:grid-cols-1 gap-4 p-4">
           <Field label="Є відкрите замовлення">
             <Select value={s.byOrder ? 'manager' : 'default'} onValueChange={(v) => change({ byOrder: v === 'manager' })}>
               <SelectTrigger aria-label="Є відкрите замовлення" className="w-full">
@@ -449,7 +449,7 @@ function Ai({ value: ai, onChange }: { value: AiSettings; onChange: (p: Partial<
   const auto = (p: Partial<AiSettings['auto']>) => onChange({ auto: { ...ai.auto, ...p } })
   return (
     <>
-      <div className="grid grid-cols-3 items-start gap-4">
+      <div className="grid grid-cols-3 phone:grid-cols-1 items-start gap-4">
         <section aria-label="Функції ШІ" className={card}>
           <h2 className="card-head m-0 text-sm font-semibold">Функції</h2>
           <div className="[&>label:first-child]:border-t-0">

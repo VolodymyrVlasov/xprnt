@@ -110,8 +110,7 @@ export function GlobalSearch() {
   return (
     <div
       ref={boxRef}
-      className="relative h-9 flex-none transition-[width] duration-150 ease-out"
-      style={{ width: open ? 420 : 36 }}
+      className={cn('relative h-9 flex-none transition-[width] duration-150 ease-out', open ? 'w-[420px] phone:absolute phone:inset-x-0 phone:top-0 phone:z-40 phone:flex phone:h-14 phone:w-full phone:items-center phone:bg-background phone:px-3' : 'w-9')}
       onBlur={(e) => {
         if (!onResults && !boxRef.current?.contains(e.relatedTarget as Node | null)) close()
       }}
@@ -129,7 +128,7 @@ export function GlobalSearch() {
         </Button>
       ) : (
         <>
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 phone:left-5.5 -translate-y-1/2 text-muted-foreground" />
           <input
             ref={inputRef}
             autoFocus
@@ -142,14 +141,15 @@ export function GlobalSearch() {
               }
             }}
             aria-label="Глобальний пошук"
-            className="h-9 w-full rounded-md border border-ring bg-background pr-[72px] pl-8 text-sm shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--ring)] outline-none placeholder:text-muted-foreground"
+            className="h-9 w-full rounded-md border border-ring bg-background pr-[72px] pl-8 text-sm shadow-[0_0_0_2px_var(--background),0_0_0_4px_var(--ring)] outline-none phone:h-10 phone:shadow-none placeholder:text-muted-foreground"
             placeholder="Пошук"
           />
-          <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
+          <span className="absolute top-1/2 right-1.5 phone:right-4.5 flex -translate-y-1/2 items-center gap-1">
             {query && (
               <Button
                 variant="ghost"
                 size="icon-xs"
+                className="phone:hidden"
                 aria-label="Очистити пошук"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => (onResults ? close() : setQuery(''))}
@@ -157,13 +157,18 @@ export function GlobalSearch() {
                 <X />
               </Button>
             )}
-            <Kbd>Esc</Kbd>
+            <span className="phone:hidden">
+              <Kbd>Esc</Kbd>
+            </span>
+            <Button variant="ghost" size="icon-sm" className="hidden phone:inline-flex" aria-label="Закрити пошук" onMouseDown={(e) => e.preventDefault()} onClick={close}>
+              <X />
+            </Button>
           </span>
 
           {left > 0 && (
             <div
               aria-label="Підказки пошуку"
-              className="absolute top-[calc(100%+4px)] right-0 z-50 w-[420px] rounded-lg border bg-popover text-popover-foreground shadow-md"
+              className="absolute top-[calc(100%+4px)] right-0 z-50 w-[420px] phone:inset-x-2 phone:top-full phone:w-auto rounded-lg border bg-popover text-popover-foreground shadow-md"
             >
               <div className="flex items-center gap-2 border-b px-3 py-2.5">
                 <Search className="size-4 flex-none text-muted-foreground" />
@@ -197,7 +202,7 @@ export function GlobalSearch() {
               )}
               <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
                 <span>Шукаємо за номером замовлення, клієнтом, телефоном, ТТН</span>
-                <span className="ml-auto whitespace-nowrap">
+                <span className="ml-auto whitespace-nowrap phone:hidden">
                   <Kbd>Esc</Kbd> закрити
                 </span>
               </div>

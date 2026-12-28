@@ -126,7 +126,7 @@ function Document({ r }: { r: ReceiptView }) {
           { label: 'Стан', value: <ReceiptBadge r={r} /> },
         ]}
       />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] gap-4">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_344px] phone:grid-cols-1 phone:flex-none gap-4">
         <Card title={r.lines.length ? 'Товари' : 'Готівка'} className="flex min-h-0 flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-auto">
             {r.lines.length ? <Lines r={r} /> : <p className="m-0 p-4 text-sm">{r.comment ?? KIND_LABEL[r.kind]}</p>}

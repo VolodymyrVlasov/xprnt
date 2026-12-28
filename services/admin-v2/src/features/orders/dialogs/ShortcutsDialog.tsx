@@ -57,7 +57,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
           <Keyboard className="size-5 text-muted-foreground" />
           <DialogTitle className="text-xl leading-7 tracking-[-0.01em]">Гарячі клавіші</DialogTitle>
         </div>
-        <div className="grid grid-cols-2 gap-x-8 gap-y-5">
+        <div className="grid grid-cols-2 phone:grid-cols-1 gap-x-8 gap-y-5">
           {GROUPS.map((g) => (
             <div key={g.title} className="flex flex-col gap-2">
               <span className="anno">{g.title}</span>

@@ -66,7 +66,7 @@ export function ClientMega({
           )
         }
       />
-      <div className="grid grid-cols-2 gap-8">
+      <div className="grid grid-cols-2 phone:grid-cols-1 gap-8">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <SecHead icon={<UserRound />}>Контакт</SecHead>

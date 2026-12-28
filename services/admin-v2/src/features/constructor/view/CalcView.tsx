@@ -660,7 +660,7 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
       const wide = b.width === 'wide' && next?.b.width === 'narrow'
       if (half || wide) {
         out.push(
-          <div key={b.id} className={cn('grid gap-2', half ? 'grid-cols-2' : 'grid-cols-[minmax(0,17fr)_minmax(0,10fr)]')}>
+          <div key={b.id} className={cn('grid gap-2', half ? 'grid-cols-2 phone:grid-cols-1' : 'grid-cols-[minmax(0,17fr)_minmax(0,10fr)]')}>
             {node}
             {next.node}
           </div>,
@@ -853,19 +853,19 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     )
   return (
     <div className="flex flex-col">
-      <div className="grid grid-cols-[minmax(0,35fr)_minmax(0,65fr)]">
-        <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 px-4 pt-4 pb-2">
+      <div className="grid grid-cols-[minmax(0,35fr)_minmax(0,65fr)] phone:grid-cols-1">
+        <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 px-4 pt-4 pb-2 phone:px-3">
           {column(view.left)}
         </fieldset>
-        <div className={cn('grid min-w-0 items-start gap-5 px-4 pt-4 pb-2', view.side.some((b) => b.visible) && 'grid-cols-[minmax(0,1fr)_194px]')}>
+        <div className={cn('grid min-w-0 items-start gap-5 px-4 pt-4 pb-2 phone:px-3', view.side.some((b) => b.visible) && 'grid-cols-[minmax(0,1fr)_194px] phone:grid-cols-1')}>
           <fieldset disabled={locked} className="m-0 flex min-w-0 flex-col gap-2.5 border-0 p-0">
             {column(view.main)}
           </fieldset>
           <div className="flex min-w-0 flex-col items-center">{column(view.side)}</div>
         </div>
       </div>
-      <div data-breakdown className={cn(breakdown && footer.has('breakdown') && 'bg-muted')}>
-        <div className="flex min-h-9 items-center justify-between gap-4 px-4 pt-2 pb-3">
+      <div data-breakdown className={cn(breakdown && footer.has('breakdown') ? 'bg-muted' : 'phone:sticky phone:bottom-0 phone:z-10 phone:border-t phone:bg-card')}>
+        <div className="flex min-h-9 items-center justify-between gap-4 px-4 pt-2 pb-3 phone:flex-wrap phone:gap-2 phone:px-3">
           {footer.has('breakdown') ? (
             <button type="button" aria-expanded={breakdown} onClick={(e) => {
                 const card = e.currentTarget.closest('[data-breakdown]')
@@ -875,11 +875,13 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
               }} className="inline-flex h-9 cursor-pointer items-center gap-2.5 border-none bg-transparent pr-3 pl-0 text-sm font-medium text-foreground">
               {breakdown ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               Розрахунок
+              {/* on a phone the price card is far above the buttons */}
+              {showPrices && typeof calc?.total === 'number' && <span className="num hidden text-base font-semibold phone:inline">{formatMoney(calc.total)}</span>}
             </button>
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 phone:flex-wrap">
             {before}
             {designable && !shirtParam && !locked && (
               <Button type="button" variant="outline" className="bg-background" disabled={!scene} onClick={() => setDesigning(true)}>

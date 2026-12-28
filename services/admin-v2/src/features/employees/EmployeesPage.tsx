@@ -11,6 +11,8 @@ import { now } from '@/lib/clock'
 import { formatMinutes, plural } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 
 import { type EmployeesState, useEmployees } from './api'
 import { hoursOf, weekDays } from './hours'
@@ -54,6 +56,7 @@ export function EmployeesPage() {
 const th = 'sticky top-0 z-[1] h-10 border-b bg-muted px-3 text-left text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted-foreground'
 
 function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode }) {
+  const phone = usePhone()
   const navigate = useNavigate()
   const today = ymd(now())
   const week = weekDays(today)
@@ -61,16 +64,16 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
   const scheduleName = (id: string | null) => data.schedules.find((s) => s.id === id)?.name
   return (
     <>
-      <div className="flex min-h-9 items-center gap-2">
+      <div className="flex min-h-9 items-center gap-2 phone:flex-wrap">
         <Button onClick={() => navigate('/system/employees/new')}>
           <Plus />
           Додати працівника
         </Button>
-        <div className="ml-auto">{tabs}</div>
+        <div className="ml-auto min-w-0 phone:ml-0 phone:max-w-full">{tabs}</div>
       </div>
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          <table className="tbl w-full table-fixed border-collapse text-[13px]">
+          <table className="tbl mob-list w-full table-fixed border-collapse text-[13px]">
             <colgroup>
               <col />
               {showBranch && <col style={{ width: 128 }} />}
@@ -96,8 +99,8 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
                 const shift = shiftOf(e, today, data)
                 const open = () => navigate(`/system/employees/${e.id}`)
                 return (
-                  <tr key={e.id} onDoubleClick={open} className="h-[53px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
-                    <td>
+                  <tr key={e.id} onDoubleClick={open} {...rowPress(phone, () => undefined, open)} className="h-[53px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
+                    <td className="m-l1">
                       <span className="flex min-w-0 items-center gap-2.5">
                         <span aria-hidden className="grid size-9 flex-none place-items-center rounded-full bg-primary/12 text-xs font-semibold text-primary">
                           {initials(e)}
@@ -116,14 +119,14 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
                         {e.extraBranchIds.length > 0 && <span className="block truncate text-xs leading-4 text-muted-foreground">також {e.extraBranchIds.map(nameOf).join(', ')}</span>}
                       </td>
                     )}
-                    <td className="truncate">{e.title}</td>
+                    <td className="m-l2 truncate">{e.title}</td>
                     <td className="text-muted-foreground">{ROLE_LABEL[e.role]}</td>
-                    <td>
+                    <td className="m-r1">
                       <span className={cn('inline-flex h-5 items-center rounded-[4px] px-1.5 text-xs font-medium whitespace-nowrap', PLAN_CLASS[e.plan])}>{PLAN_LABEL[e.plan]}</span>
                     </td>
                     <td className="truncate">{scheduleName(e.scheduleId) ?? <span className="text-muted-foreground">{e.otherJob ? 'За змінами, є інша робота' : 'За змінами'}</span>}</td>
                     <td className="num">{formatMinutes(week.reduce((s, d) => s + hoursOf(e, d, data), 0))}</td>
-                    <td className="num">{absent ? <span className="text-warning">{ABSENCE_LABEL[absent.type]}</span> : shift ? (
+                    <td className="num m-r2">{absent ? <span className="text-warning">{ABSENCE_LABEL[absent.type]}</span> : shift ? (
                       <>
                         {shift.start}–{shift.end}
                         {multi && shift.branchId !== e.branchId && <span className="block truncate text-xs leading-4 text-muted-foreground">{nameOf(shift.branchId)}</span>}

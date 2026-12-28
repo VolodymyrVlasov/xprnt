@@ -71,7 +71,7 @@ function Late({ label, value, invalid, onChange }: { label: string; value: strin
     </Field>
   )
 }
-const FORM = 'grid grid-cols-4 gap-x-3 gap-y-3 p-4'
+const FORM = 'grid grid-cols-4 phone:grid-cols-2 gap-x-3 gap-y-3 p-4'
 
 // ---------------------------------------------------------------- clients
 

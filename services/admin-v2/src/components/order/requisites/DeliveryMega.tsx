@@ -163,7 +163,7 @@ export function DeliveryMega({
           ) : null
         }
       />
-      <MegaGrid3 cols="grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <MegaGrid3 cols="grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] phone:grid-cols-1">
         {value.type === 'np' && doc && doc.ttn && (
           <NpTtnView order={orderNumber!} ttn={doc.ttn} stage={doc.stage} staff={doc.staff} place={`${value.city ?? ''}, ${value.warehouse ?? ''}`} />
         )}

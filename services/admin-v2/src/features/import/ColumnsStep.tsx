@@ -17,7 +17,7 @@ export function ColumnsStep({ file, fields, mapping, fieldTitle, children, onMap
   const options = fields.map((f) => ({ value: f.key, label: f.label }))
   const { csv } = file
   return (
-    <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_320px] items-start gap-4">
+    <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_320px] phone:grid-cols-1 items-start gap-4">
       <section aria-label="Колонки файлу" className="flex max-h-full min-h-0 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 overflow-auto">
           <table className="tbl w-full table-fixed border-collapse text-sm">

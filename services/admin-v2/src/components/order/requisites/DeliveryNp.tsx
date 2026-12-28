@@ -169,7 +169,7 @@ export function NpTtnNew({ order, staff, onRequisites }: { order: string; staff:
             </Button>
           )}
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-x-3 gap-y-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] phone:grid-cols-1 gap-x-3 gap-y-2">
           {field('Отримувач', f.recipient, has('recipient'))}
           {field('Телефон', formatPhone(f.phone), has('phone') && !errors.phone)}
           {field('Місто', f.city, has('city'))}

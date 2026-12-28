@@ -241,7 +241,7 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
       </div>
 
       {scanning && <ScanDialog onClose={() => setScanning(false)} />}
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4 phone:flex-none phone:flex-col phone:gap-3">
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
           {edit && scan?.failed && !form.rows.length && <Note tone="warn">Документ не розпізнано. Додайте позиції вручну, файл прикріплено.</Note>}
           <TableCard

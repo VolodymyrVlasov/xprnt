@@ -173,7 +173,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
           className="w-full [&>button]:flex-1 [&>button]:justify-center"
           options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
         />
-        <div className={f.kind === 'address' ? 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_100px_100px] gap-3' : 'grid grid-cols-2 gap-3'}>
+        <div className={f.kind === 'address' ? 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_100px_100px] phone:grid-cols-2 gap-3' : 'grid grid-cols-2 gap-3'}>
           <SearchPick label="Місто" value={f.city} options={cities} disabled={none} invalid={miss('city')} onPick={(city) => city !== f.city && set({ city, point: '', street: '', house: '', flat: '' })} />
           {f.kind === 'address' ? (
             <>
@@ -203,7 +203,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
           Місця
         </Head>
         {f.seats.map((s, i) => (
-          <div key={i} className={f.seats.length > 1 ? 'grid grid-cols-[20px_repeat(4,minmax(0,1fr))_40px] gap-3' : 'grid grid-cols-4 gap-3'}>
+          <div key={i} className={f.seats.length > 1 ? 'grid grid-cols-[20px_repeat(4,minmax(0,1fr))_40px] gap-3 phone:gap-1.5' : 'grid grid-cols-4 phone:grid-cols-2 gap-3'}>
             {f.seats.length > 1 && <span className="num pt-2 text-[13px] leading-10 text-muted-foreground">{i + 1}</span>}
             <NumberField label="Вага" unit="кг" value={s.weight} disabled={!all} invalid={miss(`${i}.weight`)} error={errors.seats[i].weight} onChange={(weight) => setSeat(i, { weight })} />
             <NumberField label="Довжина" unit="см" value={s.length} disabled={!all} invalid={miss(`${i}.length`)} error={errors.seats[i].length} onChange={(length) => setSeat(i, { length })} />

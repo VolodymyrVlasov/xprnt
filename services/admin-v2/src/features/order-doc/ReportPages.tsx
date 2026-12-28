@@ -41,7 +41,7 @@ function ReportHead({ order, children }: { order: string; children?: React.React
 
 function Summary({ cells }: { cells: Array<[string, React.ReactNode]> }) {
   return (
-    <section className="grid flex-none gap-6 rounded-lg border bg-card px-5 py-4" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+    <section className="grid flex-none gap-6 rounded-lg border bg-card px-5 py-4 phone:grid-cols-2! phone:gap-3 phone:px-3" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
       {cells.map(([l, v]) => (
         <div key={l} className="flex min-w-0 flex-col gap-0.5">
           <span className="text-xs leading-4 text-muted-foreground">{l}</span>
@@ -134,7 +134,7 @@ export function PreflightPage() {
       ) : (
         <Skeleton className="h-[76px] w-full" />
       )}
-      <section className="grid min-h-0 flex-1 grid-cols-[316px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card">
+      <section className="grid min-h-0 flex-1 grid-cols-[316px_minmax(0,1fr)] phone:grid-cols-1 phone:flex-none overflow-hidden rounded-lg border bg-card">
         <div className="border-r p-4">
           <div className="flex h-full flex-col items-center gap-1 rounded-md border bg-muted pt-3 text-xs text-muted-foreground">
             <Image className="size-4" />
@@ -238,7 +238,7 @@ export function ImpositionPage() {
       ) : (
         <Skeleton className="h-[76px] w-full" />
       )}
-      <section className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card">
+      <section className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] phone:grid-cols-1 phone:flex-none overflow-hidden rounded-lg border bg-card">
         <div className="grid place-items-center overflow-auto bg-muted/60 p-4">
           {r && <SheetPicture p={r} maxW={400} maxH={560} />}
         </div>

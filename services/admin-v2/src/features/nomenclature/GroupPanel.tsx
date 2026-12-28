@@ -437,8 +437,8 @@ function GroupForm({
               </Select>
             </Field>
           )}
-          <div className="flex flex-col">
-            <div className="-mx-5 grid min-h-8 grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 bg-muted px-5 text-xs text-muted-foreground [&>span:not(:first-child)]:text-center">
+          <div className="flex flex-col phone:overflow-x-auto">
+            <div className="-mx-5 grid phone:min-w-[480px] min-h-8 grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 bg-muted px-5 text-xs text-muted-foreground [&>span:not(:first-child)]:text-center">
               <span>Поріг</span>
               <span>Множник</span>
               <span>Заокр.</span>
@@ -452,7 +452,7 @@ function GroupForm({
                 <div
                   key={t}
                   className={cn(
-                    'grid grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 border-b border-border/60 text-[13px] last:border-b-0 [&>*:not(:first-child)]:text-center',
+                    'grid phone:min-w-[480px] grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 border-b border-border/60 text-[13px] last:border-b-0 [&>*:not(:first-child)]:text-center',
                     edit ? 'py-[3px]' : 'min-h-[31px] py-[5px]',
                   )}
                 >

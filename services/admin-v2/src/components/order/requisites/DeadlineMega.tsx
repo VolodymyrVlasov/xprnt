@@ -100,7 +100,7 @@ export function DeadlineMega({
           </>
         }
       />
-      <div className="grid grid-cols-[300px_240px_minmax(0,1fr)] items-start gap-7">
+      <div className="grid grid-cols-[300px_240px_minmax(0,1fr)] phone:grid-cols-1 items-start gap-7">
         {/* calendar */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">

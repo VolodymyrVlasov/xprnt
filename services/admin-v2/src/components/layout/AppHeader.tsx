@@ -22,24 +22,29 @@ export function AppHeader({ title }: { title: string }) {
   const titleOverride = useUiStore((s) => s.pageTitle)
 
   return (
-    <header aria-label="Шапка застосунку" className="flex h-14 flex-none items-center gap-3 border-b bg-background px-6">
-      <h1 className="m-0 min-w-0 truncate text-xl leading-7 font-semibold tracking-[-0.01em]">{titleOverride ?? title}</h1>
+    <header aria-label="Шапка застосунку" className="flex h-14 flex-none items-center gap-3 border-b bg-background px-6 phone:gap-0.5 phone:pr-1.5 phone:pl-3">
+      <h1 className="m-0 min-w-0 truncate text-xl leading-7 font-semibold tracking-[-0.01em] phone:text-[17px]">{titleOverride ?? title}</h1>
       {/* pages put a badge next to the title here (e.g. «Передрук» on the order document) */}
-      <div id="header-title-extra" className="flex items-center gap-2" />
+      <div id="header-title-extra" className="flex items-center gap-2 phone:flex-none phone:px-1 phone:empty:hidden" />
       <div className="flex-1" />
+      {/* on a phone the panels of the page (filters, comments) open from here, see RailStack */}
+      <div id="header-rail" className="hidden flex-none items-center phone:flex" />
       <BranchSwitch />
       <GlobalSearch key={user.id} />
       <NotificationsBell />
-      <Button variant="ghost" size="icon" aria-label="Перемкнути тему" title={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>
+      <Button variant="ghost" size="icon" className="phone:hidden" aria-label="Перемкнути тему" title={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>
         {theme === 'dark' ? <Sun /> : <Moon />}
       </Button>
-      <Button variant="ghost" size="icon" aria-label="Довідка" title="Довідка · F1" aria-keyshortcuts="F1" onClick={() => setHelpOpen(true)}>
+      <Button variant="ghost" size="icon" className="phone:hidden" aria-label="Довідка" title="Довідка · F1" aria-keyshortcuts="F1" onClick={() => setHelpOpen(true)}>
         <CircleHelp />
       </Button>
-      <ProfileMenu />
+      <div className="phone:hidden">
+        <ProfileMenu />
+      </div>
       <Button
         variant="ghost"
         size="icon"
+        className="phone:hidden"
         aria-label="Вийти"
         title="Вийти"
         onClick={async () => {

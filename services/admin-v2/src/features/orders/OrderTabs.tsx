@@ -106,7 +106,7 @@ export function OrderTabs({ value, onChange, filters }: { value: OrderTabKey; on
   }
 
   return (
-    <div className="flex items-center">
+    <div className="flex min-w-0 max-w-full items-center">
       <div ref={listRef} role="tablist" aria-label="Вкладки журналу" onKeyDown={onKeyDown} className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
         {tabButton('pending', 'Очікують', { count: counts.pending, showCount: true })}
         {tabButton('all', 'Усі', { count: counts.all, showCount: true })}

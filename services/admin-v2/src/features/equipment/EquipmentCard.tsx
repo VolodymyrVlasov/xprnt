@@ -52,7 +52,7 @@ export function EquipmentCard() {
     )
   if (!isNew && !q.data)
     return (
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-[14px]" aria-busy="true">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 gap-[14px]" aria-busy="true">
         <Skeleton className="h-[520px] rounded-lg" />
         <div className="flex flex-col gap-[14px]">
           <Skeleton className="h-[230px] rounded-lg" />
@@ -163,7 +163,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto" style={{ '--field-bg': 'var(--card)' } as React.CSSProperties}>
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-[14px]">
+        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
           {/* ---- left ---- */}
           <div className="flex min-w-0 flex-col gap-[14px]">
             <NomCard title="Обладнання">
@@ -420,7 +420,7 @@ function Limits({ d, up, canEdit, errors }: { d: EquipmentDraft; up: (p: Partial
       )}
       <CardRule className="mt-1.5" />
       <span className="pt-1 text-[13px] font-semibold">Відступи</span>
-      <div className="grid grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-4 phone:grid-cols-2 gap-2.5">
         {margin('top', 'Верх')}
         {margin('bottom', 'Низ')}
         {margin('left', 'Ліво')}

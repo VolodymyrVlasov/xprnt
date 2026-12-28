@@ -14,12 +14,12 @@ import { BankTabs } from './BankPage'
 type Col = 'company' | 'bank' | 'account' | 'in' | 'out' | 'balance'
 const sum = (v: number | undefined) => (v === undefined ? '—' : formatMoney(v))
 const COLS: Column<BankAccount, Col>[] = [
-  { id: 'company', label: 'Компанія', cell: (a) => <span className="block truncate">{a.company}</span> },
-  { id: 'bank', label: 'Банк', width: 160, cell: (a) => BANK_LABEL[a.bank] },
-  { id: 'account', label: 'Рахунок', width: 160, cell: (a) => a.account },
-  { id: 'in', label: 'Надійшло сьогодні', width: 168, right: true, cell: (a) => sum(a.sums?.in) },
-  { id: 'out', label: 'Списано сьогодні', width: 168, right: true, cell: (a) => sum(a.sums?.out) },
-  { id: 'balance', label: 'Залишок', width: 168, right: true, cell: (a) => <b className="font-semibold">{sum(a.sums?.balance)}</b> },
+  { id: 'company', label: 'Компанія', m: 'm-l1', cell: (a) => <span className="block truncate">{a.company}</span> },
+  { id: 'bank', label: 'Банк', m: 'm-l2', width: 160, cell: (a) => BANK_LABEL[a.bank] },
+  { id: 'account', label: 'Рахунок', m: 'm-r2', width: 160, cell: (a) => a.account },
+  { id: 'in', label: 'Надійшло сьогодні', m: 'm-w3 m-lab', width: 168, right: true, cell: (a) => sum(a.sums?.in) },
+  { id: 'out', label: 'Списано сьогодні', m: 'm-w4 m-lab', width: 168, right: true, cell: (a) => sum(a.sums?.out) },
+  { id: 'balance', label: 'Залишок', m: 'm-r1', width: 168, right: true, cell: (a) => <b className="font-semibold">{sum(a.sums?.balance)}</b> },
 ]
 
 /** «Банк» → «Рахунки» (/bank/accounts, Bank-Accounts): the balances are for the admin only */
@@ -40,6 +40,7 @@ export function AccountsPage() {
         rows={rows}
         selected={row?.id ?? null}
         onSelect={select}
+        phoneH={116}
         onOpen={() => undefined}
         loading={q.isPending}
         more={{ can: false, run: () => undefined }}

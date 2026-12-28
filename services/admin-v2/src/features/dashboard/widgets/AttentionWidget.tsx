@@ -31,7 +31,7 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
         <WidgetSkeleton rows={5} height={24} />
       ) : (
         <div className="-m-4 overflow-x-auto">
-          <table className="tbl tbl-sub num w-full border-collapse text-[13px] leading-[18px]">
+          <table className="tbl tbl-sub mob-list num w-full border-collapse text-[13px] leading-[18px]">
             <thead>
               <tr className="[&>th]:h-8 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground">
                 <th>Номер</th>
@@ -45,16 +45,16 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
                 const Icon = a.severity === 'error' ? CircleAlert : TriangleAlert
                 return (
                   <tr key={a.order_id}>
-                    <td>
+                    <td className="m-l1">
                       <Link to={`/orders/${a.order_number}`} className="mono no-underline hover:underline">
                         {a.order_number}
                       </Link>
                     </td>
-                    <td>{a.customer_name}</td>
-                    <td>
+                    <td className="m-w2">{a.customer_name}</td>
+                    <td className="m-r1">
                       <StatusBadge status={a.status} />
                     </td>
-                    <td>
+                    <td className="m-w3">
                       <span className={cn('inline-flex items-center gap-1', a.severity === 'error' ? 'text-destructive' : 'text-warning')}>
                         <Icon className="size-4" />
                         {a.reason}

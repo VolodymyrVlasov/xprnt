@@ -48,7 +48,7 @@ export function MergeContactsDialog({ ids, onOpenChange, onMerged }: { ids: [str
           <Skeleton className="h-64 w-full" />
         ) : (
           <div className="overflow-hidden rounded-md border text-[13px]">
-            <div className="grid grid-cols-[160px_1fr_1fr] bg-muted">
+            <div className="grid grid-cols-[160px_1fr_1fr] phone:grid-cols-[84px_1fr_1fr] bg-muted">
               <span />
               {cs.map((c, i) => (
                 <label key={c.id} className="flex cursor-pointer items-start gap-2 px-3 py-2.5">
@@ -63,7 +63,7 @@ export function MergeContactsDialog({ ids, onOpenChange, onMerged }: { ids: [str
               ))}
             </div>
             {rows.map((r) => (
-              <div key={r.key} className="grid grid-cols-[160px_1fr_1fr] border-t">
+              <div key={r.key} className="grid grid-cols-[160px_1fr_1fr] phone:grid-cols-[84px_1fr_1fr] border-t">
                 <span className="px-3 py-2.5 text-muted-foreground">{r.label}</span>
                 {cs.map((c, i) => (
                   <label key={c.id} className={cn('flex cursor-pointer items-center gap-2 px-3 py-2.5', val(r.key) !== i && 'text-muted-foreground')}>
@@ -78,7 +78,7 @@ export function MergeContactsDialog({ ids, onOpenChange, onMerged }: { ids: [str
               ['Компанії', [...new Set(cs.flatMap((c) => c.companies.map((x) => x.company.name)))].join(' · ') || '—'],
               ['Адреси', [...new Set(cs.flatMap((c) => c.addresses.map((x) => x.label)))].join(' · ') || '—'],
             ].map(([l, v]) => (
-              <div key={l} className="grid grid-cols-[160px_1fr] border-t">
+              <div key={l} className="grid grid-cols-[160px_1fr] phone:grid-cols-[84px_1fr] border-t">
                 <span className="px-3 py-2.5 text-muted-foreground">{l}</span>
                 <span className="flex items-center gap-2 px-3 py-2.5">
                   <Merge className="size-4 text-muted-foreground" />

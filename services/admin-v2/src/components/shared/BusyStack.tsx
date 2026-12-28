@@ -17,7 +17,7 @@ export function BusyStack() {
   return (
     <>
       {visible.length > 0 && (
-        <div aria-live="polite" className="fixed right-12 bottom-6 z-[55] flex w-[380px] flex-col gap-2">
+        <div aria-live="polite" className="fixed right-12 bottom-6 z-[55] flex w-[380px] phone:inset-x-3 phone:bottom-18 phone:w-auto flex-col gap-2">
           {visible.map((i) => (
             <Plate key={i.id} item={i} />
           ))}
@@ -29,7 +29,7 @@ export function BusyStack() {
           aria-label={`Фонові дії: ${tray.length}`}
           title="Фонові дії"
           onClick={expandAll}
-          className="fixed right-0 bottom-6 z-[55] flex w-[30px] cursor-pointer flex-col items-center gap-2 rounded-l-lg border border-r-0 border-primary bg-card py-2.5 text-xs font-medium text-primary shadow-xs"
+          className="fixed right-0 bottom-6 phone:bottom-18 z-[55] flex w-[30px] cursor-pointer flex-col items-center gap-2 rounded-l-lg border border-r-0 border-primary bg-card py-2.5 text-xs font-medium text-primary shadow-xs"
         >
           {running ? <LoaderCircle className="size-4 animate-spin" /> : <Check className="size-4 text-success" />}
           <span className="rotate-180 whitespace-nowrap text-foreground [writing-mode:vertical-rl]">Фонові дії</span>

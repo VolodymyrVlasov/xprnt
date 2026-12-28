@@ -82,13 +82,13 @@ function Price() {
         <Skeleton className="h-[480px]" />
       ) : (
         <>
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-4 phone:grid-cols-2 gap-4">
             <Kpi label="Собівартість" value={`${num(cur.cost)} €`} sub={p.cost_note} icon />
             <Kpi label="Курс EUR/UAH" value={num(cur.rate)} sub={`встановлено вручну ${fmtDate(cur.from)}`} />
             <Kpi label="Собівартість у гривні" value={`${num(cur.cost * cur.rate)} ₴`} sub={`${num(cur.cost)} € × ${num(cur.rate)}`} />
             <Kpi label="Базовий множник" value={`× ${num(cur.multipliers[0])}`} sub={`округлення до ${cur.rounding} ₴`} />
           </div>
-          <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-start gap-4">
+          <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
             <section className="overflow-hidden rounded-lg border bg-card">
               <header className="card-head gap-2.5">
                 <span className="flex-none">Цінові пороги</span>

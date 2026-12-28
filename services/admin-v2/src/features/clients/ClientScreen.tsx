@@ -119,7 +119,7 @@ export function ClientScreen() {
   const data = mode === 'contacts' ? contactQ.data : mode === 'companies' ? companyQ.data : null
   if (mode !== 'new' && !data)
     return (
-      <div className="grid flex-1 grid-cols-[1.45fr_1fr] gap-4">
+      <div className="grid flex-1 grid-cols-[1.45fr_1fr] phone:grid-cols-1 phone:flex-none gap-4">
         <Skeleton className="h-[480px]" />
         <Skeleton className="h-[240px]" />
       </div>
@@ -381,7 +381,7 @@ function Screen({
           </table>
         </section>
       ) : (
-        <div className={cn('grid min-h-0 flex-1 items-start gap-4', tab === 'related' ? 'grid-cols-1' : 'grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]')}>
+        <div className={cn('grid min-h-0 flex-1 items-start gap-4', tab === 'related' ? 'grid-cols-1 phone:grid-cols-1 phone:flex-none' : 'phone:grid-cols-1 phone:flex-none grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]')}>
           {tab === 'data' && (
             <Column title={leftIsCompany ? 'Компанія' : 'Контакт'}>
               <Block
@@ -566,8 +566,8 @@ function ContractLink({ clientId, name, company }: { clientId: string | null; na
             </>
           ) : q.isLoading ? null : (
             <>
-              <span className="font-medium">Публічна оферта</span>
-              <span className="text-xs text-muted-foreground">передоплата 100 %</span>
+              <span className="font-medium whitespace-nowrap">Публічна оферта</span>
+              <span className="truncate text-xs text-muted-foreground">передоплата 100 %</span>
             </>
           )}
           {known && (c || !company ? <ExternalLink className="ml-auto size-4 text-muted-foreground" /> : <span className="ml-auto text-primary">Укласти договір</span>)}
@@ -709,7 +709,7 @@ function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChan
       </Row>
       <Row>
         <Field label="Податки й ЕДО">
-          <div className="grid h-10 grid-cols-2 items-center rounded-md border border-input-soft px-3.5 text-[13px]">
+          <div className="grid h-10 grid-cols-2 items-center rounded-md border border-input-soft px-3.5 text-[13px] phone:h-auto phone:grid-cols-1 phone:gap-2 phone:py-2.5">
             <label className="flex items-center gap-2">
               <Switch checked={d.vat} onCheckedChange={(v) => onChange({ vat: v })} aria-label="Платник ПДВ" />
               Платник ПДВ

@@ -3,6 +3,8 @@ import { ChevronDown, LoaderCircle, RefreshCw, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { rowPress } from '@/lib/rowPress'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { COLUMN_LABEL, type NomColumnId } from './filters'
@@ -19,6 +21,8 @@ interface Col {
   tier?: number
 }
 
+/** places in the card on a phone (`mob-list` in globals.css); t0 — the price from the first threshold */
+const PHONE_PLACE: Record<string, string> = { name: 'm-l1', t0: 'm-r1 m-lab', equipment: 'm-l2', stock: 'm-r2 m-lab' }
 const TIER_W = 38
 const WIDTH: Partial<Record<NomColumnId, number>> = { equipment: 150, stock: 84, cost: 84, margin: 70, article: 70, id: 56, supplier: 120 }
 
@@ -53,6 +57,7 @@ export function ItemsTable({
   onResetFilters: () => void
   hasFilters: boolean
 }) {
+  const phone = usePhone()
   const cols = columns.flatMap((id): Col[] =>
     id === 'prices'
       ? TIERS.map((t, i) => ({ key: `t${i}`, id, label: `${t}+`, center: true, width: TIER_W, tier: i }))
@@ -94,7 +99,7 @@ export function ItemsTable({
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card" aria-busy={state === 'loading' || undefined}>
       <div data-journal-scroll className={cn('relative min-h-0 flex-1', state === 'empty' || state === 'error' ? 'overflow-hidden' : 'overflow-auto')}>
-        <table className="tbl num w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
+        <table className="tbl mob-list num w-full table-fixed border-collapse text-[13px]" aria-multiselectable="true">
           <colgroup>
             {cols.map((c) => (
               <col key={c.key} style={c.width ? { width: c.width } : undefined} />
@@ -137,13 +142,14 @@ export function ItemsTable({
                       aria-selected={sel}
                       onClick={(e) => onRowClick(r, e)}
                       onDoubleClick={() => onRowOpen(r)}
+                      {...rowPress(phone, () => undefined, () => onRowOpen(r))}
                       className={cn(
                         'h-10 cursor-default select-none [&>td]:border-b [&>td]:px-2 [&>td]:align-middle',
                         sel ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_var(--primary)]' : 'hover:[&>td]:bg-accent/60',
                       )}
                     >
                       {cols.map((c) => (
-                        <td key={c.key} className={cn('overflow-hidden whitespace-nowrap', c.center && 'text-center', c.tier !== undefined && 'px-0.5!', c.id === 'stock' && 'pr-2.5!')}>
+                        <td key={c.key} data-l={c.label} className={cn('overflow-hidden whitespace-nowrap', PHONE_PLACE[c.key], c.center && 'text-center', c.tier !== undefined && 'px-0.5!', c.id === 'stock' && 'pr-2.5! phone:pr-0!')}>
                           {cell(r, c)}
                         </td>
                       ))}
@@ -154,7 +160,7 @@ export function ItemsTable({
         </table>
 
         {(state === 'empty' || state === 'error') && (
-          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid place-items-center bg-card/85">
+          <div role="status" className="absolute inset-x-0 top-10 bottom-0 grid phone:top-0 place-items-center bg-card/85">
             <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
               <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
                 <SearchX className="size-7" />
