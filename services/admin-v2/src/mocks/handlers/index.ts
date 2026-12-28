@@ -22,6 +22,7 @@ import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productHandlers } from './products'
 import { productionHandlers } from './production'
+import { stockHandlers } from './stock'
 import { systemHandlers } from './system'
 import { shipmentHandlers } from './shipments'
 import { userHandlers } from './users'
@@ -51,6 +52,7 @@ export const handlers = [
   ...moduleHandlers,
   ...garmentHandlers,
   ...nomenclatureHandlers,
+  ...stockHandlers,
   ...equipmentHandlers,
   ...clientsHandlers,
   ...companyHandlers,

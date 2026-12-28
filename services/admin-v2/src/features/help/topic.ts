@@ -24,6 +24,7 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/catalog/constructor')) return 'Constructor'
   if (pathname.startsWith('/catalog/nomenclature')) return 'Nomenclature'
   if (pathname.startsWith('/workshop/equipment')) return 'Equipment'
+  if (pathname.startsWith('/stock')) return 'Stock'
   if (pathname.startsWith('/admin/purge')) return 'Purge'
   return 'Layout'
 }

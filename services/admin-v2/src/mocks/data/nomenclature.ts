@@ -3,7 +3,7 @@
  * Mondi ColorCopy costs are chosen so the tier prices are exactly the ones on Nom-List.
  */
 import { SCHEME_PARAMS } from '@/features/nomenclature/options'
-import type { Finishing, Group, GroupOption, Item, Movement, NomNode, Roll, RollParams, Supplier, Swatches, Tier, Unit } from '@/features/nomenclature/types'
+import type { Finishing, Group, GroupOption, Item, NomNode, Roll, RollParams, Supplier, Swatches, Tier, Unit } from '@/features/nomenclature/types'
 
 const tiers = (mult: number[], round: number[] = [5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]): Tier[] => mult.map((m, i) => ({ mult: m, round: round[i] ?? 1 }))
 
@@ -63,6 +63,8 @@ interface GroupSeed {
   /** coating groups: 2 = 1+1, 1 = 1+0 */
   sides?: number
   options?: GroupOption[]
+  /** works, no stock */
+  service?: boolean
 }
 
 // ---- goods (boards Cnst-Desk-Cup, Cnst-Desk-Shirt, 26.12.2026): cup colours, print fields and prices are of paperfox.com.ua/mug-print
@@ -154,7 +156,7 @@ const GROUP_SEEDS: GroupSeed[] = [
     finishing: { print: [{ equipmentId: 'eq-4065', modes: ['cmyk40'] }], cut: [{ equipmentId: 'eq-plotter', modes: ['kiss', 'die', 'pack'] }], coatings: [{ groupId: 'g-stickerlam', variants: [] }] },
   },
   {
-    id: 'g-client',
+    id: 'g-client', service: true,
     name: 'Матеріал замовника',
     folderId: 'f-paper',
     unit: 'sheet',
@@ -192,19 +194,19 @@ const GROUP_SEEDS: GroupSeed[] = [
   { id: 'g-stickerlam', name: 'Ламінація самоклейки', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 1 },
   { id: 'g-envelope', name: 'Конвертна ламінація', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 2 },
   { id: 'g-foil', name: 'Фольга', folderId: 'f-coat', unit: 'sheet', mult: POST, sides: 1 },
-  { id: 'g-cutformat', name: 'Різка у формат', folderId: 'f-cut', unit: 'op', mult: POST },
-  { id: 'g-plotcut', name: 'Плотерна різка', folderId: 'f-cut', unit: 'mp', mult: POST },
-  { id: 'g-packs', name: 'Стікерпаки', folderId: 'f-cut', unit: 'pcs', mult: POST },
-  { id: 'g-post', name: 'Постдрук', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-cutformat', service: true, name: 'Різка у формат', folderId: 'f-cut', unit: 'op', mult: POST },
+  { id: 'g-plotcut', service: true, name: 'Плотерна різка', folderId: 'f-cut', unit: 'mp', mult: POST },
+  { id: 'g-packs', service: true, name: 'Стікерпаки', folderId: 'f-cut', unit: 'pcs', mult: POST },
+  { id: 'g-post', service: true, name: 'Постдрук', folderId: 'f-post', unit: 'pcs', mult: POST },
   // constructor seeds (23.12.2026): post-press works, customisation, goods with characteristics, DTF, canvas
-  { id: 'g-crease', name: 'Бігування', folderId: 'f-post', unit: 'pcs', mult: POST, options: [FOLD] },
-  { id: 'g-perf', name: 'Перфорація', folderId: 'f-post', unit: 'pcs', mult: POST },
-  { id: 'g-round', name: 'Заокруглення кутів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [CORNERS] },
-  { id: 'g-drill', name: 'Свердління отворів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [PLACE] },
-  { id: 'g-binding', name: 'Скріплення', folderId: 'f-post', unit: 'pcs', mult: POST },
-  { id: 'g-personal', name: 'Персоналізація', folderId: 'f-custom', unit: 'pcs', mult: POST },
-  { id: 'g-numbering', name: 'Нумерація', folderId: 'f-custom', unit: 'pcs', mult: POST },
-  { id: 'g-handwork', name: 'Ручні роботи', folderId: 'f-custom', unit: 'op', mult: POST },
+  { id: 'g-crease', service: true, name: 'Бігування', folderId: 'f-post', unit: 'pcs', mult: POST, options: [FOLD] },
+  { id: 'g-perf', service: true, name: 'Перфорація', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-round', service: true, name: 'Заокруглення кутів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [CORNERS] },
+  { id: 'g-drill', service: true, name: 'Свердління отворів', folderId: 'f-post', unit: 'pcs', mult: POST, options: [PLACE] },
+  { id: 'g-binding', service: true, name: 'Скріплення', folderId: 'f-post', unit: 'pcs', mult: POST },
+  { id: 'g-personal', service: true, name: 'Персоналізація', folderId: 'f-custom', unit: 'pcs', mult: POST },
+  { id: 'g-numbering', service: true, name: 'Нумерація', folderId: 'f-custom', unit: 'pcs', mult: POST },
+  { id: 'g-handwork', service: true, name: 'Ручні роботи', folderId: 'f-custom', unit: 'op', mult: POST },
   {
     id: 'g-tshirts',
     name: 'Футболки',
@@ -219,7 +221,7 @@ const GROUP_SEEDS: GroupSeed[] = [
   cups('g-mugs', 310),
   cups('g-mugs425', 425),
   { id: 'g-dtffilm', name: 'Плівка DTF', folderId: 'f-goods', unit: 'mp', mult: FLAT, roll: { loadMm: 0, layoutMarginMm: 10, sideMarginMm: 0, rollWasteMm: 0 } },
-  { id: 'g-press', name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: FLAT },
+  { id: 'g-press', service: true, name: 'Прес-принт', folderId: 'f-goods', unit: 'pcs', mult: FLAT },
   {
     id: 'g-canvas',
     name: 'Полотно',
@@ -248,6 +250,7 @@ export function seedGroups(): Group[] {
     ...(g.attributes ? { attributes: [...g.attributes] } : {}),
     ...(g.swatches ? { swatches: structuredClone(g.swatches) } : {}),
     ...(g.sides ? { sides: g.sides } : {}),
+    ...(g.service ? { service: true } : {}),
     options: structuredClone(g.options ?? []),
   }))
 }
@@ -598,36 +601,32 @@ function goods(): Item[] {
   return out
 }
 
-// ---------------------------------------------------------------- rolls and movements (Nom-Roll-Stock)
+// ---------------------------------------------------------------- rolls (Nom-Roll-Stock)
+/** the only stock until there is a second branch */
+export const MAIN_BRANCH = 'podil'
+
 export function seedRolls(): Record<number, Roll[]> {
   return {
     2210: [
-      { id: 'r-0412', no: 'R-0412', width: 610, lengthM: 30, restMp: 0.82, openedAt: '2026-12-02', status: 'open' },
-      { id: 'r-0431', no: 'R-0431', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
-      { id: 'r-0398', no: 'R-0398', width: 914, lengthM: 30, restMp: 18, openedAt: '2026-11-21', status: 'open' },
-      { id: 'r-0377', no: 'R-0377', width: 610, lengthM: 30, restMp: 0, openedAt: '2026-11-14', status: 'closed' },
+      { id: 'r-0412', branchId: MAIN_BRANCH, no: 'R-0412', width: 610, lengthM: 30, restMp: 0.82, openedAt: '2026-11-02', status: 'open' },
+      { id: 'r-0431', branchId: MAIN_BRANCH, no: 'R-0431', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
+      { id: 'r-0398', branchId: MAIN_BRANCH, no: 'R-0398', width: 914, lengthM: 30, restMp: 18, openedAt: '2026-10-21', status: 'open' },
+      { id: 'r-0377', branchId: MAIN_BRANCH, no: 'R-0377', width: 610, lengthM: 30, restMp: 0, openedAt: '2026-10-14', status: 'closed' },
     ],
-    2211: [{ id: 'r-0440', no: 'R-0440', width: 914, lengthM: 30, restMp: 22.5, openedAt: '2026-12-05', status: 'open' }],
+    2211: [{ id: 'r-0440', branchId: MAIN_BRANCH, no: 'R-0440', width: 914, lengthM: 30, restMp: 22.5, openedAt: '2026-11-05', status: 'open' }],
+    1833: [
+      { id: 'r-0450', branchId: MAIN_BRANCH, no: 'R-0450', width: 1600, lengthM: 50, restMp: 31.4, openedAt: '2026-11-16', status: 'open' },
+      { id: 'r-0451', branchId: MAIN_BRANCH, no: 'R-0451', width: 1600, lengthM: 50, restMp: 50, openedAt: null, status: 'new' },
+    ],
     // DTF film and the first canvas (constructor seeds)
-    3088: [{ id: 'r-0501', no: 'R-0501', width: 300, lengthM: 100, restMp: 64, openedAt: '2026-12-10', status: 'open' }],
+    3088: [{ id: 'r-0501', branchId: MAIN_BRANCH, no: 'R-0501', width: 300, lengthM: 100, restMp: 64, openedAt: '2026-11-10', status: 'open' }],
     3089: [
-      { id: 'r-0510', no: 'R-0510', width: 914, lengthM: 30, restMp: 22, openedAt: '2026-12-12', status: 'open' },
-      { id: 'r-0511', no: 'R-0511', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
+      { id: 'r-0510', branchId: MAIN_BRANCH, no: 'R-0510', width: 914, lengthM: 30, restMp: 22, openedAt: '2026-11-12', status: 'open' },
+      { id: 'r-0511', branchId: MAIN_BRANCH, no: 'R-0511', width: 610, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
     ],
     2212: [
-      { id: 'r-0441', no: 'R-0441', width: 610, lengthM: 30, restMp: 8.4, openedAt: '2026-12-08', status: 'open' },
-      { id: 'r-0442', no: 'R-0442', width: 1067, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
-    ],
-  }
-}
-
-export function seedMovements(): Record<number, Movement[]> {
-  return {
-    2210: [
-      { id: 'm4', at: '2026-12-16T11:40:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2512', note: 'A2 × 1 · 70 + 440 мм', rollNo: 'R-0412', deltaMp: -0.51, rollRestMp: 0.82, who: 'Олександр Самек' },
-      { id: 'm3', at: '2026-12-15T16:05:00', kind: 'writeoff', doc: 'Списання', orderNo: 'W-2498', note: 'A3 × 3 · 70 + 737 мм', rollNo: 'R-0412', deltaMp: -0.81, rollRestMp: 1.33, who: 'Олександр Самек' },
-      { id: 'm2', at: '2026-12-14T09:20:00', kind: 'close', doc: 'Закриття рулону', orderNo: null, note: 'відхід рулону', rollNo: 'R-0377', deltaMp: -0.82, rollRestMp: 0, who: 'Олександр Самек' },
-      { id: 'm1', at: '2026-12-10T13:12:00', kind: 'receipt', doc: 'Надходження', orderNo: null, note: 'ПН-118', rollNo: 'R-0431', deltaMp: 30, rollRestMp: 30, who: 'Володимир Власов' },
+      { id: 'r-0441', branchId: MAIN_BRANCH, no: 'R-0441', width: 610, lengthM: 30, restMp: 8.4, openedAt: '2026-11-08', status: 'open' },
+      { id: 'r-0442', branchId: MAIN_BRANCH, no: 'R-0442', width: 1067, lengthM: 30, restMp: 30, openedAt: null, status: 'new' },
     ],
   }
 }

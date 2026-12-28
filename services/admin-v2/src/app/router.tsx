@@ -7,7 +7,7 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
-  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightListPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
+  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightListPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage, StockCountPage, StockPage, StockReceiptPage, StockTransferPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -81,6 +81,11 @@ export const router = createBrowserRouter([
               { path: '/workshop/equipment', element: <EquipmentPage /> },
               // :id is the machine id or «new» (?folderId=)
               { path: '/workshop/equipment/:id', element: <EquipmentCardPage /> },
+              { path: '/stock', element: <StockPage /> },
+              // :id is the number of the document or «new»
+              { path: '/stock/receipts/:id', element: <StockReceiptPage /> },
+              { path: '/stock/transfers/:id', element: <StockTransferPage /> },
+              { path: '/stock/counts/:id', element: <StockCountPage /> },
               { path: '/super-orders', element: <MergedPage /> },
               { path: '/super-orders/:id', element: <MergedDocPage /> },
               { path: '/clients', element: <ClientsPage /> },

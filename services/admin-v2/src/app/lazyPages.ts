@@ -52,3 +52,7 @@ export const PosPage = lazy(() => import('@/features/pos/PosPage').then((m) => (
 export const OperationPage = lazy(() => import('@/features/bank/OperationPage').then((m) => ({ default: m.OperationPage })))
 export const DeliverySettingsPage = lazy(() => import('@/features/shipments/DeliverySettingsPage').then((m) => ({ default: m.DeliverySettingsPage })))
 export const PaymentSettingsPage = lazy(() => import('@/features/payment-settings/PaymentSettingsPage').then((m) => ({ default: m.PaymentSettingsPage })))
+export const StockPage = lazy(() => import('@/features/stock/StockPage').then((m) => ({ default: m.StockPage })))
+export const StockReceiptPage = lazy(() => import('@/features/stock/ReceiptPage').then((m) => ({ default: m.ReceiptPage })))
+export const StockTransferPage = lazy(() => import('@/features/stock/TransferPage').then((m) => ({ default: m.TransferPage })))
+export const StockCountPage = lazy(() => import('@/features/stock/CountPage').then((m) => ({ default: m.CountPage })))

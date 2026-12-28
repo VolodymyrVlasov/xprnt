@@ -2,6 +2,7 @@
  * Номенклатура (docs/admin-design, specs/25-nomenclature.md): folders → groups → items.
  * Mock contract — field names are ours until the catalog backend publishes its schema.
  */
+import type { StockUnit } from '@/features/stock/types'
 
 /** The same 11 quantity tiers everywhere in the system (index of the price array). */
 export const TIERS = [1, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000] as const
@@ -96,6 +97,8 @@ export interface Group {
   swatches?: Swatches
   /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) — no UI yet */
   sides?: number
+  /** works: nothing lies on a shelf, no place in «Склад» — no UI yet */
+  service?: boolean
   /** «Опції»: asked in the calculator together with the item; never change the price or the stock */
   options: GroupOption[]
 }
@@ -127,6 +130,10 @@ export type RollStatus = 'new' | 'open' | 'closed'
 /** One physical roll (a batch from a «Надходження» document). */
 export interface Roll {
   id: string
+  /** one branch — one stock */
+  branchId: string
+  /** number of the transfer the roll travels in */
+  inTransit?: string | null
   no: string
   width: number
   lengthM: number
@@ -135,21 +142,19 @@ export interface Roll {
   status: RollStatus
 }
 
-export type MovementKind = 'receipt' | 'writeoff' | 'close' | 'recount'
-
 export interface Movement {
   id: string
   at: string
-  kind: MovementKind
-  /** document label, e.g. «Надходження · ПН-118» */
+  /** document label, e.g. «Надходження ПН-118» */
   doc: string
   /** order number for write-offs (link) */
   orderNo: string | null
-  /** layout note, e.g. «A2 × 1 · 70 + 440 мм» */
   note: string | null
-  rollNo: string
-  deltaMp: number
-  rollRestMp: number
+  rollNo: string | null
+  unit: StockUnit
+  delta: number
+  /** of the roll, or of the item in this size; null — the roll is not known */
+  rest: number | null
   who: string
 }
 

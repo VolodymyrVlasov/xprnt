@@ -1,14 +1,17 @@
 import { Info, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useBranchScope } from '@/features/branches/scope'
+import { attempt } from '@/features/money/form'
+import { useStockWrites } from '@/features/stock/api'
+import { qtyText, signed, UNIT } from '@/features/stock/model'
 import { formatDateTime } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useCloseRoll, useMovements, useRolls } from './api'
@@ -22,10 +25,14 @@ const th = 'px-3 text-left whitespace-nowrap text-muted-foreground'
 const td = 'h-[33px] border-b px-3 text-[13px] whitespace-nowrap'
 
 /** Nom-Roll-Stock: «Рулони» (with «Закрити рулон») + «Рух». */
-export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: number; itemName: string; isRoll: boolean; rollWasteMm: number }) {
+export function StockTab({ itemId, itemName, isRoll, widthIds, rollWasteMm }: { itemId: number; itemName: string; isRoll: boolean; widthIds: string[]; rollWasteMm: number }) {
   const rolls = useRolls(isRoll ? itemId : null)
   const moves = useMovements(itemId)
   const [closing, setClosing] = useState<Roll | null>(null)
+  const navigate = useNavigate()
+  const { startCount } = useStockWrites()
+  const branch = useBranchScope()
+  const count = () => attempt('Переоблік не почато')(startCount({ branchId: branch.branchId, scope: 'items', groupIds: [], balanceIds: widthIds.map((w) => `${itemId}:${w}`), showBook: true }), (r) => void navigate(`/stock/counts/${encodeURIComponent(r.id)}`))
   const live = (rolls.data ?? []).filter((r) => r.status !== 'closed').length
 
   return (
@@ -40,11 +47,11 @@ export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: nu
           }
           actions={
             <span className="flex items-center gap-1">
-              <Button variant="outline" size="sm" onClick={() => notImplemented('Документ «Надходження»')}>
+              <Button variant="outline" size="sm" onClick={() => void navigate(`/stock/receipts/new?item=${encodeURIComponent(itemName)}&id=${itemId}`)}>
                 <Plus />
                 Надходження
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => notImplemented('Документ «Переоблік»')}>
+              <Button variant="ghost" size="sm" onClick={() => void count()}>
                 Переоблік
               </Button>
             </span>
@@ -112,7 +119,7 @@ export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: nu
         <table className="tbl tbl-sub num w-full border-collapse">
           <thead>
             <tr>
-              {['Дата', 'Документ', 'Рулон', 'Зміна, м.п.', 'Залишок рулону', 'Хто'].map((h) => (
+              {['Дата', 'Документ', ...(isRoll ? ['Рулон'] : []), 'Зміна', isRoll ? 'Залишок рулону' : 'Залишок', 'Хто'].map((h) => (
                 <th key={h} className={th}>
                   {h}
                 </th>
@@ -142,9 +149,9 @@ export function StockTab({ itemId, itemName, isRoll, rollWasteMm }: { itemId: nu
                   )}
                   {m.note && ` · ${m.note}`}
                 </td>
-                <td className={cn(td, 'mono')}>{m.rollNo}</td>
-                <td className={cn(td, 'font-semibold')}>{`${m.deltaMp > 0 ? '+' : '−'}${nDec(Math.abs(m.deltaMp), 2)}`}</td>
-                <td className={td}>{nDec(m.rollRestMp, 2)}</td>
+                {isRoll && <td className={cn(td, 'mono')}>{m.rollNo ?? '—'}</td>}
+                <td className={cn(td, 'font-semibold')}>{`${signed(m.delta)} ${UNIT[m.unit]}`}</td>
+                <td className={td}>{m.rest === null ? '—' : qtyText(m.rest)}</td>
                 <td className={td}>{m.who}</td>
               </tr>
             ))}

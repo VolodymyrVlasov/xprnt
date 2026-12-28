@@ -22,6 +22,7 @@ import { homeBranch, oneBranch } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
+import { materialsToAsk } from '../stockStore'
 import { payByStatus } from '../moneyStore'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
@@ -230,7 +231,8 @@ interface CreateOrderBody {
 }
 
 /** orders of a super-order become paid only through its invoice */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o))
+/** an order on the press is cancelled one by one: the stock asks how much material is gone */
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid

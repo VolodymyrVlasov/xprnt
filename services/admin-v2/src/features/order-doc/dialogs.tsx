@@ -7,6 +7,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { parseNum } from '@/features/nomenclature/format'
+import { useOrderMaterials } from '@/features/stock/api'
+import { qtyText, UNIT, validQty } from '@/features/stock/model'
 import { formatInt, formatMoney } from '@/lib/format'
 import { BACK_REASONS } from '@/lib/status'
 import type { OrderStatus } from '@/types'
@@ -120,7 +123,16 @@ export function StateBackDialog({
 const CANCEL_REASONS = ['Клієнт відмовився', 'Не вдалося звʼязатися з клієнтом', 'Дубль замовлення', 'Немає матеріалу', 'Інше']
 
 /** «Скасувати замовлення…» — reason required. */
-export function CancelDialog({ open, onClose, onConfirm }: { open: boolean; onClose: () => void; onConfirm: (b: { reason: string; comment: string }) => Promise<unknown> }) {
+export type WriteOff = Array<{ balanceId: string; qty: number }>
+/** from «Друк» on it also asks how much of the material is gone (specs/44-stock.md) */
+export function CancelDialog({ order, open, onClose, onConfirm }: { order: string; open: boolean; onClose: () => void; onConfirm: (b: { reason: string; comment: string; writeOff: WriteOff }) => Promise<unknown> }) {
+  const materials = useOrderMaterials(order, open)
+  const [taken, setTaken] = useState<Record<string, string>>({})
+  const rows = (materials.data ?? []).map((m) => {
+    const text = taken[m.balanceId] ?? qtyText(m.qty)
+    const qty = parseNum(text)
+    return { ...m, text, taken: qty, bad: !(qty >= 0 && qty <= m.qty && validQty(qty, m.unit)) }
+  })
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -148,17 +160,28 @@ export function CancelDialog({ open, onClose, onConfirm }: { open: boolean; onCl
         <Field label="Коментар">
           <textarea className={textarea} value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Коментар" />
         </Field>
+        {rows.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">Списати зі складу</span>
+            {rows.map((m) => (
+              <div key={m.balanceId} className="flex items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1 truncate">{[m.name, m.size].filter(Boolean).join(' · ')}</span>
+                <InputWithUnit wrapClassName="w-36 flex-none" unit={UNIT[m.unit]} aria-label={`Списати: ${m.name}`} aria-invalid={m.bad || undefined} value={m.text} onChange={(e) => setTaken({ ...taken, [m.balanceId]: e.target.value })} />
+              </div>
+            ))}
+          </div>
+        )}
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Не скасовувати
           </Button>
           <Button
             variant="destructive"
-            disabled={!reason || busy}
+            disabled={!reason || busy || !materials.data || rows.some((m) => m.bad)}
             onClick={async () => {
               setBusy(true)
               try {
-                await onConfirm({ reason, comment: comment.trim() })
+                await onConfirm({ reason, comment: comment.trim(), writeOff: rows.map((m) => ({ balanceId: m.balanceId, qty: m.taken })) })
               } finally {
                 setBusy(false)
               }
