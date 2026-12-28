@@ -1,14 +1,17 @@
 import { History, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { Kbd } from '@/components/shared/Kbd'
 import { Button } from '@/components/ui/button'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { MIN_CHARS, type SearchFrom } from '@/features/search/types'
 import { plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
+import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
-const MIN_CHARS = 4
+import { pageTitle } from './pageTitle'
+
 const RECENT_LIMIT = 5
 const DEFAULT_RECENT = ['W-2477', '20450876543210', 'Сінергія Мед']
 const MONO = /^[A-ZА-Я]-\d+$|^\d{6,}$/
@@ -29,14 +32,27 @@ function loadRecent(userId: string): string[] {
 /**
  * Global search (logic/02-layout.md): the header icon expands into a 420 px field (150 ms),
  * ⌘K / Ctrl+K opens it, Esc collapses. Under 4 characters — hint + recent searches.
- * The results page (/search?q=) is a later stage → notImplemented.
+ * From the 4th one the results replace the page (/search?q=); Esc or × goes back to it.
  * Mounted with key={user.id}, so recent searches reload when the user changes.
  */
 export function GlobalSearch() {
   const user = useCurrentUser()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
+  const navigate = useNavigate()
+  const { pathname, state } = useLocation()
+  const [params] = useSearchParams()
+  const onResults = pathname === '/search'
+  const shown = onResults ? (params.get('q') ?? '') : ''
+  const titleOverride = useUiStore((s) => s.pageTitle)
+  const [open, setOpen] = useState(onResults)
+  const [query, setQuery] = useState(shown)
   const [recent, setRecent] = useState(() => loadRecent(user.id))
+  // a result was opened, or «Завершити пошук» pressed: the field folds back
+  const [wasOnResults, setWasOnResults] = useState(onResults)
+  if (wasOnResults !== onResults) {
+    setWasOnResults(onResults)
+    setOpen(onResults)
+    setQuery(onResults ? query || shown : '')
+  }
   const inputRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
 
@@ -54,7 +70,11 @@ export function GlobalSearch() {
   const close = useCallback(() => {
     setOpen(false)
     setQuery('')
-  }, [])
+    if (!onResults) return
+    // the results are one step of the history; opened by a link they have nothing behind
+    if (state) navigate(-1)
+    else navigate('/dashboard', { replace: true })
+  }, [navigate, onResults, state])
 
   // ⌘K / Ctrl+K
   useEffect(() => {
@@ -63,17 +83,19 @@ export function GlobalSearch() {
         e.preventDefault()
         openSearch()
       }
+      if (e.key === 'Escape' && onResults && !e.defaultPrevented) close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openSearch])
+  }, [openSearch, close, onResults])
 
-  // From the 4th character (debounce 250 ms) results would replace the page → not in the prototype yet.
+  // From the 4th character (debounce 250 ms) the results replace the page.
   useEffect(() => {
     const q = query.trim()
-    if (q.length < MIN_CHARS) return
+    if (q.length < MIN_CHARS || q === shown) return
     const t = window.setTimeout(() => {
-      notImplemented(`Сторінка результатів пошуку «${q}»`)
+      const from: SearchFrom = { title: titleOverride ?? pageTitle(pathname) }
+      navigate(`/search?q=${encodeURIComponent(q)}`, { replace: onResults, state: onResults ? state : from })
       setRecent((prev) => {
         const next = [q, ...prev.filter((r) => r !== q)].slice(0, RECENT_LIMIT)
         localStorage.setItem(recentKey(user.id), JSON.stringify(next))
@@ -81,7 +103,7 @@ export function GlobalSearch() {
       })
     }, 250)
     return () => window.clearTimeout(t)
-  }, [query, user.id])
+  }, [query, user.id, shown, onResults, pathname, state, titleOverride, navigate])
 
   const left = Math.max(0, MIN_CHARS - query.trim().length)
 
@@ -91,7 +113,7 @@ export function GlobalSearch() {
       className="relative h-9 flex-none transition-[width] duration-150 ease-out"
       style={{ width: open ? 420 : 36 }}
       onBlur={(e) => {
-        if (!boxRef.current?.contains(e.relatedTarget as Node | null)) close()
+        if (!onResults && !boxRef.current?.contains(e.relatedTarget as Node | null)) close()
       }}
     >
       {!open ? (
@@ -130,7 +152,7 @@ export function GlobalSearch() {
                 size="icon-xs"
                 aria-label="Очистити пошук"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setQuery('')}
+                onClick={() => (onResults ? close() : setQuery(''))}
               >
                 <X />
               </Button>
@@ -138,53 +160,49 @@ export function GlobalSearch() {
             <Kbd>Esc</Kbd>
           </span>
 
-          <div
-            aria-label="Підказки пошуку"
-            className="absolute top-[calc(100%+4px)] right-0 z-50 w-[420px] rounded-lg border bg-popover text-popover-foreground shadow-md"
-          >
-            <div className="flex items-center gap-2 border-b px-3 py-2.5">
-              <Search className="size-4 flex-none text-muted-foreground" />
-              <span className="text-[13px] leading-[18px] text-muted-foreground">
-                {left > 0 ? (
-                  <>
-                    Введіть ще{' '}
-                    <b className="text-foreground">
-                      {left} {plural(left, ['символ', 'символи', 'символів'])}
-                    </b>{' '}
-                    — результати відкриються замість поточного екрана
-                  </>
-                ) : (
-                  <>Результати пошуку — наступний етап</>
-                )}
-              </span>
-            </div>
-            {recent.length > 0 && (
-              <div className="p-1">
-                <div className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Недавні пошуки</div>
-                {recent.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
-                      setQuery(r)
-                      inputRef.current?.focus()
-                    }}
-                    className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
-                  >
-                    <History className="size-4 flex-none text-muted-foreground" />
-                    <span className={cn(MONO.test(r) && 'mono')}>{r}</span>
-                  </button>
-                ))}
+          {left > 0 && (
+            <div
+              aria-label="Підказки пошуку"
+              className="absolute top-[calc(100%+4px)] right-0 z-50 w-[420px] rounded-lg border bg-popover text-popover-foreground shadow-md"
+            >
+              <div className="flex items-center gap-2 border-b px-3 py-2.5">
+                <Search className="size-4 flex-none text-muted-foreground" />
+                <span className="text-[13px] leading-[18px] text-muted-foreground">
+                  Введіть ще{' '}
+                  <b className="text-foreground">
+                    {left} {plural(left, ['символ', 'символи', 'символів'])}
+                  </b>{' '}
+                  — результати відкриються замість поточного екрана
+                </span>
               </div>
-            )}
-            <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
-              <span>Шукаємо за номером замовлення, клієнтом, телефоном, ТТН</span>
-              <span className="ml-auto whitespace-nowrap">
-                <Kbd>Esc</Kbd> закрити
-              </span>
+              {recent.length > 0 && (
+                <div className="p-1">
+                  <div className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">Недавні пошуки</div>
+                  {recent.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        setQuery(r)
+                        inputRef.current?.focus()
+                      }}
+                      className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                    >
+                      <History className="size-4 flex-none text-muted-foreground" />
+                      <span className={cn(MONO.test(r) && 'mono')}>{r}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+                <span>Шукаємо за номером замовлення, клієнтом, телефоном, ТТН</span>
+                <span className="ml-auto whitespace-nowrap">
+                  <Kbd>Esc</Kbd> закрити
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </div>

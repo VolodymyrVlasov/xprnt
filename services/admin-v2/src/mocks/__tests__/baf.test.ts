@@ -13,7 +13,9 @@ const { resetDb } = await import('../db')
 const { importBaf, indexOf, bafView, bafOrdersOf } = await import('../bafStore')
 const { SUPPLIERS } = await import('../data/nomenclature')
 const { nomState } = await import('../nomenclatureStore')
-const { moneyOf } = await import('../moneyStore')
+const { drawerOf, incomeOf, moneyOf, moveCash, orderReturn, returnOrder } = await import('../moneyStore')
+const { generateItems } = await import('../data/orderDoc')
+const { search } = await import('../searchStore')
 const live = () => import('../db').then((m) => m.db)
 
 let db: Awaited<ReturnType<typeof live>>
@@ -199,5 +201,60 @@ describe('money of the order made from an old one', () => {
     const o = { ...db.orders[0], id: 'baf-made', super_order_id: null, total_price: '3400.00', baf: { id: 'x', number: 'ПФ-1', paid: 1000 } }
     db.orders.unshift(o)
     expect(moneyOf(db, o)).toMatchObject({ received: 1000, due: 2400, missing: 0, baf: { number: 'ПФ-1', paid: 1000 } })
+  })
+})
+
+describe('returning what was paid in BAF', () => {
+  const made = (method: 'cash' | 'bank', paid = 1000) => {
+    const o = { ...db.orders[0], id: 'baf-made', number: 'O-9001', super_order_id: null, status: 'paid' as const, total_price: '1000.00', payment_method: method, baf: { id: 'x', number: 'ПФ-1', paid, method } }
+    db.orders.unshift(o)
+    return o
+  }
+  const items = () => [600, 400].map((price, n) => ({ ...generateItems(db.orders[0])[0], id: `i${n}`, name: `Виріб ${n}`, qty: 10, price, discount: 0 }))
+  const back = (o: ReturnType<typeof made>, picked: [string, number][], key = 'k') => returnOrder(db, o, items(), { key, items: picked.map(([id, quantity]) => ({ id, quantity })), reason: 'Брак' }, at, { name: 'Ірина', manual: true })
+
+  it('cash leaves the drawer with a receipt that names the BAF order and asks for no other one', () => {
+    const o = made('cash')
+    db.money.settings.connections[o.company_id] = { ...db.money.settings.connections[o.company_id], prro: { ...db.money.settings.connections[o.company_id].prro!, state: 'on', error: null } }
+    moveCash(db, o.company_id, { kind: 'cashIn', amount: 5000, comment: '' }, at, { name: 'Ірина', manual: true })
+    const before = drawerOf(db, o.company_id)
+    const r = back(o, [['i0', 5]])
+    expect(r).toMatchObject({ ok: true, value: [{ kind: 'return', amount: 300, baf: 'ПФ-1', sourceId: null, state: 'done' }] })
+    expect(drawerOf(db, o.company_id)).toBe(before - 300)
+    expect(moneyOf(db, o)).toMatchObject({ received: 1000, refunded: 300, fiscalized: 0, missing: 0, baf: { refunded: 300 } })
+    // the same request again gives nothing twice; the rest closes the order
+    back(o, [['i0', 5]])
+    expect(moneyOf(db, o).refunded).toBe(300)
+    expect(back(o, [['i0', 6]], 'k2')).toMatchObject({ ok: false, status: 422 })
+    back(o, [['i0', 5], ['i1', 10]], 'k3')
+    expect([moneyOf(db, o).refunded, o.payment_status]).toEqual([1000, 'refunded'])
+    expect(back(o, [['i1', 1]], 'k4')).toMatchObject({ ok: false, detail: 'Чек уже повернено' })
+  })
+  it('a transfer goes back without a receipt and lowers the income of the year', () => {
+    const o = made('bank')
+    const c = db.ownCompanies.find((x) => x.id === o.company_id)!
+    const income = incomeOf(db, c, 2026)
+    const receipts = db.money.receipts.length
+    expect(back(o, [['i1', 10]])).toEqual({ ok: true, value: [] })
+    back(o, [['i1', 10]])
+    expect([db.money.receipts.length, moneyOf(db, o).refunded, incomeOf(db, c, 2026)]).toEqual([receipts, 400, income - 400])
+    expect(orderReturn(db, o, items()).lines.map((l) => l.left)).toEqual([10, 0])
+  })
+})
+
+describe('global search', () => {
+  it('finds old orders by number, client and phone, only for those who may open them', () => {
+    run(drafts())
+    const found = (role: 'admin' | 'prepress', q: string) => search(db, role, q, 50)
+    expect(found('admin', 'пф-0042').orders.items.map((o) => [o.number, o.status])).toEqual([['ПФ-004218', null], ['ПФ-004217', null]])
+    expect(found('admin', 'гнатюк').orders.items.some((o) => o.number === 'ПФ-004218')).toBe(true)
+    expect(found('admin', '050 000 00 34').orders.items.map((o) => o.number)).toEqual(['ПФ-004217', 'ПФ-004087'])
+    expect(found('prepress', 'пф-0042').orders.total).toBe(0)
+  })
+  it('hides clients and sums from the workshop', () => {
+    const o = db.orders.find((x) => x.number === 'W-2481')!
+    const r = search(db, 'prepress', o.customer_name, 50)
+    expect([r.clients.total, r.orders.total > 0, r.orders.items.every((x) => x.total === null)]).toEqual([0, true, true])
+    expect(search(db, 'admin', o.customer_name, 1)).toMatchObject({ clients: { total: 1 }, orders: { items: [{ total: expect.any(Number) }] } })
   })
 })

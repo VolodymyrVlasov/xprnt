@@ -154,7 +154,7 @@ export const moneyHandlers = [
     staff(({ url }) => {
       const q = query(url)
       const rows = db.orders.filter((o) => (o.payment_status === 'paid' || db.money.payments.some((p) => p.orderId === o.id && !p.canceled)) && (!q || has([o.number, o.customer_name, o.contact_name], q))).map((o) => store.moneyOf(db, o))
-      return HttpResponse.json(rows.filter((m) => m.missing > 0 || (q && m.fiscalized > 0)).sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)).slice(0, 30))
+      return HttpResponse.json(rows.filter((m) => m.missing > 0 || (q && (m.fiscalized > 0 || (m.baf && m.baf.paid > m.baf.refunded)))).sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)).slice(0, 30))
     }),
   ),
   http.get(`${API}/fiscal/receipts/:id`, onReceipt((r) => HttpResponse.json(receiptView(r)))),

@@ -71,6 +71,8 @@ export interface Receipt {
   attempts: Array<{ at: string; author: string; ok: boolean }>
   /** return: the receipt it returns */
   sourceId: string | null
+  /** return of money paid before the import: number of the BAF order, the receipt of the sale is there */
+  baf?: string
   /** return: the items given back */
   returned?: ReturnedLine[]
   comment?: string
@@ -239,7 +241,7 @@ export interface OrderReturn {
   /** `value` — how much of the receipts falls on the whole item, `left` — pieces not returned yet */
   lines: Array<{ id: string; name: string; unit: string; quantity: number; left: number; value: number }>
   /** where the money goes back to, in this order */
-  sources: Array<{ id: string; number: string | null; method: PayWay; left: number }>
+  sources: Array<{ id: string; number: string | null; method: PayWay; left: number; /** paid in BAF */ baf?: true }>
 }
 
 /** money of one order */
@@ -265,7 +267,7 @@ export interface OrderMoney {
   payments: Payment[]
   receipts: Receipt[]
   /** paid before the import from BAF: received, but not in «Каса», «Банк» and the income limit */
-  baf: { number: string; paid: number } | null
+  baf: { number: string; paid: number; refunded: number; method: PayWay } | null
 }
 
 // ---------------------------------------------------------------- settings

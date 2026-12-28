@@ -2,6 +2,7 @@ import { navItemForPath } from '@/lib/permissions'
 
 /** Header title for a route (no breadcrumb in the app header). */
 export function pageTitle(pathname: string): string {
+  if (pathname === '/search') return 'Результати пошуку'
   if (pathname === '/orders/new') return 'Нове замовлення'
   const order = pathname.match(/^\/orders\/([^/]+)$/)
   if (order) return `Замовлення ${decodeURIComponent(order[1])}`
