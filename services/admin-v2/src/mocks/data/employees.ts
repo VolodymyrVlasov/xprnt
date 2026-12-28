@@ -32,7 +32,7 @@ export const EMPLOYEE_ID = {
 }
 
 export function seedEmployees(): Employee[] {
-  const base = { scheduleId: 'ws-52', otherJob: null, absences: [] }
+  const base = { scheduleId: 'ws-52', otherJob: null, absences: [], branchId: SEED_BRANCHES[0].id, extraBranchIds: [] as string[] }
   return [
     { ...base, id: EMPLOYEE_ID.iryna, name: 'Ірина', lastname: 'Кардаш', title: 'Менеджер', phone: '+380503318842', email: 'i.kardash@xprnt.ua', role: 'manager', plan: 'none' },
     { ...base, id: EMPLOYEE_ID.sasha, name: 'Олександр', lastname: 'Самек', title: 'Друкар-постобробник', phone: '+380937720415', email: 'o.samek@xprnt.ua', role: 'prepress', plan: 'main' },

@@ -18,6 +18,7 @@ import type {
 
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
 import { NP_CITIES } from '../data/journal'
+import { homeBranch, oneBranch } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
@@ -157,6 +158,8 @@ export function createSiteOrder(): Order {
     total_price: (Math.round((300 + Math.random() * 6000) / 10) * 10).toFixed(2),
     manager_id: null,
     manager_name: null,
+    branch_id: db.branches[0].id,
+    production_branch_id: db.branches[0].id,
     executor_ids: [],
     executor_names: [],
     channel: Math.random() > 0.4 ? 'site' : 'telegram',
@@ -221,6 +224,9 @@ interface CreateOrderBody {
   as_quote?: boolean
   discount?: number
   items: Array<Omit<MockItem, 'id'>>
+  /** who hands it over and who makes it; missing — the branch of the manager */
+  branch_id?: string
+  production_branch_id?: string
 }
 
 /** orders of a super-order become paid only through its invoice */
@@ -338,7 +344,7 @@ export const orderHandlers = [
 
   http.post(
     `${API}/orders`,
-    handle(async ({ request, user }) => {
+    handle(async ({ request, url, user }) => {
       const b = (await request.json()) as CreateOrderBody
       const contact = db.contacts.find((c) => c.id === b.contact_id)
       if (!contact) return error(422, 'Контакт не знайдено')
@@ -351,8 +357,11 @@ export const orderHandlers = [
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
+      const branch = b.branch_id ?? oneBranch({ request, url, user }) ?? homeBranch(user)
       const o: Order = {
         ...db.orders[0],
+        branch_id: branch,
+        production_branch_id: b.production_branch_id ?? branch,
         company_id: seller.id,
         id: crypto.randomUUID(),
         order_number_id: num,

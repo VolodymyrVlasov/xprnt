@@ -38,7 +38,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 34
+const VERSION = 40
 const SEED = 20261125
 
 export interface MockCategory {
@@ -125,7 +125,7 @@ const ROLE_IDS: Record<Role, string> = {
   postpress: 'r0000000-0000-4000-8000-000000000004',
 }
 
-function demoUser(
+export function demoUser(
   id: string,
   role: Role,
   name: string,
@@ -333,6 +333,8 @@ function seed(): MockDb {
       payment_id: null,
       delivery_id: null,
       manager_id: p.manager?.id ?? null,
+      branch_id: SEED_BRANCHES[0].id,
+      production_branch_id: SEED_BRANCHES[0].id,
       manager_name: p.manager?.name ?? null,
       finish_at: p.deadline.toISOString(),
       deadline_has_time: p.deadlineTime,
@@ -486,7 +488,7 @@ function seed(): MockDb {
 
   return {
     version: VERSION,
-    users: DEMO_USERS,
+    users: [...DEMO_USERS],
     currentUserId: DEMO_USERS[0].id,
     ownCompanies: seedOwnCompanies(),
     branches: structuredClone(SEED_BRANCHES),

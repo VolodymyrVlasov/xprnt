@@ -3,6 +3,7 @@
  * While VITE_USE_MOCKS=true the same requests are answered by MSW in the browser.
  */
 import { useAuthStore } from '@/features/auth/authStore'
+import { chosenBranch } from '@/features/branches/scope'
 import { useSessionStore } from '@/features/auth/sessionStore'
 
 export const API_BASE = '/api/v1'
@@ -45,6 +46,8 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
   const form = opts.body instanceof FormData ? opts.body : null
   if (opts.body !== undefined && !form) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
+  const branch = chosenBranch()
+  if (branch) headers['X-Branch-Id'] = branch
 
   let res: Response
   try {
