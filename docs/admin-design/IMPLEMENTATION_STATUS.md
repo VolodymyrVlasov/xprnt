@@ -34,9 +34,10 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 30 Вироби | 6 | 6 | 0 | 0 |
 | 31 Працівники | 9 | 9 | 0 | 0 |
 | 33 Каса, Банк і налаштування | 32 | 32 | 0 | 0 |
+| 34 Друковані форми | 16 | 16 | 0 | 0 |
 | 36 ТТН Нової Пошти | 9 | 9 | 0 | 0 |
 | 38 РМК | 11 | 11 | 0 | 0 |
-| **Разом** | **301** | **295** | **5** | **0** (⛔ 1) |
+| **Разом** | **317** | **311** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -513,6 +514,10 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 ### Графік робіт і працівники (розділи 08, 31, модель — `features/production/types.ts`)
 - API вигадане: `GET /production/plan?from&to`, `POST /production/ready` {items, order?}, `PUT /production/tasks/{id}`, `GET / PUT /production/settings`; `GET /employees`, `PUT /employees/{id|new}`, `PUT / DELETE /work-schedules/{id}`, `PUT /shifts/{employeeId}/{day}`, `POST /shifts/distribute`, `GET / PUT /work-ops`.
 - Планувальник і розподіл змін (`model/plan.ts`, `model/shifts.ts`) — чисті функції з тестами, їх має виконувати бекенд. Виріб замовлення має зберігати операції й обсяги (`work`), а початок і кінець операції мають відмічати в цеху: зараз це виводиться зі стану замовлення.
+
+### Друковані форми (розділ 34, модель — `features/print-forms/types.ts`)
+- API вигадане: `GET /print-forms/documents?refs|merged`, `GET /print-forms/receipts/{id}`, `GET /print-forms/reconciliation?clientId&companyId&from&to`, `POST /print-forms/issued`. PDF і нумерацію документів має робити бекенд; реквізити фіксувати в документі.
+- Чек: посилання для QR і фіскальний номер ПРРО має повертати Вчасно.Каса, у моках їх немає.
 
 ### Інше
 - Сповіщення: `GET /notifications?cursor`, `GET /notifications/threads?tab&q`, `PATCH /notifications/read`, push (WebSocket `orders.created` тощо).

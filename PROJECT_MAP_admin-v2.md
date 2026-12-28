@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-itqb3m (Префлайт та Імпозинг; based on develop c9e85fd)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-22fk6o (print forms; based on develop cd58d52)_
 
 ## Service overview
 | Item | Value |
@@ -59,6 +59,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
 | features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
 | features/pos | «РМК»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
+| features/print-forms | Друковані форми: вікно друку, аркуші A4, наліпки, чек 58 мм — див. «Print forms module» |
 | features/cash | «Каса»: чеки, помилки, зміни |
 | features/bank | «Банк»: виписки й рознесення |
 | features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
@@ -75,7 +76,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 33; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 34; `printForms` — друковані форми з номерами; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -138,6 +139,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | prepress.ts | GET /preflight, /preflight/:id, /preflight/profiles · PUT /preflight/profiles/base · POST /preflight/:id/{check, approve, file} · GET /imposition, /imposition/:id, /imposition/:id/setup · POST /imposition/:id/{preview, run} · PUT /imposition/:id/params; логіка в mocks/prepressStore.ts і data/prepress.ts | design-service, order-service |
 | pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
+| print.ts | GET /print-forms/documents, /print-forms/receipts/:id, /print-forms/reconciliation · POST /print-forms/issued | новий |
 | companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
@@ -236,7 +238,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Передоплата 100 %: частинами платять лише платники з договором (не офертою). Менший переказ без договору лишається в «Нерозпізнаних», рознести його може людина. `card` — «Термінал» (застосунок monobank, із системою не звʼязаний).
 - Оплати й чеки замовлення: `GET /orders/:ref/money` → `OrderMoney` (`due`, `received`, `fiscalized`, `missing`).
 - Повернення — лише на підставі замовлення: `orderReturn` (що ще можна повернути за виробами) і `returnOrder` (вироби й кількість; чек на кожен спосіб оплати). Діалог `features/money/ReturnDialog.tsx` `{ orderRef, onClose }`, сума — `returnSum` у `model.ts`, спільна для форми й моків.
-- Друк чека 58 мм — `features/money/print.ts`: `offerPrint(receipt, change)` відкриває вікно `PrintOffer` (змонтоване в `AppLayout`), `printReceipt(id)` друкує (поки заглушка, форма — у «Друкованих формах»). Після чека викликають `receiptDone` з `form.ts`.
+- Друк чека 58 мм — `features/money/print.ts`: `offerPrint(receipt, change)` відкриває вікно `PrintOffer` (змонтоване в `AppLayout`), `printReceipt(id, change)` друкує одразу через `features/print-forms`. Після чека викликають `receiptDone` з `form.ts`.
 - Еквайринг: `Connection.account` — рахунок для виплат LiqPay і Monopay. Операцію-виплату впізнає `payoutService`, `payoutOf` збирає її оплати й комісію (`feeIn` читає «комісія 72,90» з призначення, інакше різниця), `gap` — розбіжність.
 - Оплата зведеного лишається в `mergedStore`; нумерація НР- спільна.
 - MOCK: `gateway` (оплати, сповіщення про які загубилось: W-2479, W-2491), `incoming` (операції наступного «Оновити виписку»). Каса ФОП Смолова в помилці 1019.
@@ -251,6 +253,15 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Накладеного платежу немає (рішення 28.12.2026).
 - MOCK: стани «Прибуло» й «у курʼєра» самі не виникають; маркування — приклад вигляду, не PDF Нової Пошти.
 - Дизайн: docs/admin-design/specs/36-shipments.md, screens/Ttn-*.
+
+## Print forms module (28.12.2026)
+- Відкрити вікно: `openPrint(target)` з `features/print-forms/api.ts`; `PrintForms` змонтовано в `AppLayout`. Цілі: `orders` (форма й номери, можна кілька), `merged`, `client` (акт звірки), `receipt` (друк одразу).
+- `model.ts` — чисті функції: сума словами, ціна з 2–5 знаками, назва товару без операцій, розбиття чек-листа на наліпки, підстава й призначення платежу. Тести: `mocks/__tests__/print.test.ts`.
+- `sheets.tsx` + `sheets.css` (`?raw`): та сама розмітка в перегляді й на друку. `print.ts` кладе її в iframe з `@page` потрібного розміру, повторює копії, прибирає жовті `.pf-gap`.
+- `mocks/printStore.ts` — реквізити, рядки (сума рядків = сума замовлення), акт звірки (дебет — видані замовлення, кредит — оплати), журнал форм: повторний друк того самого номера — той самий документ. Замовлення зведеного з рахунком належить компанії рахунку.
+- Ролі без цін друкують лише маркування, суми й клієнт їм не приходять. Авто, водій і розмір наліпки памʼятаються в `xprnt-print-forms`.
+- MOCK: «Завантажити PDF» відкриває системний друк; QR чека й назва ПРРО умовні. «Налаштування друку» — заглушка.
+- Дизайн: docs/admin-design/specs/34-print-forms.md, screens/Print-*, Form-*.
 
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).
