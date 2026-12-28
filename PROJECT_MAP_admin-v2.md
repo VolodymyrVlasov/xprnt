@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-6p2yo5 (імпорт лекал, спільна частина імпорту; based on develop 800cffe)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-itqb3m (Префлайт та Імпозинг; based on develop c9e85fd)_
 
 ## Service overview
 | Item | Value |
@@ -57,6 +57,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
+| features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
 | features/pos | «РМК»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
 | features/cash | «Каса»: чеки, помилки, зміни |
 | features/bank | «Банк»: виписки й рознесення |
@@ -74,7 +75,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 31; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 33; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -90,6 +91,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
+| /production/preflight, /production/imposition | Журнали префлайту й імпозингу (admin, prepress) |
 | /pos (?order=) | РМК (admin, manager) |
 | /cash, /cash/shifts, /cash/:id | Каса (admin, manager) |
 | /bank, /bank/:id, /system/settings/payments | Банк, підключення (admin) |
@@ -118,7 +120,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | auth.ts | POST /auth/login, /auth/sms/send-code, /auth/sms/verify, /auth/refresh, /auth/logout · GET /auth/google | order-service (є) |
 | users.ts | GET /users/me · GET/PUT/DELETE /users/me/dashboard | order-service |
 | orders.ts | GET /orders (cursor, tab, фільтри) · POST /orders · GET /orders/count, /orders/facets, /orders/transitions, /orders/participants/search, /orders/ready-for-pickup · POST /orders/bulk-status, /orders/comments, /orders/:ref/accept · GET/PUT /users/me/order-tabs · GET/PUT/DELETE /users/me/table-settings/orders · GET /dashboard/attention · GET /references/{delivery-types, payment-types, organizations, branches, np-cities, np-warehouses} | order-service |
-| orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, notify, repeat, reprint} · GET /orders/:ref/{history, related} · GET /preflight/:id, /imposition/:id | order-service, design-service |
+| orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, notify, repeat, reprint} · GET /orders/:ref/{history, related} | order-service |
 | shipments.ts | GET/POST/PUT/DELETE /orders/:ref/shipment · POST /shipments/quote · GET /shipments/labels · GET/PUT /delivery-settings · PUT/DELETE /delivery-settings/:companyId · POST /delivery-settings/:companyId/check · GET /references/np-streets (в orders.ts) | order-service (nova) |
 | merged.ts | GET /super-orders (tab, фільтри, cursor), /super-orders/{count, facets, payers, candidates} · POST /super-orders · GET/PATCH/DELETE /super-orders/:number · GET /:number/history · POST /:number/orders · DELETE /:number/orders/:orderId · POST/PUT/DELETE /:number/invoice · POST /:number/invoice/send, /:number/payments | order-service (погодити з наявними `/super-orders`) |
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
@@ -133,6 +135,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
+| prepress.ts | GET /preflight, /preflight/:id, /preflight/profiles · PUT /preflight/profiles/base · POST /preflight/:id/{check, approve, file} · GET /imposition, /imposition/:id, /imposition/:id/setup · POST /imposition/:id/{preview, run} · PUT /imposition/:id/params; логіка в mocks/prepressStore.ts і data/prepress.ts | design-service, order-service |
 | pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |

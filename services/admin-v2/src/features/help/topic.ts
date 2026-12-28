@@ -2,7 +2,9 @@
 export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/login')) return 'Login'
   if (pathname === '/orders/new') return 'Order-New'
-  if (/^\/orders\/[^/]+\/history$/.test(pathname) || /^\/(preflight|imposition)\//.test(pathname)) return 'History'
+  if (/^\/orders\/[^/]+\/history$/.test(pathname)) return 'History'
+  if (/^\/(production\/)?preflight/.test(pathname)) return 'Preflight'
+  if (/^\/(production\/)?imposition/.test(pathname)) return 'Imposition'
   if (/^\/orders\/[^/]+\/documents$/.test(pathname)) return 'Related'
   if (/^\/orders\/[^/]+$/.test(pathname)) return 'Order-Detail'
   if (pathname.startsWith('/super-orders')) return 'Merged'

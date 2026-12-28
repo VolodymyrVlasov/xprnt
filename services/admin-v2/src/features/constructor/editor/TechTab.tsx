@@ -151,7 +151,7 @@ function Card({ title, caption, children }: { title: string; caption: string; ch
   )
 }
 
-function ListSelect<T extends string>({ label, value, labels, onChange }: { label: string; value: T; labels: Record<T, string>; onChange: (v: T) => void }) {
+export function ListSelect<T extends string>({ label, value, labels, onChange }: { label: string; value: T; labels: Record<T, string>; onChange: (v: T) => void }) {
   return (
     <Field label={label}>
       <Select value={value} onValueChange={(v) => onChange(v as T)}>
@@ -171,7 +171,7 @@ function ListSelect<T extends string>({ label, value, labels, onChange }: { labe
 }
 
 /** several values; filled = allowed */
-function Chips<T extends string>({ label, labels, value, onToggle }: { label: string; labels: Record<T, string>; value: T[]; onToggle: (v: T) => void }) {
+export function Chips<T extends string>({ label, labels, value, onToggle }: { label: string; labels: Record<T, string>; value: T[]; onToggle: (v: T) => void }) {
   return (
     <Field label={label} plain>
       <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">

@@ -16,6 +16,7 @@ import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
 import { orderDocHandlers } from './orderDoc'
 import { posHandlers } from './pos'
+import { prepressHandlers } from './prepress'
 import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productHandlers } from './products'
@@ -37,6 +38,7 @@ export const handlers = [
   ...orderHandlers,
   // after the journal routes: /orders/:ref would shadow /orders/count, /orders/facets…
   ...orderDocHandlers,
+  ...prepressHandlers,
   ...shipmentHandlers,
   ...mergedHandlers,
   ...moneyHandlers,

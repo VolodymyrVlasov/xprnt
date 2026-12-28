@@ -14,6 +14,8 @@ export const OrderHistoryPage = lazy(() => import('@/features/order-doc/HistoryP
 export const OrderRelatedPage = lazy(() => import('@/features/order-doc/RelatedPage').then((m) => ({ default: m.RelatedPage })))
 export const PreflightPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.PreflightPage })))
 export const ImpositionPage = lazy(() => import('@/features/order-doc/ReportPages').then((m) => ({ default: m.ImpositionPage })))
+export const PreflightListPage = lazy(() => import('@/features/prepress/PreflightListPage').then((m) => ({ default: m.PreflightListPage })))
+export const ImpositionListPage = lazy(() => import('@/features/prepress/ImpositionListPage').then((m) => ({ default: m.ImpositionListPage })))
 export const MergedPage = lazy(() => import('@/features/merged/MergedPage').then((m) => ({ default: m.MergedPage })))
 export const MergedDocPage = lazy(() => import('@/features/merged/MergedDocPage').then((m) => ({ default: m.MergedDocPage })))
 export const ClientsPage = lazy(() => import('@/features/clients/ClientsPage').then((m) => ({ default: m.ClientsPage })))
