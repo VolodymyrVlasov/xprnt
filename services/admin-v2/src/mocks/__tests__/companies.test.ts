@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { branchError, hoursText, lunchText } from '@/features/branches/model'
-import { companyErrors, companyFor, edrpouValid, firstError, ibanValid, incomeLimit, limitLeft, limitState, missing, normalize, rnokppValid, shortName, takes, taxText } from '@/features/companies/model'
+import { companyErrors, companyFor, edrpouValid, firstError, ibanValid, incomeLimit, isTestCompany, limitLeft, limitState, missing, normalize, rnokppValid, shortName, takes, taxText } from '@/features/companies/model'
 import { formatPhone, normalizePhone } from '@/lib/phone'
 
 import { SEED_BRANCHES, seedOwnCompanies } from '../data/companies'
@@ -41,9 +41,11 @@ describe('companies', () => {
     expect([edrpouValid('14360570'), edrpouValid('14360571'), rnokppValid('1234567899'), rnokppValid('1234567890')]).toEqual([true, false, true, false])
     // an example of IBAN from the standard of the National Bank
     expect([ibanValid('UA21 3223 1300 0002 6007 2335 6600 1'), ibanValid('UA22 3223 1300 0002 6007 2335 6600 1')]).toEqual([true, false])
-    expect(missing(vlasov)).toEqual(['РНОКПП', 'адреса', 'рахунок'])
-    expect(missing(fox)).toEqual(['ЄДРПОУ', 'ІПН', 'адреса', 'директор', 'рахунок'])
-    expect(firstError(companyErrors(vlasov))).toBeNull()
+    const empty = { code: '', vatCode: '', address: '', director: '', accounts: [] }
+    expect(missing({ ...vlasov, ...empty })).toEqual(['РНОКПП', 'адреса', 'рахунок'])
+    expect(missing({ ...fox, ...empty })).toEqual(['ЄДРПОУ', 'ІПН', 'адреса', 'директор', 'рахунок'])
+    // the test data is complete, valid and cannot be taken for real
+    for (const c of [vlasov, smolov, fox]) expect([missing(c), firstError(companyErrors(c)), isTestCompany(c), c.address]).toEqual([[], null, true, expect.stringContaining('ТЕСТОВІ РЕКВІЗИТИ')])
     expect(firstError(companyErrors({ ...vlasov, accounts: [{ id: 'a', iban: 'UA1', isMain: true }] }))).toBe('Перевірте IBAN')
   })
 })

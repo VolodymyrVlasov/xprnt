@@ -14,10 +14,10 @@ const at = (day: string, time = '11:20') => new Date(`${day}T${time}:00`).toISOS
 const MANAGER = 'Ірина Кардаш'
 const ADMIN = 'Володимир Власов'
 
-/** signed texts of the demo: the open places are filled with invented numbers */
+/** texts of the contracts in the demo: the open places are filled with invented numbers, so that a contract can be sent */
 const filled = (sections: TextSection[]): TextSection[] =>
   sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => c.replace(/\[кількість\]/g, '10').replace(/\[розмір\]/g, '0,1 %')) }))
-const OFFICE = { site: 'xprnt.top', branch_address: 'м. Київ, вул. Ярославська, 20/14', phone: '0800 332 042' }
+const OFFICE = { site: 'xprnt.example', branch_address: 'м. Київ, вул. Ярославська, 20/14', phone: '0800 332 042' }
 
 interface Seed {
   number: string
@@ -108,7 +108,7 @@ export function seedContracts(m: { contacts: Contact[]; clientCompanies: Company
   })
   // published texts of the demo have no open places: such clauses are left out
   const closed = offerSections()
-    .map((s) => ({ ...s, clauses: s.clauses.filter((c) => !/\[|\{(email|sellers_details)\}/.test(c)) }))
+    .map((s) => ({ ...s, clauses: s.clauses.filter((c) => !/\[|\{(email|sellers_details)\}|^Якщо виготовлення вже почато/.test(c)) }))
     .filter((s) => s.clauses.length)
   const version = (n: number, from: string, sections: TextSection[]) => ({
     version: n,
@@ -123,10 +123,10 @@ export function seedContracts(m: { contacts: Contact[]; clientCompanies: Company
   return {
     contracts,
     templates: [
-      { id: 'sale', kind: 'contract', name: 'Договір купівлі-продажу', title: CONTRACT_TITLE, sections: contractSections(), updatedAt: at('2026-11-24') },
+      { id: 'sale', kind: 'contract', name: 'Договір купівлі-продажу', title: CONTRACT_TITLE, sections: filled(contractSections()), updatedAt: at('2026-11-24') },
       { id: 'addendum', kind: 'addendum', name: 'Додаткова угода', title: ADDENDUM_TITLE, sections: addendumSections(), updatedAt: at('2026-11-24') },
     ],
-    settings: { offerSellers: [VLASOV, SMOLOV], site: '', email: '', consent: true, defaults: { pay: DEFAULT_PAY, limit: 30_000, prolong: true }, remindDays: 60 },
+    settings: { offerSellers: [VLASOV, SMOLOV], site: OFFICE.site, email: 'office@xprnt.example', consent: true, defaults: { pay: DEFAULT_PAY, limit: 30_000, prolong: true }, remindDays: 60 },
     versions: [version(3, '2026-10-01', closed), version(2, '2026-06-12', closed.slice(0, -1))],
     draft: { version: 4, title: OFFER_TITLE, sections: offerSections(), updatedAt: at('2026-11-24') },
   }
