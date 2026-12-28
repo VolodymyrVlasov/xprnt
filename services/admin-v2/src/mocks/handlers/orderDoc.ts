@@ -9,11 +9,12 @@ import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOpti
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
 import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderDoc'
 
-import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
+import { generateItems, historyFrame, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { db, saveDb } from '../db'
 import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
+import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
 import { notifyMentions } from './notifications'
 import { shortNameOf } from './companies'
@@ -47,6 +48,7 @@ function itemsOf(o: Order): DocItem[] {
     if (o.number === 'W-2481') soldStickers(db.items[o.id][0])
     saveDb()
   }
+  syncOrder(o, db.items[o.id])
   return db.items[o.id]
 }
 
@@ -170,7 +172,6 @@ export const orderDocHandlers = [
       // a confirmed quote of a payer with a contract joins the super-order
       if ((from === 'calculation' || from === 'remind') && !back) collect(o, user)
       if (b.status === 'successful') o.done_at = now().toISOString()
-      if (stageIndex(b.status) >= stageIndex('execution')) for (const it of itemsOf(o)) it.imposeOk = it.imposeOk || stageIndex(b.status) >= stageIndex('execution')
       if (back) {
         sysComment(o, user, `↩ Повернуто на «${ORDER_STATUS_LABEL[b.status]}»: ${b.reason}. ${b.comment}`)
         log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
@@ -422,25 +423,6 @@ export const orderDocHandlers = [
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
       return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now()), db.shipments[o.id]?.createdAt))
-    }),
-  ),
-
-  http.get(
-    `${API}/preflight/:id`,
-    handle(({ params }) => {
-      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
-      const o = num ? findOrder(num) : undefined
-      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
-      return o && it ? HttpResponse.json(preflightReport(o, it, Number(n))) : error(404, 'Звіт не знайдено')
-    }),
-  ),
-  http.get(
-    `${API}/imposition/:id`,
-    handle(({ params }) => {
-      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
-      const o = num ? findOrder(num) : undefined
-      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
-      return o && it && it.imposeOk ? HttpResponse.json(impositionReport(o, it, Number(n))) : error(404, 'Спуск ще не створено')
     }),
   ),
 ]

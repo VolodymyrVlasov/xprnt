@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
-import { Check, ChevronLeft, CircleAlert, CircleX, Image, Printer, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Check, ChevronLeft, CircleAlert, CircleCheckBig, CircleX, Download, FileText, Image, Printer, RefreshCw, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -7,14 +8,19 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { formatInt } from '@/lib/format'
+import { attempt } from '@/features/money/form'
+import { usePrepressWrites } from '@/features/prepress/api'
+import { checkedToast } from '@/features/prepress/checkedToast'
+import { ApproveDialog, ParamsDialog, ReplaceDialog } from '@/features/prepress/dialogs'
+import { canPrepress, percent } from '@/features/prepress/model'
+import { SheetPicture } from '@/features/prepress/parts'
+import { formatDateTime, formatInt, plural } from '@/lib/format'
+import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useImposition, usePreflight } from './api'
 
-const canRerun = (role: string) => role === 'prepress' || role === 'admin'
-
-function ReportHead({ order, rerun, onRerun }: { order: string; rerun: string; onRerun: (() => void) | null }) {
+function ReportHead({ order, children }: { order: string; children?: React.ReactNode }) {
   const navigate = useNavigate()
   return (
     <div className="flex min-h-9 flex-none items-center gap-2">
@@ -23,12 +29,7 @@ function ReportHead({ order, rerun, onRerun }: { order: string; rerun: string; o
         Хронологія {order}
       </Button>
       <div className="ml-auto flex gap-2">
-        {onRerun && (
-          <Button variant="outline" onClick={onRerun}>
-            <RefreshCw />
-            {rerun}
-          </Button>
-        )}
+        {children}
         <Button variant="outline" onClick={() => window.print()}>
           <Printer />
           Друк у PDF
@@ -64,26 +65,64 @@ export function PreflightPage() {
   const { id = '' } = useParams()
   const q = usePreflight(decodeURIComponent(id))
   const role = useCurrentUser().role.role
+  const { check } = usePrepressWrites()
+  const [action, setAction] = useState<'approve' | 'replace' | null>(null)
+  const [busy, setBusy] = useState(false)
   if (q.isError) return <Missing text="Звіт префлайту не знайдено" />
   const r = q.data
+  const failed = r?.checks.filter((c) => c.status === 'error') ?? []
+  const warned = r?.checks.filter((c) => c.status === 'warn').length ?? 0
+  // the windows of the journal work with its row
+  const row = r && { id: r.id, order: r.order, client: r.client, item: r.item, qty: r.qty, unit: r.unit, file: r.file, profile: r.profile, checkedAt: r.started_at, state: r.result, issues: [...failed, ...r.checks.filter((c) => c.status === 'warn')], approved: r.approved, open: r.open }
+  const again = async () => {
+    setBusy(true)
+    await attempt('Макет не перевірено')(check(r!.id), checkedToast)
+    setBusy(false)
+  }
   return (
     <>
-      <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')} rerun="Перевірити ще раз" onRerun={canRerun(role) ? () => toast.success('Префлайт виконано повторно', { description: 'Без змін у результаті' }) : null} />
+      <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')}>
+        {canPrepress(role) && r?.open && (
+          <>
+            <Button variant="outline" onClick={() => setAction('replace')}>
+              <Upload />
+              Замінити макет
+            </Button>
+            {r.result === 'error' && (
+              <Button variant="outline" onClick={() => setAction('approve')}>
+                <CircleCheckBig />
+                Погодити попри помилку
+              </Button>
+            )}
+            <Button variant="outline" disabled={busy} onClick={() => void again()}>
+              <RefreshCw className={busy ? 'animate-spin' : undefined} />
+              Перевірити ще раз
+            </Button>
+          </>
+        )}
+      </ReportHead>
+      {action === 'approve' && row && <ApproveDialog r={row} onClose={() => setAction(null)} />}
+      {action === 'replace' && row && <ReplaceDialog r={row} onClose={() => setAction(null)} />}
       {r ? (
         <Summary
           cells={[
             ['Файл', <span key="file" className="mono font-normal">{r.file}</span>],
             [
               'Результат',
-              r.result === 'ok' ? (
-                <span key="ok" className="flex items-center gap-1 text-success">
-                  <Check className="size-4" />
-                  Без помилок
+              r.result === 'error' ? (
+                <span key="error" className="flex items-center gap-1 text-destructive">
+                  <CircleX className="size-4" />
+                  {failed.length} {plural(failed.length, ['помилка', 'помилки', 'помилок'])}
                 </span>
-              ) : (
+              ) : r.result === 'warn' ? (
                 <span key="warn" className="flex items-center gap-1 text-warning">
                   <TriangleAlert className="size-4" />
-                  {r.checks.filter((c) => c.status !== 'ok').length} попередження
+                  {warned} {plural(warned, ['попередження', 'попередження', 'попереджень'])}
+                </span>
+              ) : (
+                <span key="ok" className="flex items-center gap-1 text-success" title={r.approved ? `${r.approved.by} · ${formatDateTime(r.approved.at)}` : undefined}>
+                  <Check className="size-4 flex-none" />
+                  {r.approved ? `Погоджено · ${r.approved.reason}` : 'Без помилок'}
                 </span>
               ),
             ],
@@ -151,21 +190,49 @@ export function ImpositionPage() {
   const { id = '' } = useParams()
   const q = useImposition(decodeURIComponent(id))
   const role = useCurrentUser().role.role
-  if (q.isError) return <Missing text="Спуск для цього виробу ще не створено" />
   const r = q.data
-  const scale = r ? Math.min(400 / r.sheet.w, 560 / r.sheet.h) : 1
-  const cell = r ? { w: r.item_size.w + 2 * r.bleed, h: r.item_size.h + 2 * r.bleed } : { w: 0, h: 0 }
+  const { run } = usePrepressWrites()
+  const [params, setParams] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const again = async () => {
+    setBusy(true)
+    await attempt('Розкладку не перераховано')(run(r!.id), () => toast.success('Розкладку перераховано'))
+    setBusy(false)
+  }
+  if (q.isError) return <Missing text="Спуск для цього виробу ще не створено" />
   return (
     <>
-      <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')} rerun="Перерахувати" onRerun={canRerun(role) ? () => toast.success('Спуск перераховано', { description: 'Розкладка без змін' }) : null} />
+      <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')}>
+        {canPrepress(role) && r && (
+          <>
+            {r.open && (
+              <Button variant="outline" onClick={() => setParams(true)}>
+                <SlidersHorizontal />
+                Параметри
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => notImplemented('Файли спуску')}>
+              <Download />
+              Завантажити файли
+            </Button>
+            {r.open && (
+              <Button variant="outline" disabled={busy} onClick={() => void again()}>
+                <RefreshCw className={busy ? 'animate-spin' : undefined} />
+                Перерахувати
+              </Button>
+            )}
+          </>
+        )}
+      </ReportHead>
+      {params && r && <ParamsDialog id={r.id} onClose={() => setParams(false)} />}
       {r ? (
         <Summary
           cells={[
             ['Виріб', `${r.item.split(',')[0]} ${r.item_size.w} × ${r.item_size.h} мм`],
             ['Спуск', `${r.per_sheet} шт / аркуш ${r.sheet.name}`],
             ['Аркушів', `${r.sheets - r.overs} + ${r.overs}`],
-            ['Заповнення', `${String(r.utilization).replace('.', ',')} %`],
-            ['Виконано', 'автоматично після «В роботу»'],
+            ['Заповнення', percent(r.utilization)],
+            ['Виконано', r.done ? `${formatDateTime(r.done.at)} · ${r.done.by}` : 'автоматично після «В роботу»'],
           ]}
         />
       ) : (
@@ -173,35 +240,7 @@ export function ImpositionPage() {
       )}
       <section className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card">
         <div className="grid place-items-center overflow-auto bg-muted/60 p-4">
-          {r && (
-            <div className="flex flex-col gap-1">
-              <span className="mono text-[11px] text-muted-foreground">
-                {r.sheet.name} · {r.sheet.w} × {r.sheet.h} мм
-              </span>
-              <div className="relative border bg-white shadow-xs" style={{ width: r.sheet.w * scale, height: r.sheet.h * scale }}>
-                <div
-                  className="absolute border border-dashed border-muted-foreground/40"
-                  style={{ left: ((r.sheet.w - r.printable.w) / 2) * scale, top: ((r.sheet.h - r.printable.h) / 2) * scale, width: r.printable.w * scale, height: r.printable.h * scale }}
-                />
-                <div
-                  className="absolute grid"
-                  style={{
-                    left: ((r.sheet.w - r.layout.cols * cell.w) / 2) * scale,
-                    top: ((r.sheet.h - r.layout.rows * cell.h) / 2) * scale,
-                    gridTemplateColumns: `repeat(${r.layout.cols}, ${cell.w * scale}px)`,
-                    gridAutoRows: `${cell.h * scale}px`,
-                  }}
-                >
-                  {Array.from({ length: r.per_sheet }, (_, i) => (
-                    <span key={i} className="num grid place-items-center border border-primary bg-primary/8 text-[10px] text-primary">
-                      {i + 1}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <span className="mono self-end text-[11px] text-muted-foreground">волокно ↕</span>
-            </div>
-          )}
+          {r && <SheetPicture p={r} maxW={400} maxH={560} />}
         </div>
         <div className="flex min-h-0 flex-col overflow-auto border-l p-5">
           <span className="mb-2 text-base font-semibold">Параметри</span>
@@ -212,11 +251,12 @@ export function ImpositionPage() {
                 ['Тираж', `${formatInt(r.qty)} шт`],
                 ['Аркуш', `${r.sheet.name} ${r.sheet.w} × ${r.sheet.h} мм`],
                 ['Поле друку', `${r.printable.w} × ${r.printable.h} мм (поля 5 мм)`],
-                ['Вилети', `${r.bleed} мм з кожного боку → ${cell.w} × ${cell.h} мм`],
+                ['Вильоти', `${r.bleed} мм з кожного боку → ${r.item_size.w + 2 * r.bleed} × ${r.item_size.h + 2 * r.bleed} мм`],
+                ['Відступ між виробами', `${r.gap} мм`],
                 ['Спуск', `${r.layout.cols} × ${r.layout.rows} = ${r.per_sheet} шт на аркуш, ${r.layout.rotated ? 'з поворотом' : 'без повороту'}`],
                 ['Друк', r.duplex ? '4+4, звороток через бік' : '4+0'],
-                ['Аркушів', `${r.sheets - r.overs} (${formatInt(r.qty)} / ${r.per_sheet}) + ${r.overs} технологічні = ${r.sheets}`],
-                ['Заповнення аркуша', `${String(r.utilization).replace('.', ',')} %`],
+                ['Аркушів', `${r.sheets - r.overs} + ${r.overs} запас = ${r.sheets}`],
+                ['Заповнення аркуша', percent(r.utilization)],
                 ['Машина', r.machine],
               ] as Array<[string, string]>
             ).map(([l, v]) => (
@@ -225,7 +265,26 @@ export function ImpositionPage() {
                 <span className="num text-right">{v}</span>
               </div>
             ))}
-          {r && <Log lines={r.log} />}
+          {r && (
+            <>
+              <span className="mt-4 mb-1 text-base font-semibold">Файли</span>
+              {r.files.map((f) => (
+                <div key={f.label} className="flex items-center gap-2.5 border-b py-2 text-[13px]">
+                  <FileText className="size-4 flex-none text-muted-foreground" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span>{f.label}</span>
+                    <span className="mono truncate text-xs text-muted-foreground" title={f.name}>
+                      {f.name}
+                    </span>
+                  </span>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Завантажити: ${f.label}`} onClick={() => notImplemented('Файли спуску')}>
+                    <Download />
+                  </Button>
+                </div>
+              ))}
+              <Log lines={r.log} />
+            </>
+          )}
         </div>
       </section>
     </>
