@@ -2,6 +2,8 @@
 import type { OrderStatus, Role } from '@/types'
 import type { NotifType } from '@/types/notifications'
 
+import type { AiSettings, AiView, ChatFlag } from './aiTypes'
+
 export type Channel = 'telegram' | 'whatsapp' | 'viber' | 'instagram' | 'email'
 export type ChatTab = 'clients' | 'internal'
 
@@ -49,6 +51,18 @@ export interface ChatMessage {
   read?: boolean
   /** order the conversation was about when it was sent */
   orderNumber?: string | null
+  /** the AI answered a typical question by itself */
+  ai?: boolean
+  /** the order form sent to the client */
+  form?: OrderForm
+}
+/** What the client gets to confirm; a snapshot of the order. */
+export interface OrderForm {
+  orderNumber: string
+  items: { name: string; params: string; qty: number; unit: string }[]
+  total: string | null
+  finishAt: string | null
+  delivery: string
 }
 
 export interface ChatRow {
@@ -67,6 +81,7 @@ export interface ChatRow {
   waiting: boolean
   /** waits longer than the norm */
   late: boolean
+  flag: ChatFlag | null
 }
 export interface ChatOrder {
   number: string
@@ -93,6 +108,7 @@ export interface ChatView extends ChatRow {
   matches: ContactMatch[]
   duplicate: ContactOption | null
   canReply: boolean
+  ai: AiView
 }
 export interface ChatPerson {
   id: string
@@ -155,6 +171,7 @@ export interface ChatSettings {
   events: EventMatrix
   auto: { on: boolean; text: string }
   templates: ReplyTemplate[]
+  ai: AiSettings
 }
 /** what every employee gets */
 export interface ChatContext {

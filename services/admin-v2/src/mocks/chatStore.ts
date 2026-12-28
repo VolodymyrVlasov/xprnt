@@ -1,11 +1,12 @@
 /** Conversations and their settings: apart from the database, so its version does not change with them. */
+import type { AiLogRow } from '@/features/chats/aiTypes'
 import type { ChatSettings } from '@/features/chats/types'
 
 import { seedChats, seedChatSettings, seedRooms, type StoredChat, type StoredRoom } from './data/chats'
 import { db } from './db'
 
 const KEY = 'xprnt-mock-chats'
-const VERSION = 3
+const VERSION = 4
 interface Stored {
   version: number
   chats: StoredChat[]
@@ -13,8 +14,9 @@ interface Stored {
   /** user → room → the last message they have seen */
   roomRead: Record<string, Record<string, string>>
   settings: ChatSettings
+  aiLog: AiLogRow[]
 }
-const seed = (): Stored => ({ version: VERSION, chats: seedChats(db.contacts), rooms: seedRooms(), roomRead: {}, settings: seedChatSettings() })
+const seed = (): Stored => ({ version: VERSION, chats: seedChats(db.contacts), rooms: seedRooms(), roomRead: {}, settings: seedChatSettings(), aiLog: [] })
 function load(): Stored {
   try {
     const was = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null

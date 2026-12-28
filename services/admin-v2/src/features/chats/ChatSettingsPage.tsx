@@ -19,19 +19,22 @@ import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
-import { useChannelAct, useChatContext, useChatSettings, useSaveChatSettings } from './api'
+import { TOPIC_LABEL } from './ai'
+import type { AiFeature, AiModel, AiSettings, AiTopic } from './aiTypes'
+import { useAiLog, useChannelAct, useChatContext, useChatSettings, useSaveChatSettings } from './api'
 import { Sheet } from './dialogs'
 import { ChannelMark } from './parts'
 import { CHANNEL_FACTS } from './rules'
 import type { Channel, ChannelSettings, ChatEvent, ChatPerson, ChatSettings, ChatTab, ClientAccess, ReplyTemplate } from './types'
 import { CHANNEL_LABEL, textareaClass } from './view'
 
-type Tab = 'channels' | 'access' | 'events' | 'replies'
+type Tab = 'channels' | 'access' | 'events' | 'replies' | 'ai'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'channels', label: 'Канали' },
   { value: 'access', label: 'Доступ' },
   { value: 'events', label: 'Сповіщення' },
   { value: 'replies', label: 'Відповіді' },
+  { value: 'ai', label: 'ШІ' },
 ]
 const EVENTS: [ChatEvent, string][] = [
   ['client_message', 'Повідомлення клієнта'],
@@ -106,8 +109,10 @@ function Settings() {
         <Access s={s} people={people} change={change} />
       ) : tab === 'events' ? (
         <Events s={s} change={change} />
-      ) : (
+      ) : tab === 'replies' ? (
         <Replies s={s} change={change} />
+      ) : (
+        <Ai value={s.ai} onChange={(p) => change({ ai: { ...s.ai, ...p } })} />
       )}
     </div>
   )
@@ -420,6 +425,109 @@ function Replies({ s, change }: { s: ChatSettings; change: Change }) {
           }}
         />
       )}
+    </>
+  )
+}
+
+const FEATURES: [AiFeature, string][] = [
+  ['draft', 'Пропозиція відповіді'],
+  ['summary', 'Підсумок розмови'],
+  ['order', 'Замовлення з розмови'],
+  ['check', 'Перевірка форми замовлення'],
+  ['requisites', 'Реквізити з файлу'],
+  ['flags', 'Позначки «Скарга» і «Терміново»'],
+]
+const Row = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => (
+  <label className="flex min-h-11 items-center justify-between gap-3 border-t px-4 py-1.5 text-[13px]">
+    {label}
+    <Switch checked={checked} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
+  </label>
+)
+/** «ШІ» (Chat-Set-AI): what it may do, when it answers by itself, the replaceable model and the log. */
+function Ai({ value: ai, onChange }: { value: AiSettings; onChange: (p: Partial<AiSettings>) => void }) {
+  const log = useAiLog()
+  const auto = (p: Partial<AiSettings['auto']>) => onChange({ auto: { ...ai.auto, ...p } })
+  return (
+    <>
+      <div className="grid grid-cols-3 items-start gap-4">
+        <section aria-label="Функції ШІ" className={card}>
+          <h2 className="card-head m-0 text-sm font-semibold">Функції</h2>
+          <div className="[&>label:first-child]:border-t-0">
+            {FEATURES.map(([k, label]) => (
+              <Row key={k} label={label} checked={ai.features[k]} onChange={(v) => onChange({ features: { ...ai.features, [k]: v } })} />
+            ))}
+          </div>
+        </section>
+        <section aria-label="Автовідповіді" className={card}>
+          <div className="card-head">
+            <h2 className="m-0 flex-1 text-sm font-semibold">Автовідповіді на типові питання</h2>
+            <Switch checked={ai.auto.on} aria-label="Автовідповіді на типові питання" onCheckedChange={(on) => auto({ on })} />
+          </div>
+          <div className="p-4">
+            <Field label="Відповідати, якщо менеджер мовчить">
+              <InputWithUnit unit="хв" inputMode="numeric" aria-label="Відповідати, якщо менеджер мовчить" disabled={!ai.auto.on} value={ai.auto.minutes || ''} onChange={(e) => auto({ minutes: Number(e.target.value.replace(/\D/g, '')) })} />
+            </Field>
+          </div>
+          {(Object.entries(TOPIC_LABEL) as [AiTopic, string][]).map(([k, label]) => (
+            <Row key={k} label={label} disabled={!ai.auto.on} checked={ai.auto.topics[k]} onChange={(v) => auto({ topics: { ...ai.auto.topics, [k]: v } })} />
+          ))}
+        </section>
+        <section aria-label="Модель і тон" className={card}>
+          <h2 className="card-head m-0 text-sm font-semibold">Модель і тон</h2>
+          <div className="flex flex-col gap-4 p-4">
+            <Field label="Модель">
+              <Select value={ai.model} onValueChange={(v) => onChange({ model: v as AiModel })}>
+                <SelectTrigger aria-label="Модель" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="haiku">Claude Haiku 5.5</SelectItem>
+                  <SelectItem value="local">Локальна модель</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            {ai.model === 'local' && (
+              <Field label="Адреса сервера">
+                <Input aria-label="Адреса сервера" value={ai.server} onChange={(e) => onChange({ server: e.target.value })} />
+              </Field>
+            )}
+            <Field label="Тон і правила">
+              <textarea aria-label="Тон і правила" rows={4} value={ai.tone} onChange={(e) => onChange({ tone: e.target.value })} className={textareaClass} />
+            </Field>
+          </div>
+        </section>
+      </div>
+      <section aria-label="Журнал ШІ" className={card}>
+        <h2 className="card-head m-0 text-sm font-semibold">Журнал</h2>
+        {log.data?.length ? (
+          <table className="w-full table-fixed border-collapse text-[13px]">
+            <thead>
+              <tr className="h-9 border-b text-left text-xs text-muted-foreground">
+                <th className="w-[150px] px-4 font-medium">Час</th>
+                <th className="w-[150px] px-4 font-medium">Подія</th>
+                <th className="w-[180px] px-4 font-medium">Клієнт</th>
+                <th className="px-4 font-medium">Текст</th>
+              </tr>
+            </thead>
+            <tbody>
+              {log.data.map((r) => (
+                <tr key={r.id} className="h-11 border-b last:border-b-0">
+                  <td className="num px-4">{formatDateTime(r.at)}</td>
+                  <td className="px-4">
+                    <Badge className={cn('rounded-sm', r.kind === 'auto' ? 'bg-muted text-muted-foreground' : 'bg-warning-soft text-warning')}>{r.kind === 'auto' ? 'Автовідповідь' : 'Попри перевірку'}</Badge>
+                  </td>
+                  <td className="truncate px-4">{r.client}</td>
+                  <td className="truncate px-4" title={r.text}>
+                    {[r.text, r.author].filter(Boolean).join(' · ')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="m-0 px-4 py-4 text-[13px] text-muted-foreground">{log.isError ? 'Не вдалося завантажити журнал' : log.data ? 'Записів немає' : 'Завантаження…'}</p>
+        )}
+      </section>
     </>
   )
 }
