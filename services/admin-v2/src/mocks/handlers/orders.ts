@@ -45,9 +45,14 @@ interface Filters {
   noExecutor: boolean
   channels: SalesChannel[]
   payment: 'all' | 'paid' | 'unpaid' | 'refunded'
+  branch: string | null
+  production: string | null
 }
 
 const list = (url: URL, key: string) => (url.searchParams.get(key) ?? '').split(',').filter(Boolean)
+
+/** a branch that is gone filters nothing */
+const branchParam = (url: URL, key: string) => db.branches.find((b) => b.id === url.searchParams.get(key))?.id ?? null
 
 function parseFilters(url: URL): Filters {
   return {
@@ -61,6 +66,8 @@ function parseFilters(url: URL): Filters {
     noExecutor: url.searchParams.get('no_executor') === 'true',
     channels: list(url, 'channel') as SalesChannel[],
     payment: (url.searchParams.get('payment') ?? 'all') as Filters['payment'],
+    branch: branchParam(url, 'branch'),
+    production: branchParam(url, 'production'),
   }
 }
 
@@ -75,6 +82,8 @@ function matches(o: Order, f: Filters, skip?: 'status'): boolean {
   if (f.to && day > f.to) return false
   if (skip !== 'status' && f.statuses.length && !f.statuses.includes(o.status)) return false
   if (f.channels.length && !f.channels.includes(o.channel)) return false
+  if (f.branch && o.branch_id !== f.branch) return false
+  if (f.production && o.production_branch_id !== f.production) return false
   if (f.payment === 'paid' && o.payment_status !== 'paid') return false
   if (f.payment === 'unpaid' && !['pending', 'failed'].includes(o.payment_status)) return false
   if (f.payment === 'refunded' && o.payment_status !== 'refunded') return false

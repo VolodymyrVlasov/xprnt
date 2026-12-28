@@ -236,7 +236,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 42. Поділ за філіями
 Логіка: [specs/42-branches-split.md](specs/42-branches-split.md)  
-[Br-Card](screens/Br-Card.html) · [Br-Cash](screens/Br-Cash.html) · [Br-Emp-Card](screens/Br-Emp-Card.html) · [Br-Emp-List](screens/Br-Emp-List.html) · [Br-Emp-Shifts-Day](screens/Br-Emp-Shifts-Day.html) · [Br-Emp-Shifts](screens/Br-Emp-Shifts.html) · [Br-Equip-Card](screens/Br-Equip-Card.html) · [Br-Equip-List](screens/Br-Equip-List.html) · [Br-List](screens/Br-List.html) · [Br-Order](screens/Br-Order.html) · [Br-Orders-One](screens/Br-Orders-One.html) · [Br-Orders](screens/Br-Orders.html) · [Br-Perm](screens/Br-Perm.html) · [Br-Schedule](screens/Br-Schedule.html)
+[Br-Card](screens/Br-Card.html) · [Br-Cash](screens/Br-Cash.html) · [Br-Emp-Card](screens/Br-Emp-Card.html) · [Br-Emp-List](screens/Br-Emp-List.html) · [Br-Emp-Shifts-Day](screens/Br-Emp-Shifts-Day.html) · [Br-Emp-Shifts](screens/Br-Emp-Shifts.html) · [Br-Equip-Card](screens/Br-Equip-Card.html) · [Br-Equip-List](screens/Br-Equip-List.html) · [Br-List](screens/Br-List.html) · [Br-Order](screens/Br-Order.html) · [Br-Orders-One](screens/Br-Orders-One.html) · [Br-Orders-Filter](screens/Br-Orders-Filter.html) · [Br-Orders](screens/Br-Orders.html) · [Br-Perm](screens/Br-Perm.html) · [Br-Schedule](screens/Br-Schedule.html)
 
 Реалізація: `services/admin-v2/src/features/branches/scope.ts`, `src/mocks/branchScope.ts`; правки в розділах замовлень, каси, цеху, працівників і обладнання.
 

@@ -26,6 +26,9 @@ export interface JournalFilters {
   noExecutor: boolean
   channels: SalesChannel[]
   payment: PaymentFilter
+  /** «Філія»: accepts and hands over / makes; null — any */
+  branch: string | null
+  production: string | null
 }
 
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
@@ -42,7 +45,7 @@ export const DEFAULT_STATUSES: OrderStatus[] = ['calculation', 'remind', 'pendin
 
 /** Default: current month (logic/05, «Період») + the 7 pipeline states. «Скинути» returns here. */
 export function defaultFilters(): JournalFilters {
-  return { preset: 'month', ...presetRange('month'), statuses: [...DEFAULT_STATUSES], participants: [], noExecutor: false, channels: [], payment: 'all' }
+  return { preset: 'month', ...presetRange('month'), statuses: [...DEFAULT_STATUSES], participants: [], noExecutor: false, channels: [], payment: 'all', branch: null, production: null }
 }
 
 interface JournalState {
@@ -81,6 +84,8 @@ export function filtersToQuery(f: JournalFilters) {
     no_executor: f.noExecutor || undefined,
     channel: f.channels.length ? f.channels.join(',') : undefined,
     payment: f.payment !== 'all' ? f.payment : undefined,
+    branch: f.branch ?? undefined,
+    production: f.production ?? undefined,
   }
 }
 
@@ -114,7 +119,7 @@ const ROLE_SHORT: Record<Participant['role'], string> = { client: 'Клієнт'
 export const participantRole = (r: Participant['role']) => ROLE_SHORT[r]
 
 export interface FilterChip {
-  key: 'status' | 'period' | 'participants' | 'sale'
+  key: 'status' | 'period' | 'participants' | 'sale' | 'branch'
   label: string
   clear: Partial<JournalFilters>
 }
@@ -128,12 +133,17 @@ export function filterChips(f: JournalFilters): FilterChip[] {
   const people = f.participants.length + (f.noExecutor ? 1 : 0)
   if (people) chips.push({ key: 'participants', label: `Учасники: ${people}`, clear: { participants: [], noExecutor: false } })
   if (f.channels.length || f.payment !== 'all') chips.push({ key: 'sale', label: `Продаж: ${saleSummary(f)}`, clear: { channels: [], payment: 'all' } })
+  if (f.branch || f.production) chips.push({ key: 'branch', label: 'Філія', clear: { branch: null, production: null } })
   return chips
 }
 
 export function saleSummary(f: JournalFilters): string {
   const ch = f.channels.length ? f.channels.map((c) => CHANNEL_LABEL[c]).join(', ') : 'Усі канали'
   return `${ch} · ${PAYMENT_FILTER_LABEL[f.payment]}`
+}
+
+export function branchSummary(f: JournalFilters, nameOf: (id: string) => string): string {
+  return [f.branch && `приймає ${nameOf(f.branch)}`, f.production && `виготовляє ${nameOf(f.production)}`].filter(Boolean).join(' · ') || 'Усі'
 }
 
 export function participantsSummary(f: JournalFilters): string {

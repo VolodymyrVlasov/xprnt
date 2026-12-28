@@ -8,6 +8,8 @@ import { FilterPanel, FilterSection } from '@/components/shared/FilterPanel'
 import { Segmented } from '@/components/shared/Segmented'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Checkbox } from '@/components/ui/checkbox'
+import { BranchField } from '@/features/branches/BranchField'
+import { ALL_BRANCHES, useBranchScope } from '@/features/branches/scope'
 import { api } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
 import { ORDER_STATUSES } from '@/lib/status'
@@ -18,6 +20,7 @@ import type { OrderColumnId, OrderStatus, OrderTab, OrderTabKey, ParticipantHit,
 import { useOrderFacets, useParticipantSearch, useSaveTableSettings } from './api'
 import { COLUMN_META } from './columns'
 import {
+  branchSummary,
   type JournalFilters,
   type PaymentFilter,
   participantRole,
@@ -64,6 +67,9 @@ export function JournalPanel({
   const statuses = customTab ? customTab.statuses : filters.statuses
   const setStatuses = (next: OrderStatus[]) => (customTab ? onTabStatuses(next) : setFilters({ statuses: next }))
   const total = facets.data?.total
+  const { multi, branches, nameOf } = useBranchScope()
+  const anyBranch = [{ id: ALL_BRANCHES, name: 'Усі філії' }, ...branches]
+  const picked = (id: string) => (id === ALL_BRANCHES ? null : id)
 
   const visibleCols = settings?.columns.filter((c) => c.visible).length ?? 7
   const sameArr = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => x === b[i])
@@ -117,6 +123,13 @@ export function JournalPanel({
                 </>
                 )}
               </FilterSection>
+
+            {multi && (
+              <FilterSection value="branch" title="Філія" summary={branchSummary(filters, nameOf)} changed={Boolean(filters.branch || filters.production)}>
+                <BranchField label="Приймає й видає" value={filters.branch ?? ALL_BRANCHES} branches={anyBranch} onChange={(id) => setFilters({ branch: picked(id) })} />
+                <BranchField label="Виготовляє" value={filters.production ?? ALL_BRANCHES} branches={anyBranch} onChange={(id) => setFilters({ production: picked(id) })} />
+              </FilterSection>
+            )}
 
             <FilterSection value="people" title="Учасники"
                   summary={participantsSummary(filters)}

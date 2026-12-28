@@ -9,8 +9,12 @@ import { persist } from 'zustand/middleware'
 import { useAuthStore } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
 import { queryClient } from '@/lib/queryClient'
+import type { Role } from '@/types'
 
 export const ALL_BRANCHES = 'all'
+
+/** «Філії, які видно» until the admin changes it: a manager spreads the work between the branches */
+export const seesAllByDefault = (role: Role) => role === 'admin' || role === 'manager'
 
 export interface MyBranches {
   /** the branches the person may see */
