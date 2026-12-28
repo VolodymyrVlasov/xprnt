@@ -20,8 +20,8 @@ import type {
 
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
 import { NP_CITIES } from '../data/journal'
-import { homeBranch, oneBranch } from '../branchScope'
 import { carriedPayment } from '../bafStore'
+import { homeBranch, oneBranch } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
