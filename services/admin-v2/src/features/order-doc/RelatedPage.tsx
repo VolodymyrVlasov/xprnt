@@ -1,4 +1,4 @@
-import { ArrowRight, Ban, Check, CircleAlert, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock4, CornerDownLeft, Landmark, Layers, Receipt, Repeat, Truck } from 'lucide-react'
+import { ArrowRight, Ban, Check, CircleAlert, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock4, CornerDownLeft, History, Landmark, Layers, Receipt, Repeat, Truck } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
@@ -12,6 +12,7 @@ import type { RelatedDoc, RelatedType } from '@/types/orderDoc'
 import { useRelated } from './api'
 
 const TITLE: Record<RelatedType, string> = {
+  baf: 'Замовлення BAF',
   merged: 'Зведене замовлення',
   payment: 'Надходження на рахунок',
   refund: 'Повернення платежу',
@@ -21,7 +22,7 @@ const TITLE: Record<RelatedType, string> = {
   reprint: 'Передрук (брак)',
   ttn: 'ТТН',
 }
-const ICON: Record<RelatedType, typeof Landmark> = { merged: Layers, payment: Landmark, refund: CornerDownLeft, fiscal: Receipt, fiscal_return: CornerDownLeft, repeat: Repeat, reprint: Repeat, ttn: Truck }
+const ICON: Record<RelatedType, typeof Landmark> = { baf: History, merged: Layers, payment: Landmark, refund: CornerDownLeft, fiscal: Receipt, fiscal_return: CornerDownLeft, repeat: Repeat, reprint: Repeat, ttn: Truck }
 
 /**
  * «Повʼязані документи» (/orders/:id/documents, Order-Related): documents created ON THE BASIS of the order
@@ -76,7 +77,7 @@ export function RelatedPage() {
               <span className="text-xs leading-4 text-muted-foreground">Фіскалізовано</span>
               <span className="flex items-center gap-2">
                 <span className="num text-[17px] font-semibold">{formatMoney(s.fiscalized)}</span>
-                {s.fiscalized === s.balance ? (
+                {Math.round((s.fiscalized + s.carried - s.balance) * 100) === 0 ? (
                   <span className="flex items-center gap-1 text-[13px] text-success">
                     <Check className="size-4" />
                     збігається

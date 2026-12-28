@@ -1,3 +1,4 @@
+import type { Posting, ReturnedLine } from '@/features/money/types'
 import type { MergedRule } from '@/features/merged/types'
 
 /**
@@ -109,8 +110,22 @@ export interface Order {
   /** orders from the new form: customer contact and payer company (null = personally) */
   contact_id?: string | null
   payer_company_id?: string | null
+  /** made from an old order: what was paid there counts as received, without a receipt */
+  baf?: OrderBaf | null
   /** reprint (брак): the original and why */
   reprint_of?: { number: string; reason: string; responsible: string; loss: number } | null
+}
+
+export interface OrderBaf {
+  id: string
+  number: string
+  paid: number
+  /** «Сума як у BAF», ₴ */
+  discount?: number
+  /** how it was paid there; unknown — as the new order */
+  method?: PaymentMethod | null
+  /** given back here; `returned` — the items, when there is no receipt to keep them */
+  refunds?: Array<{ id: string; key?: string; number: string; amount: number; posting: Posting; returned?: ReturnedLine[] }>
 }
 
 /** Journal portion with cursor paging (CHANGELOG 02.12). */
