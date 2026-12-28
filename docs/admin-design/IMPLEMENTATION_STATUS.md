@@ -33,7 +33,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 28 Лекала футболок і 3D | 5 | 5 | 0 | 0 |
 | 30 Вироби | 6 | 6 | 0 | 0 |
 | 31 Працівники | 9 | 9 | 0 | 0 |
-| **Разом** | **249** | **243** | **5** | **0** (⛔ 1) |
+| 33 Каса, Банк і налаштування | 29 | 29 | 0 | 0 |
+| **Разом** | **278** | **272** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -354,12 +355,27 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Екран | Маршрут | Стан | Що зробити |
 |---|---|---|---|
 | Comp-List | `/system/companies` | ✅ | — |
-| Comp-Card, Comp-Card-Vat | `/system/companies/:id` | ✅ ×2 | стан каси й платіжних сервісів — після розділу «Каса і Банк» |
+| Comp-Card, Comp-Card-Vat | `/system/companies/:id` | ✅ ×2 | — |
 | Comp-New | `/system/companies/new` | ✅ | — |
 | Comp-Order-Pay | `/orders/new`, `/orders/:id` → «Оплата» | ✅ | — |
 | Branch-List | `/system/branches` | ✅ | — |
 | Branch-Card | `/system/branches/:id` | ✅ | — |
 | Help-Companies, Help-Branches | Sheet | ✅ ×2 | текст дослівно з борду |
+
+## 33. Каса, Банк і налаштування
+
+| Екран | Маршрут | Стан | Що зробити |
+|---|---|---|---|
+| Cash-List, -Errors, -List-Filters | `/cash` | ✅ ×3 | друк чека — за бекендом |
+| Cash-Receipt, -Receipt-Error, -Return | `/cash/:id` | ✅ ×3 | — |
+| Cash-Shifts, -Withdraw, -Close | `/cash/shifts` | ✅ ×3 | автозакриття — за бекендом |
+| Cash-Manual, -Manual-Done, -Manual-Exists | «Провести чек» | ✅ ×3 | — |
+| Cash-Fiscal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×3 | — |
+| Bank-List, -List-All, -List-Filters | `/bank` | ✅ ×3 | — |
+| Bank-Match, -Split, -Over, -Refund, -Income | діалоги `/bank` | ✅ ×5 | платіж у банку — за бекендом |
+| Bank-Op | `/bank/:id` | ✅ | — |
+| Cash-Set, -Set-Prro, -Set-Bank | `/system/settings/payments` | ✅ ×3 | — |
+| Help-Cash, Help-Bank | Sheet | ✅ ×2 | — |
 
 ## Хід робіт
 
