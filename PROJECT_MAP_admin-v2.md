@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (split by branches; based on develop 0869e58)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (branches: a manager sees all; based on develop 29353b9)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (split by b
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 352 екрани: 346 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 39 файлів, 536 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 39 файлів, 537 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -275,7 +275,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Каса = `Till {companyId, branchId}`, `settings.registers[registerKey(till)]`; РМК працює в одній філії.
 - `mocks/production.ts` планує кожну філію окремо: лише її люди (філія дня зміни) й машини. Працівник: `branchId`, `extraBranchIds`; машина: `branchId`.
 - `mocks/demoBranch.ts` — друга філія-приклад «Оболонь» («Профіль» → «Демо»), вмикається й прибирається.
-- Права: ключ `branches_all:<роль>`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.
+- Права: ключ `branches_all:<роль>`; без нього діє `seesAllByDefault` (адміністратор і менеджер бачать усі філії). Фільтр журналу «Філія»: `branch`, `production`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.
 - Тести: `mocks/__tests__/branches.test.ts`, `branchOrders.test.ts`. Дизайн: docs/admin-design/specs/42-branches-split.md, screens/Br-*.
 
 ## Cash and bank module
