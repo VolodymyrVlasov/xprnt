@@ -1,0 +1,136 @@
+/** Seed of «Чати» as on the Chat-* boards (demo «now» is 25.11.2026 14:20). People and messages are invented. */
+import type { ChatMessage, ChatSettings, Channel, EventMatrix, RoomMessage } from '@/features/chats/types'
+import type { Contact } from '@/types/clients'
+
+import { EMPLOYEE_ID } from './employees'
+
+export interface StoredChat {
+  id: string
+  contactId: string | null
+  identities: { channel: Channel; address: string }[]
+  messages: ChatMessage[]
+  orderNumber: string | null
+  assigneeId: string | null
+  /** user → the moment of the last message they have seen */
+  readAt: Record<string, string>
+  /** the last message of the client that needs no answer */
+  settledAt: string | null
+}
+export interface StoredRoom {
+  id: string
+  kind: 'group' | 'direct'
+  title: string
+  /** null = the whole team */
+  memberIds: string[] | null
+  messages: (RoomMessage & { authorId: string })[]
+}
+
+const { volodymyr, iryna, sasha, diana, pavlo } = EMPLOYEE_ID
+const ON = { admin: true, manager: true, prepress: true, postpress: true }
+const OFFICE = { admin: true, manager: true, prepress: false, postpress: false }
+const OFF = { admin: false, manager: false, prepress: false, postpress: false }
+export const seedEvents = (): EventMatrix => ({
+  client_message: { ...OFFICE },
+  waiting: { ...OFFICE },
+  mention: { ...ON },
+  colleague_message: { ...ON },
+  assigned: { ...ON },
+  status: { ...ON },
+  urgent: { ...ON },
+  payment_error: { ...OFFICE },
+  breakdown: { ...OFFICE },
+  // Володимир, 27.12.2026: new orders must not fill the list of chats
+  new_order: { ...OFF },
+})
+
+export const seedChatSettings = (): ChatSettings => {
+  const ch = (channel: Channel, account: string) => ({ channel, account, connected: true, enabled: true, checkedAt: new Date(2026, 10, 25, 14, 15).toISOString() })
+  return {
+    channels: [ch('telegram', '+380730472212'), ch('whatsapp', '+380730472212'), ch('viber', 'Чат-бот'), ch('instagram', 'Обліковий запис Instagram'), ch('email', 'Скринька замовлень')],
+    access: {
+      admin: { clients: 'reply', scope: 'all', first: 'clients' },
+      manager: { clients: 'reply', scope: 'all', first: 'clients' },
+      prepress: { clients: 'none', scope: 'all', first: 'internal' },
+      postpress: { clients: 'none', scope: 'all', first: 'internal' },
+    },
+    byOrder: true,
+    defaultAssigneeId: iryna,
+    slaMinutes: 15,
+    events: seedEvents(),
+    auto: { on: true, text: 'Дякуємо за повідомлення! Працюємо пн–пт 10:00–19:00, відповімо в робочий час.' },
+    templates: [
+      { id: 'tpl-ready', name: 'Замовлення готове', text: 'Добрий день, {client}! Замовлення {order} готове. Забрати можна {ready}.', whatsapp: 'approved' },
+      { id: 'tpl-pay', name: 'Чекаємо на оплату', text: '{client}, замовлення {order} на {sum} чекає на оплату.', whatsapp: 'approved' },
+      { id: 'tpl-layout', name: 'Потрібен інший макет', text: 'Макет до замовлення {order} має низьку якість. Надішліть, будь ласка, інший файл.', whatsapp: 'review' },
+      { id: 'tpl-hours', name: 'Графік роботи', text: 'Працюємо пн–пт 10:00–19:00, вул. Ярославська, 20/14.', whatsapp: null },
+    ],
+  }
+}
+
+const at = (day: number, hm: string) => {
+  const [h, m] = hm.split(':').map(Number)
+  return new Date(2026, 10, day, h, m).toISOString()
+}
+type Line = [channel: Channel, day: number, time: string, text: string, who?: 'me' | 'sys', file?: [string, number]]
+
+export function seedChats(contacts: Contact[]): StoredChat[] {
+  const chat = (id: string, name: string | null, addresses: Partial<Record<Channel, string>>, orderNumber: string | null, lines: Line[], p: { seen?: number; settled?: boolean } = {}): StoredChat[] => {
+    const c = name ? contacts.find((x) => x.name === name) : undefined
+    if (name && !c) return []
+    const phone = c?.points.find((x) => x.kind === 'phone')?.value ?? ''
+    const messages: ChatMessage[] = lines.map(([channel, day, time, text, who, file], i) => ({ id: `${id}-${i}`, channel, direction: who === 'me' ? 'out' : who === 'sys' ? 'system' : 'in', text, at: at(day, time), author: who === 'me' ? 'Ірина Кардаш' : null, orderNumber, ...(who === 'me' ? { read: true } : {}), ...(file ? { file: { name: file[0], size: file[1] } } : {}) }))
+    const last = messages.at(-1)!
+    // `seen` = how many of the last messages nobody has opened yet
+    const read = messages.at(-1 - (p.seen ?? 0))?.at ?? at(1, '00:00')
+    return [{ id, contactId: c?.id ?? null, identities: Object.entries(addresses).map(([channel, a]) => ({ channel: channel as Channel, address: a || phone })), messages, orderNumber, assigneeId: null, readAt: { [volodymyr]: read, [iryna]: read, [sasha]: read, [diana]: read, [pavlo]: read }, settledAt: p.settled ? last.at : null }]
+  }
+  return [
+    ...chat('ch-1', 'Ірина Мельник', { telegram: '', whatsapp: '', email: 'i.melnyk@kava-guild.ua' }, 'W-2481', [
+      ['email', 24, '16:20', 'Добрий день! Надсилаю макет наліпок, потрібно 1 000 штук.', undefined, ['nalipky_50mm.pdf', 2_516_582]],
+      ['email', 24, '16:48', 'Дякуємо! Макет перевірено, усе гаразд. Рахунок і посилання на оплату в листі.', 'me'],
+      ['email', 25, '09:14', 'Замовлення W-2481 створено', 'sys'],
+      ['telegram', 25, '14:02', 'Вітаю, це Ірина з «Кавової гільдії». Оплатила, коли буде готово?'],
+      ['telegram', 25, '14:05', 'Вітаю! Друкуємо сьогодні, готово буде завтра о 18:00.', 'me'],
+      ['telegram', 25, '14:16', 'А можна завтра зранку, до 10:00?'],
+    ], { seen: 1 }),
+    ...chat('ch-2', null, { instagram: '@ranok.coffee' }, null, [
+      ['instagram', 25, '14:10', 'Добрий день!'],
+      ['instagram', 25, '14:11', 'Скільки коштують 300 круглих наліпок? Діаметр 50, з логотипом', undefined, ['logo_ranok.png', 655_360]],
+    ], { seen: 1 }),
+    ...chat('ch-3', 'Марта Олійник', { viber: '', email: 'marta@brava.studio' }, 'W-2480', [
+      ['viber', 25, '11:02', 'Вітаю! У макеті банера 150 dpi, зблизька буде видно пікселі. Маєте файл у кращій якості?', 'me'],
+      ['viber', 25, '13:50', 'Так, зараз знайду'],
+      ['viber', 25, '13:52', 'Надсилаю банер у кращій якості', undefined, ['banner_3x1_v2.pdf', 48_234_496]],
+    ], { seen: 2 }),
+    ...chat('ch-4', 'Дмитро Козак', { email: 'd.kozak@agro-skhid.ua' }, 'W-2477', [
+      ['email', 25, '11:05', 'Календарі: коли відправка?'],
+      ['email', 25, '11:30', 'Відправимо завтра зранку, ТТН надішлю', 'me'],
+    ]),
+    ...chat('ch-5', 'Софія Лисенко', { whatsapp: '', email: 'sofia@vidkryte.org' }, 'O-0936', [
+      ['whatsapp', 24, '11:05', 'Замовила листівки. Коли зможемо забрати?'],
+      ['whatsapp', 24, '11:12', 'Готово буде завтра о 16:00, повідомимо.', 'me'],
+      ['whatsapp', 24, '11:20', 'Дякую, чекаємо'],
+    ], { settled: true }),
+    ...chat('ch-6', 'Оксана Гуменюк', { telegram: '' }, 'W-2476', [
+      ['telegram', 24, '10:31', 'Наліпки готові, можна забирати або відправимо Новою поштою', 'me'],
+      ['telegram', 24, '10:40', 'Добре, передзвоню'],
+    ], { settled: true }),
+    ...chat('ch-7', 'Іван Петренко', { viber: '' }, 'W-2490', [
+      ['viber', 24, '09:50', 'Надсилаю постер', undefined, ['poster_a2.pdf', 9_437_184]],
+      ['viber', 24, '10:04', 'Макет прийнято, дякуємо', 'me'],
+    ]),
+    ...chat('ch-8', 'Роман Мельничук', { instagram: '@melnychuk.rs' }, 'O-0941', [
+      ['instagram', 22, '12:15', 'Чи є чорний папір для візиток?'],
+      ['instagram', 22, '12:31', 'Так, є 300 г/м²', 'me'],
+    ]),
+  ]
+}
+
+export function seedRooms(): StoredRoom[] {
+  const msg = (id: string, authorId: string, author: string, role: string, day: number, time: string, text: string) => ({ id, kind: 'message' as const, authorId, author, role, text, at: at(day, time) })
+  return [
+    { id: 'shop', kind: 'group', title: 'Цех', memberIds: null, messages: [msg('s1', sasha, 'Олександр Самек', 'друкар', 25, '13:22', 'Коли звільниться гільйотина?'), msg('s2', diana, 'Діана Кутова', 'постобробник', 25, '13:40', 'Гільйотина вільна після 15:00')] },
+    { id: 'all', kind: 'group', title: 'Загальний', memberIds: null, messages: [msg('a1', pavlo, 'Павло Смолов', 'адміністратор', 25, '12:05', 'Завтра буду з 12:00')] },
+    { id: 'd1', kind: 'direct', title: '', memberIds: [iryna, sasha], messages: [msg('d11', sasha, 'Олександр Самек', 'друкар', 25, '11:20', 'Листівки O-0936 на столі видачі'), msg('d12', iryna, 'Ірина Кардаш', 'менеджер', 25, '11:26', 'Дякую, передам клієнтці')] },
+  ]
+}

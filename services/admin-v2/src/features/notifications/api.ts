@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
-import type { AppNotification, NotifThread, ThreadMessage } from '@/types/notifications'
+import type { AppNotification } from '@/types/notifications'
 
 export function useNotifications(tab: 'all' | 'mentions') {
   const user = useCurrentUser()
@@ -19,12 +19,6 @@ export function useMarkRead() {
   const qc = useQueryClient()
   return async (b: { ids?: string[]; order?: string; all?: boolean }) => {
     await api.patch('/notifications/read', b)
-    await Promise.all([qc.invalidateQueries({ queryKey: ['notifications'] }), qc.invalidateQueries({ queryKey: ['nav-counters'] }), qc.invalidateQueries({ queryKey: ['notif-threads'] })])
+    await Promise.all([qc.invalidateQueries({ queryKey: ['notifications'] }), qc.invalidateQueries({ queryKey: ['nav-counters'] })])
   }
 }
-
-export const useThreads = (tab: string, q: string) =>
-  useQuery({ queryKey: ['notif-threads', tab, q], queryFn: ({ signal }) => api.get<NotifThread[]>('/notifications/threads', { tab, q: q || undefined }, signal), placeholderData: keepPreviousData, refetchInterval: 15_000 })
-
-export const useThread = (order: string | null) =>
-  useQuery({ queryKey: ['notif-thread', order], queryFn: ({ signal }) => api.get<ThreadMessage[]>(`/orders/${encodeURIComponent(order!)}/thread`, undefined, signal), enabled: Boolean(order) })

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, FlaskConical, Globe, LogOut, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
+import { ChevronDown, FlaskConical, Globe, LogOut, MessageCircle, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -20,6 +20,7 @@ import {
 import { logout, switchDemoRole } from '@/features/auth/api'
 import { useCurrentUser, userFullName, userInitials } from '@/features/auth/authStore'
 import { useSessionStore } from '@/features/auth/sessionStore'
+import { refreshChats } from '@/features/chats/api'
 import { api } from '@/lib/api'
 import { useDemoStore } from '@/lib/demo'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
@@ -114,6 +115,15 @@ export function ProfileMenu() {
             >
               <Globe />
               Нове замовлення з сайту
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={async () => {
+                await api.post('/__demo/client-message')
+                await refreshChats(queryClient)
+              }}
+            >
+              <MessageCircle />
+              Повідомлення від клієнта
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => useSessionStore.getState().setIdle()}>
               <Timer />

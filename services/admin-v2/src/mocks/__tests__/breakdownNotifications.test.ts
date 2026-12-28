@@ -2,7 +2,7 @@ import { getResponse } from 'msw'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { notifLink } from '@/features/notifications/meta'
-import type { AppNotification, NotifThread } from '@/types/notifications'
+import type { AppNotification } from '@/types/notifications'
 
 const BASE = 'http://localhost'
 const store = new Map<string, string>()
@@ -44,17 +44,15 @@ describe('breakdown notifications', { timeout: 20_000 }, () => {
       expect(notifLink(ns[0])).toBe('/workshop/equipment/eq-tm350')
     }
     expect(await breakdowns('prepress', 'eq-tm350')).toHaveLength(0)
-    // no order → no messenger thread
-    expect((await call<NotifThread[]>('admin', '/notifications/threads')).every((t) => Boolean(t.order))).toBe(true)
   })
 
-  it('from an order: still exactly one per user, opens the order thread', async () => {
+  it('from an order: still exactly one per user, opens the order', async () => {
     await call('prepress', '/equipment/items/eq-4065/events', { type: 'breakdown', comment: 'Смуги на друку', orderId: order })
     for (const role of ['admin', 'manager']) {
       const ns = await breakdowns(role, 'eq-4065')
       expect(ns).toHaveLength(1)
       expect(ns[0].order).toBe(order)
-      expect(notifLink(ns[0])).toBe(`/notifications?order=${order}`)
+      expect(notifLink(ns[0])).toBe(`/orders/${order}`)
     }
   })
 
