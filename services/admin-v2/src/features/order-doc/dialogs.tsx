@@ -1,17 +1,21 @@
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle, Send } from 'lucide-react'
 import { useState } from 'react'
 
+import { FormDialog } from '@/components/shared/FormDialog'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { parseNum } from '@/features/nomenclature/format'
 import { useOrderMaterials } from '@/features/stock/api'
 import { qtyText, UNIT, validQty } from '@/features/stock/model'
+import { useReasons } from '@/features/settings/api'
+import { EVENTS, MESSAGE_CHANNEL } from '@/features/settings/model'
+import type { MessageChannel, MessageEvent, OrderMessage } from '@/features/settings/types'
 import { formatInt, formatMoney } from '@/lib/format'
-import { BACK_REASONS } from '@/lib/status'
 import type { OrderStatus } from '@/types'
 import type { DocItem, OrderDoc } from '@/types/orderDoc'
 
@@ -30,6 +34,7 @@ export function StateBackDialog({
   onClose: () => void
   onConfirm: (b: { reason: string; comment: string; notify: string[] }) => Promise<unknown>
 }) {
+  const reasons = useReasons('backReasons')
   const [reason, setReason] = useState<string>('')
   const [comment, setComment] = useState('')
   const [notify, setNotify] = useState<string[] | null>(null)
@@ -64,7 +69,7 @@ export function StateBackDialog({
               <SelectValue placeholder="Виберіть причину" />
             </SelectTrigger>
             <SelectContent>
-              {BACK_REASONS.map((r) => (
+              {reasons.map((r) => (
                 <SelectItem key={r} value={r}>
                   {r}
                 </SelectItem>
@@ -120,8 +125,6 @@ export function StateBackDialog({
   )
 }
 
-const CANCEL_REASONS = ['Клієнт відмовився', 'Не вдалося звʼязатися з клієнтом', 'Дубль замовлення', 'Немає матеріалу', 'Інше']
-
 /** «Скасувати замовлення…» — reason required. */
 export type WriteOff = Array<{ balanceId: string; qty: number }>
 /** from «Друк» on it also asks how much of the material is gone (specs/44-stock.md) */
@@ -133,6 +136,7 @@ export function CancelDialog({ order, open, onClose, onConfirm }: { order: strin
     const qty = parseNum(text)
     return { ...m, text, taken: qty, bad: !(qty >= 0 && qty <= m.qty && validQty(qty, m.unit)) }
   })
+  const reasons = useReasons('cancelReasons')
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
@@ -149,7 +153,7 @@ export function CancelDialog({ order, open, onClose, onConfirm }: { order: strin
               <SelectValue placeholder="Виберіть причину" />
             </SelectTrigger>
             <SelectContent>
-              {CANCEL_REASONS.map((r) => (
+              {reasons.map((r) => (
                 <SelectItem key={r} value={r}>
                   {r}
                 </SelectItem>
@@ -196,86 +200,40 @@ export function CancelDialog({ order, open, onClose, onConfirm }: { order: strin
   )
 }
 
-const CHANNEL_OF: Record<string, string> = { site: 'E-mail', email: 'E-mail', viber: 'Viber', telegram: 'Telegram', instagram: 'Telegram', offline: 'SMS' }
-
-/** «Повідомити клієнта?» after «Готово» (Order-Ready-Notify): channel, to, editable template text. */
-export function ReadyNotifyDialog({
-  doc,
-  open,
-  contact,
-  onClose,
-  onSend,
-}: {
-  doc: OrderDoc
-  open: boolean
-  contact: { name: string; phone: string | null; email: string | null }
-  onClose: () => void
-  onSend: (channel: string, text: string) => Promise<unknown>
-}) {
-  const pickup = doc.delivery.type === 'pickup'
-  const [channel, setChannel] = useState(CHANNEL_OF[doc.channel] ?? 'SMS')
-  const [text, setText] = useState(
-    `Вітаємо, ${contact.name.split(' ')[0]}! Ваше замовлення ${doc.number} готове. ${pickup ? `Забрати можна у філії «${doc.delivery.point}» (пн–пт 9:00–19:00, сб 10:00–16:00).` : 'Передаємо його в доставку — номер ТТН надішлемо окремо.'} Дякуємо, що обрали xprnt!`,
-  )
-  const [busy, setBusy] = useState(false)
-  const to = channel === 'E-mail' ? contact.email : contact.phone
-  const has = (c: string) => (c === 'E-mail' ? Boolean(contact.email) : Boolean(contact.phone))
+/** «Повідомити клієнта?» (Order-Ready-Notify): the text comes from «Налаштування» → «Повідомлення» and can be edited here */
+export function NotifyDialog({ number, event, message, name, onClose, onSend }: { number: string; event: MessageEvent; message: OrderMessage; name: string; onClose: () => void; onSend: (channel: MessageChannel, text: string) => Promise<unknown> }) {
+  const [channel, setChannel] = useState(message.channel)
+  const [text, setText] = useState(message.text)
+  const to = message.channels.find((c) => c.channel === channel)?.address
+  // {ttn} without a ТТН and the like
+  const gap = /\{[^{}]*\}/.exec(text)?.[0]
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-[500px]">
-        <DialogHeader>
-          <DialogTitle>Повідомити клієнта?</DialogTitle>
-          <DialogDescription>Замовлення {doc.number} — «Готово».</DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Канал">
-            <Select value={channel} onValueChange={setChannel}>
-              <SelectTrigger className="w-full" aria-label="Канал">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {['Viber', 'Telegram', 'SMS', 'E-mail'].map((c) => (
-                  <SelectItem key={c} value={c} disabled={!has(c)}>
-                    {c}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Кому">
-            <div className="flex h-10 items-center truncate rounded-md border border-input-soft bg-muted/40 px-3.5 text-sm">
-              {contact.name} · <span className="num ml-1 text-muted-foreground">{to ?? '—'}</span>
-            </div>
-          </Field>
-        </div>
-        <Field label="Текст">
-          <textarea className={`${textarea} min-h-[120px]`} value={text} onChange={(e) => setText(e.target.value)} aria-label="Текст повідомлення" />
+    <FormDialog title="Повідомити клієнта?" description={`Замовлення ${number}: ${EVENTS[event].label.toLowerCase()}`} width={500} onClose={onClose} action={{ label: 'Надіслати', icon: <Send />, disabled: !to || !text.trim() || Boolean(gap), run: () => onSend(channel!, text.trim()) }}>
+      <div className="grid grid-cols-[150px_1fr] gap-3">
+        <Field label="Канал">
+          <Select value={channel ?? ''} onValueChange={(v) => setChannel(v as MessageChannel)}>
+            <SelectTrigger className="w-full" aria-label="Канал">
+              <SelectValue placeholder="Немає куди писати" />
+            </SelectTrigger>
+            <SelectContent>
+              {message.channels.map((c) => (
+                <SelectItem key={c.channel} value={c.channel}>
+                  {MESSAGE_CHANNEL[c.channel]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Не надсилати
-          </Button>
-          <Button
-            disabled={busy || !to}
-            onClick={async () => {
-              setBusy(true)
-              try {
-                await onSend(channel, text)
-              } finally {
-                setBusy(false)
-              }
-            }}
-          >
-            {busy && <LoaderCircle className="animate-spin" />}
-            Надіслати
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        <Field label="Кому">
+          <Input disabled className="num" aria-label="Кому" value={[name, to].filter(Boolean).join(' · ')} />
+        </Field>
+      </div>
+      <Field label="Текст" error={gap && `Замініть ${gap}`}>
+        <textarea className={`${textarea} min-h-[120px]`} value={text} onChange={(e) => setText(e.target.value)} aria-invalid={Boolean(gap) || undefined} aria-label="Текст повідомлення" />
+      </Field>
+    </FormDialog>
   )
 }
-
-const REPRINT_REASONS = ['Брак друку', 'Брак порізки', 'Брак ламінації', 'Брак матеріалу', 'Помилка підготовки макета з нашої вини', 'Пошкодження при доставці']
 
 /** «Передрук (брак)…» (Order-Reprint-Dialog): lines with qty, reason, responsible, comment. */
 export function ReprintDialog({
@@ -292,6 +250,7 @@ export function ReprintDialog({
   onCreate: (b: { items: Array<{ id: string; qty: number }>; reason: string; responsible: string; comment: string }) => Promise<unknown>
 }) {
   const [lines, setLines] = useState<Record<string, number | null>>({})
+  const reasons = useReasons('reprintReasons')
   const [reason, setReason] = useState('')
   const [responsible, setResponsible] = useState('')
   const [comment, setComment] = useState('')
@@ -339,7 +298,7 @@ export function ReprintDialog({
                 <SelectValue placeholder="Виберіть" />
               </SelectTrigger>
               <SelectContent>
-                {REPRINT_REASONS.map((r) => (
+                {reasons.map((r) => (
                   <SelectItem key={r} value={r}>
                     {r}
                   </SelectItem>

@@ -37,6 +37,8 @@ import { ReceiptDialog } from '@/features/money/ReceiptDialog'
 import { ReturnDialog } from '@/features/money/ReturnDialog'
 import { BasisItems, type MoneyAction, PrintItems } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
+import { eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
+import type { MessageEvent, OrderMessage } from '@/features/settings/types'
 import { ApiError, api } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { formatInt, formatMoney, plural } from '@/lib/format'
@@ -49,7 +51,7 @@ import type { DocItem, OrderDoc } from '@/types/orderDoc'
 import { useDocWrites, useOrderDoc } from './api'
 import { CommentsSheet } from './CommentsSheet'
 import { QuoteDialog } from './QuoteDialog'
-import { CancelDialog, ReadyNotifyDialog, ReprintDialog, StateBackDialog, type WriteOff } from './dialogs'
+import { CancelDialog, NotifyDialog, ReprintDialog, StateBackDialog, type WriteOff } from './dialogs'
 import { StateButtons, StateStepper } from './StateControls'
 
 const SALES_TO_REQ: Partial<Record<SalesChannel, ReqChannel>> = { viber: 'viber', telegram: 'telegram', email: 'email', offline: 'office' }
@@ -106,7 +108,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const [open, setOpen] = useState<ReqKey | null>(null)
   const [back, setBack] = useState<OrderStatus | null>(null)
   const [cancel, setCancel] = useState(false)
-  const [notify, setNotify] = useState(false)
+  const [notify, setNotify] = useState<{ event: MessageEvent; message: OrderMessage } | null>(null)
   const [reprint, setReprint] = useState(() => Boolean((location.state as { reprint?: boolean } | null)?.reprint) && stageIndex(doc.status) >= stageIndex('printed'))
   const [chat, setChat] = useState(false)
   const [quote, setQuote] = useState(false)
@@ -121,7 +123,6 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const contactQ = useQuery({ queryKey: ['clients', 'contact', doc.client.contact_id], queryFn: () => getContact(doc.client.contact_id!), enabled: Boolean(doc.client.contact_id) })
   const reqClient: ReqClient | null = contactQ.data ? { contact: contactQ.data, payerCompanyId: doc.client.payer_company_id } : null
   const phone = contactQ.data?.points.find((p) => p.kind === 'phone')?.value ?? null
-  const email = contactQ.data?.points.find((p) => p.kind === 'email')?.value ?? null
 
   // ---- requisites as the form sees them ----
   const branches = useBranches().data
@@ -168,13 +169,20 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
   const readyCount = doc.items.filter((i) => i.ready).length
   const allReady = doc.items.length > 0 && readyCount === doc.items.length && stageIndex(doc.status) >= stageIndex('execution') && stageIndex(doc.status) < stageIndex('done')
+  // the state is changed whether the client is told or not
+  const offerMessage = async (status: OrderStatus) => {
+    const event = eventOf(status, doc.delivery.type)
+    if (!event || !caps.canEditOrder || doc.is_reprint) return
+    const message = await writes.message(event).catch(() => null)
+    if (message?.mode === 'manual') setNotify({ event, message })
+  }
   const move = async (status: OrderStatus, extra?: { reason: string; comment: string; notify?: string[]; writeOff?: WriteOff }) => {
     const from = doc.status
     setBusy(true)
     try {
       await writes.status({ status, ...extra })
       toast.success(`Стан змінено: ${ORDER_STATUS_LABEL[from]} → ${ORDER_STATUS_LABEL[status]}`, { duration: 5000 })
-      if (status === 'done') setNotify(true)
+      await offerMessage(status)
       return true
     } catch (e) {
       toast.error('Стан не змінено', { description: e instanceof ApiError ? e.detail : undefined })
@@ -478,8 +486,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
 
         {caps.canSeePrices && (
           <section aria-label="Підсумок" className="flex h-[76px] flex-none items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
-            <Stat label="Сума" value={formatMoney(total + doc.discount_auto + lineDiscounts)} />
-            <Stat label="Автознижка" value={doc.discount_auto ? `−${formatMoney(doc.discount_auto)}` : formatMoney(0)} />
+            <Stat label="Сума" value={formatMoney(total + lineDiscounts)} />
             <Stat label="Ручна знижка" value={lineDiscounts ? `−${formatMoney(lineDiscounts)}` : formatMoney(0)} />
             <div className="flex flex-col items-end">
               <span className={cn('flex items-center gap-1 text-xs leading-4', payTag === 'Оплачено' ? 'text-success' : 'text-muted-foreground')}>
@@ -515,18 +522,18 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         }}
       />
       {notify && (
-        <ReadyNotifyDialog
-          doc={doc}
-          open
-          contact={{ name: contactQ.data?.name ?? doc.contact_name, phone, email }}
-          onClose={() => setNotify(false)}
+        <NotifyDialog
+          {...notify}
+          number={doc.number}
+          name={contactQ.data?.name ?? doc.contact_name}
+          onClose={() => setNotify(null)}
           onSend={async (channel, text) => {
             try {
               await writes.notify(channel, text)
-              toast.success(`Повідомлення надіслано (${channel})`)
-              setNotify(false)
+              toast.success(`Повідомлення надіслано (${MESSAGE_CHANNEL[channel]})`)
+              setNotify(null)
             } catch (e) {
-              toast.error('Повідомлення не надіслано', { description: e instanceof ApiError ? e.detail : 'Стан замовлення лишається «Готово»' })
+              toast.error('Повідомлення не надіслано', { description: e instanceof ApiError ? e.detail : undefined })
             }
           }}
         />

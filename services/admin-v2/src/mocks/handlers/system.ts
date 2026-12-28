@@ -7,6 +7,7 @@ import { NAV_COUNTERS } from '../data/artboard'
 import { chatStore } from '../chatStore'
 import { db, findUser, resetDb, saveDb, userByRole } from '../db'
 import { addDemoBranch, DEMO_MANAGER_ID, hasDemoBranch, removeDemoBranch } from '../demoBranch'
+import { officeStore } from '../officeStore'
 import { openErrors } from '../prepressStore'
 import { settingsStore } from '../settingsStore'
 import { unreadChats } from './chats'
@@ -68,6 +69,7 @@ export const systemHandlers = [
       () => {
         resetDb()
         settingsStore.reset()
+        officeStore.reset()
         chatStore.reset()
         return new HttpResponse(null, { status: 204 })
       },

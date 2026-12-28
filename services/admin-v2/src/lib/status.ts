@@ -153,5 +153,3 @@ export function stateOptions(role: Role, o: { status: OrderStatus; payment_statu
   const forward = LIFECYCLE.slice(cur + 1).filter((s) => !(skipPaid && s === 'paid')).map((s) => ({ status: s, disabled: reason(s) }))
   return { back, forward }
 }
-
-export const BACK_REASONS = ['Помилка в макеті', 'Брак друку / обробки', 'Запит клієнта на зміни', 'Помилка менеджера', 'Немає матеріалу', 'Інше'] as const

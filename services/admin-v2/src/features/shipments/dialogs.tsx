@@ -6,6 +6,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
+import { useCopies } from '@/features/print-forms/api'
 
 import { useLabels, useShipment, useShipmentDialog, useShipmentWrites } from './api'
 import { placeOf, ttnText } from './model'
@@ -68,6 +69,7 @@ function printLabels(html: string) {
 
 function LabelsDialog({ orders, onClose }: { orders: string[]; onClose: () => void }) {
   const q = useLabels(orders)
+  const copies = useCopies()
   const box = useRef<HTMLDivElement>(null)
   const pages = (q.data ?? []).flatMap((l) => l.shipment.seats.map((_, seat) => ({ l, seat })))
   return (
@@ -75,7 +77,7 @@ function LabelsDialog({ orders, onClose }: { orders: string[]; onClose: () => vo
       title={pages.length > 1 ? `Маркування ТТН · ${pages.length}` : 'Маркування ТТН'}
       width={480}
       onClose={onClose}
-      action={{ label: 'Друкувати', icon: <Printer />, disabled: !pages.length, run: async () => printLabels(box.current!.innerHTML) }}
+      action={{ label: 'Друкувати', icon: <Printer />, disabled: !pages.length || !copies, run: async () => printLabels(box.current!.innerHTML.repeat(copies!('marking100'))) }}
     >
       {q.isError ? (
         <Note tone="bad">Не вдалося отримати маркування</Note>

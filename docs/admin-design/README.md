@@ -76,7 +76,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 14. Калькулятор виробу — мегаменю «Додати»: ① виріб → ② параметри → ③ макети · редагування · замовлення в роботі
 Логіка: [specs/14-calc.md](specs/14-calc.md)  
-[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Help-Calc](screens/Help-Calc.html)
+[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Calc-Runs](screens/Calc-Runs.html) · [Help-Calc](screens/Help-Calc.html)
 
 ### 15. Клієнти: журнал контактів і компаній · фільтри · нічого не знайдено · новий клієнт · контакт · усе згорнуто · компанія із замовлення · обʼєднання дублікатів
 Логіка: [specs/15-clients.md](specs/15-clients.md)  
@@ -176,7 +176,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 30. Вироби: калькулятори для швидкого розрахунку, кошик
 Логіка: [specs/30-products.md](specs/30-products.md)  
-[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
+[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Runs](screens/Products-Runs.html) · [Products-Runs-Add](screens/Products-Runs-Add.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
 
 Реалізація: `services/admin-v2/src/features/products/`.
 
@@ -209,6 +209,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Ttn-New](screens/Ttn-New.html) · [Ttn-Text](screens/Ttn-Text.html) · [Ttn-Address](screens/Ttn-Address.html) · [Ttn-Locker](screens/Ttn-Locker.html) · [Ttn-Edit](screens/Ttn-Edit.html) · [Ttn-Delete](screens/Ttn-Delete.html) · [Ttn-Label](screens/Ttn-Label.html) · [Ttn-Set](screens/Ttn-Set.html) · [Ttn-Set-Np](screens/Ttn-Set-Np.html)
 
 Реалізація: `services/admin-v2/src/features/shipments/`.
+
+### 37. Налаштування: друк, повідомлення, знижки, курси, довідники. Профіль
+Логіка: [specs/37-settings.md](specs/37-settings.md)  
+[Set-Print](screens/Set-Print.html) · [Set-Print-Printer](screens/Set-Print-Printer.html) · [Set-Messages](screens/Set-Messages.html) · [Set-Messages-Edit](screens/Set-Messages-Edit.html) · [Set-Discounts](screens/Set-Discounts.html) · [Set-Rates](screens/Set-Rates.html) · [Set-Rates-Apply](screens/Set-Rates-Apply.html) · [Set-Dictionaries](screens/Set-Dictionaries.html) · [Set-Dictionaries-Reasons](screens/Set-Dictionaries-Reasons.html) · [Profile](screens/Profile.html) · [Profile-Password](screens/Profile-Password.html) · [Help-Settings](screens/Help-Settings.html) · [Help-Profile](screens/Help-Profile.html)
+
+Реалізація: `services/admin-v2/src/features/settings/`, `services/admin-v2/src/features/profile/`.
 
 ### 38. РМК: робоче місце касира
 Логіка: [specs/38-pos.md](specs/38-pos.md)  
