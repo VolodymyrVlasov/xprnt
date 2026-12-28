@@ -12,7 +12,7 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-22fk6o (print form
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 246 екранів: 240 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 32 файли, 460 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 33 файли, 469 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -70,6 +70,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/designer | Product Designer: редактор дизайну футболки, чашки, полотна — див. «Product Designer module» |
 | features/modules | Модулі, які підключаються: обробка зображення, префлайт, імпозинг — див. «Modules» |
 | features/import | Спільна частина імпорту з файлів: читання CSV і XLSX, відповідність колонок, кроки — див. «Import» |
+| features/search | Сторінка результатів глобального пошуку `/search?q=`; поле — `components/layout/GlobalSearch.tsx` |
 | features/baf | Імпорт з BAF і перегляд старого замовлення — див. «BAF import» |
 | features/garments | Лекала футболок: мірки за розмірами, плоский малюнок (SVG) і 3D (WebGL) — див. «Garments module» |
 | features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб (частини вибору — `pickParts.tsx`, спільні з «Виробами») → ② `CalcView` конструктора → `StepLayouts` ③ макети; `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
@@ -136,6 +137,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
 | designs.ts | GET /designs/settings, /designs/files · POST /designs/files (multipart), /designs/files/:id/remove-background → `{url}`, /designs/files/:id/preflight → `{ok, colorModel, pages, warnings}` · GET/PUT /designs/:id `{sides}` | design-service (таблиця fpd_designs є, маршрутів немає) |
 | garments.ts | GET/POST /garment-templates · POST /garment-templates/import (усе або нічого) · PUT/DELETE /garment-templates/:id (зміни — admin; 409 на ту саму назву або пару модель + стать) | новий (catalog) |
+| search.ts | GET /search?q&limit → клієнти, замовлення (і з BAF), ТТН, вироби за правами ролі; логіка — mocks/searchStore.ts | новий |
 | baf.ts | GET /baf/index, /baf/orders?open=1, /baf/orders/:id · POST /baf/import; `baf_order_id` у POST /orders (409 на друге перетворення) | новий |
 | catalog.ts | GET /catalog/categories · POST /products/:id/preflight `{fileName, sizeBytes, bleedSize, cut}` — швидка перевірка макета | catalog, design-service |
 | nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /suppliers | catalog + calculator-service (нові таблиці) |
@@ -206,7 +208,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 - `features/baf/`: `fields.ts` (поля й псевдоніми колонок, `guessKind`), `values.ts` (розбір сум, дат, телефонів, розмірів, пачок), `model.ts` (`draftsOf` → `checkAll` → `bodyOf`), `checks.tsx` і `CheckCard.tsx` (віртуалізована таблиця), `BafImportPage`, `BafOrderPage`, `OpenOrders`.
 - Запис — `mocks/bafStore.ts`: упізнавання за кодом BAF, далі за ЄДРПОУ й телефоном; змінене вручну не перезаписується. Старі замовлення — `db.bafOrders`, окремо від `db.orders`.
 - Перетворення: `features/order-new/baf.ts`. `Order.baf.paid` рахується як отримане без чека, каси й ліміту доходу.
-- Обмеження: великий імпорт переповнює localStorage моків і тримається до перезавантаження; номенклатура — завжди до перезавантаження; повернення грошей, сплачених у BAF, немає.
+- Обмеження: великий імпорт переповнює localStorage моків і тримається до перезавантаження; номенклатура — завжди до перезавантаження.
+- Повернення грошей, сплачених у BAF: `returnOrder` у moneyStore, записи в `Order.baf.refunds`; чек повернення має `Receipt.baf` і не входить у «Фіскалізовано» замовлення.
 - Дизайн: docs/admin-design/specs/39-baf-import.md, screens/Baf-*.
 
 ## Merged orders module (28.12.2026)

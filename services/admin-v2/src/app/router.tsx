@@ -66,6 +66,7 @@ import {
   ReportFinance,
   ReportRevenue,
   SchedulePage,
+  SearchPage,
   ShiftsPage,
 } from './lazyPages'
 
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
             element: <RequireAccess />,
             children: [
               { path: '/dashboard', element: <DashboardPage /> },
+              { path: '/search', element: <SearchPage /> },
               { path: '/orders', element: <OrdersPage /> },
               { path: '/orders/new', element: <OrderNewPage /> },
               // :id is the order number (W-2481), resolved by the API

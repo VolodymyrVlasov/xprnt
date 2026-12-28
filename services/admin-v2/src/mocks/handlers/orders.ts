@@ -373,7 +373,7 @@ export const orderHandlers = [
       const settled = covered && !b.as_quote
       const o: Order = {
         ...db.orders[0],
-        baf: old ? { id: old.id, number: old.number, paid, discount: b.discount ?? 0 } : null,
+        baf: old ? { id: old.id, number: old.number, paid, method: old.method, discount: b.discount ?? 0 } : null,
         company_id: seller.id,
         id: crypto.randomUUID(),
         order_number_id: num,

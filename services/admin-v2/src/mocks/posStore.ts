@@ -17,7 +17,7 @@ export function phoneOf(db: MoneyDb, o: Order): string | null {
 
 const digits = (s: string) => s.replace(/\D/g, '')
 /** «067 412» finds «+38067412…»; a number of an order is not a phone */
-const phoneHas = (phone: string | null, q: string) => /^[\d\s()+-]{4,}$/.test(q) && digits(phone ?? '').includes(digits(q).replace(/^38(?=0)/, ''))
+export const phoneHas = (phone: string | null, q: string) => /^[\d\s()+-]{4,}$/.test(q) && digits(phone ?? '').includes(digits(q).replace(/^38(?=0)/, ''))
 
 export function posOrders(db: MoneyDb, b: { tab: PosTab; q: string }, at: Date): PosRow[] {
   const q = b.q.trim().toLowerCase()

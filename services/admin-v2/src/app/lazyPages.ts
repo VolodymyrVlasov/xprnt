@@ -2,6 +2,7 @@ import { lazy } from 'react'
 
 // Route-level code splitting: feature pages load on demand (AppLayout wraps <Outlet /> in <Suspense>).
 export const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+export const SearchPage = lazy(() => import('@/features/search/SearchPage').then((m) => ({ default: m.SearchPage })))
 export const OrdersPage = lazy(() => import('@/features/orders/OrdersPage').then((m) => ({ default: m.OrdersPage })))
 export const OrderDetailPage = lazy(() => import('@/features/order-doc/OrderDocPage').then((m) => ({ default: m.OrderDocPage })))
 export const OrderNewPage = lazy(() => import('@/features/order-new/OrderNewPage').then((m) => ({ default: m.OrderNewPage })))

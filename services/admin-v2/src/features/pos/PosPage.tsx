@@ -113,7 +113,7 @@ export function PosPage() {
             Фіскалізувати
           </Button>
         )}
-        <Button variant="outline" disabled={!money || money.fiscalized <= 0} onClick={() => setDialog('return')}>
+        <Button variant="outline" disabled={!money || (money.fiscalized <= 0 && !(money.baf && money.baf.paid > money.baf.refunded))} onClick={() => setDialog('return')}>
           <Undo2 />
           Повернення
         </Button>
