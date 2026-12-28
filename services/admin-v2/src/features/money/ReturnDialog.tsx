@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { cents } from '@/features/merged/model'
 import { KeyValue } from '@/features/merged/parts'
+import { useReasons } from '@/features/settings/api'
 import { formatInt, formatMoney } from '@/lib/format'
 
 import { useMoneyWrites, useReturnable } from './api'
@@ -16,8 +17,6 @@ import { attempt, receiptDone, useFormKey } from './form'
 import { returnParts, returnSum, WAY_LABEL } from './model'
 import { Note } from './parts'
 import type { OrderReturn } from './types'
-
-const REASONS = ['Брак', 'Клієнт відмовився', 'Помилка в замовленні', 'Інше']
 
 /** «Чек повернення» on the basis of an order (Cash-Return): chosen items or all of them, the money goes back the way it came */
 export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose: () => void }) {
@@ -27,7 +26,9 @@ export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose:
   const r = q.data
   // the whole order until something is changed
   const [touched, setTouched] = useState<Record<string, number | null> | null>(null)
-  const [reason, setReason] = useState(REASONS[0])
+  const reasons = useReasons('refundReasons')
+  const [own, setReason] = useState<string | null>(null)
+  const reason = own ?? reasons[0] ?? ''
   const [comment, setComment] = useState('')
   const open = r?.lines.filter((l) => l.left > 0) ?? []
   const picked = touched ?? Object.fromEntries(open.map((l) => [l.id, l.left]))
@@ -50,7 +51,7 @@ export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose:
       action={{
         label: 'Повернути й фіскалізувати',
         icon: <Undo2 />,
-        disabled: !amount,
+        disabled: !amount || !reason,
         run: () =>
           attempt('Гроші не повернено')(writes.returnOrder(orderRef, { key, items, reason, comment }), (receipts) => {
             receipts.forEach((x) => receiptDone(x))
@@ -92,7 +93,7 @@ export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose:
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {REASONS.map((x) => (
+                  {reasons.map((x) => (
                     <SelectItem key={x} value={x}>
                       {x}
                     </SelectItem>

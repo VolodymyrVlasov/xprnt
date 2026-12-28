@@ -37,8 +37,6 @@ export interface OrderDoc extends Order {
   comments: OrderComment[]
   /** customer contact + payer company (null = personally) for «Контакт · Платник» */
   client: { contact_id: string | null; payer_company_id: string | null }
-  /** auto discount already applied to total_price, ₴ */
-  discount_auto: number
   reprint_of: ReprintInfo | null
   /** payer works under a contract (moving into production without payment is allowed) */
   on_contract: boolean
