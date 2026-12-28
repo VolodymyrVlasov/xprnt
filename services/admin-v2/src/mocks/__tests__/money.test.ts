@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { numbersIn, operationState } from '@/features/money/model'
+import { feeIn, numbersIn, operationState } from '@/features/money/model'
 import type { BankOperation } from '@/features/money/types'
 import type { Order } from '@/types'
 
@@ -10,6 +10,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
 const { db, resetDb } = await import('../db')
 const merged = await import('../mergedStore')
 const store = await import('../moneyStore')
+const { generateItems } = await import('../data/orderDoc')
 
 const at = new Date(2026, 10, 25, 14, 30)
 const iryna = { name: 'Ірина Кардаш', manual: true }
@@ -21,6 +22,12 @@ const must = <T,>(r: Result<T>): T => {
   return r.value
 }
 const refused = (r: Result<unknown>) => (r.ok ? 'ok' : r.detail)
+/** three items: 400 + 480 + 600 */
+const items = (o: Order) => {
+  const [i] = generateItems(o)
+  return [400, 480, 600].map((price, n) => ({ ...i, id: `i${n}`, name: `Виріб ${n}`, qty: 100, price, discount: 0 }))
+}
+const back = (o: Order, picked: Record<string, number>, key?: string) => store.returnOrder(d, o, items(o), { key, items: Object.entries(picked).map(([id, quantity]) => ({ id, quantity })), reason: 'Брак' }, at, iryna)
 const sales = (o: Order) => store.receiptsOf(d, o.id).filter((r) => r.kind === 'sale')
 const transfer = (o: Order, p: Partial<BankOperation> = {}): BankOperation => ({ id: 't1', externalId: 'REF1', companyId: o.company_id, bank: 'privat', account: '7031', documentNo: '55', at: at.toISOString(), party: o.customer_name, partyCode: null, purpose: `Оплата за ${o.number}`, amount: Number(o.total_price), kind: 'income', allocations: [], refunds: [], ...p })
 
@@ -82,8 +89,8 @@ describe('payments by hand', () => {
     const income = () => store.incomeOf(d, c, at.getFullYear())
     const before = income()
     must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
-    const r = must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
-    must(store.returnSale(d, r, { amount: 480, reason: 'Брак' }, at, iryna))
+    must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
+    must(back(o, { i1: 100 }))
     c.otherIncome = { year: at.getFullYear(), amount: 5000 }
     expect(Math.round(income() - before)).toBe(6000)
     expect(store.incomeOf(d, c, at.getFullYear() + 1)).toBe(0)
@@ -144,9 +151,9 @@ describe('receipts', () => {
     const tag = r.tag
     expect(must(store.retryReceipt(d, r, at, iryna)).state).toBe('error')
     const o = d.orders.find((x) => x.id === r.orderId)!
-    must(store.recordOutside(d, o, { number: '4009999999', at, reason: 'Пробито в кабінеті' }, at, iryna))
+    must(store.recordOutside(d, o, { number: '4009999999', at, reason: 'Фіскалізовано в кабінеті' }, at, iryna))
     expect([sales(o).length, r.state, r.number, r.outside, r.posting.author]).toEqual([1, 'done', '4009999999', true, 'Ірина Кардаш'])
-    expect(refused(store.retryReceipt(d, r, at, iryna))).toContain('Чек уже пробито')
+    expect(refused(store.retryReceipt(d, r, at, iryna))).toContain('Чек уже фіскалізовано')
     resetDb()
     return live().then((fresh) => {
       d = fresh
@@ -162,15 +169,46 @@ describe('receipts', () => {
     must(store.addPayment(d, o, { method: 'bank', amount: 9350, externalId: '9' }, at, iryna))
     expect(refused(store.issueSale(d, o, { method: 'cash', amount: 9350 }, at, iryna))).toBe('Переказ на рахунок чека не потребує')
   })
-  it('return: not more than the receipt, not more than the drawer', () => {
+  it('return: chosen items of the order, none of them twice, the whole order in the end', () => {
     const o = order('W-2494')
     must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
     const r = must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
-    expect(refused(store.returnSale(d, r, { amount: 2000, reason: 'Брак' }, at, iryna))).toContain('до')
-    must(store.returnSale(d, r, { amount: 480, reason: 'Брак' }, at, iryna))
+    expect([refused(back(o, {})), refused(back(o, { i1: 101 })), refused(back(o, { x: 1 }))]).toEqual(['Виберіть вироби', 'Виріб 1: повернути можна до 100 шт', 'Виробу немає в замовленні'])
+    const [first] = must(back(o, { i1: 100 }, 'k'))
+    expect(must(back(o, { i1: 100 }, 'k'))).toEqual([first])
+    expect([first.amount, first.state, first.sourceId, first.returned]).toEqual([480, 'done', r.id, [{ itemId: 'i1', name: 'Виріб 1', quantity: 100, sum: 480 }]])
     expect([store.returnable(d, r), store.moneyOf(d, o).fiscalized, store.moneyOf(d, o).missing, o.payment_status]).toEqual([1000, 1000, 0, 'paid'])
-    must(store.returnSale(d, r, { amount: 1000, reason: 'Брак' }, at, iryna))
-    expect(o.payment_status).toBe('refunded')
+    expect(refused(back(o, { i1: 1 }))).toBe('Виріб 1: уже повернено')
+    expect(must(back(o, { i0: 25 }))[0].amount).toBe(100)
+    expect(must(back(o, { i0: 75, i2: 100 }))[0].amount).toBe(900)
+    expect([o.payment_status, refused(back(o, { i0: 1 }))]).toEqual(['refunded', 'Чек уже повернено'])
+  })
+  it('return: a discount of the order falls on every item, the kopecks meet', () => {
+    const o = order('W-2494')
+    o.total_price = '1000'
+    must(store.addPayment(d, o, { method: 'card', amount: 1000 }, at, iryna))
+    must(store.issueSale(d, o, { method: 'card', amount: 1000 }, at, iryna))
+    expect(must(back(o, { i0: 100 }))[0].amount).toBe(270.27)
+    expect(must(back(o, { i1: 100, i2: 100 }))[0].amount).toBe(729.73)
+  })
+  it('return: an order paid in two ways gets a receipt for each of them', () => {
+    const o = order('W-2494')
+    o.customer_id = d.clientCompanies.find((x) => x.contract && x.contract.type !== 'offer')!.id
+    for (const [method, amount] of [['card', 500], ['cash', 980]] as const) {
+      must(store.addPayment(d, o, { method, amount }, at, iryna))
+      must(store.issueSale(d, o, { method, amount }, at, iryna))
+    }
+    const rs = must(back(o, { i1: 100, i2: 100 }))
+    expect(rs.map((r) => [r.method, r.amount])).toEqual([['card', 500], ['cash', 580]])
+    for (const r of rs) expect(r.returned!.reduce((n, l) => n + l.sum, 0)).toBe(r.amount)
+    expect(store.orderReturn(d, o, items(o)).lines.map((l) => l.left)).toEqual([100, 0, 0])
+  })
+  it('return: no more cash than the drawer has', () => {
+    const o = order('W-2494')
+    must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
+    must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
+    must(store.moveCash(d, o.company_id, { kind: 'cashOut', amount: store.drawerOf(d, o.company_id) - 100, comment: '' }, at, iryna))
+    expect(refused(back(o, { i1: 100 }))).toContain('У касі лише')
   })
   it('shift: opens with the first receipt, closes once, the money stays in the drawer', () => {
     const o = order('W-2494')
@@ -183,6 +221,34 @@ describe('receipts', () => {
     must(store.closeShift(d, o.company_id, at, iryna))
     expect(refused(store.closeShift(d, o.company_id, at, iryna))).toBe('Зміну вже закрито')
     expect(store.shiftTotals(d, s).drawer).toBe(drawer)
+  })
+})
+
+describe('acquiring', () => {
+  const payouts = () => d.money.operations.filter((o) => o.kind === 'payout')
+  it('seed: every payout is on the account of its service and meets its payments', () => {
+    expect(payouts().length).toBeGreaterThan(0)
+    for (const op of payouts()) {
+      const p = store.payoutOf(d, op)!
+      expect([op.id, p.gap, p.fee > 0, d.money.settings.connections[op.companyId][p.service]!.account]).toEqual([op.id, 0, true, op.bank])
+      expect(Math.round(p.payments.reduce((n, x) => n + x.fee, 0) * 100)).toBe(Math.round(p.fee * 100))
+    }
+  })
+  it('the fee is read from the statement; without it — what is missing in the payout', () => {
+    expect([feeIn('оплат: 3, сума 4860,00, комісія 1 072,90'), feeIn('Комісія банку: 12.5 грн'), feeIn('за друк')]).toEqual([1072.9, 12.5, null])
+    const op = payouts()[0]
+    const { fee } = store.payoutOf(d, op)!
+    op.purpose = op.purpose.replace(/, комісія.*/, '')
+    expect(store.payoutOf(d, op)).toMatchObject({ fee, gap: 0 })
+    op.purpose += ', комісія 1,00'
+    expect(store.payoutOf(d, op)!.gap).not.toBe(0)
+  })
+  it('a loaded payout is recognised only on the account of the service', () => {
+    const o = order('W-2494')
+    const own = d.money.settings.connections[o.company_id].liqpay!.account!
+    const income = (id: string, bank: 'privat' | 'mono') => transfer(o, { id, externalId: id, documentNo: id, bank, party: 'LiqPay', purpose: 'Відшкодування за 24.11.2026', amount: 100 })
+    store.loadOperations(d, [income('a', own), income('b', own === 'mono' ? 'privat' : 'mono')], at)
+    expect(['a', 'b'].map((id) => d.money.operations.find((x) => x.id === id)!.kind)).toEqual(['payout', 'income'])
   })
 })
 

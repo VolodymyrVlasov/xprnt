@@ -6,7 +6,7 @@ import { useOrganizations } from '@/components/order/requisites/api'
 import { api } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
-import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target } from './types'
+import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target } from './types'
 
 // ---------------------------------------------------------------- journal state (session)
 
@@ -92,7 +92,9 @@ export const useOperation = (id: string) => useQuery({ queryKey: [BANK, 'doc', i
 export const useShifts = () => useQuery({ queryKey: [FISCAL, 'shifts'], queryFn: ({ signal }) => api.get<CompanyShift[]>('/fiscal/shifts', undefined, signal) })
 export const useClosedShifts = () => useJournal<CursorPage<ShiftView>>('/fiscal/shifts/closed', `${FISCAL}-closed`, {})
 export const useOrderMoney = (ref: string, enabled = true) => useQuery({ queryKey: ['orders', 'money', ref], queryFn: ({ signal }) => api.get<OrderMoney>(`/orders/${enc(ref)}/money`, undefined, signal), enabled })
-/** paid orders for «Провести чек» */
+/** what of the order may be returned */
+export const useReturnable = (ref: string) => useQuery({ queryKey: ['orders', 'returnable', ref], queryFn: ({ signal }) => api.get<OrderReturn>(`/orders/${enc(ref)}/returnable`, undefined, signal), staleTime: 0 })
+/** paid orders for «Фіскалізувати чек» */
 export const useReceiptOrders = (q: string, enabled: boolean) =>
   useQuery({ queryKey: [FISCAL, 'orders', q], queryFn: ({ signal }) => api.get<OrderMoney[]>('/fiscal/orders', { q: q || undefined }, signal), enabled, placeholderData: keepPreviousData })
 export const useLookup = (orderId: string | undefined, number: string) =>
@@ -154,7 +156,7 @@ export function useMoneyWrites() {
     issue: (b: { key: string; orderId: string; method: PayWay; amount: number; reason: string; send: boolean }) => w(api.post<ReceiptView>('/fiscal/receipts', b)),
     recordOutside: (b: { key: string; orderId: string; number: string; at: string; reason: string }) => w(api.post<ReceiptView>('/fiscal/receipts/outside', b)),
     retry: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/retry`)),
-    returnSale: (id: string, b: { key: string; amount: number; reason: string; comment: string }) => w(api.post<ReceiptView>(`${receipt(id)}/return`, b)),
+    returnOrder: (ref: string, b: { key: string; items: Array<{ id: string; quantity: number }>; reason: string; comment: string }) => w(api.post<ReceiptRow[]>(`/orders/${enc(ref)}/return`, b)),
     sendReceipt: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/send`)),
     moveCash: (companyId: string, b: { key: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }) => w(api.post<ReceiptRow>(`/fiscal/shifts/${enc(companyId)}/cash`, b)),
     closeShift: (companyId: string) => w(api.post<ShiftView>(`/fiscal/shifts/${enc(companyId)}/close`)),

@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { useMoneyWrites } from '@/features/money/api'
 import { byText, needsReceipt, WAY_LABEL } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
+import { printReceipt } from '@/features/money/print'
 import type { OrderMoney, Payment } from '@/features/money/types'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -63,7 +64,7 @@ export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: O
           m.missing > 0 && (
             <Button size="sm" onClick={onReceipt}>
               <ReceiptText />
-              Провести чек
+              Фіскалізувати чек
             </Button>
           )
         }
@@ -180,7 +181,7 @@ function Receipts({ receipts }: { receipts: OrderMoney['receipts'] }) {
           {r.state === 'error' ? <RefreshCw className="size-4 flex-none text-destructive" /> : <FileText className="size-4 flex-none text-muted-foreground" />}
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="num truncate text-[13px]">
-              {r.kind === 'return' ? 'Повернення' : 'Чек'} {r.number ? `ФН ${r.number}` : 'не пробито'} · {formatMoney(r.amount)}
+              {r.kind === 'return' ? 'Повернення' : 'Чек'} {r.number ? `ФН ${r.number}` : 'не фіскалізовано'} · {formatMoney(r.amount)}
             </span>
             <span className={`num truncate text-xs ${r.state === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.state === 'error' ? r.error?.text : `${byText(r.posting)} · ${formatDateTime(r.at)}`}</span>
           </span>
@@ -189,7 +190,7 @@ function Receipts({ receipts }: { receipts: OrderMoney['receipts'] }) {
       ))}
       {last && (
         <div className="mt-1 flex gap-1.5">
-          <Act icon={Printer} label="Друк чека" />
+          <Act icon={Printer} label="Друк чека" onClick={() => printReceipt(last.id)} />
           <Act icon={Send} label="Надіслати чек клієнту" onClick={() => void attempt('Чек не надіслано')(writes.sendReceipt(last.id), () => toast.success('Чек надіслано'))} />
         </div>
       )}

@@ -3,7 +3,9 @@ import { toast } from 'sonner'
 
 import { showError } from '@/features/merged/showError'
 import { useSelection } from '@/features/orders/useSelection'
+import { formatMoney } from '@/lib/format'
 
+import { offerPrint } from './print'
 import type { Receipt } from './types'
 
 /** one key per opened form (see PaymentForm.key) */
@@ -25,8 +27,10 @@ export function useOne<R extends { id: string }>(rows: R[], scope: string) {
   return { row: rows.find((r) => r.id === sel.selected[0]) ?? null, select: sel.selectOnly }
 }
 
-/** toast of an issued or failed receipt */
-export function receiptToast(r: Pick<Receipt, 'state' | 'number' | 'error'>) {
-  if (r.state === 'done') toast.success(`Чек пробито: ФН ${r.number}`)
-  else toast.error('Чек не пробито', { description: r.error?.text })
+/** an issued or failed receipt; for cash a paper one is offered instead of the toast */
+export function receiptDone(r: Pick<Receipt, 'id' | 'kind' | 'state' | 'method' | 'number' | 'amount' | 'error'>, change = 0) {
+  const back = r.kind === 'return'
+  if (r.state === 'error') toast.error(back ? 'Гроші повернено, чек не фіскалізовано' : 'Чек не фіскалізовано', { description: r.error?.text })
+  else if (r.method === 'cash') offerPrint(r, change)
+  else toast.success(back ? `Повернено ${formatMoney(r.amount)}` : 'Чек фіскалізовано', { description: `ФН ${r.number}` })
 }

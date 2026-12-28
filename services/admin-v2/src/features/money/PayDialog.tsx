@@ -13,7 +13,7 @@ import { formatMoney } from '@/lib/format'
 
 import { useMoneyWrites } from './api'
 import { moneyText, needsReceipt, WAY_LABEL } from './model'
-import { attempt, receiptToast, useFormKey } from './form'
+import { attempt, receiptDone, useFormKey } from './form'
 import { Note, WayLabel } from './parts'
 import type { OrderMoney, PayWay } from './types'
 import { useWhen } from './useWhen'
@@ -59,7 +59,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
       (r) => {
         if (r.found) toast.success(`${WAY_LABEL[method]} підтвердив оплату, вручну її не проведено`)
         else toast.success(`Оплату ${formatMoney(amount!)} проведено`)
-        if (r.receipt) receiptToast(r.receipt)
+        if (r.receipt) receiptDone(r.receipt, method === 'cash' && got !== null ? cents(got - amount!) : 0)
         onClose()
       },
     )
@@ -106,7 +106,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
       )}
       {needsReceipt(method) && (
         <>
-          <Toggle label="Пробити чек" on={receipt} onChange={setReceipt} />
+          <Toggle label="Фіскалізувати" on={receipt} onChange={setReceipt} />
           {receipt && <Toggle label="Надіслати чек клієнту" on={send} onChange={setSend} />}
         </>
       )}

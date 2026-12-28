@@ -10,15 +10,14 @@ import { useRole } from '@/features/auth/authStore'
 import { KeyValue } from '@/features/merged/parts'
 import { useMoneyWrites, useOrderMoney, useReceipt } from '@/features/money/api'
 import { byText, KIND_LABEL, WAY_LABEL, signed } from '@/features/money/model'
-import { attempt, receiptToast } from '@/features/money/form'
+import { attempt, receiptDone } from '@/features/money/form'
 import { Card, ReceiptBadge, Requisites } from '@/features/money/parts'
+import { printReceipt } from '@/features/money/print'
 import { ReceiptDialog } from '@/features/money/ReceiptDialog'
+import { ReturnDialog } from '@/features/money/ReturnDialog'
 import type { ReceiptView } from '@/features/money/types'
 import { formatDateTime, formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { usePageTitle } from '@/lib/usePageTitle'
-
-import { ReturnDialog } from './dialogs'
 
 /** receipt (/cash/:id, Cash-Receipt, Cash-Receipt-Error) */
 export function ReceiptPage() {
@@ -60,14 +59,14 @@ function Document({ r }: { r: ReceiptView }) {
       <div className="flex min-h-9 flex-none items-center gap-2">
         {failed ? (
           <>
-            <Button disabled={busy} aria-busy={busy || undefined} onClick={() => void act('Чек не пробито', writes.retry(r.id), receiptToast)}>
+            <Button disabled={busy} aria-busy={busy || undefined} onClick={() => void act('Чек не фіскалізовано', writes.retry(r.id), (x) => receiptDone(x))}>
               <RefreshCw />
               Повторити
             </Button>
             {r.kind === 'sale' && (
               <Button variant="outline" disabled={!money} onClick={() => setDialog('outside')}>
                 <ReceiptText />
-                Внести пробитий чек
+                Внести фіскалізований чек
               </Button>
             )}
             {isAdmin && (
@@ -94,7 +93,7 @@ function Document({ r }: { r: ReceiptView }) {
           </>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon" aria-label="Друкувати" title="Друкувати" disabled={failed} onClick={() => notImplemented('Друк чека')}>
+          <Button variant="ghost" size="icon" aria-label="Друкувати" title="Друкувати" disabled={failed} onClick={() => printReceipt(r.id)}>
             <Printer />
           </Button>
           {r.orderNumber && (
@@ -108,7 +107,7 @@ function Document({ r }: { r: ReceiptView }) {
         <div role="alert" className="flex flex-none items-center gap-2.5 rounded-lg border border-destructive/40 bg-destructive-soft px-4 py-2.5 text-[13px] text-destructive">
           <TriangleAlert className="size-4 flex-none" />
           <span>
-            <b className="font-semibold">Чек не пробито.</b> {r.error?.text}
+            <b className="font-semibold">Чек не фіскалізовано.</b> {r.error?.text}
             {r.error?.code ? `. Код ${r.error.code}` : ''}
           </span>
         </div>
@@ -141,7 +140,7 @@ function Document({ r }: { r: ReceiptView }) {
           {!failed && (
             <Card title="Чек">
               <div className="flex flex-col gap-2.5 p-4 text-sm">
-                <KeyValue label="Пробито">{formatDateTime(r.at)}</KeyValue>
+                <KeyValue label="Фіскалізовано">{formatDateTime(r.at)}</KeyValue>
                 <KeyValue label="Каса">{r.register}</KeyValue>
                 {r.shiftNumber && <KeyValue label="Зміна">№{r.shiftNumber}</KeyValue>}
                 <KeyValue label="Провів">{byText(r.posting)}</KeyValue>
@@ -171,6 +170,12 @@ function Document({ r }: { r: ReceiptView }) {
                 <KeyValue label="Сума" strong>
                   {formatMoney(r.payment.amount)}
                 </KeyValue>
+                {r.payout && <KeyValue label="Комісія">{formatMoney(r.payout.fee)}</KeyValue>}
+                {r.payout && (
+                  <KeyValue label="Виплачено на рахунок">
+                    {isAdmin ? <Link to={`/bank/${r.payout.operationId}`}>{formatDateTime(r.payout.at)}</Link> : formatDateTime(r.payout.at)}
+                  </KeyValue>
+                )}
               </div>
             </Card>
           )}
@@ -179,7 +184,7 @@ function Document({ r }: { r: ReceiptView }) {
               {r.returns.map((x) => (
                 <Link key={x.id} to={`/cash/${x.id}`} className="num flex items-center gap-2.5 border-b px-4 py-2.5 text-[13px] text-foreground no-underline last:border-b-0 hover:bg-accent">
                   <FileText className="size-4 text-muted-foreground" />
-                  <span className="mono flex-1">{x.number ? `ФН ${x.number}` : 'Не пробито'}</span>
+                  <span className="mono flex-1">{x.number ? `ФН ${x.number}` : 'Не фіскалізовано'}</span>
                   {formatMoney(-x.amount)}
                 </Link>
               ))}
@@ -200,7 +205,7 @@ function Document({ r }: { r: ReceiptView }) {
           )}
         </div>
       </div>
-      {dialog === 'return' && <ReturnDialog receipt={r} onClose={() => setDialog(null)} />}
+      {dialog === 'return' && r.orderNumber && <ReturnDialog orderRef={r.orderNumber} onClose={() => setDialog(null)} />}
       {dialog === 'outside' && money && <ReceiptDialog order={money} mode="outside" onClose={() => setDialog(null)} />}
     </>
   )

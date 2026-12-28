@@ -1,8 +1,8 @@
 import { delay, http, HttpResponse } from 'msw'
 
 import { limitLeft } from '@/features/companies/model'
-import { operationLeft, operationState, servicesOf } from '@/features/money/model'
-import type { BankOperation, Connection, MoneyRules, NewConnection, OperationRow, OperationView, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView } from '@/features/money/types'
+import { BANK_LABEL, isAcquiring, operationLeft, operationState, SERVICE_LABEL, servicesOf, splitSum } from '@/features/money/model'
+import type { BankId, BankOperation, Connection, MoneyRules, NewConnection, OperationRow, OperationView, Payout, PayoutRow, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView } from '@/features/money/types'
 import { cents } from '@/features/merged/model'
 import { now } from '@/lib/clock'
 import type { Order, User } from '@/types'
@@ -62,21 +62,25 @@ function receiptRow(r: Receipt): ReceiptRow {
 
 function receiptView(r: Receipt): ReceiptView {
   const o = r.orderId ? orderBy(r.orderId) : undefined
+  // a part of the sum is one line: a receipt has to match its lines
   const items = o && r.kind === 'sale' && r.amount === Number(o.total_price) ? orderItemsOf(o.id) : []
-  const itemsSum = cents(items.reduce((n, i) => n + i.price - i.discount, 0))
+  const sums = splitSum(r.amount, items.map((i) => i.price - i.discount))
+  const payment = o ? (store.paymentsOf(db, o.id).findLast((p) => !p.canceled && p.method === r.method) ?? null) : null
   const vat = db.ownCompanies.find((c) => c.id === r.companyId)?.vat
   return {
     ...receiptRow(r),
     register: store.connection(db, r.companyId, 'prro').name || '—',
     shiftNumber: db.money.shifts.find((s) => s.id === r.shiftId)?.number ?? null,
     vat: vat && (r.kind === 'sale' || r.kind === 'return') ? cents(r.amount / 6) : null,
-    // a part of the sum, or an order with a discount of its own: one line, the sums of a receipt have to match
-    lines: items.length && itemsSum === r.amount
-      ? items.map((i) => ({ name: i.name, quantity: i.qty, price: cents((i.price - i.discount) / i.qty), sum: cents(i.price - i.discount) }))
-      : o
-        ? [{ name: `Друкована продукція, замовлення ${o.number}`, quantity: 1, price: r.amount, sum: r.amount }]
-        : [],
-    payment: o ? (store.paymentsOf(db, o.id).findLast((p) => !p.canceled && p.method === r.method) ?? null) : null,
+    lines: r.returned?.length
+      ? r.returned.map((l) => ({ name: l.name, quantity: l.quantity || 1, price: cents(l.sum / (l.quantity || 1)), sum: l.sum }))
+      : items.length
+        ? items.map((i, n) => ({ name: i.name, quantity: i.qty, price: cents(sums[n] / i.qty), sum: sums[n] }))
+        : o
+          ? [{ name: `Друкована продукція, замовлення ${o.number}`, quantity: 1, price: r.amount, sum: r.amount }]
+          : [],
+    payment,
+    payout: payment && r.kind === 'sale' ? store.paidOut(db, payment) : null,
     source: r.sourceId ? { id: r.sourceId, number: db.money.receipts.find((x) => x.id === r.sourceId)?.number ?? null } : null,
     returns: db.money.receipts.filter((x) => x.sourceId === r.id).map((x) => ({ id: x.id, number: x.number, amount: x.amount, state: x.state })),
     returnable: store.returnable(db, r),
@@ -85,10 +89,16 @@ function receiptView(r: Receipt): ReceiptView {
 
 const shiftView = (s: (typeof db.money.shifts)[number]): ShiftView => ({ ...s, ...store.shiftTotals(db, s), companyName: store.companyName(db, s.companyId) })
 
-const operationRow = (o: BankOperation, hints = true): OperationRow => ({ ...o, companyName: store.companyName(db, o.companyId), state: operationState(o), left: operationLeft(o), hint: hints ? store.hintOf(db, o, now()) : null })
+function payoutRow(p: Payout | null): PayoutRow | null {
+  if (!p) return null
+  const { service, day, count, gross, fee, gap } = p
+  return { service, day, count, gross, fee, gap }
+}
+const operationRow = (o: BankOperation, hints = true): OperationRow => ({ ...o, companyName: store.companyName(db, o.companyId), state: operationState(o), left: operationLeft(o), hint: hints ? store.hintOf(db, o, now()) : null, payout: payoutRow(store.payoutOf(db, o)) })
 function operationView(o: BankOperation): OperationView {
   return {
     ...operationRow(o),
+    payout: store.payoutOf(db, o),
     targets: o.allocations.map((allocation) => {
       const order = allocation.target === 'order' ? orderBy(allocation.id) : undefined
       const merged = order ? undefined : findMerged(db, allocation.id)
@@ -129,7 +139,7 @@ export const moneyHandlers = [
     }),
   ),
   http.get(`${API}/fiscal/receipts/errors/count`, staff(() => HttpResponse.json({ count: db.money.receipts.filter((r) => r.state === 'error').length }))),
-  /** orders for «Провести чек»: those without a receipt first */
+  /** orders for «Фіскалізувати чек»: those without a receipt first */
   http.get(
     `${API}/fiscal/orders`,
     staff(({ url }) => {
@@ -166,17 +176,9 @@ export const moneyHandlers = [
   ),
   http.post(`${API}/fiscal/receipts/:id/retry`, onReceipt(async (r, { user }) => (await delay(500), done(store.retryReceipt(db, r, now(), me(user)), receiptView)))),
   http.post(
-    `${API}/fiscal/receipts/:id/return`,
-    onReceipt(async (r, { request, user }) => {
-      const b = (await request.json()) as { key?: string; amount: number; reason: string; comment?: string }
-      await delay(500)
-      return done(store.returnSale(db, r, b, now(), me(user)), receiptView, 201)
-    }),
-  ),
-  http.post(
     `${API}/fiscal/receipts/:id/send`,
     onReceipt((r) => {
-      if (r.state !== 'done') return error(409, 'Чек ще не пробито')
+      if (r.state !== 'done') return error(409, 'Чек ще не фіскалізовано')
       r.sentAt = now().toISOString()
       saveDb()
       return HttpResponse.json(receiptView(r))
@@ -211,6 +213,15 @@ export const moneyHandlers = [
 
   // -------------------------------------------------------------- payments of an order
   http.get(`${API}/orders/:ref/money`, onOrder((o) => HttpResponse.json(store.moneyOf(db, o)))),
+  http.get(`${API}/orders/:ref/returnable`, onOrder((o) => HttpResponse.json(store.orderReturn(db, o, orderItemsOf(o.id))))),
+  http.post(
+    `${API}/orders/:ref/return`,
+    onOrder(async (o, { request, user }) => {
+      const b = (await request.json()) as store.NewReturn
+      await delay(500)
+      return done(store.returnOrder(db, o, orderItemsOf(o.id), b, now(), me(user)), (rs) => rs.map(receiptRow), 201)
+    }),
+  ),
   http.post(
     `${API}/orders/:ref/payments`,
     onOrder(async (o, { request, user }) => {
@@ -325,12 +336,15 @@ export const moneyHandlers = [
     const was = store.connection(db, companyId, service)
     const e = probe(was, b)
     if (!e.ok) return error(422, e.text)
-    db.money.settings.connections[companyId] = { ...db.money.settings.connections[companyId], [service]: { state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, from: b.from, error: null } satisfies Connection }
+    if (isAcquiring(service) && (!b.account || store.connection(db, companyId, b.account).state === 'off')) return error(422, 'Виберіть рахунок для виплат')
+    db.money.settings.connections[companyId] = { ...db.money.settings.connections[companyId], [service]: { state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, account: isAcquiring(service) ? b.account : null, from: b.from, error: null } satisfies Connection }
     saveDb()
     return HttpResponse.json(db.money.settings)
   }))),
   http.delete(`${API}/payment-settings/:companyId/:service`, admin(({ params }) => onService(params, (companyId, service) => {
     if (service === 'prro' && store.openShift(db, companyId)) return error(409, 'Спершу закрийте зміну')
+    const tied = (['liqpay', 'monopay'] as const).find((s) => store.connection(db, companyId, s).account === service)
+    if (tied) return error(409, `На рахунок ${BANK_LABEL[service as BankId]} приходять виплати ${SERVICE_LABEL[tied]}`)
     delete db.money.settings.connections[companyId]?.[service]
     saveDb()
     return HttpResponse.json(db.money.settings)

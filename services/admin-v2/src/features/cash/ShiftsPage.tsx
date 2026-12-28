@@ -53,7 +53,7 @@ export function ShiftsPage() {
       <div className="flex min-h-9 flex-none items-center gap-2">
         <Button onClick={() => setIssuing(true)}>
           <Plus />
-          Провести чек
+          Фіскалізувати чек
         </Button>
         <CashTabs value="shifts" />
       </div>

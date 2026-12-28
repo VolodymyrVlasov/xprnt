@@ -9,18 +9,23 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
-import { CONNECTION_LABEL, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
+import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
 import { Card, ConnectionBadge, Note } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
-import type { Connection, MoneyRules, ServiceId } from '@/features/money/types'
+import type { BankId, Connection, MoneyRules, ServiceId } from '@/features/money/types'
 import { SettingsTabs } from '@/features/system/SettingsTabs'
 
-const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, from: null, error: null }
+const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, account: null, from: null, error: null }
 const NAME_LABEL: Record<ServiceId, string> = { prro: 'Назва каси', liqpay: 'Публічний ключ', monopay: 'Назва', privat: 'Рахунок', mono: 'Рахунок' }
 const KEY_LABEL: Record<ServiceId, string> = { prro: 'Токен каси', liqpay: 'Приватний ключ', monopay: 'Токен', privat: 'Токен', mono: 'Токен' }
+
+type Connections = Partial<Record<ServiceId, Connection>>
+const BANKS: BankId[] = ['privat', 'mono']
+const accountName = (all: Connections | undefined, bank: BankId | null) => (bank ? `${BANK_LABEL[bank]} ${all?.[bank]?.name ?? ''}`.trim() : 'Рахунок не вибрано')
 
 /** «Налаштування» → «Каса і банк» (/system/settings/payments, Cash-Set, Cash-Set-Prro, Cash-Set-Bank) */
 export function PaymentSettingsPage() {
@@ -84,7 +89,7 @@ export function PaymentSettingsPage() {
                             className="flex min-h-12 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-md border-none bg-transparent px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                           >
                             <ConnectionBadge c={c} />
-                            {c && c.state !== 'off' && <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">{s === 'liqpay' || s === 'monopay' ? `ключ …${c.keyEnd}` : c.name}</span>}
+                            {c && c.state !== 'off' && <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">{isAcquiring(s) ? accountName(settings.connections[o.id], c.account) : c.name}</span>}
                           </button>
                         </td>
                       )
@@ -97,8 +102,8 @@ export function PaymentSettingsPage() {
           <div className="grid flex-none grid-cols-2 items-start gap-4">
             <Card title="Чеки">
               <div className="flex flex-col gap-4 p-4">
-                <Toggle label="Пробивати чек після оплати LiqPay" on={rules.receiptAfterLiqpay} onChange={(v) => up({ receiptAfterLiqpay: v })} />
-                <Toggle label="Пробивати чек після оплати Monopay" on={rules.receiptAfterMonopay} onChange={(v) => up({ receiptAfterMonopay: v })} />
+                <Toggle label="Фіскалізувати після оплати LiqPay" on={rules.receiptAfterLiqpay} onChange={(v) => up({ receiptAfterLiqpay: v })} />
+                <Toggle label="Фіскалізувати після оплати Monopay" on={rules.receiptAfterMonopay} onChange={(v) => up({ receiptAfterMonopay: v })} />
                 <Toggle label="Надсилати чек клієнту" on={rules.sendReceipt} onChange={(v) => up({ sendReceipt: v })} />
                 <Toggle label="Закривати зміну щодня" on={rules.closeShift} onChange={(v) => up({ closeShift: v })} />
                 <Field label="Час закриття зміни">
@@ -118,23 +123,26 @@ export function PaymentSettingsPage() {
           </div>
         </>
       )}
-      {edit && settings && <ConnectionDialog {...edit} saved={settings.connections[edit.companyId]?.[edit.service] ?? OFF} onClose={() => setEdit(null)} />}
+      {edit && settings && <ConnectionDialog {...edit} saved={settings.connections[edit.companyId]?.[edit.service] ?? OFF} all={settings.connections[edit.companyId]} onClose={() => setEdit(null)} />}
     </div>
   )
 }
 
-function ConnectionDialog({ companyId, company, service, saved, onClose }: { companyId: string; company: string; service: ServiceId; saved: Connection; onClose: () => void }) {
+function ConnectionDialog({ companyId, company, service, saved, all, onClose }: { companyId: string; company: string; service: ServiceId; saved: Connection; all: Connections | undefined; onClose: () => void }) {
   const writes = useMoneyWrites()
+  const acquiring = isAcquiring(service)
+  const accounts = BANKS.filter((b) => all?.[b] && all[b].state !== 'off')
   const bank = service === 'privat' || service === 'mono'
   const on = saved.state !== 'off'
   const [key, setKey] = useState('')
   const [name, setName] = useState(saved.name)
   const [test, setTest] = useState(saved.test)
   const [from, setFrom] = useState(saved.from)
+  const [account, setAccount] = useState(saved.account)
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(saved.error ? { ok: false, text: `${saved.error.text}${saved.error.code ? `. Код ${saved.error.code}` : ''}` } : null)
-  const body = { key: key.trim(), name, test, from: bank ? from : null }
-  const ready = (on || body.key) && name.trim() && (!bank || from)
+  const body = { key: key.trim(), name, test, from: bank ? from : null, account: acquiring ? account : null }
+  const ready = (on || body.key) && (acquiring ? account : name.trim()) && (!bank || from)
   const act = async <T,>(title: string, p: Promise<T>, done: (r: T) => void) => {
     setBusy(true)
     await attempt(title)(p, done)
@@ -152,9 +160,30 @@ function ConnectionDialog({ companyId, company, service, saved, onClose }: { com
         <Field label={KEY_LABEL[service]}>
           <Input type="password" autoComplete="off" aria-label={KEY_LABEL[service]} placeholder={saved.keyEnd ? `••••••••••••${saved.keyEnd}` : undefined} value={key} onChange={(e) => (setKey(e.target.value), setChecked(null))} />
         </Field>
-        <Field label={NAME_LABEL[service]}>
-          <Input aria-label={NAME_LABEL[service]} value={name} onChange={(e) => (setName(e.target.value), setChecked(null))} />
-        </Field>
+        {service !== 'monopay' && (
+          <Field label={NAME_LABEL[service]}>
+            <Input aria-label={NAME_LABEL[service]} value={name} onChange={(e) => (setName(e.target.value), setChecked(null))} />
+          </Field>
+        )}
+        {acquiring &&
+          (accounts.length ? (
+            <Field label="Рахунок для виплат">
+              <Select value={account ?? ''} onValueChange={(v) => setAccount(v as BankId)}>
+                <SelectTrigger className="w-full" aria-label="Рахунок для виплат">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((b) => (
+                    <SelectItem key={b} value={b}>
+                      {accountName(all, b)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          ) : (
+            <Note tone="warn">Спершу підключіть виписку банку</Note>
+          ))}
         {bank ? (
           <Field label="Завантажувати операції з">
             <DateInput ariaLabel="Завантажувати операції з" value={from} onChange={setFrom} />

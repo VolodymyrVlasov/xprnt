@@ -230,11 +230,11 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
       </P.Item>
       <P.Item disabled={!paid || order.payment_method === 'bank'} onSelect={post('receipt')}>
         <Receipt />
-        <Two title="Провести чек…" sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
+        <Two title="Фіскалізувати чек…" sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
       </P.Item>
       <P.Item disabled={!fiscal} onSelect={post('return')}>
         <Undo2 />
-        Повернення платежу й чек…
+        Чек повернення…
       </P.Item>
       <P.Separator />
       <P.Item disabled={!np} onSelect={() => openShipment({ type: 'form', order: order.number })}>
