@@ -18,8 +18,9 @@ import { cn } from '@/lib/utils'
 
 import { type ClientFilter, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
-import { ChannelMark, Empty, Feed, FileTile, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
-import { canWrite, feedChannel, type FeedView, fillTemplate } from './rules'
+import { ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
+import { SentPanel } from './SentPanel'
+import { attachments, canWrite, feedChannel, type FeedView, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatFile, ChatView } from './types'
 import { blanks, bubble, CHANNEL_LABEL, CHANNELS, hm, onEnter, reach, replyNote, rowClass, shortTime, textareaClass } from './view'
 
@@ -108,19 +109,62 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
         <Skeleton className="col-span-2 m-4" />
       ) : (
         <>
-          <Thread key={`t-${chat.data.id}`} chat={chat.data} ctx={ctx} />
-          <ClientCard key={`c-${chat.data.id}`} chat={chat.data} ctx={ctx} onOpen={onOpen} />
+          <Conversation key={chat.data.id} chat={chat.data} ctx={ctx} onOpen={onOpen} />
         </>
       )}
     </section>
   )
 }
 
-function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
-  const patch = usePatchChat(chat.id)
+/** The feed and, beside it, the client or everything sent in the conversation. */
+function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; onOpen: (id: string | null) => void }) {
   const [view, setView] = useState<FeedView | null>(null)
-  const [picked, setPicked] = useState<string | null>(null)
+  const [side, setSide] = useState<'client' | 'sent'>('client')
+  const [jump, setJump] = useState<string | null>(null)
   const only = feedChannel(chat.messages, view)
+  useEffect(() => {
+    if (!jump) return
+    const t = setTimeout(() => setJump(null), 2500)
+    return () => clearTimeout(t)
+  }, [jump])
+  const sent = attachments(chat.messages)
+  const count = sent.media.length + sent.files.length + sent.links.length
+  return (
+    <>
+      <Thread chat={chat} ctx={ctx} only={only} onView={setView} jump={jump} />
+      <aside className="flex min-h-0 flex-col border-l">
+        <div className="flex h-16 flex-none items-center border-b px-4">
+          <Segmented<'client' | 'sent'>
+            ariaLabel="Права панель"
+            value={side}
+            onChange={setSide}
+            className="w-full [&>button]:flex-1 [&>button]:justify-center"
+            options={[
+              { value: 'client', label: 'Клієнт' },
+              { value: 'sent', label: <>Медіа й файли {count > 0 && <span className="num">{count}</span>}</> },
+            ]}
+          />
+        </div>
+        {side === 'client' ? (
+          <ClientCard chat={chat} ctx={ctx} onOpen={onOpen} />
+        ) : (
+          <SentPanel
+            sent={sent}
+            onJump={(m) => {
+              // the message may be hidden by the chosen channel
+              if (only && only !== m.channel) setView(null)
+              setJump(m.id)
+            }}
+          />
+        )}
+      </aside>
+    </>
+  )
+}
+
+function Thread({ chat, ctx, only, onView, jump }: { chat: ChatView; ctx: ChatContext; only: Channel | null; onView: (v: FeedView | null) => void; jump: string | null }) {
+  const patch = usePatchChat(chat.id)
+  const [picked, setPicked] = useState<string | null>(null)
   const used = CHANNELS.filter((c) => chat.messages.some((m) => m.channel === c && m.direction !== 'system'))
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
@@ -156,7 +200,7 @@ function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
             ariaLabel="Канали стрічки"
             value={only ?? NONE}
             onChange={(v) => {
-              setView(v === NONE ? null : { channel: v, seen: chat.messages.length })
+              onView(v === NONE ? null : { channel: v, seen: chat.messages.length })
               setPicked(null)
             }}
             options={[
@@ -175,13 +219,13 @@ function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
           />
         </div>
       )}
-      <Feed key={only ?? NONE} items={only ? chat.messages.filter((m) => m.channel === only || m.direction === 'system') : chat.messages}>
+      <Feed key={only ?? NONE} jump={jump} items={only ? chat.messages.filter((m) => m.channel === only || m.direction === 'system') : chat.messages}>
         {(m) => {
           if (m.direction === 'system') return <SystemLine text={m.text} at={m.at} />
           const mine = m.direction === 'out'
           return (
             <div className={cn('flex max-w-[78%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
-              {m.text && <span className={bubble(mine)}>{m.text}</span>}
+              {m.text && <span className={bubble(mine)}><LinkedText text={m.text} /></span>}
               {m.file && <FileTile file={m.file} />}
               <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ChannelMark channel={m.channel} size={16} />
@@ -347,7 +391,7 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
   }
   const head = 'm-0 text-[13px] font-semibold'
   return (
-    <aside className="flex min-h-0 flex-col overflow-auto border-l">
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto">
       <div className="flex flex-col gap-3 border-b p-4">
         <div className="flex items-center gap-3">
           <PersonAvatar name={chat.contactId ? chat.name : null} />
@@ -469,6 +513,6 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
       {dialog === 'link' && <LinkDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
       {dialog === 'new' && <NewContactDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
       {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeContactsDialog ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
-    </aside>
+    </div>
   )
 }

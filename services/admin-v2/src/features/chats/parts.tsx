@@ -8,6 +8,7 @@ import { inputClass } from '@/lib/fieldStyles'
 import { cn } from '@/lib/utils'
 
 import type { Channel, ChatFile } from './types'
+import { linkHref, splitLinks } from './rules'
 import { CHANNEL_LABEL, dayTitle, hm } from './view'
 
 /** a letter on the colour of the channel: no logos */
@@ -52,7 +53,19 @@ export function SearchField({ value, onChange, label = 'Пошук', placeholder
 export const Unread = ({ n }: { n: number }) => (n > 0 ? <span className="num ml-auto grid h-[18px] min-w-[18px] flex-none place-items-center rounded-sm bg-primary px-1 text-[11px] text-primary-foreground">{n}</span> : null)
 export const Empty = ({ children }: { children: React.ReactNode }) => <span className="m-auto px-4 py-8 text-center text-[13px] text-muted-foreground">{children}</span>
 
-export const FileTile = ({ file }: { file: ChatFile }) => (
+/** Text of a message with its links live. */
+export const LinkedText = ({ text }: { text: string }) =>
+  splitLinks(text).map((p, i) =>
+    i % 2 ? (
+      <a key={i} href={linkHref(p)} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2">
+        {p}
+      </a>
+    ) : (
+      p
+    ),
+  )
+
+export const FileTile = ({ file }: { file: ChatFile }) => file.preview ? <img src={file.preview} alt={file.name} title={file.name} className="max-h-[220px] max-w-[260px] rounded-md border object-cover" /> : (
   <span className="flex items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-foreground">
     <FileText className="size-4 flex-none" />
     <span className="flex min-w-0 flex-col">
@@ -63,18 +76,21 @@ export const FileTile = ({ file }: { file: ChatFile }) => (
 )
 
 /** Messages by days; opens at the newest and stays there when a new one comes. */
-export function Feed<T extends { id: string; at: string }>({ items, children }: { items: T[]; children: (m: T) => React.ReactNode }) {
+export function Feed<T extends { id: string; at: string }>({ items, jump, children }: { items: T[]; /** the message to show and mark */ jump?: string | null; children: (m: T) => React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const last = items.at(-1)?.id
   useLayoutEffect(() => {
     if (box.current) box.current.scrollTop = box.current.scrollHeight
   }, [last])
+  useLayoutEffect(() => {
+    if (jump) box.current?.querySelector(`[data-message="${CSS.escape(jump)}"]`)?.scrollIntoView({ block: 'center' })
+  }, [jump])
   return (
     <div ref={box} role="log" aria-label="Повідомлення" className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-5 py-4">
       {items.map((m, i) => (
-        <div key={m.id} className="flex flex-col gap-3">
+        <div key={m.id} data-message={m.id} className="flex flex-col gap-3">
           {(i === 0 || !isSameDay(new Date(items[i - 1].at), new Date(m.at))) && <span className="border-b pb-1.5 text-center text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">{dayTitle(m.at)}</span>}
-          {children(m)}
+          <div className={cn('-mx-5 flex flex-col px-5 transition-colors duration-500', m.id === jump && 'bg-primary/10 py-2')}>{children(m)}</div>
         </div>
       ))}
     </div>

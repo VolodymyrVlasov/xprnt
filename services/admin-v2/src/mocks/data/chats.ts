@@ -71,6 +71,14 @@ const at = (day: number, hm: string) => {
   const [h, m] = hm.split(':').map(Number)
   return new Date(2026, 10, day, h, m).toISOString()
 }
+/** Drawn pictures in place of photos. */
+const picture = (bg: string, body: string) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><rect width="240" height="240" fill="${bg}"/>${body}</svg>`)}`
+const LABEL = '<circle cx="120" cy="130" r="36" fill="#fff"/><circle cx="120" cy="130" r="30" fill="none" stroke="#6b3f22" stroke-width="3"/><path d="M106 126h24v8a12 12 0 0 1-24 0zM130 128h5a4 4 0 0 1 0 9h-6" fill="none" stroke="#6b3f22" stroke-width="3"/>'
+const PICTURES: Record<string, string> = {
+  'paket_foto.jpg': picture('#d9d4cc', `<path d="M66 40h108l8 168H58z" fill="#b98a5a"/><path d="M66 40h108l2 22H64z" fill="#a5784b"/>${LABEL}`),
+  'nalipka_na_paketi.jpg': picture('#c3cdc6', `<path d="M40 60h160v150H40z" fill="#2f3b37"/>${LABEL}`),
+  'logo_ranok.png': picture('#fff7e8', '<circle cx="120" cy="120" r="80" fill="#f2a93b"/><path d="M56 132a64 64 0 0 1 128 0z" fill="#fff"/><path d="M40 146h160" stroke="#7a3b12" stroke-width="8"/>'),
+}
 type Line = [channel: Channel, day: number, time: string, text: string, who?: 'me' | 'sys', file?: [string, number]]
 
 export function seedChats(contacts: Contact[]): StoredChat[] {
@@ -78,7 +86,7 @@ export function seedChats(contacts: Contact[]): StoredChat[] {
     const c = name ? contacts.find((x) => x.name === name) : undefined
     if (name && !c) return []
     const phone = c?.points.find((x) => x.kind === 'phone')?.value ?? ''
-    const messages: ChatMessage[] = lines.map(([channel, day, time, text, who, file], i) => ({ id: `${id}-${i}`, channel, direction: who === 'me' ? 'out' : who === 'sys' ? 'system' : 'in', text, at: at(day, time), author: who === 'me' ? 'Ірина Кардаш' : null, orderNumber, ...(who === 'me' ? { read: true } : {}), ...(file ? { file: { name: file[0], size: file[1] } } : {}) }))
+    const messages: ChatMessage[] = lines.map(([channel, day, time, text, who, file], i) => ({ id: `${id}-${i}`, channel, direction: who === 'me' ? 'out' : who === 'sys' ? 'system' : 'in', text, at: at(day, time), author: who === 'me' ? 'Ірина Кардаш' : null, orderNumber, ...(who === 'me' ? { read: true } : {}), ...(file ? { file: { name: file[0], size: file[1], ...(PICTURES[file[0]] ? { preview: PICTURES[file[0]] } : {}) } } : {}) }))
     const last = messages.at(-1)!
     // `seen` = how many of the last messages nobody has opened yet
     const read = messages.at(-1 - (p.seen ?? 0))?.at ?? at(1, '00:00')
@@ -86,7 +94,10 @@ export function seedChats(contacts: Contact[]): StoredChat[] {
   }
   return [
     ...chat('ch-1', 'Ірина Мельник', { telegram: '', whatsapp: '', email: 'i.melnyk@kava-guild.ua' }, 'W-2481', [
-      ['email', 24, '16:20', 'Добрий день! Надсилаю макет наліпок, потрібно 1 000 штук.', undefined, ['nalipky_50mm.pdf', 2_516_582]],
+      ['telegram', 23, '11:08', 'Вітаю! Хочемо наліпки на такі пакети', undefined, ['paket_foto.jpg', 1_887_437]],
+      ['telegram', 23, '11:09', 'На чорних теж мають триматися', undefined, ['nalipka_na_paketi.jpg', 2_202_010]],
+      ['telegram', 23, '11:20', 'Вітаю! Так, підійдуть вінілові. Вимоги до макета: https://example.com/vymohy-do-maketu', 'me'],
+      ['email', 24, '16:20', 'Добрий день! Кольори з брендбуку: https://example.com/kava-guild/brandbook. Надсилаю макет наліпок, потрібно 1 000 штук.', undefined, ['nalipky_50mm.pdf', 2_516_582]],
       ['email', 24, '16:48', 'Дякуємо! Макет перевірено, усе гаразд. Рахунок і посилання на оплату в листі.', 'me'],
       ['email', 25, '09:14', 'Замовлення W-2481 створено', 'sys'],
       ['email', 25, '10:35', 'Надсилаю платіжну інструкцію', undefined, ['platizhka_W-2481.pdf', 188_416]],

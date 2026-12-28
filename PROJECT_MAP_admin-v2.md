@@ -198,7 +198,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Дизайн: docs/admin-design/specs/08-rsch.md, 31-employees.md, screens/Report-Schedule*, Emp-*.
 
 ## Chats module (28.12.2026)
-- Одна розмова = один клієнт у всіх каналах. Стрічка спільна для всіх каналів, над нею вибір одного каналу (`feedChannel`). `features/chats/rules.ts` — правила каналів (вікно відповіді, шаблони, робочі хвилини), `view.ts` — тексти станів, `parts.tsx` — спільні частини.
+- Одна розмова = один клієнт у всіх каналах. `SentPanel.tsx` — медіа, файли й посилання розмови з переходом до повідомлення (`attachments`); «Написати клієнту» пропонує канал останнього звʼязку (`offeredChannel`). Стрічка спільна для всіх каналів, над нею вибір одного каналу (`feedChannel`). `features/chats/rules.ts` — правила каналів (вікно відповіді, шаблони, робочі хвилини), `view.ts` — тексти станів, `parts.tsx` — спільні частини.
 - Моки: `mocks/chatModel.ts` (доступ, збіги, привʼязка, злиття, вхідне повідомлення), `mocks/chatStore.ts` — окремий ключ localStorage `xprnt-mock-chats`, `db` VERSION не чіпає; `mocks/data/chats.ts` — початкові дані.
 - Повідомлення обговорення замовлення = коментар замовлення (`order:<номер>`). Згадка `@Імʼя` → дзвіночок (`notifyMentions`).
 - Події за ролями — `settings.events`; `new_order` вимкнено для всіх (рішення Володимира 27.12.2026).

@@ -1,6 +1,6 @@
 # Чати (були «Сповіщення»), дзвіночок, спливаючі
 
-Екрани: [Chat-Clients-New](../screens/Chat-Clients-New.html), [Chat-Clients-Window](../screens/Chat-Clients-Window.html), [Chat-Clients](../screens/Chat-Clients.html), [Chat-Internal](../screens/Chat-Internal.html), [Chat-Link](../screens/Chat-Link.html), [Chat-Merge](../screens/Chat-Merge.html), [Chat-Set-Access](../screens/Chat-Set-Access.html), [Chat-Set-Channels](../screens/Chat-Set-Channels.html), [Chat-Set-Connect](../screens/Chat-Set-Connect.html), [Chat-Set-Events](../screens/Chat-Set-Events.html), [Chat-Set-Replies](../screens/Chat-Set-Replies.html), [Chat-Start](../screens/Chat-Start.html), [Chat-Workshop](../screens/Chat-Workshop.html), [Help-Chat](../screens/Help-Chat.html), [Notif-Popover](../screens/Notif-Popover.html), [Notif-Toasts](../screens/Notif-Toasts.html)
+Екрани: [Chat-Clients-New](../screens/Chat-Clients-New.html), [Chat-Clients-Window](../screens/Chat-Clients-Window.html), [Chat-Clients](../screens/Chat-Clients.html), [Chat-Internal](../screens/Chat-Internal.html), [Chat-Link](../screens/Chat-Link.html), [Chat-Media](../screens/Chat-Media.html), [Chat-Media-Files](../screens/Chat-Media-Files.html), [Chat-Media-Links](../screens/Chat-Media-Links.html), [Chat-Merge](../screens/Chat-Merge.html), [Chat-Set-Access](../screens/Chat-Set-Access.html), [Chat-Set-Channels](../screens/Chat-Set-Channels.html), [Chat-Set-Connect](../screens/Chat-Set-Connect.html), [Chat-Set-Events](../screens/Chat-Set-Events.html), [Chat-Set-Replies](../screens/Chat-Set-Replies.html), [Chat-Start](../screens/Chat-Start.html), [Chat-Workshop](../screens/Chat-Workshop.html), [Help-Chat](../screens/Help-Chat.html), [Notif-Popover](../screens/Notif-Popover.html), [Notif-Toasts](../screens/Notif-Toasts.html)
 
 ```
 Робота → Чати (/chats). Розділ «Сповіщення» перейменовано; дзвіночок у шапці лишається для подій
@@ -12,9 +12,10 @@
 - ЗАМОВЛЕННЯ РОЗМОВИ: вибір у шапці з відкритих замовлень клієнта. Нові повідомлення отримують його номер, листування видно в замовленні. Якщо відкрите замовлення одне — ставиться саме.
 - ✓ «Відповідь не потрібна» в шапці знімає розмову з «Без відповіді», поки клієнт не напише знову.
 - ПОВІДОМЛЕННЯ КЛІЄНТА спливає й рахується в пункті меню «Чати», у дзвіночок не потрапляє; у дзвіночку — лише «чекає довше за норму».
+- ПРАВА ПАНЕЛЬ: «Клієнт» (картка) і «Медіа й файли» — усе, що надіслано в розмові з усіх каналів обома сторонами: медіа (фото й відео) сіткою, файли й посилання переліком; найновіші зверху, за місяцями, на кожному значок каналу. Клік переносить стрічку до повідомлення й на 2,5 с підсвічує його; якщо стрічка показувала один канал — вмикаються «Усі канали». Посилання відкриває окрема кнопка праворуч. Фото в стрічці показано зменшеним, посилання в тексті натискаються.
 - АДМІНІСТРАТОР бачить праворуч у рядку дій кнопку «Налаштування чатів».
 - ВІДПОВІДАЛЬНИЙ: менеджер відкритого замовлення, інакше — за налаштуванням; змінюється у правій картці.
-- Дані: GET /chats?tab&channel&q; GET /chats/{id}; POST /chats/{id}/messages {channel, text, templateId?, files?}; PATCH /chats/{id} {orderNumber?, assigneeId?}; WebSocket chats.message.
+- Дані: GET /chats?tab&channel&q; GET /chats/{id}; POST /chats/{id}/messages {channel, text, templateId?, files?}; PATCH /chats/{id} {orderNumber?, assigneeId?}; GET /chats/{id}/attachments?kind=media|files|links&cursor (прототип бере з повідомлень розмови); WebSocket chats.message.
 ```
 
 ```
@@ -23,8 +24,8 @@
 - ЗБІГ НЕТОЧНИЙ (імʼя, підпис, номер замовлення в тексті) або контактів кілька — система тільки підказує, вирішує менеджер. Причина збігу показана в рядку.
 - «ПРИВʼЯЗАТИ»: наявний контакт або «Новий контакт». Канал додається в картку клієнта. Якщо в клієнта вже є розмова — вони стають однією, повідомлення стають за часом. «Відвʼязати канал» повертає його в окрему розмову.
 - ДВА КОНТАКТИ ОДНІЄЇ ЛЮДИНИ: «Обʼєднати контакти» — той самий діалог, що в розділі «Клієнти» (замовлення, компанії, адреси переносяться; скасувати не можна). Розмови обʼєднуються разом із ним.
-- НАПИСАТИ КЛІЄНТУ: канали показують, чи можна написати першим. Telegram і Instagram — ні, доки клієнт не написав; WhatsApp — лише шаблон; Viber — лише підписнику, платно; пошта — завжди.
-- Дані: GET /chats/{id}/matches; POST /chats/{id}/link {contactId | contact}; POST /chats/{id}/unlink {channel}; GET /chats/reach?contactId; POST /chats.
+- НАПИСАТИ КЛІЄНТУ: канали показують, чи можна написати першим. Telegram і Instagram — ні, доки клієнт не написав; WhatsApp — лише шаблон; Viber — лише підписнику, платно; пошта — завжди. За замовчуванням вибрано канал останнього звʼязку (останнє повідомлення, від клієнта чи від нас), у рядку — «останній звʼязок» і час. Якщо туди зараз писати не можна — попередній канал; якщо ще не спілкувалися — безплатний.
+- Дані: GET /chats/{id}/matches; POST /chats/{id}/link {contactId | contact}; POST /chats/{id}/unlink {channel}; GET /chats/reach?contactId → [{channel, address, reply, lastAt}]; POST /chats.
 ```
 
 ```
@@ -68,6 +69,9 @@
 ```
 
 ## Журнал змін
+
+28.12.2026 · Змінено · Chat-Start, Chat-Media, -Files, -Links (нові), Chat-Clients, -Window, -New
+«Написати клієнту» пропонує канал останнього звʼязку. У розмові — вкладка «Медіа й файли»: фото, файли й посилання з усіх каналів, клік переносить до повідомлення.
 
 28.12.2026 · Змінено · Chat-Clients
 У розмові з клієнтом повідомлення з усіх каналів ідуть однією стрічкою за часом; над нею вибір «Усі канали» або один канал.

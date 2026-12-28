@@ -1,8 +1,8 @@
 import { getResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { feedChannel, replyState, workMinutes } from '@/features/chats/rules'
-import type { ChatRow, ChatView, IdentityView, RoomRow } from '@/features/chats/types'
+import { attachments, feedChannel, offeredChannel, replyState, workMinutes } from '@/features/chats/rules'
+import type { ChatRow, ChatView, IdentityView, ReachView, RoomRow } from '@/features/chats/types'
 import type { AppNotification } from '@/types/notifications'
 
 const BASE = 'http://localhost'
@@ -175,5 +175,34 @@ describe('feed of a conversation', () => {
     expect(feedChannel(was, null)).toBeNull()
     expect(feedChannel([...was, m('telegram'), m('email', 'system')], view)).toBe('telegram')
     expect(feedChannel([...was, m('email')], view)).toBeNull()
+  })
+})
+
+describe('writing to a client', () => {
+  const i = (channel: ReachView['channel'], mode: ReachView['reply']['mode'], lastAt: string | null): ReachView => ({ channel, address: 'x', reply: { mode, until: null, reason: null }, lastAt })
+  it('offers the channel of the last contact, or the one before it when that is closed', () => {
+    const email = i('email', 'free', '2026-11-20')
+    const whatsapp = i('whatsapp', 'template', '2026-11-24')
+    expect(offeredChannel([email, whatsapp])).toBe(whatsapp)
+    expect(offeredChannel([email, whatsapp, i('telegram', 'closed', '2026-11-25')])).toBe(whatsapp)
+    expect(offeredChannel([i('whatsapp', 'template', null), i('email', 'free', null)])?.channel).toBe('email')
+    expect(offeredChannel([])).toBeUndefined()
+  })
+  it('knows when each channel was used last', async () => {
+    const row = (await list()).find((r) => r.name === 'Ірина Мельник')!
+    const reach = await call<ReachView[]>('manager', 'GET', `/chats/reach?contactId=${row.contactId}`)
+    expect(offeredChannel(reach)?.channel).toBe('telegram')
+    expect(reach.find((x) => x.channel === 'whatsapp')?.lastAt).toBeNull()
+  })
+})
+
+describe('media, files and links', () => {
+  it('are collected from every channel, the newest first', async () => {
+    const row = (await list()).find((r) => r.name === 'Ірина Мельник')!
+    const a = attachments((await call<ChatView>('manager', 'GET', `/chats/${row.id}`)).messages)
+    expect(a.media.map((m) => m.file!.name)).toEqual(['nalipka_na_paketi.jpg', 'paket_foto.jpg'])
+    expect(a.files.map((m) => m.channel)).toEqual(['email', 'email', 'email'])
+    // the full stop after a link is not a part of it
+    expect(a.links.map((x) => x.link)).toEqual(['https://example.com/kava-guild/brandbook', 'https://example.com/vymohy-do-maketu'])
   })
 })
