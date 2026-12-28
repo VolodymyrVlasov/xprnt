@@ -58,7 +58,8 @@ export function check(f: ShipmentInput): ShipmentErrors {
   need('description', f.description.trim())
   need('senderPoint', f.senderPoint)
   need('date', f.date)
-  const locker = f.kind === 'locker'
+  // a parcel handed in at a locker has the same limits
+  const locker = f.kind === 'locker' || kindOf(f.senderPoint) === 'locker'
   return {
     seats: f.seats.map((s) => (locker ? lockerErrors(s) : {})),
     declared: locker && f.declared > LOCKER.declared ? 'До 29 000 ₴' : undefined,
@@ -76,6 +77,8 @@ export function shortPoint(f: Pick<ShipmentInput, 'kind' | 'point'>) {
 }
 /** «№12 · вул. Хрещатик, 22»: the kind is already chosen above the field */
 export const pointText = (p: string) => p.replace(/^(Відділення|Поштомат)\s+/u, '')
+/** «відділення №57»: where the parcel goes from, without the address */
+export const fromPoint = (p: string) => p.split(' · ')[0].toLowerCase()
 export const placeOf = (f: ShipmentInput) => (f.kind === 'address' ? `${f.street}, ${f.house}${f.flat ? `, кв. ${f.flat}` : ''}` : f.point)
 export const kindOf = (point: string | null): PointKind => (point === 'адресна' ? 'address' : /^поштомат/iu.test(point ?? '') ? 'locker' : 'branch')
 

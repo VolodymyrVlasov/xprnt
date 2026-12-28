@@ -17,7 +17,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 import { useDeliverySettings, useDeliverySettingsWrites } from './api'
 import { NumberField, SearchPick } from './fields'
-import { KIND_LABEL, PAYER_LABEL, pointText } from './model'
+import { fromPoint, KIND_LABEL, PAYER_LABEL, pointText } from './model'
 import type { NpConnection, Payer, ShipmentDefaults } from './types'
 
 /** «Налаштування» → «Доставка» (/system/settings/delivery, Ttn-Set, Ttn-Set-Np) */
@@ -65,7 +65,7 @@ export function DeliverySettingsPage() {
                   <th>Компанія</th>
                   <th>Стан</th>
                   <th>Контактна особа</th>
-                  <th>Відділення відправки</th>
+                  <th>Звідки</th>
                 </tr>
               </thead>
               <tbody>
@@ -92,7 +92,10 @@ export function DeliverySettingsPage() {
                         </button>
                       </td>
                       <td className="truncate">{c?.contact ?? '—'}</td>
-                      <td className="truncate">{c ? `${c.city}, ${pointText(c.point)}` : '—'}</td>
+                      <td className="truncate">
+                        {c ? `${c.city}, ${fromPoint(c.point)}` : '—'}
+                        {c?.locker && <span className="block text-xs leading-4 text-muted-foreground">{fromPoint(c.locker)}</span>}
+                      </td>
                     </tr>
                   )
                 })}
@@ -102,6 +105,20 @@ export function DeliverySettingsPage() {
           <div className="grid flex-none grid-cols-2 items-start gap-4">
             <Card title="Нові ТТН">
               <div className="flex flex-col gap-4 p-4">
+                <Field label="Відправник">
+                  <Select value={d.senderId} onValueChange={(senderId) => up({ senderId })}>
+                    <SelectTrigger className="w-full" aria-label="Відправник">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {orgs.map((o) => (
+                        <SelectItem key={o.id} value={o.id}>
+                          {o.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
                 <Field label="Доставку платить">
                   <Select value={d.payer} onValueChange={(v) => up({ payer: v as Payer })}>
                     <SelectTrigger className="w-full" aria-label="Доставку платить">
@@ -142,11 +159,12 @@ export function DeliverySettingsPage() {
 function ConnectionDialog({ id, name, saved, onClose }: { id: string; name: string; saved?: NpConnection; onClose: () => void }) {
   const writes = useDeliverySettingsWrites()
   const [key, setKey] = useState('')
-  const [f, setF] = useState({ contact: saved?.contact ?? '', phone: formatPhone(saved?.phone ?? ''), city: saved?.city ?? '', point: saved?.point ?? '' })
+  const [f, setF] = useState({ contact: saved?.contact ?? '', phone: formatPhone(saved?.phone ?? ''), city: saved?.city ?? '', point: saved?.point ?? '', locker: saved?.locker ?? '' })
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
   const cities = useNpCities().data ?? []
   const points = useNpWarehouses(f.city || null)
+  const names = (points.data ?? []).map((p) => p.name)
   const set = (p: Partial<typeof f>) => {
     setF((x) => ({ ...x, ...p }))
     setChecked(null)
@@ -175,8 +193,11 @@ function ConnectionDialog({ id, name, saved, onClose }: { id: string; name: stri
           <Field label="Телефон">
             <Input className="num" aria-label="Телефон" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
-          <SearchPick label="Місто" value={f.city} options={cities.map((c) => c.name)} onPick={(city) => city !== f.city && set({ city, point: '' })} />
-          <SearchPick label="Відділення відправки" value={f.point} text={pointText} options={(points.data ?? []).map((p) => p.name).filter((p) => p.startsWith(KIND_LABEL.branch))} loading={points.isFetching} disabled={!f.city} onPick={(point) => set({ point })} />
+        </div>
+        <SearchPick label="Місто" value={f.city} options={cities.map((c) => c.name)} onPick={(city) => city !== f.city && set({ city, point: '', locker: '' })} />
+        <div className="grid grid-cols-2 gap-3">
+          <SearchPick label={KIND_LABEL.branch} value={f.point} text={pointText} options={names.filter((p) => p.startsWith(KIND_LABEL.branch))} loading={points.isFetching} disabled={!f.city} onPick={(point) => set({ point })} />
+          <SearchPick label={KIND_LABEL.locker} value={f.locker} text={pointText} options={names.filter((p) => p.startsWith(KIND_LABEL.locker))} loading={points.isFetching} disabled={!f.city} onPick={(locker) => set({ locker })} />
         </div>
         {checked && <Note tone={checked.ok ? 'ok' : 'bad'}>{checked.text}</Note>}
         <DialogFooter>

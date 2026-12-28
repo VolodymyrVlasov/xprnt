@@ -71,7 +71,7 @@ export const shipmentHandlers = [
         (url.searchParams.get('orders') ?? '').split(',').flatMap((ref): ShipmentLabel[] => {
           const o = orderBy(ref)
           const shipment = o && store.shipmentOf(db, o, clientOf(o))
-          return shipment ? [{ orderNumber: o.number, companyName: shortNameOf(o.company_id) ?? '—', shipment }] : []
+          return shipment ? [{ orderNumber: o.number, shipment }] : []
         }),
       ),
     ),
@@ -83,6 +83,7 @@ export const shipmentHandlers = [
     admin(async ({ request }) => {
       const b = (await request.json()) as ShipmentDefaults
       if (![b.length, b.width, b.height, b.weight].every((n) => n > 0)) return error(422, 'Вкажіть вагу й розміри упаковки')
+      if (!shortNameOf(b.senderId)) return error(422, 'Виберіть відправника')
       if (!b.description.trim()) return error(422, 'Вкажіть опис вантажу')
       db.delivery.defaults = { ...b, description: b.description.trim() }
       saveDb()

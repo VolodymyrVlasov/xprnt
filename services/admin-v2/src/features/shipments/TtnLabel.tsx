@@ -2,7 +2,7 @@ import { code128 } from '@/lib/code128'
 import { formatDate, formatMoney } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
 
-import { chargedWeight, placeOf, pointText, ttnText } from './model'
+import { chargedWeight, fromPoint, placeOf, ttnText } from './model'
 import type { ShipmentLabel } from './types'
 
 /** inline styles: the same markup is printed from a separate document, which has no styles of the app */
@@ -36,7 +36,7 @@ export function Barcode({ digits, height }: { digits: string; height: string }) 
  * Marking 100 × 100 mm of one seat (Ttn-Label). STAND-IN: the backend returns the PDF of Nova Poshta
  * (printMarking), and that one goes on the parcel.
  */
-export function TtnLabel({ label: { shipment: s, companyName, orderNumber }, seat }: { label: ShipmentLabel; seat: number }) {
+export function TtnLabel({ label: { shipment: s, orderNumber }, seat }: { label: ShipmentLabel; seat: number }) {
   return (
     <div style={S.page} className="ttn-label">
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -47,9 +47,9 @@ export function TtnLabel({ label: { shipment: s, companyName, orderNumber }, sea
       </div>
       <div style={S.row}>
         <Cell label="Від">
-          {companyName}
+          {s.senderName}
           <br />
-          {s.senderCity}, {pointText(s.senderPoint)}
+          {s.senderCity}, {fromPoint(s.senderPoint)}
         </Cell>
         <Cell label="Кому">
           {s.recipient}

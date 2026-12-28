@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
 import { useFetchPoints, useQuote, useShipment, useShipmentDialog, useShipmentWrites } from '@/features/shipments/api'
-import { check, KIND_LABEL, merge, PAYER_LABEL, placeOf, pointText, recognize, ttnText, valid } from '@/features/shipments/model'
+import { check, fromPoint, KIND_LABEL, merge, PAYER_LABEL, placeOf, pointText, recognize, ttnText, valid } from '@/features/shipments/model'
 import type { Seat, ShipmentInput } from '@/features/shipments/types'
 import { formatDate, formatMoney, plural } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
@@ -56,7 +56,7 @@ export function NpTtnView({ order, ttn, stage, staff, place }: { order: string; 
               </Line>
             ))}
             <Line icon={<Truck />}>
-              Відправка {formatDate(`${s.date}T00:00:00`)} · {s.senderCity}, {pointText(s.senderPoint)}
+              Відправка {formatDate(`${s.date}T00:00:00`)} · {s.senderCity}, {fromPoint(s.senderPoint)}
             </Line>
           </>
         ) : (
@@ -188,7 +188,7 @@ export function NpTtnNew({ order, staff, onRequisites }: { order: string; staff:
           <>
             <span>
               <span className="text-muted-foreground">Відправник </span>
-              {view.companyName} · {f.senderCity}, {pointText(f.senderPoint)}
+              {view.senderName} · {f.senderCity}, {fromPoint(f.senderPoint)}
             </span>
             <span className="num">
               <span className="text-muted-foreground">Дата відправки </span>
