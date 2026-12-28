@@ -86,6 +86,15 @@ describe('documents', () => {
       expect(cents(doc.lines.reduce((n, l) => n + l.sum!, 0))).toBe(doc.total)
     }
   })
+  it('the orders of a super-order are printed apart, but without invoices of their own', async () => {
+    const { rowOf } = await import('../mergedStore')
+    for (const s of d.superOrders) {
+      const { orderNumbers } = rowOf(d, s, new Date())
+      const docs = orderNumbers.map((n) => docOf(order(n)))
+      expect(docs.every((x) => x.superOrder === s.number)).toBe(true)
+      expect(orderNumbers.some((n) => ['canceled', 'returned'].includes(order(n).status))).toBe(false)
+    }
+  })
   it('workers see neither sums nor the client', () => {
     const text = JSON.stringify(store.withoutPrices(docOf(order('W-2481'))))
     expect(text).not.toContain('Кавова')

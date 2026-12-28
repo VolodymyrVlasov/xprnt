@@ -6,7 +6,7 @@ import { seedChats, seedChatSettings, seedRooms, type StoredChat, type StoredRoo
 import { db } from './db'
 
 const KEY = 'xprnt-mock-chats'
-const VERSION = 4
+const VERSION = 5
 interface Stored {
   version: number
   chats: StoredChat[]

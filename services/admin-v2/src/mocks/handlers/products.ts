@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
+import { STATUS_LABEL } from '@/features/constructor/labels'
+import { productChanges } from '@/features/constructor/model/history'
 import { checkExample, validateProduct } from '@/features/constructor/model/validate'
 import { defaultValues, runProduct } from '@/features/constructor/model/inputs'
 import { getParam } from '@/features/constructor/model/params'
@@ -7,10 +9,11 @@ import { respond } from '@/features/constructor/model/plan'
 import type { Audience, CalcValues, Preview, Product, ProductDetail, ProductRow, ProductStatus, TemplateKey, ValidationResult } from '@/features/constructor/types'
 import type { User } from '@/types'
 
+import { CATEGORIES } from '../data/catalog'
 import { PRODUCT_AUTHOR, productTemplates } from '../data/products'
 import { db, saveDb } from '../db'
 import { workMinutes, workOf } from '../production'
-import { productSources, sourceIndex } from '../products'
+import { createdText, logProduct, productHistory, productSources, sourceIndex } from '../products'
 import { API, cursorPage, error, handle } from './utils'
 
 // Конструктор виробів (docs/admin-design/specs/16-cnst.md). Mock contract — names invented here are listed in the PR.
@@ -25,6 +28,14 @@ const denied = (user: User) => (user.role.role === 'admin' ? null : error(403, '
 const readable = (user: User, p: Pick<Product, 'status'>) => user.role.role === 'admin' || p.status === 'enabled'
 const list = (url: URL, k: string) => (url.searchParams.get(k) ?? '').split(',').filter(Boolean)
 const author = (user: User) => (user.lastname ? `${user.name.slice(0, 1)}. ${user.lastname}` : user.name) || PRODUCT_AUTHOR
+
+const fullName = (user: User) => `${user.name} ${user.lastname ?? ''}`.trim()
+const categoryName = (id: string | null) => CATEGORIES.find((c) => c.id === id)?.name ?? ''
+/** a product made now starts its own history */
+const born = (p: Product, user: User, text: string) => {
+  ;(db.cnstHistory ??= {})[p.id] = []
+  logProduct(p, fullName(user), text)
+}
 
 function detail(p: Product): ProductDetail {
   return { ...p, imageUrl: p.imageId ? (files.get(p.imageId) ?? null) : null }
@@ -167,6 +178,7 @@ export const productHandlers = [
       const bad = checkMain(p)
       if (bad) return bad
       db.cnstProducts.unshift(p)
+      born(p, user, createdText(p))
       saveDb()
       return HttpResponse.json({ product: detail(p), validation: null }, { status: 201 })
     }),
@@ -176,6 +188,15 @@ export const productHandlers = [
     handle(({ params, user }) => {
       const p = db.cnstProducts.find((x) => x.id === params.id && readable(user, x))
       return p ? HttpResponse.json(detail(p)) : error(404, 'Виріб не знайдено')
+    }),
+  ),
+  http.get(
+    `${P}/:id/history`,
+    handle(({ params, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const p = db.cnstProducts.find((x) => x.id === params.id)
+      return p ? HttpResponse.json([...productHistory(p)].reverse()) : error(404, 'Виріб не знайдено')
     }),
   ),
   // save everything; enabling goes through validation — with errors the changes are saved, the status stays
@@ -196,6 +217,9 @@ export const productHandlers = [
         validation = validate(next)
         if (validation.errors.length) next.status = old.status === 'enabled' ? 'disabled' : old.status
       }
+      const changes = productChanges(old, next, sourceIndex(), categoryName)
+      const failed = b.status === 'enabled' && next.status !== 'enabled'
+      if (changes.length) logProduct(old, fullName(user), failed ? 'Змінено виріб, калькулятор вимкнено через помилки' : 'Змінено виріб', changes)
       db.cnstProducts[i] = next
       saveDb()
       return HttpResponse.json({ product: detail(next), validation })
@@ -213,6 +237,7 @@ export const productHandlers = [
       for (let k = 2; taken(name); k++) name = `${src.name} (копія ${k})`
       const p: Product = { ...structuredClone(src), id: nextId(), name, status: 'draft', updatedAt: now(), updatedBy: author(user) }
       db.cnstProducts.unshift(p)
+      born(p, user, `Створено копією виробу «${src.name}»`)
       saveDb()
       return HttpResponse.json(detail(p), { status: 201 })
     }),
@@ -230,6 +255,7 @@ export const productHandlers = [
         const v = validate(p)
         if (v.errors.length) return HttpResponse.json({ detail: `Виріб не можна ввімкнути — ${v.errors.length} ${v.errors.length === 1 ? 'помилка' : v.errors.length < 5 ? 'помилки' : 'помилок'}`, ...v }, { status: 422 })
       }
+      if (p.status !== status) logProduct(p, fullName(user), 'Змінено виріб', [{ label: 'Стан', from: STATUS_LABEL[p.status], to: STATUS_LABEL[status] }])
       p.status = status
       p.updatedAt = now()
       p.updatedBy = author(user)

@@ -93,7 +93,7 @@ export function threadOf(o: Order, user: User): RoomMessage[] {
   const comments = o.number === 'W-2481' ? buildDoc(o).comments : db.comments.filter((c) => c.order_id === o.id)
   const mine = listFor(user).filter((n) => n.order === o.number)
   return [
-    ...comments.map((c) => ({ id: c.id, kind: c.system ? ('system' as const) : ('message' as const), author: c.author, role: c.role ?? null, text: c.text, at: c.created_at })),
+    ...comments.map((c) => ({ id: c.id, kind: c.system ? ('system' as const) : ('message' as const), author: c.author, role: c.role ?? null, text: c.text, ...(c.file ? { file: c.file } : {}), at: c.created_at })),
     ...mine.filter((n) => n.type === 'mention' && !comments.some((c) => c.text === n.text)).map((n) => ({ id: n.id, kind: 'message' as const, author: n.actor, role: 'постобробник', text: n.text, at: n.at })),
     ...mine.filter((n) => n.type === 'assigned' || n.type === 'status' || n.type === 'urgent').map((n) => ({ id: n.id, kind: 'system' as const, author: n.actor, role: null, text: n.type === 'assigned' ? 'Вас призначено відповідальним за видачу' : n.title, at: n.at })),
   ].sort((a, b) => a.at.localeCompare(b.at))

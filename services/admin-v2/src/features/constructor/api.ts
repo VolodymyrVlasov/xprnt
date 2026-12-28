@@ -6,7 +6,7 @@ import { api, API_BASE, ApiError } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
 import { indexSources } from './model/sources'
-import type { Audience, CalculateResponse, CalcValues, Category, Preview, Product, ProductDetail, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
+import type { Audience, CalculateResponse, CalcValues, Category, Preview, Product, ProductDetail, ProductEvent, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
 
 export interface ProductFilters {
   templates: TemplateKey[]
@@ -78,6 +78,9 @@ export interface SaveResult {
 
 export type ProductInput = Omit<Product, 'id' | 'updatedAt' | 'updatedBy'>
 
+/** «Хронологія змін»: the newest first, admin only */
+export const useProductHistory = (id: string | null) => useQuery({ queryKey: [...productKeys.all, 'history', id], queryFn: ({ signal }) => api.get<ProductEvent[]>(`/products/${id}/history`, undefined, signal), enabled: id !== null })
+
 export const createProduct = (p: ProductInput) => api.post<SaveResult>('/products', p)
 export const saveProduct = (p: Product) => api.put<SaveResult>(`/products/${p.id}`, p)
 export const setProductStatus = (id: string, status: ProductStatus) => api.put<ProductDetail>(`/products/${id}/status`, { status })
@@ -96,6 +99,9 @@ export const calculationQuery = (id: string, values: CalcValues | null, audience
     staleTime: 60_000,
   })
 
+/** the parts of an unsaved product that its price depends on */
+export const draftOf = ({ params, templateKey, tech, calculation }: Product) => ({ params, templateKey, tech, calculation })
+
 /** price, layouts and wrong values of the calculator; the constructor sends its unsaved product (only an admin may) */
 export function useCalculation(id: string, values: CalcValues | null, audience: Audience, draft?: Product) {
   const admin = useRole() === 'admin'
@@ -105,7 +111,7 @@ export function useCalculation(id: string, values: CalcValues | null, audience: 
     const t = window.setTimeout(() => setSettled(values), 150)
     return () => window.clearTimeout(t)
   }, [values])
-  const product = draft && admin ? { params: draft.params, templateKey: draft.templateKey, tech: draft.tech, calculation: draft.calculation } : undefined
+  const product = draft && admin ? draftOf(draft) : undefined
   const q = useQuery({ ...calculationQuery(id, settled, audience, product), placeholderData: keepPreviousData })
   return { ...q, pending: settled !== values || q.isPlaceholderData || q.isPending }
 }

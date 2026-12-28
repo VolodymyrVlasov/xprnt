@@ -6,15 +6,14 @@ import { Button } from '@/components/ui/button'
 import { fileSize } from '@/lib/format'
 
 import { ChannelMark, Empty } from './parts'
-import { type Attachments, linkHref } from './rules'
-import type { ChatMessage } from './types'
+import { type Attachments, linkHref, type SentMessage } from './rules'
 import { monthTitle, shortTime } from './view'
 
 type Kind = keyof Attachments
 const EMPTY: Record<Kind, string> = { media: 'Фото й відео немає', files: 'Файлів немає', links: 'Посилань немає' }
 
-/** «Медіа й файли» (Chat-Media): what was sent in the conversation in every channel; a click shows the message. */
-export function SentPanel({ sent, onJump }: { sent: Attachments; onJump: (m: ChatMessage) => void }) {
+/** «Медіа й файли» (Chat-Media): what was sent in the conversation, with a client in every channel; a click shows the message. */
+export function SentPanel({ sent, onJump }: { sent: Attachments; onJump: (m: SentMessage) => void }) {
   // opens at the first kind that has something
   const [kind, setKind] = useState<Kind>(() => (['media', 'files', 'links'] as const).find((k) => sent[k].length > 0) ?? 'media')
   const label = (name: string, n: number) => (
@@ -50,7 +49,7 @@ export function SentPanel({ sent, onJump }: { sent: Attachments; onJump: (m: Cha
                 {list.map(({ message: m }) => (
                   <button key={m.id} type="button" title={`${m.file!.name} · ${shortTime(m.at)}`} aria-label={`${m.file!.name}: показати повідомлення`} onClick={() => onJump(m)} className="relative grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-md border bg-muted p-0 text-muted-foreground hover:opacity-85">
                     {m.file!.preview ? <img src={m.file!.preview} alt="" className="size-full object-cover" /> : <Image className="size-5" />}
-                    <ChannelMark channel={m.channel} size={16} className="absolute right-1 bottom-1" />
+                    {m.channel && <ChannelMark channel={m.channel} size={16} className="absolute right-1 bottom-1" />}
                   </button>
                 ))}
               </div>
@@ -62,8 +61,8 @@ export function SentPanel({ sent, onJump }: { sent: Attachments; onJump: (m: Cha
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-[13px]">{link ? link.replace(/^https?:\/\/(www\.)?/i, '') : m.file!.name}</span>
                       <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ChannelMark channel={m.channel} size={16} />
-                        {[m.file && !link && fileSize(m.file.size), m.direction === 'out' && 'від нас', shortTime(m.at)].filter(Boolean).join(' · ')}
+                        {m.channel && <ChannelMark channel={m.channel} size={16} />}
+                        {[m.file && !link && fileSize(m.file.size), m.channel ? m.direction === 'out' && 'від нас' : m.author, shortTime(m.at)].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                   </button>

@@ -71,7 +71,7 @@ export const useRooms = (tab: RoomFilter, q: string) =>
   useQuery({ queryKey: ['chats', 'rooms', tab, q], queryFn: ({ signal }) => api.get<RoomRow[]>('/chats/internal', { tab, q: q || undefined }, signal), placeholderData: keepPreviousData, refetchInterval: LIVE })
 export const useRoom = (id: string | null) =>
   useQuery({ queryKey: ['chats', 'room', id], queryFn: ({ signal }) => api.get<{ title: string; messages: RoomMessage[] }>(`/chats/internal/${enc(id!)}/messages`, undefined, signal), enabled: Boolean(id), refetchInterval: LIVE })
-export const useSayInRoom = (id: string) => useWrite((text: string) => api.post(`/chats/internal/${enc(id)}/messages`, { text }))
+export const useSayInRoom = (id: string) => useWrite((b: { text: string; file?: ChatFile }) => api.post(`/chats/internal/${enc(id)}/messages`, b))
 export const useReadRoom = () => {
   const qc = useQueryClient()
   return useWrite(async (id: string) => {
