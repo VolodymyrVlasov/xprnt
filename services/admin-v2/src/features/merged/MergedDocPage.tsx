@@ -134,7 +134,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <PrintForms hasInvoice={doc.invoice !== null} />
+              <PrintForms number={doc.number} hasInvoice={doc.invoice !== null} />
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => setHistory(true)}>
