@@ -52,9 +52,13 @@ export interface GarmentPhoto {
   size: string
   /** pixels */
   marks: Marks
+  /** marks that are in their place and who put them; the others are only a guess. Missing — all of them were put by hand */
+  placed?: Partial<Record<MarkKey, 'hand' | 'file'>>
   /** the label in the neck keeps its own colours: x, y, w, h, pixels */
   label?: readonly [number, number, number, number]
 }
+/** points of one side from a file: per cent of the frame of the shirt in the photo, from its left upper corner */
+export type SidePoints = Partial<Record<MarkKey, readonly [number, number]>>
 export interface GarmentTemplate {
   id: string
   name: string
@@ -67,9 +71,15 @@ export interface GarmentTemplate {
   sizes: GarmentSize[]
   /** a side without a photo is drawn from the measurements */
   photos?: Partial<Record<ShirtSide, GarmentPhoto>>
+  /** points imported before the photo of their side: they are placed as soon as it is added */
+  points?: Partial<Record<ShirtSide, SidePoints>>
   updatedAt: string
   updatedBy: string
 }
 export type GarmentInput = Omit<GarmentTemplate, 'id' | 'updatedAt' | 'updatedBy'>
+/** POST /garment-templates/import; without an id a new template is made */
+export interface GarmentImport {
+  items: { id?: string; template: GarmentInput }[]
+}
 
 export type ShirtSide = 'front' | 'back'

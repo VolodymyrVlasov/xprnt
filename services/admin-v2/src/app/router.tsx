@@ -7,7 +7,7 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
-  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
+  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
               { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/garments', element: <GarmentListPage /> },
+              { path: '/catalog/constructor/garments/import', element: <GarmentImportPage /> },
               // :id is the template id or «new» (?from= copies another one)
               { path: '/catalog/constructor/garments/:id', element: <GarmentEditPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },

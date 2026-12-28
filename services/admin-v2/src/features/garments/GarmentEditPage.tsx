@@ -23,9 +23,11 @@ import { cn } from '@/lib/utils'
 
 import { createGarment, deleteGarment, garmentKeys, saveGarment, useGarmentTemplates } from './api'
 import { MeasuredShirt } from './MeasuredShirt'
+import { MAIN_MARKS, MARK_LABEL, type MainMark, isPlaced, placeByHand, placedCount, placeFromFile } from './model/photo'
 import { STANDARD_SHIRT } from './model/shirt'
 import { addSize, BASE_SIZE, baseSize, type ColumnKey, columnsOf, FIT_LABEL, garmentShape, linkFromQuery, linkKeys, measureError, type MeasureColumn, NECK_LABEL, previewColors, rowError, shapeOf, SIZE_ATTRIBUTE, syncWithPhoto, templateError } from './model/template'
 import { PhotoMarks } from './PhotoMarks'
+import { SIDE_LABEL } from './PointsState'
 import { preparePhoto } from './preparePhoto'
 import { Shirt3D } from './Shirt3D'
 import type { Fit, GarmentInput, GarmentPhoto, GarmentSize, GarmentTemplate, Neck, ShirtShape, ShirtSide } from './types'
@@ -35,9 +37,8 @@ const LIST = '/catalog/constructor/garments'
 type View = ShirtSide | 'solid'
 /** the photo: fitted to the measurements, as it is, with its marks */
 type PhotoMode = 'fit' | 'raw' | 'marks'
-const SIDE_LABEL: Record<ShirtSide, string> = { front: 'Перед', back: 'Спина' }
 
-const toInput = ({ name, groupId, attributes, neck, fit, sizes, photos }: GarmentInput): GarmentInput => ({ name, groupId, attributes, neck, fit, sizes, ...(photos ? { photos } : {}) })
+const toInput = ({ name, groupId, attributes, neck, fit, sizes, photos, points }: GarmentInput): GarmentInput => ({ name, groupId, attributes, neck, fit, sizes, ...(photos ? { photos } : {}), ...(points ? { points } : {}) })
 /** groups whose items have sizes */
 const garmentGroups = (ix: SourceIndex) => ix.src.groups.filter((g) => g.attributes.includes(SIZE_ATTRIBUTE))
 const sizesOf = (ix: SourceIndex, groupId: string) => attributeValues(ix, [{ groupId, excludedItemIds: [] }], SIZE_ATTRIBUTE)
@@ -78,18 +79,21 @@ export function GarmentEditPage() {
       </div>
     )
   const saved = q.data.find((t) => t.id === id)
-  return <Editor key={`${id}|${search}`} id={saved ? id : null} initial={saved ? toInput(saved) : blank(sources.ix, q.data.find((t) => t.id === from), search)} ix={sources.ix} />
+  // ?side= — from the report of an import: the points of this side
+  const side = search.get('side')
+  return <Editor key={`${id}|${search}`} side={side === 'front' || side === 'back' ? side : null} id={saved ? id : null} initial={saved ? toInput(saved) : blank(sources.ix, q.data.find((t) => t.id === from), search)} ix={sources.ix} />
 }
 
-function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput; ix: SourceIndex }) {
+function Editor({ id, initial, side, ix }: { id: string | null; side: ShirtSide | null; initial: GarmentInput; ix: SourceIndex }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const [base, setBase] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [size, setSize] = useState(() => baseSize(initial).size)
   const [active, setActive] = useState<ColumnKey>('width')
-  const [view, setView] = useState<View>('front')
-  const [mode, setMode] = useState<PhotoMode>('fit')
+  const [view, setView] = useState<View>(side ?? 'front')
+  const [mode, setMode] = useState<PhotoMode>(side ? 'marks' : 'fit')
+  const [mark, setMark] = useState<MainMark | null>(null)
   const [dims, setDims] = useState(true)
   const [field, setField] = useState(false)
   const [hex, setHex] = useState<string | null>(null)
@@ -119,6 +123,12 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
 
   const patch = (p: Partial<GarmentInput>) => setDraft((d) => ({ ...d, ...p }))
   const setMeasure = (s: string, key: ColumnKey, v: number) => setDraft((d) => syncWithPhoto({ ...d, sizes: d.sizes.map((r) => (r.size === s ? { ...r, [key]: v } : r)) }))
+  /** a new photo takes the points imported for its side */
+  const addPhoto = (at: ShirtSide, p: GarmentPhoto) => {
+    const { [at]: imported, ...left } = draft.points ?? {}
+    setPhoto(at, imported ? placeFromFile(p, imported) : p)
+    if (imported) patch({ points: Object.keys(left).length ? left : undefined })
+  }
   /** null takes the photo away; a template without photos has no field for them */
   const setPhoto = (side: ShirtSide, p: GarmentPhoto | null) =>
     setDraft(({ photos, ...d }) => {
@@ -198,7 +208,7 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-        <div className={cn('grid items-start gap-4', columns.length > 5 ? 'grid-cols-[minmax(0,1fr)_640px]' : 'grid-cols-[minmax(0,1fr)_480px]')}>
+        <div className={cn('grid items-start gap-4', columns.length > 5 && shown !== 'marks' ? 'grid-cols-[minmax(0,1fr)_640px]' : 'grid-cols-[minmax(0,1fr)_480px]')}>
           <section aria-label="Малюнок" className="overflow-hidden rounded-lg border bg-card">
             <div className="flex items-center gap-2 px-3 py-2">
               <Segmented<View>
@@ -225,7 +235,7 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                     options={[
                       { value: 'fit', label: 'За мірками' },
                       { value: 'raw', label: 'Без підгону' },
-                      { value: 'marks', label: 'Мітки' },
+                      { value: 'marks', label: 'Точки' },
                     ]}
                   />
                 )}
@@ -239,7 +249,7 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
               {view === 'solid' ? (
                 <Shirt3D className="size-full" shape={shape} hex={color} label="Футболка у 3D" />
               ) : photo && shown === 'marks' ? (
-                <PhotoMarks className="block size-full" photo={photo} onChange={(marks) => setPhoto(view, { ...photo, marks })} />
+                <PhotoMarks className="block size-full" photo={photo} active={mark} onActive={setMark} onChange={(key, marks) => setPhoto(view, placeByHand(photo, [key], marks))} />
               ) : (
                 <MeasuredShirt className="block size-full" garment={garment} side={view} hex={color} active={active} raw={shown === 'raw'} dims={dims} field={field} />
               )}
@@ -264,7 +274,8 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
                   photo={draft.photos?.[side]}
                   size={photoSize ?? row.size}
                   onChange={(p, fresh) => {
-                    setPhoto(side, p)
+                    if (p && fresh) addPhoto(side, p)
+                    else setPhoto(side, p)
                     if (!p) return
                     setView(side)
                     // the marks of a new photo are only a guess
@@ -275,7 +286,8 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
               {photoSize && <MenuField label="Розмір на фото" value={photoSize} groups={[{ items: draft.sizes.map((r) => ({ value: r.size, label: r.size })) }]} onChange={(v) => v && setPhotoSize(v)} />}
             </section>
 
-            <section className="overflow-hidden rounded-lg border bg-card">
+            {photo && shown === 'marks' && <Points side={SIDE_LABEL[view as ShirtSide]} photo={photo} active={mark} onActive={setMark} onConfirm={(keys) => setPhoto(view as ShirtSide, placeByHand(photo, keys))} />}
+            <section hidden={Boolean(photo && shown === 'marks')} className="overflow-hidden rounded-lg border bg-card">
               <div className="card-head">
                 <h2 className="m-0 text-sm font-semibold">Мірки, мм</h2>
                 <DropdownMenu>
@@ -309,6 +321,48 @@ function Editor({ id, initial, ix }: { id: string | null; initial: GarmentInput;
       <Ask open={deleting} title="Видалити лекало?" text={`Вироби лекала «${base.name}» показуватимуться стандартною футболкою без відступів від краю.`} no="Скасувати" yes="Видалити" busy={busy} onNo={() => setDeleting(false)} onYes={() => void remove()} />
       <Ask open={blocker.state === 'blocked'} title="Вийти без збереження?" text={`Зміни лекала «${draft.name.trim() || 'нове'}» буде втрачено.`} no="Залишитись" yes="Вийти без збереження" onNo={() => blocker.reset?.()} onYes={() => blocker.proceed?.()} />
     </>
+  )
+}
+
+/** the points of a side: filled — in its place, empty — only a guess until it is moved or confirmed */
+function Points({ side, photo, active, onActive, onConfirm }: { side: string; photo: GarmentPhoto; active: MainMark | null; onActive: (k: MainMark) => void; onConfirm: (keys: MainMark[]) => void }) {
+  const open = MAIN_MARKS.filter((k) => !isPlaced(photo, k))
+  return (
+    <section aria-label="Точки" className="overflow-hidden rounded-lg border bg-card">
+      <div className="card-head">
+        <h2 className="m-0 text-sm font-semibold">
+          Точки, {side.toLowerCase()}{' '}
+          <span className="num font-medium text-muted-foreground">
+            {placedCount(photo)} з {MAIN_MARKS.length}
+          </span>
+        </h2>
+        {open.length > 0 && (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onConfirm(open)}>
+            Підтвердити всі
+          </Button>
+        )}
+      </div>
+      <ul className="m-0 list-none p-0">
+        {MAIN_MARKS.map((k) => {
+          const placed = isPlaced(photo, k)
+          return (
+            <li key={k} onMouseEnter={() => onActive(k)} className={cn('flex h-10 items-center gap-2.5 border-b pr-2 pl-4 text-sm last:border-b-0', k === active && 'bg-muted shadow-[inset_3px_0_0_var(--primary)]')}>
+              <i aria-hidden className={cn('size-3.5 flex-none rounded-full border-[3px] border-primary', placed ? 'bg-primary' : 'bg-white')} />
+              <span className="flex-1">{MARK_LABEL[k]}</span>
+              {placed ? (
+                <span role="img" aria-label="Розставлено" title="Розставлено" className="mr-2 text-success [&>svg]:size-4">
+                  <Check />
+                </span>
+              ) : (
+                <Button variant="ghost" size="sm" aria-label={`Підтвердити: ${MARK_LABEL[k]}`} onClick={() => onConfirm([k])}>
+                  Підтвердити
+                </Button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

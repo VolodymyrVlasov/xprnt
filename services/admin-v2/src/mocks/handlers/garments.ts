@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { linkKeys, templateError } from '@/features/garments/model/template'
-import type { GarmentInput, GarmentTemplate } from '@/features/garments/types'
+import type { GarmentImport, GarmentInput, GarmentTemplate } from '@/features/garments/types'
 import type { User } from '@/types'
 
 import { PRODUCT_AUTHOR } from '../data/products'
@@ -28,7 +28,7 @@ function check(t: GarmentInput, id?: string): Response | null {
   const twin = others.find((x) => sameLink(x, t, keys))
   return twin ? error(409, `Для цієї моделі вже є «${twin.name}»`) : null
 }
-const input = ({ name, groupId, attributes, neck, fit, sizes, photos }: GarmentInput): GarmentInput => ({ name: name.trim(), groupId, attributes, neck, fit, sizes, ...(photos && Object.keys(photos).length ? { photos } : {}) })
+const input = ({ name, groupId, attributes, neck, fit, sizes, photos, points }: GarmentInput): GarmentInput => ({ name: name.trim(), groupId, attributes, neck, fit, sizes, ...(photos && Object.keys(photos).length ? { photos } : {}), ...(points && Object.keys(points).length ? { points } : {}) })
 const stamp = (user: User) => ({ updatedAt: new Date().toISOString(), updatedBy: author(user) })
 
 export const garmentHandlers = [
@@ -47,6 +47,34 @@ export const garmentHandlers = [
       db.garmentTemplates.push(t)
       saveDb()
       return HttpResponse.json(t, { status: 201 })
+    }),
+  ),
+
+  /** an import: everything is saved or nothing; `id` — an existing template */
+  http.post(
+    `${G}/import`,
+    handle(async ({ request, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const { items } = (await request.json()) as GarmentImport
+      const before = db.garmentTemplates
+      const saved: GarmentTemplate[] = []
+      // checked against the ones already written: two rows of a file cannot take one model
+      db.garmentTemplates = [...before]
+      for (const { id, template } of items) {
+        const at = db.garmentTemplates.findIndex((x) => x.id === id)
+        const bad = id && at < 0 ? error(404, `Лекало «${template.name}» не знайдено`) : check(template, id)
+        if (bad) {
+          db.garmentTemplates = before
+          return bad
+        }
+        const t: GarmentTemplate = { id: id ?? `gt-${crypto.randomUUID().slice(0, 8)}`, ...input(template), ...stamp(user) }
+        if (id) db.garmentTemplates[at] = t
+        else db.garmentTemplates.push(t)
+        saved.push(t)
+      }
+      saveDb()
+      return HttpResponse.json(saved)
     }),
   ),
 
