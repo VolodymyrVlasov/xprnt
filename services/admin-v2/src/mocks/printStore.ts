@@ -17,7 +17,7 @@ import { workshop, type MockDb } from './db'
 
 // «Друковані форми» (docs/admin-design/specs/34-print-forms.md): what the sheets are filled with.
 
-export type PrintDb = Pick<MockDb, 'orders' | 'superOrders' | 'ownCompanies' | 'clientCompanies' | 'contacts' | 'members' | 'money' | 'printForms' | 'contractBook'>
+export type PrintDb = Pick<MockDb, 'orders' | 'superOrders' | 'ownCompanies' | 'clientCompanies' | 'contacts' | 'members' | 'money' | 'printForms' | 'branches' | 'contractBook'>
 export interface ClientRef {
   contact_id: string | null
   payer_company_id: string | null
@@ -27,8 +27,9 @@ const day = (d: Date | string) => format(new Date(d), 'yyyy-MM-dd')
 
 const TAX_PAYER: Record<OwnCompany['tax'], string> = { single2: 'Платник єдиного податку 2 групи', single3: 'Платник єдиного податку 3 групи', general: 'Загальна система оподаткування' }
 
-export function branchOf(): PrintBranch {
-  const b = workshop()
+/** the branch of a document; without one — the first */
+export function branchOf(db: Pick<PrintDb, 'branches'>, id?: string): PrintBranch {
+  const b = db.branches.find((x) => x.id === id) ?? db.branches[0]
   return { name: b.name, city: b.city, address: `м. ${fullAddress(b)}`, phone: b.phone }
 }
 
@@ -87,6 +88,7 @@ export function orderDoc(db: PrintDb, o: Order, client: ClientRef, items: DocIte
     ref: o.number,
     merged: false,
     superOrder: o.super_order_id ?? null,
+    branch: branchOf(db, o.branch_id),
     companyId: sellerIdOf(db, o),
     buyer,
     lines: linesOf(items, total),
@@ -110,6 +112,7 @@ export function mergedDoc(db: PrintDb, s: SuperOrder, itemsOf: (o: Order) => Doc
     ref: s.number,
     merged: true,
     superOrder: null,
+    branch: branchOf(db, orders[0]?.branch_id),
     companyId: s.invoice?.companyId ?? orders[0]?.company_id ?? '',
     buyer,
     lines: billed.flatMap((o) => linesOf(itemsOf(o), Number(o.total_price), o.number)),

@@ -13,6 +13,7 @@ import type { ChatFile } from '@/features/chats/types'
 import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderDoc'
 
 import { generateItems, historyFrame, relatedOf, synthesizeHistory } from '../data/orderDoc'
+import { visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
 import { startBlock } from '../contractStore'
 import { autoCollect, find as findMerged, infoFor, onContract, removeOrder } from '../mergedStore'
@@ -20,6 +21,7 @@ import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { officeStore } from '../officeStore'
 import { messageFor, quietNow } from '../orderMessages'
+import { missingAt, planItemsOf } from '../production'
 import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
 import { materialsToAsk, writeOffCanceled } from '../stockStore'
@@ -83,7 +85,7 @@ function seedComments(o: Order) {
   saveDb()
 }
 
-export function buildDoc(o: Order): OrderDoc {
+export function buildDoc(o: Order, user?: User): OrderDoc {
   seedComments(o)
   const items = itemsOf(o)
   const client = clientOf(o)
@@ -96,8 +98,12 @@ export function buildDoc(o: Order): OrderDoc {
     on_contract: onContract(db, o.customer_id),
     start_block: startBlock(db, o, now()),
     merged: infoFor(db, o, now()),
+    view_only: Boolean(user && !visibleOrder(o, user)),
   }
 }
+
+/** an order is collected where it is handed over */
+export const atBranch = (d: Order['delivery'], branchId: string): Order['delivery'] => (d.type === 'pickup' ? { ...d, point: db.branches.find((b) => b.id === branchId)?.name ?? d.point } : d)
 
 function log(o: Order, user: User, e: Omit<OrderEvent, 'id' | 'at' | 'author'> & { author?: string }) {
   const role = ROLE_TITLE[user.role.role]
@@ -151,12 +157,28 @@ export function collect(o: Order, user: User) {
 
 const editable = (o: Order, user: User) => (user.role.role === 'admin' || user.role.role === 'manager') && EDITABLE_STATUSES.includes(o.status)
 
+const branchName = (id: string) => db.branches.find((b) => b.id === id)?.name ?? '—'
+/** «Виготовляє»: until the order is being printed; the work planned by hand is planned again. Returns why it cannot */
+function moveProduction(o: Order, user: User, to: string): string | null {
+  if (to === o.production_branch_id) return null
+  if (stageIndex(o.status) < 0 || stageIndex(o.status) >= stageIndex('printing')) return 'Замовлення вже друкується'
+  if (!db.branches.some((b) => b.id === to && b.workshop)) return 'Філія не має цеху'
+  const lacks = missingAt(to, planItemsOf(itemsOf(o)))
+  if (lacks.length) return `Немає обладнання: ${lacks.join(', ')}`
+  log(o, user, { group: 'production', text: 'Змінено поле «Виготовляє»', old: branchName(o.production_branch_id), new: branchName(to) })
+  o.production_branch_id = to
+  for (const id of Object.keys(db.workPins)) if (id.startsWith(`${o.number}:`)) delete db.workPins[id]
+  db.workLog = db.workLog?.filter((t) => t.order !== o.number)
+  saveDb()
+  return null
+}
+
 export const orderDocHandlers = [
   http.get(
     `${API}/orders/:ref`,
-    handle(({ params }) => {
+    handle(({ params, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
-      return o ? HttpResponse.json(buildDoc(o)) : error(404, 'Замовлення не знайдено')
+      return o ? HttpResponse.json(buildDoc(o, user)) : error(404, 'Замовлення не знайдено')
     }),
   ),
 
@@ -179,7 +201,7 @@ export const orderDocHandlers = [
         log(o, user, { group: 'status', text: `Замовлення скасовано · ${b.reason}`, from, to: 'canceled' })
         autoMessage(o, user, 'canceled')
         saveDb()
-        return HttpResponse.json(buildDoc(o))
+        return HttpResponse.json(buildDoc(o, user))
       }
       const doc = buildDoc(o)
       const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
@@ -203,7 +225,7 @@ export const orderDocHandlers = [
         autoMessage(o, user, eventOf(b.status, o.delivery.type) ?? (from === 'calculation' || from === 'remind' ? 'accepted' : null))
       }
       saveDb()
-      return HttpResponse.json(buildDoc(o))
+      return HttpResponse.json(buildDoc(o, user))
     }),
   ),
 
@@ -213,16 +235,30 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; organization_id: string; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery'] }>
+      const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; organization_id: string; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery']; branch_id: string; production_branch_id: string }>
       // only the deadline may move after production starts (Order-Detail-Deadline-Overdue)
       const onlyDeadline = Object.keys(b).every((k) => k === 'finish_at')
       const staff = user.role.role === 'admin' || user.role.role === 'manager'
+      if (b.production_branch_id && Object.keys(b).length === 1) {
+        const refusal = staff ? moveProduction(o, user, b.production_branch_id) : 'Недоступно для вашої ролі'
+        return refusal ? error(409, refusal) : HttpResponse.json(buildDoc(o, user))
+      }
       if (!(editable(o, user) || (onlyDeadline && staff && !['successful', 'canceled', 'returned'].includes(o.status)))) return error(409, 'Замовлення в роботі — реквізити не змінюються')
       const seller = db.ownCompanies.find((c) => c.id === (b.organization_id ?? o.company_id))
       const method = b.payment_method ?? o.payment_method
       if ((b.organization_id || b.payment_method) && seller && method && !takes(seller, method)) return error(422, 'Ця організація приймає лише оплату на рахунок')
       const field = (label: string, old: string, nw: string) => {
         if (old !== nw) log(o, user, { group: 'status', text: `Змінено поле «${label}»`, old, new: nw })
+      }
+      if (b.branch_id && b.branch_id !== o.branch_id) {
+        const [was, next] = [o.branch_id, b.branch_id].map((id) => db.branches.find((x) => x.id === id))
+        if (!next?.pickup) return error(422, 'Філія не видає замовлень')
+        // the receipt and its return belong to one cash register
+        if (db.money.receipts.some((r) => r.orderId === o.id)) return error(409, 'За замовленням уже є чек: філію не змінюють')
+        if (o.delivery.ttn) return error(409, `Спершу видаліть ТТН ${o.delivery.ttn}`)
+        field('Приймає й видає', was?.name ?? '—', next.name)
+        o.branch_id = next.id
+        o.delivery = atBranch(o.delivery, next.id)
       }
       if (b.payment_method) {
         field('Оплата', o.payment_method ?? '—', b.payment_method)
@@ -251,7 +287,7 @@ export const orderDocHandlers = [
         // the number belongs to the ТТН: requisites neither set nor lose it
         if (o.delivery.ttn) return error(409, `Спершу видаліть ТТН ${o.delivery.ttn}`)
         field('Доставка', `${o.delivery.type} · ${o.delivery.point}`, `${b.delivery.type} · ${b.delivery.point}`)
-        o.delivery = { ...b.delivery, ttn: null }
+        o.delivery = atBranch({ ...b.delivery, ttn: null }, o.branch_id)
       }
       if (b.contact_id) {
         const c = db.contacts.find((x) => x.id === b.contact_id)
@@ -273,7 +309,7 @@ export const orderDocHandlers = [
         }
       }
       saveDb()
-      return HttpResponse.json(buildDoc(o))
+      return HttpResponse.json(buildDoc(o, user))
     }),
   ),
 
@@ -294,7 +330,7 @@ export const orderDocHandlers = [
       o.summary = items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; ')
       log(o, user, { group: 'production', text: 'Змінено склад виробів' })
       saveDb()
-      return HttpResponse.json(buildDoc(o))
+      return HttpResponse.json(buildDoc(o, user))
     }),
   ),
 
@@ -312,7 +348,7 @@ export const orderDocHandlers = [
       sysComment(o, user, ready ? `✓ Виріб ${n + 1} готовий` : `Виріб ${n + 1} знову в роботі`)
       log(o, user, { group: 'production', text: ready ? `Виріб ${n + 1} готовий` : `Виріб ${n + 1} знову в роботі` })
       saveDb()
-      return HttpResponse.json(buildDoc(o))
+      return HttpResponse.json(buildDoc(o, user))
     }),
   ),
 

@@ -2,7 +2,7 @@ import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import { formatMoney } from '@/lib/format'
 
-import type { AcquiringId, BankId, BankOperation, Connection, OperationState, OrderReturn, PayWay, Posting, ReceiptKind, ServiceId } from './types'
+import type { AcquiringId, BankId, BankOperation, Connection, OperationState, OrderReturn, PayWay, Posting, ReceiptKind, ServiceId, Till } from './types'
 
 export const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 export const WAY_LABEL: Record<PayWay, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'На рахунок' }
@@ -90,3 +90,5 @@ export const byText = (p: Posting) => (p.manual ? `${p.author}, вручну` : 
 
 /** a return and a withdrawal go out of the register */
 export const signed = (r: { kind: ReceiptKind; amount: number }) => (r.kind === 'return' || r.kind === 'cashOut' ? -r.amount : r.amount)
+
+export const registerKey = (t: Till) => `${t.companyId}:${t.branchId}`

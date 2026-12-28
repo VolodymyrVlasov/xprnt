@@ -84,8 +84,9 @@ export function preflightRow(l: Line): PreflightRow {
   return { ...base(l), file: l.item.files.layout ?? '', profile: profile.name, checkedAt: rec.at, state: rec.approved ? 'approved' : (issues[0]?.status ?? 'ok'), issues, approved: rec.approved, open: isOpen(l.order) }
 }
 /** every checked file, the newest first */
-export const preflightRows = (): PreflightRow[] =>
+export const preflightRows = (of: (o: Order) => boolean = () => true): PreflightRow[] =>
   db.orders
+    .filter(of)
     .filter((o) => stageIndex(o.status) >= 0)
     .flatMap(linesOf)
     .filter((l) => l.item.files.layout)
@@ -171,8 +172,9 @@ export function impositionRow(l: Line): ImpositionRow {
   }
 }
 /** the lines of the orders in production and later: what needs a person first, then by the deadline */
-export const impositionRows = (): Array<ImpositionRow & { queued: boolean }> =>
+export const impositionRows = (of: (o: Order) => boolean = () => true): Array<ImpositionRow & { queued: boolean }> =>
   db.orders
+    .filter(of)
     .filter((o) => stageIndex(o.status) >= EXECUTION)
     .flatMap(linesOf)
     .filter((l) => onSheets(l.item))

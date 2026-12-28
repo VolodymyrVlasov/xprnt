@@ -1,18 +1,26 @@
 import { http, HttpResponse } from 'msw'
 
+import { canWorkAt } from '@/features/employees/view'
 import { distribute } from '@/features/production/model/shifts'
-import { toMin } from '@/features/production/model/calendar'
-import type { DistributeInput, Employee, Hours, SkillLevel, WorkSchedule, Ymd } from '@/features/production/types'
+import { branchHours, shiftOf, toMin, ymd } from '@/features/production/model/calendar'
+import type { DistributeInput, Employee, Hours, ShiftHours, SkillLevel, WorkSchedule, Ymd } from '@/features/production/types'
+import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
-import { homeBranch, oneBranch } from '../branchScope'
-import { db, saveDb, workshop } from '../db'
-import { workOps } from '../production'
+import { homeBranch, oneBranch, scopeOf } from '../branchScope'
+import { db, saveDb } from '../db'
+import { branchOps, calendar, workOps, workshops } from '../production'
 import { API, error, handle } from './utils'
 
 const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
 const wrongHours = (h: Hours | null | undefined) => Boolean(h && !(toMin(h.end) > toMin(h.start)))
-const state = () => ({ employees: db.employees, schedules: db.schedules, branch: workshop().hours, shifts: db.shifts })
+type Ctx = Parameters<typeof scopeOf>[0]
+/** people of the chosen branch: its own and those who also work there; every branch is in the calendar */
+function state(ctx: Ctx) {
+  const scope = scopeOf(ctx)
+  return { employees: db.employees.filter((e) => [e.branchId, ...e.extraBranchIds].some((id) => scope.includes(id))), ...calendar() }
+}
+const branchName = (id: string) => db.branches.find((b) => b.id === id)?.name ?? ''
 
 function checkEmployee(e: Employee): string | null {
   if (!e.name?.trim() || !e.lastname?.trim()) return 'Вкажіть імʼя й прізвище'
@@ -30,9 +38,14 @@ function checkSchedule(s: WorkSchedule): string | null {
   return !days.length ? 'Виберіть хоча б один робочий день' : days.some(wrongHours) ? 'Кінець зміни має бути пізніше за початок' : null
 }
 
+/** a shift without a branch is of the main one: it stays there when the main branch changes */
+function keepBranch(e: Employee) {
+  for (const h of Object.values(db.shifts[e.id] ?? {})) if (h) h.branchId ??= e.branchId
+}
+
 export const employeeHandlers = [
   // people with their schedules and shifts; everyone of the workshop sees who works when
-  http.get(`${API}/employees`, handle(() => HttpResponse.json(state()))),
+  http.get(`${API}/employees`, handle((ctx) => HttpResponse.json(state(ctx)))),
 
   http.put(
     `${API}/employees/:id`,
@@ -47,6 +60,10 @@ export const employeeHandlers = [
       if (wrong) return error(422, wrong)
       const i = db.employees.findIndex((x) => x.id === e.id)
       if (!isNew && i < 0) return error(404, 'Працівника не знайдено')
+      if (!isNew && e.branchId !== db.employees[i].branchId) keepBranch(db.employees[i])
+      const today = ymd(now())
+      const lost = Object.entries(db.shifts[e.id] ?? {}).filter(([day, h]) => h && day >= today && !canWorkAt(e, h.branchId ?? e.branchId))
+      if (lost.length) return error(409, `Є зміни у філії «${branchName(lost[0][1]!.branchId!)}»: ${lost.map(([d]) => `${d.slice(8)}.${d.slice(5, 7)}`).sort().join(', ')}. Спершу зніміть їх`)
       if (isNew) db.employees.push(e)
       else db.employees[i] = e
       saveDb()
@@ -87,16 +104,26 @@ export const employeeHandlers = [
   // one day: hours, a day off (null) or back to the schedule (undefined)
   http.put(
     `${API}/shifts/:employeeId/:day`,
-    handle(async ({ params, request, user }) => {
+    handle(async (ctx) => {
+      const { params, request, user } = ctx
       const no = denied(user)
       if (no) return no
-      const { hours } = (await request.json()) as { hours?: Hours | null }
+      const { hours } = (await request.json()) as { hours?: ShiftHours | null }
+      const day = String(params.day)
+      const e = db.employees.find((x) => x.id === params.employeeId)
+      if (!e) return error(404, 'Працівника не знайдено')
       if (wrongHours(hours)) return error(422, 'Кінець зміни має бути пізніше за початок')
-      const own = (db.shifts[String(params.employeeId)] ??= {})
-      if (hours === undefined) delete own[String(params.day)]
-      else own[String(params.day)] = hours
+      if (hours?.branchId && (!canWorkAt(e, hours.branchId) || !db.branches.some((b) => b.id === hours.branchId))) return error(422, 'Працівник не працює в цій філії')
+      const was = shiftOf(e, day, calendar())?.branchId
+      const own = (db.shifts[e.id] ??= {})
+      if (hours === undefined) delete own[day]
+      else own[day] = hours
+      // the work put on the person by hand for this day cannot follow to another branch
+      const moved = was !== undefined && shiftOf(e, day, calendar())?.branchId !== was
+      const unpinned = moved ? Object.entries(db.workPins).filter(([, p]) => p.employeeId === e.id && (!p.start || p.start.startsWith(day))) : []
+      for (const [id] of unpinned) delete db.workPins[id]
       saveDb()
-      return HttpResponse.json(state())
+      return HttpResponse.json({ unpinned: unpinned.length })
     }),
   ),
 
@@ -106,11 +133,14 @@ export const employeeHandlers = [
       const no = denied(user)
       if (no) return no
       const body = (await request.json()) as DistributeInput & { apply?: boolean }
+      if (!db.branches.some((b) => b.id === body.branchId)) return error(422, 'Виберіть філію')
       if (!body.ids.length) return error(422, 'Виберіть працівників')
       if (body.to < body.from) return error(422, 'Перевірте період')
-      const r = distribute(db.employees, workshop().hours, body)
+      const c = calendar()
+      const elsewhere = (e: Employee, day: Ymd) => (shiftOf(e, day, c)?.branchId ?? body.branchId) !== body.branchId
+      const r = distribute(db.employees, branchHours(c, body.branchId), body, elsewhere)
       if (body.apply) {
-        for (const [id, days] of Object.entries(r.shifts)) db.shifts[id] = { ...db.shifts[id], ...(days as Record<Ymd, Hours | null>) }
+        for (const [id, days] of Object.entries(r.shifts)) db.shifts[id] = { ...db.shifts[id], ...Object.fromEntries(Object.entries(days).map(([d, h]) => [d, h && { ...h, branchId: body.branchId }])) }
         saveDb()
       }
       return HttpResponse.json(r)
@@ -118,7 +148,14 @@ export const employeeHandlers = [
   ),
 
   // ---- operations: norms and who does them
-  http.get(`${API}/work-ops`, handle(() => HttpResponse.json(workOps()))),
+  http.get(
+    `${API}/work-ops`,
+    handle((ctx) => {
+      // the machines of the chosen branch; «Усі філії» — of all of them
+      const own = new Set(scopeOf(ctx).filter((id) => workshops().includes(id)).flatMap((id) => branchOps(id).ops.filter((o) => !o.absent).map((o) => o.key)))
+      return HttpResponse.json(workOps().filter((o) => own.has(o.key)))
+    }),
+  ),
   http.put(
     `${API}/work-ops`,
     handle(async ({ request, user }) => {

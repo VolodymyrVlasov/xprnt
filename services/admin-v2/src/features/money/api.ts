@@ -6,11 +6,11 @@ import { useOrganizations } from '@/components/order/requisites/api'
 import { api } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
-import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target } from './types'
+import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target, Till } from './types'
 
 // ---------------------------------------------------------------- journal state (session)
 
-export type ReceiptCol = 'number' | 'company' | 'order' | 'method' | 'amount' | 'state' | 'sent' | 'comment'
+export type ReceiptCol = 'number' | 'company' | 'branch' | 'order' | 'method' | 'amount' | 'state' | 'sent' | 'comment'
 export interface ReceiptFilters {
   q: string
   from: string | null
@@ -68,6 +68,8 @@ export const useBankStore = journal<BankTab, BankFilters, BankCol>('xprnt-bank',
 const FISCAL = 'fiscal'
 const BANK = 'bank'
 const enc = encodeURIComponent
+/** the branch matters only for a cash register */
+const servicePath = (t: Till, s: ServiceId, end = '') => `/payment-settings/${enc(t.companyId)}/${s}${end}${s === 'prro' ? `?branchId=${enc(t.branchId)}` : ''}`
 const many = (v: string[] | null) => (v ? v.join(',') || 'none' : undefined)
 
 function useJournal<P extends CursorPage<unknown>>(path: string, key: string, query: Record<string, string | undefined>) {
@@ -158,16 +160,16 @@ export function useMoneyWrites() {
     retry: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/retry`)),
     returnOrder: (ref: string, b: { key: string; items: Array<{ id: string; quantity: number }>; reason: string; comment: string }) => w(api.post<ReceiptRow[]>(`/orders/${enc(ref)}/return`, b)),
     sendReceipt: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/send`)),
-    moveCash: (companyId: string, b: { key: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }) => w(api.post<ReceiptRow>(`/fiscal/shifts/${enc(companyId)}/cash`, b)),
-    closeShift: (companyId: string) => w(api.post<ShiftView>(`/fiscal/shifts/${enc(companyId)}/close`)),
+    moveCash: (t: Till, b: { key: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }) => w(api.post<ReceiptRow>(`/fiscal/shifts/${enc(t.companyId)}/${enc(t.branchId)}/cash`, b)),
+    closeShift: (t: Till) => w(api.post<ShiftView>(`/fiscal/shifts/${enc(t.companyId)}/${enc(t.branchId)}/close`)),
     sync: () => w(api.post<{ added: number; allocated: number; confirmed: number }>('/bank/sync')),
     addIncome: (b: { key: string; companyId: string; service: 'privat' | 'mono'; targetId: string; amount: number; at: string; documentNo: string; party: string }) => w(api.post<OperationView>('/bank/operations', b)),
     allocate: (id: string, items: Array<{ id: string; amount: number }>) => w(api.post<OperationView>(`${operation(id)}/allocate`, { items })),
     unallocate: (id: string, reason: string) => w(api.post<OperationView>(`${operation(id)}/unallocate`, { reason })),
     refund: (id: string, b: Omit<BankOperation['refunds'][number], 'posting'>) => w(api.post<OperationView>(`${operation(id)}/refund`, b)),
     saveRules: (b: MoneyRules) => settings(api.put<MoneySettings>('/payment-settings', b)),
-    connect: (companyId: string, s: ServiceId, b: NewConnection) => settings(api.put<MoneySettings>(`/payment-settings/${companyId}/${s}`, b)),
-    disconnect: (companyId: string, s: ServiceId) => settings(api.delete<MoneySettings>(`/payment-settings/${companyId}/${s}`)),
-    checkConnection: (companyId: string, s: ServiceId, b: NewConnection) => api.post<{ ok: boolean; text: string }>(`/payment-settings/${companyId}/${s}/check`, b),
+    connect: (t: Till, s: ServiceId, b: NewConnection) => settings(api.put<MoneySettings>(servicePath(t, s), b)),
+    disconnect: (t: Till, s: ServiceId) => settings(api.delete<MoneySettings>(servicePath(t, s))),
+    checkConnection: (t: Till, s: ServiceId, b: NewConnection) => api.post<{ ok: boolean; text: string }>(servicePath(t, s, '/check'), b),
   }
 }

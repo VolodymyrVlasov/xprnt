@@ -234,6 +234,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/prepress/`, звіти — `features/order-doc/ReportPages.tsx`.
 
+### 42. Поділ за філіями
+Логіка: [specs/42-branches-split.md](specs/42-branches-split.md)  
+[Br-Card](screens/Br-Card.html) · [Br-Cash](screens/Br-Cash.html) · [Br-Emp-Card](screens/Br-Emp-Card.html) · [Br-Emp-List](screens/Br-Emp-List.html) · [Br-Emp-Shifts-Day](screens/Br-Emp-Shifts-Day.html) · [Br-Emp-Shifts](screens/Br-Emp-Shifts.html) · [Br-Equip-Card](screens/Br-Equip-Card.html) · [Br-Equip-List](screens/Br-Equip-List.html) · [Br-List](screens/Br-List.html) · [Br-Order](screens/Br-Order.html) · [Br-Orders-One](screens/Br-Orders-One.html) · [Br-Orders](screens/Br-Orders.html) · [Br-Perm](screens/Br-Perm.html) · [Br-Schedule](screens/Br-Schedule.html)
+
+Реалізація: `services/admin-v2/src/features/branches/scope.ts`, `src/mocks/branchScope.ts`; правки в розділах замовлень, каси, цеху, працівників і обладнання.
+
 ### 43. Договори з клієнтами, публічна оферта
 Логіка: [specs/43-contracts-offer.md](specs/43-contracts-offer.md)  
 [Contr-List](screens/Contr-List.html) · [Contr-New](screens/Contr-New.html) · [Contr-Draft](screens/Contr-Draft.html) · [Contr-Send](screens/Contr-Send.html) · [Contr-Sign](screens/Contr-Sign.html) · [Contr-Signed](screens/Contr-Signed.html) · [Contr-Amend](screens/Contr-Amend.html) · [Contr-End](screens/Contr-End.html) · [Offer-Accepted](screens/Offer-Accepted.html) · [Contr-Set](screens/Contr-Set.html) · [Offer-Edit](screens/Offer-Edit.html) · [Offer-Publish](screens/Offer-Publish.html) · [Help-Contracts](screens/Help-Contracts.html)

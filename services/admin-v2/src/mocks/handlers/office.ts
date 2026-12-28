@@ -12,7 +12,8 @@ import type { User } from '@/types'
 
 import { FX } from '../data/nomenclature'
 import { NBU } from '../data/office'
-import { db, saveDb, workshop } from '../db'
+import { homeBranch, oneBranch } from '../branchScope'
+import { db, saveDb } from '../db'
 import { equipmentState } from '../equipmentStore'
 import { nomState } from '../nomenclatureStore'
 import { officeStore } from '../officeStore'
@@ -27,10 +28,10 @@ const nameOf = (u: User) => `${u.name} ${u.lastname ?? ''}`.trim()
 /** the server checks what the browser has checked */
 export const discountRefusal = (u: User, lines: Array<{ price: number; discount?: number }>, order: number) => (u.role.role === 'admin' ? null : discountError(lines, order, officeStore.get().discounts))
 
-/** the settings of a branch, by default of the one with the workshop */
-function printOf(url: URL): PrintSettings {
+/** the settings of a branch: `?branchId=`, else the one chosen in the header, else the main one of the person */
+function printOf(ctx: Parameters<typeof oneBranch>[0]): PrintSettings {
   const { print } = officeStore.get()
-  const branchId = url.searchParams.get('branchId') ?? workshop().id
+  const branchId = oneBranch(ctx) ?? homeBranch(ctx.user)
   return print[branchId] ?? { branchId, agent: false, printers: [], forms: Object.fromEntries(FORM_KEYS.map((k) => [k, { printerId: null, copies: 1, auto: false }])) as PrintSettings['forms'] }
 }
 
@@ -77,12 +78,12 @@ const access = (u: User): UserAccess => ({ passwordAt: officeStore.get().passwor
 
 export const officeHandlers = [
   // every branch has its own printers
-  http.get(`${API}/print-settings`, handle(({ url }) => HttpResponse.json(printOf(url)))),
+  http.get(`${API}/print-settings`, handle((ctx) => HttpResponse.json(printOf(ctx)))),
   http.put(
     `${API}/print-settings`,
-    admin(async ({ request, url }) => {
-      const b = (await request.json()) as PrintSettings
-      const { branchId, agent } = printOf(url)
+    admin(async (ctx) => {
+      const b = (await ctx.request.json()) as PrintSettings
+      const { branchId, agent } = printOf(ctx)
       const print = { branchId, agent, printers: b.printers.map((p) => ({ ...p, name: p.name.trim() })), forms: b.forms }
       const wrong = printError(print)
       if (wrong) return error(422, wrong)

@@ -4,6 +4,7 @@
  * (sensible values, no board), marked `// mock`.
  * Machine and option ids are the ones nomenclature bindings already use (eq-4065 / cmyk40 …).
  */
+import { SEED_BRANCHES } from './companies'
 import type { Equipment, EquipmentEvent, EquipmentFolder, EquipmentOption } from '@/features/equipment/types'
 
 const C4065_MULT = [7.5, 5.3, 3.6, 3, 2.7, 2.3, 2, 1.8, 1.6, 1.5, 1.4]
@@ -31,10 +32,11 @@ export const EQUIPMENT_FOLDERS: EquipmentFolder[] = [
   { id: 'ef-post', parentId: null, name: 'Постдрук', order: 3 },
 ]
 
-type MachineSeed = Omit<Equipment, 'status' | 'imageId' | 'description' | 'margins' | 'lengthUnits' | 'trainingMaterials' | 'minW' | 'minH' | 'maxW' | 'maxH' | 'rollMinW' | 'rollMaxW' | 'amortCost' | 'amortUnits' | 'amortCurrency'> &
+type MachineSeed = Omit<Equipment, 'status' | 'branchId' | 'imageId' | 'description' | 'margins' | 'lengthUnits' | 'trainingMaterials' | 'minW' | 'minH' | 'maxW' | 'maxH' | 'rollMinW' | 'rollMaxW' | 'amortCost' | 'amortUnits' | 'amortCurrency'> &
   Partial<Equipment>
 
 const machine = (m: MachineSeed): Omit<Equipment, 'status'> => ({
+  branchId: SEED_BRANCHES[0].id,
   description: '',
   imageId: null,
   minW: null,

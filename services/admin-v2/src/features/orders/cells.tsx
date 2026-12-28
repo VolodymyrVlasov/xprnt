@@ -2,7 +2,9 @@ import { format } from 'date-fns'
 import { Check, CircleAlert, Clock4, Layers, Repeat, Undo2, X } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { useBranches } from '@/components/order/requisites/api'
 import { StatusBadge } from '@/components/shared/StatusBadge'
+import { useBranchScope } from '@/features/branches/scope'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { PAYMENT_STATUS_LABEL } from '@/lib/status'
@@ -120,7 +122,37 @@ export function ClientCell({ order }: { order: Order }) {
   )
 }
 
+/** who hands the order over; under it — who makes it, if it is another branch */
+export function BranchCell({ order }: { order: Order }) {
+  const branches = useBranches().data
+  const name = (id: string) => branches?.find((b) => b.id === id)?.name ?? ''
+  return (
+    <>
+      <span className="block truncate">{name(order.branch_id)}</span>
+      {order.production_branch_id !== order.branch_id && <div className="truncate text-xs leading-4 text-muted-foreground">виготовляє {name(order.production_branch_id)}</div>}
+    </>
+  )
+}
+
+/** one branch is chosen: what the other one does with the order (Br-Orders-One) */
+function OtherBranch({ order }: { order: Order }) {
+  const { showBranch, branchId } = useBranchScope()
+  const branches = useBranches().data
+  if (showBranch || order.branch_id === order.production_branch_id) return null
+  const makes = order.branch_id === branchId
+  return <div className="truncate text-xs leading-4 text-muted-foreground">{`${makes ? 'виготовляє' : 'видає'} ${branches?.find((b) => b.id === (makes ? order.production_branch_id : order.branch_id))?.name ?? ''}`}</div>
+}
+
 export function DeliveryCell({ order }: { order: Order }) {
+  return (
+    <>
+      <Delivery order={order} />
+      <OtherBranch order={order} />
+    </>
+  )
+}
+
+function Delivery({ order }: { order: Order }) {
   const d = order.delivery
   if (d.type === 'pickup') return <span className="text-muted-foreground">Самовивіз</span>
   if (d.type === 'taxi')

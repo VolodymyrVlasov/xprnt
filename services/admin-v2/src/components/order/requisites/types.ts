@@ -22,8 +22,6 @@ export interface ReqDelivery {
   /** НП */
   city: string | null
   warehouse: string | null
-  /** самовивіз */
-  branchId: string | null
   /** таксі */
   address: string | null
   time: string | null
@@ -44,7 +42,7 @@ export interface Requisites {
   urgent: boolean
 }
 
-export type ReqKey = 'client' | 'payment' | 'delivery' | 'deadline' | 'channel'
+export type ReqKey = 'client' | 'payment' | 'delivery' | 'branch' | 'deadline' | 'channel'
 
 export const PAYMENT_LABEL: Record<PaymentMethod, string> = { cash: 'Готівка', card: 'Термінал', liqpay: 'LiqPay', monopay: 'Monopay', bank: 'Безготівка' }
 export const PAYMENT_SUB: Record<PaymentMethod, string> = { cash: 'каса філії', card: 'monobank на телефоні', liqpay: 'посилання / картка', monopay: 'посилання / QR', bank: 'рахунок-фактура' }

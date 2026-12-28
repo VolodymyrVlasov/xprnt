@@ -69,8 +69,18 @@ export interface BranchHours extends Hours {
   lunchMinutes: number
 }
 
-/** a day set by hand or by the distribution; null — a day off. Wins over the schedule */
-export type ShiftMap = Record<string, Record<Ymd, Hours | null>>
+/** hours in a branch; without `branchId` — in the main branch of the person */
+export type ShiftHours = Hours & { branchId?: string }
+/** a day set by hand or by the distribution; null — a day off. Wins over the schedule. One day — one branch */
+export type ShiftMap = Record<string, Record<Ymd, ShiftHours | null>>
+
+/** a branch as the calendar needs it */
+export interface CalendarBranch {
+  id: string
+  name: string
+  workshop: boolean
+  hours: BranchHours
+}
 
 // ---------------------------------------------------------------- operations
 
@@ -88,6 +98,8 @@ export interface WorkOp {
   machineName: string | null
   /** the machine is broken: the operation cannot be planned */
   broken: boolean
+  /** the branch has no machine for it */
+  absent?: boolean
   unit: string
   setupMin: number
   /** units per hour; null — only the preparation time */
@@ -196,7 +208,7 @@ export interface PlanResult {
   blocked: BlockedStep[]
 }
 
-/** GET /production/plan */
+/** GET /production/plan: every branch with a workshop has a plan of its own */
 export interface PlanPerson {
   id: string
   name: string
@@ -205,12 +217,32 @@ export interface PlanPerson {
   /** working intervals by days, lunch is cut out */
   days: Record<Ymd, Segment[]>
 }
-export interface PlanResponse extends PlanResult {
+export interface BranchPlan extends PlanResult {
+  branchId: string
+  name: string
   branch: BranchHours
-  from: Ymd
-  to: Ymd
   people: PlanPerson[]
   machines: { id: string; name: string }[]
+}
+export interface PlanResponse {
+  from: Ymd
+  to: Ymd
+  plans: BranchPlan[]
+}
+
+/** what an order needs to know about its branches */
+export interface OrderBranches {
+  /** accepts and hands over */
+  branchId?: string
+  /** makes; without it — the same branch if it can, else the first one that can */
+  productionBranchId?: string
+}
+/** can a branch make these items and when */
+export interface BranchReady {
+  branchId: string
+  readyAt: string | null
+  /** operations the branch has no machine for */
+  missing: string[]
 }
 
 /** POST /production/ready — the nearest ready time of a new order */
@@ -226,11 +258,16 @@ export interface ReadyResponse {
   dryHours: number
   tasks: PlanTask[]
   blocked: BlockedStep[]
+  /** where it is made */
+  productionBranchId: string
+  /** every branch with a workshop; `readyAt` counts the way to the branch that hands over */
+  branches: BranchReady[]
 }
 
 // ---------------------------------------------------------------- distribution of shifts
 
 export interface DistributeInput {
+  branchId: string
   ids: string[]
   from: Ymd
   to: Ymd

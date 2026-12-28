@@ -11,19 +11,20 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useBranchScope } from '@/features/branches/scope'
 import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
-import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
+import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, registerKey, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
 import { Card, ConnectionBadge, Note } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
-import type { BankId, Connection, MoneyRules, ServiceId } from '@/features/money/types'
+import type { BankId, CompanyService, Connection, MoneyRules, ServiceId, Till } from '@/features/money/types'
 import { SettingsTabs } from '@/features/system/SettingsTabs'
 
 const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, account: null, from: null, error: null }
 const NAME_LABEL: Record<ServiceId, string> = { prro: 'Назва каси', liqpay: 'Публічний ключ', monopay: 'Назва', privat: 'Рахунок', mono: 'Рахунок' }
 const KEY_LABEL: Record<ServiceId, string> = { prro: 'Токен каси', liqpay: 'Приватний ключ', monopay: 'Токен', privat: 'Токен', mono: 'Токен' }
 
-type Connections = Partial<Record<ServiceId, Connection>>
+type Connections = Partial<Record<CompanyService, Connection>>
 const BANKS: BankId[] = ['privat', 'mono']
 const accountName = (all: Connections | undefined, bank: BankId | null) => (bank ? `${BANK_LABEL[bank]} ${all?.[bank]?.name ?? ''}`.trim() : 'Рахунок не вибрано')
 
@@ -31,9 +32,10 @@ const accountName = (all: Connections | undefined, bank: BankId | null) => (bank
 export function PaymentSettingsPage() {
   const orgs = useOrganizations().data
   const settings = useMoneySettings().data
+  const { branches, multi } = useBranchScope()
   const writes = useMoneyWrites()
   const [draft, setDraft] = useState<Partial<MoneyRules>>({})
-  const [edit, setEdit] = useState<{ companyId: string; company: string; service: ServiceId } | null>(null)
+  const [edit, setEdit] = useState<{ till: Till; title: string; service: ServiceId; saved: Connection } | null>(null)
   const [busy, setBusy] = useState(false)
   const rules = settings && { ...settings.rules, ...draft }
   const dirty = Boolean(settings && Object.entries(draft).some(([k, v]) => settings.rules[k as keyof MoneyRules] !== v))
@@ -78,19 +80,23 @@ export function PaymentSettingsPage() {
                   <tr key={o.id} className="[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:p-1">
                     <td className="truncate font-medium pl-4!">{o.name}</td>
                     {SERVICES.map((s) => {
-                      const c = settings.connections[o.id]?.[s]
                       if (!servicesOf(o).includes(s)) return <td key={s} className="px-3! text-muted-foreground">—</td>
+                      // every branch has a cash register of its own
+                      const cells = s === 'prro' ? branches.map((b) => ({ branchId: b.id, branch: multi ? b.name : '', c: settings.registers[registerKey({ companyId: o.id, branchId: b.id })] })) : [{ branchId: '', branch: '', c: settings.connections[o.id]?.[s] }]
                       return (
                         <td key={s}>
+                          {cells.map(({ branchId, branch, c }) => (
                           <button
+                            key={branchId}
                             type="button"
-                            aria-label={`${SERVICE_LABEL[s]}, ${o.name}: ${CONNECTION_LABEL[c?.state ?? 'off']}`}
-                            onClick={() => setEdit({ companyId: o.id, company: o.name, service: s })}
+                            aria-label={`${[SERVICE_LABEL[s], o.name, branch].filter(Boolean).join(', ')}: ${CONNECTION_LABEL[c?.state ?? 'off']}`}
+                            onClick={() => setEdit({ till: { companyId: o.id, branchId }, title: [SERVICE_LABEL[s], o.name, branch].filter(Boolean).join(' · '), service: s, saved: c ?? OFF })}
                             className="flex min-h-12 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-md border-none bg-transparent px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
                           >
                             <ConnectionBadge c={c} />
-                            {c && c.state !== 'off' && <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">{isAcquiring(s) ? accountName(settings.connections[o.id], c.account) : c.name}</span>}
+                            {(branch || (c && c.state !== 'off')) && <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">{[branch, c && c.state !== 'off' && (isAcquiring(s) ? accountName(settings.connections[o.id], c.account) : c.name)].filter(Boolean).join(' · ')}</span>}
                           </button>
+                          ))}
                         </td>
                       )
                     })}
@@ -123,12 +129,12 @@ export function PaymentSettingsPage() {
           </div>
         </>
       )}
-      {edit && settings && <ConnectionDialog {...edit} saved={settings.connections[edit.companyId]?.[edit.service] ?? OFF} all={settings.connections[edit.companyId]} onClose={() => setEdit(null)} />}
+      {edit && settings && <ConnectionDialog {...edit} all={settings.connections[edit.till.companyId]} onClose={() => setEdit(null)} />}
     </div>
   )
 }
 
-function ConnectionDialog({ companyId, company, service, saved, all, onClose }: { companyId: string; company: string; service: ServiceId; saved: Connection; all: Connections | undefined; onClose: () => void }) {
+function ConnectionDialog({ till, title, service, saved, all, onClose }: { till: Till; title: string; service: ServiceId; saved: Connection; all: Connections | undefined; onClose: () => void }) {
   const writes = useMoneyWrites()
   const acquiring = isAcquiring(service)
   const accounts = BANKS.filter((b) => all?.[b] && all[b].state !== 'off')
@@ -152,9 +158,7 @@ function ConnectionDialog({ companyId, company, service, saved, all, onClose }: 
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
       <DialogContent style={{ maxWidth: 520 }} aria-describedby="">
         <DialogHeader>
-          <DialogTitle>
-            {SERVICE_LABEL[service]} · {company}
-          </DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         {/* the saved key never comes back: only its end is shown */}
         <Field label={KEY_LABEL[service]}>
@@ -198,7 +202,7 @@ function ConnectionDialog({ companyId, company, service, saved, all, onClose }: 
               variant="ghost"
               disabled={busy}
               onClick={() =>
-                void act('Не відключено', writes.disconnect(companyId, service), () => {
+                void act('Не відключено', writes.disconnect(till, service), () => {
                   toast.success(`${SERVICE_LABEL[service]} відключено`)
                   onClose()
                 })
@@ -212,14 +216,14 @@ function ConnectionDialog({ companyId, company, service, saved, all, onClose }: 
               Скасувати
             </Button>
           )}
-          <Button variant="outline" disabled={busy || !ready} onClick={() => void act('Не перевірено', writes.checkConnection(companyId, service, body), setChecked)}>
+          <Button variant="outline" disabled={busy || !ready} onClick={() => void act('Не перевірено', writes.checkConnection(till, service, body), setChecked)}>
             <RefreshCw />
             Перевірити
           </Button>
           <Button
             disabled={busy || !ready}
             onClick={() =>
-              void act('Не підключено', writes.connect(companyId, service, body), () => {
+              void act('Не підключено', writes.connect(till, service, body), () => {
                 toast.success(`${SERVICE_LABEL[service]} підключено`)
                 onClose()
               })

@@ -54,16 +54,16 @@ describe('branches', () => {
     expect([hoursText(podil.hours), lunchText(podil.hours)]).toEqual(['Пн–пт 10:00–19:00', '13:00–13:40'])
     expect(['073 047 22 12', '0800332042', '+380 73 047 22 12'].map((x) => formatPhone(normalizePhone(x)))).toEqual(['+380 73 047 22 12', '0 800 332 042', '+380 73 047 22 12'])
   })
-  it('one workshop, at least one place of collecting', () => {
+  it('at least one workshop and one place of collecting', () => {
     expect(branchError(podil, SEED_BRANCHES)).toBeNull()
-    expect(branchError({ ...podil, workshop: false }, SEED_BRANCHES)).toBe('Цех має бути в одній із філій')
-    expect(branchError({ ...podil, id: 'x', name: 'Друга' }, SEED_BRANCHES)).toBe('Цех уже в філії «Поділ»')
+    expect(branchError({ ...podil, workshop: false }, SEED_BRANCHES)).toBe('Цех має бути хоча б в одній філії')
+    expect(branchError({ ...podil, id: 'x', name: 'Друга' }, SEED_BRANCHES)).toBeNull()
     expect(branchError({ ...podil, pickup: false }, SEED_BRANCHES)).toBe('Видавати замовлення має хоча б одна філія')
   })
   it('the plan of the workshop takes the hours of the branch', async () => {
     const { db } = await import('../db')
     const { calendar } = await import('../production')
     db.branches[0].hours = { ...db.branches[0].hours, end: '20:00' }
-    expect(calendar().branch.end).toBe('20:00')
+    expect(calendar().branches[0].hours.end).toBe('20:00')
   })
 })

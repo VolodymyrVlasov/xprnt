@@ -140,7 +140,7 @@ export interface OrderListResponse {
   items: Order[]
 }
 
-export type OrderColumnId = 'payment' | 'number' | 'client' | 'sum' | 'status' | 'delivery' | 'deadline' | 'manager' | 'executor' | 'channel'
+export type OrderColumnId = 'payment' | 'number' | 'client' | 'sum' | 'status' | 'branch' | 'delivery' | 'deadline' | 'manager' | 'executor' | 'channel'
 
 export interface TableColumnSetting {
   id: OrderColumnId

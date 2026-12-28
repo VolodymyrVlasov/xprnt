@@ -4,9 +4,11 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
+import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { useBranchScope } from '@/features/branches/scope'
 import { WIDGETS, WIDGET_ORDER } from '@/features/dashboard/widgetRegistry'
 import { api } from '@/lib/api'
 import { CAPABILITIES, NAV_ACCESS, NAV_ITEMS, type NavKey } from '@/lib/permissions'
@@ -59,6 +61,8 @@ const NOTE: Record<string, string> = {
 const ADMIN_ONLY = new Set(['constructor', 'purge', 'fin:finance'])
 
 interface Row {
+  /** a choice of two in place of the switch: [off, on] */
+  options?: [string, string]
   key: string
   label: string
   sub?: string
@@ -77,10 +81,13 @@ export function PermissionsPage() {
 
 function Permissions() {
   const qc = useQueryClient()
+  const { multi } = useBranchScope()
   const saved = useQuery({ queryKey: ['permissions'], queryFn: () => api.get<Record<string, boolean>>('/system/permissions') })
   const [draft, setDraft] = useState<Record<string, boolean>>({})
   const groups = useMemo<Array<{ title: string; rows: Row[] }>>(
     () => [
+      // main branch and those where the person also works, or every branch of the system
+      ...(multi ? [{ title: '', rows: [{ key: 'branches_all', label: 'Філії, які видно', options: ['Свої', 'Усі'] as [string, string], def: () => false }] }] : []),
       { title: 'Розділи', rows: NAV_ITEMS.map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
       {
         title: 'Віджети дашборду',
@@ -94,7 +101,7 @@ function Permissions() {
         ],
       },
     ],
-    [],
+    [multi],
   )
   const value = (row: Row, r: Role) => draft[`${row.key}:${r}`] ?? saved.data?.[`${row.key}:${r}`] ?? row.def(r)
   const changes = Object.entries(draft).filter(([k, v]) => v !== (saved.data?.[k] ?? groups.flatMap((g) => g.rows).find((x) => k.startsWith(`${x.key}:`))?.def(k.split(':').at(-1) as Role)))
@@ -179,7 +186,7 @@ function Permissions() {
                       {row.sub && <span className="text-xs text-muted-foreground">{row.sub}</span>}
                     </td>
                     <td className="text-center">
-                      <Switch checked disabled aria-label={`${row.label}: адміністратор`} />
+                      {row.options ? <span className="text-muted-foreground">{row.options[1]}</span> : <Switch checked disabled aria-label={`${row.label}: адміністратор`} />}
                     </td>
                     {ROLES.map((r) => {
                       const k = `${row.key}:${r.id}`
@@ -187,6 +194,17 @@ function Permissions() {
                       const locked = ADMIN_ONLY.has(row.key)
                       return (
                         <td key={r.id} className={cn('text-center', changed && 'bg-warning-soft')}>
+                          {row.options ? (
+                            <Segmented
+                              ariaLabel={`${row.label}: ${r.label}`}
+                              value={value(row, r.id) ? 'on' : 'off'}
+                              onChange={(v) => setDraft((d) => ({ ...d, [k]: v === 'on' }))}
+                              options={[
+                                { value: 'off', label: row.options[0] },
+                                { value: 'on', label: row.options[1] },
+                              ]}
+                            />
+                          ) : (
                           <Switch
                             checked={value(row, r.id)}
                             disabled={locked}
@@ -194,6 +212,7 @@ function Permissions() {
                             aria-label={`${row.label}: ${r.label}`}
                             onCheckedChange={(v) => setDraft((d) => ({ ...d, [k]: v }))}
                           />
+                          )}
                           {NOTE[k] && value(row, r.id) && <span className="block text-xs text-muted-foreground">{NOTE[k]}</span>}
                         </td>
                       )
@@ -212,11 +231,13 @@ function Permissions() {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <>
-      <tr>
-        <td colSpan={5} className="border-b bg-muted/60 px-4 py-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-          {title}
-        </td>
-      </tr>
+      {title && (
+        <tr>
+          <td colSpan={5} className="border-b bg-muted/60 px-4 py-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+            {title}
+          </td>
+        </tr>
+      )}
       {children}
     </>
   )

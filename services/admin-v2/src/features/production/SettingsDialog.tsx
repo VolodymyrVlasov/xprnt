@@ -7,20 +7,24 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { BranchField } from '@/features/branches/BranchField'
 import { ApiError } from '@/lib/api'
 
 import { type PlanSettingsForm, usePlanSettings, useSavePlanSettings } from './api'
 import { WeekDays } from './WeekDays'
 
-/** «Налаштування розрахунку»: hours of the branch and the rule of the ready time (Report-Schedule-Settings). */
-export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const q = usePlanSettings(open)
+/** «Налаштування розрахунку»: hours of a branch and the rule of the ready time (Report-Schedule-Settings). */
+export function SettingsDialog({ open, branches, onOpenChange }: { open: boolean; branches: { id: string; name: string }[]; onOpenChange: (v: boolean) => void }) {
+  const [chosen, setChosen] = useState<string>()
+  const branchId = branches.some((b) => b.id === chosen) ? chosen : branches[0]?.id
+  const q = usePlanSettings(open, branchId)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-5 sm:max-w-[520px]" style={{ '--field-bg': 'var(--background)' } as React.CSSProperties}>
         <DialogTitle>Налаштування розрахунку</DialogTitle>
         <DialogDescription className="sr-only">Робочий день філії і правило часу готовності</DialogDescription>
-        {q.data ? <Form key={q.dataUpdatedAt} value={q.data} onDone={() => onOpenChange(false)} /> : <Skeleton className="h-[380px]" />}
+        {branches.length > 1 && branchId && <BranchField value={branchId} branches={branches} onChange={setChosen} />}
+        {q.data ? <Form key={`${q.data.branchId}:${q.dataUpdatedAt}`} value={q.data} onDone={() => onOpenChange(false)} /> : <Skeleton className="h-[380px]" />}
       </DialogContent>
     </Dialog>
   )

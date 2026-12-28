@@ -7,6 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { BranchField } from '@/features/branches/BranchField'
+import { useBranchScope } from '@/features/branches/scope'
 import { Card, Chip } from '@/features/money/parts'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -21,14 +23,27 @@ import { useDraft } from './useDraft'
 /** «Налаштування» → «Друк» (/system/settings/print, Set-Print, Set-Print-Printer) */
 export function PrintSettingsPage() {
   usePageTitle('Налаштування: друк')
-  const saved = usePrintSettings().data
+  const { showBranch, branches, home } = useBranchScope()
+  const [picked, setPicked] = useState<string | null>(null)
+  // with «Усі філії» the branch is chosen here; one draft — one branch
+  const branchId = (showBranch && picked) || home
+  return branchId && <BranchPrint key={branchId} branchId={branchId} choice={showBranch && <BranchField value={branchId} branches={branches} onChange={setPicked} className="w-64" />} />
+}
+
+function BranchPrint({ branchId, choice }: { branchId: string; choice: React.ReactNode }) {
+  const saved = usePrintSettings(branchId).data
   const save = useSavePrint()
   const { value: s, dirty, up, reset } = useDraft(saved)
   const [edit, setEdit] = useState<Printer | null>(null)
   const setForm = (k: FormKey, p: Partial<FormPrint>) => up((v) => ({ ...v, forms: { ...v.forms, [k]: { ...v.forms[k], ...p } } }))
   const put = (p: Printer) => up((v) => ({ ...v, printers: v.printers.some((x) => x.id === p.id) ? v.printers.map((x) => (x.id === p.id ? p : x)) : [...v.printers, p] }))
   return (
-    <SettingsPage tab="print" ready={Boolean(s)} bar={<SaveBar name="Друк" dirty={dirty} error={Boolean(s && printError(s))} save={() => save(s!)} reset={reset} />}>
+    <SettingsPage tab="print" ready={Boolean(s)} bar={
+        <div className="flex flex-none items-center gap-4">
+          <SaveBar name="Друк" dirty={dirty} error={Boolean(s && printError(s))} save={() => save(s!)} reset={reset} />
+          {choice}
+        </div>
+      }>
       {s && (
         <div className="grid flex-none grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-4">
           <Card

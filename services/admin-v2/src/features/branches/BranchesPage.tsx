@@ -9,6 +9,7 @@ import { formatPhone } from '@/lib/phone'
 
 import { useBranchList } from './api'
 import { fullAddress, hoursText, lunchText } from './model'
+import { chooseBranch } from './scope'
 
 const th = 'sticky top-0 z-[1] h-10 border-b bg-muted px-3 text-left text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted-foreground'
 
@@ -28,6 +29,21 @@ export function BranchesPage() {
       </section>
     )
   if (!q.data) return <Skeleton className="h-[360px] rounded-lg" />
+  const multi = q.data.length > 1
+  // the count opens the section of this branch
+  const count = (id: string, n: number, path: string, label: string) => (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={() => {
+        chooseBranch(id)
+        navigate(path)
+      }}
+      className="num cursor-pointer border-none bg-transparent p-0 text-[13px] font-medium text-primary hover:underline"
+    >
+      {n}
+    </button>
+  )
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
@@ -45,10 +61,12 @@ export function BranchesPage() {
               <col style={{ width: 160 }} />
               <col style={{ width: 170 }} />
               <col style={{ width: 200 }} />
+              {multi && <col style={{ width: 110 }} />}
+              {multi && <col style={{ width: 110 }} />}
             </colgroup>
             <thead>
               <tr>
-                {['Філія', 'Робочі години', 'Телефон', 'Месенджери', 'Призначення'].map((h) => (
+                {['Філія', 'Робочі години', 'Телефон', 'Месенджери', 'Призначення', ...(multi ? ['Працівники', 'Обладнання'] : [])].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -76,6 +94,8 @@ export function BranchesPage() {
                     <td className="num">{formatPhone(b.phone) || '—'}</td>
                     <td className="num">{formatPhone(b.messengerPhone) || '—'}</td>
                     <td>{[b.workshop && 'Цех', b.pickup && 'Видача замовлень'].filter(Boolean).join(' · ') || '—'}</td>
+                    {multi && <td>{count(b.id, b.employees, '/system/employees', `Працівники: ${b.name}`)}</td>}
+                    {multi && <td>{count(b.id, b.equipment, '/workshop/equipment', `Обладнання: ${b.name}`)}</td>}
                   </tr>
                 )
               })}

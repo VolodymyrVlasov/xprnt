@@ -8,7 +8,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { isoDay } from '@/features/production/model/calendar'
+import { BranchField } from '@/features/branches/BranchField'
+import { useBranchScope } from '@/features/branches/scope'
+import { branchHours, isoDay } from '@/features/production/model/calendar'
 import type { DistributeInput, DistributeResult, Employee, Ymd } from '@/features/production/types'
 import { dayLabel } from '@/features/production/view'
 import { formatMinutes, plural } from '@/lib/format'
@@ -16,20 +18,22 @@ import { cn } from '@/lib/utils'
 
 import { type EmployeesState, useApplyShifts, useShiftPreview } from './api'
 import { plusDays, weekDays } from './hours'
-import { fullName, shortTime } from './view'
+import { canWorkAt, fullName, shortTime } from './view'
 
 const WEEKS = 4
 const MIN_SHIFT_H = 3
 
 /** «Розподілити порівну» (Emp-Shifts-Auto): equal days and hours for people with another job, with a preview. */
 export function DistributeDialog({ data, from, onClose }: { data: EmployeesState; from: Ymd; onClose: () => void }) {
-  const people = data.employees.filter((e) => e.plan === 'reserve' || e.otherJob)
+  const scope = useBranchScope()
+  const [branchId, setBranchId] = useState(scope.branchId ?? data.branches[0].id)
+  const people = data.employees.filter((e) => (e.plan === 'reserve' || e.otherJob) && canWorkAt(e, branchId))
   const [ids, setIds] = useState(people.map((e) => e.id))
   const [period, setPeriod] = useState<{ from: Ymd | null; to: Ymd | null }>({ from, to: plusDays(from, WEEKS * 7 - 1) })
   const [minShift, setMinShift] = useState(String(MIN_SHIFT_H))
   const [maxWeek, setMaxWeek] = useState('')
   const [equalDays, setEqualDays] = useState(true)
-  const input: DistributeInput = { ids, from: period.from ?? '', to: period.to ?? '', minShiftMin: Math.max(1, Number(minShift) || MIN_SHIFT_H) * 60, maxWeekMin: Number(maxWeek) ? Number(maxWeek) * 60 : null, equalDays }
+  const input: DistributeInput = { branchId, ids, from: period.from ?? '', to: period.to ?? '', minShiftMin: Math.max(1, Number(minShift) || MIN_SHIFT_H) * 60, maxWeekMin: Number(maxWeek) ? Number(maxWeek) * 60 : null, equalDays }
   const valid = ids.length > 0 && input.from !== '' && input.to >= input.from
   const preview = useShiftPreview(input, valid)
   const apply = useApplyShifts()
@@ -39,6 +43,7 @@ export function DistributeDialog({ data, from, onClose }: { data: EmployeesState
       <DialogContent className="gap-5 sm:max-w-[760px]" style={{ '--field-bg': 'var(--background)' } as React.CSSProperties}>
         <DialogTitle>Розподілити порівну</DialogTitle>
         <DialogDescription className="sr-only">Зміни працівників, які мають іншу роботу</DialogDescription>
+        {scope.showBranch && <BranchField value={branchId} branches={data.branches} onChange={setBranchId} className="w-[240px]" />}
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {people.map((e) => (
             <label key={e.id} className="flex cursor-pointer items-center gap-2 text-sm">
@@ -65,7 +70,7 @@ export function DistributeDialog({ data, from, onClose }: { data: EmployeesState
             <InputWithUnit unit="год" inputMode="numeric" placeholder="—" value={maxWeek} onChange={(e) => setMaxWeek(e.target.value.replace(/\D/g, ''))} />
           </Field>
         </div>
-        {!valid ? null : r ? <Preview r={r} people={people.filter((e) => ids.includes(e.id))} from={input.from} to={input.to} workDays={data.branch.days} busy={preview.isFetching} /> : <Skeleton className="h-[230px]" />}
+        {!valid ? null : r ? <Preview r={r} people={people.filter((e) => ids.includes(e.id))} from={input.from} to={input.to} workDays={branchHours(data, branchId).days} busy={preview.isFetching} /> : <Skeleton className="h-[230px]" />}
         <DialogFooter className="sm:flex-row sm:justify-start">
           <Button
             disabled={!valid || !r || apply.isPending}

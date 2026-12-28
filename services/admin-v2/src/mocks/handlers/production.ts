@@ -2,46 +2,59 @@ import { http, HttpResponse } from 'msw'
 
 import { hoursError } from '@/features/branches/model'
 import { daysBetween, toHHMM, workIntervals, ymd } from '@/features/production/model/calendar'
-import { isoMinute, promise, standardFrom, standardReady } from '@/features/production/model/plan'
-import type { BranchHours, PlanItem, PlanResponse, PlanSettings, ReadyResponse, TaskPin } from '@/features/production/types'
+import { isoMinute, standardReady } from '@/features/production/model/plan'
+import type { BranchHours, BranchPlan, Employee, OrderBranches, PlanItem, PlanResponse, PlanSettings, ReadyResponse, TaskPin } from '@/features/production/types'
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
-import { db, saveDb, workshop } from '../db'
+import { homeBranch, oneBranch, scopeOf } from '../branchScope'
+import { db, planSettingsOf, saveDb } from '../db'
 import { equipmentState } from '../equipmentStore'
-import { calendar, currentPlan } from '../production'
+import { branchesReady, calendar, currentPlan, productionBranch } from '../production'
 import { API, error, handle } from './utils'
 
 const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
+const settingsBranch = (ctx: Parameters<typeof scopeOf>[0]) => {
+  const own = db.branches.filter((b) => b.workshop && scopeOf(ctx).includes(b.id))
+  return own[0] ?? db.branches[0]
+}
 
 export const productionHandlers = [
   http.get(
     `${API}/production/plan`,
-    handle(({ url }) => {
-      const from = url.searchParams.get('from') ?? ymd(now())
-      const to = url.searchParams.get('to') ?? from
-      const { tasks, orders, blocked } = currentPlan()
+    handle((ctx) => {
+      const p = ctx.url.searchParams
+      const from = p.get('from') ?? ymd(now())
+      const to = p.get('to') ?? from
       const c = calendar()
-      const inside = (t: (typeof tasks)[number]) => t.segments.some((s) => s.end.slice(0, 10) >= from && s.start.slice(0, 10) <= to)
-      const res: PlanResponse = {
-        branch: workshop().hours,
-        from,
-        to,
-        tasks: tasks.filter(inside),
-        orders,
-        blocked,
-        people: db.employees
-          .filter((e) => e.plan !== 'none')
-          .map((e) => ({
-            id: e.id,
-            name: `${e.name} ${e.lastname}`,
-            title: e.title,
-            plan: e.plan,
-            days: Object.fromEntries(daysBetween(from, to).map((d) => [d, workIntervals(e, d, c).map(([a, b]) => ({ start: `${d}T${toHHMM(a)}`, end: `${d}T${toHHMM(b)}` }))])),
-          })),
-        machines: equipmentState.items.map((m) => ({ id: m.id, name: m.shortName })),
-      }
-      return HttpResponse.json(res)
+      const scope = scopeOf(ctx)
+      const days = daysBetween(from, to)
+      const plans = db.branches
+        .filter((b) => b.workshop && scope.includes(b.id))
+        .map((b): BranchPlan => {
+          const { tasks, orders, blocked } = currentPlan(b.id)
+          const inside = tasks.filter((t) => t.segments.some((s) => s.end.slice(0, 10) >= from && s.start.slice(0, 10) <= to))
+          const works = (e: Employee) => e.branchId === b.id || inside.some((t) => t.employeeId === e.id) || days.some((d) => workIntervals(e, d, c, b.id).length)
+          return {
+            branchId: b.id,
+            name: b.name,
+            branch: b.hours,
+            tasks: inside,
+            orders,
+            blocked,
+            people: db.employees
+              .filter((e) => e.plan !== 'none' && works(e))
+              .map((e) => ({
+                id: e.id,
+                name: `${e.name} ${e.lastname}`,
+                title: e.title,
+                plan: e.plan,
+                days: Object.fromEntries(days.map((d) => [d, workIntervals(e, d, c, b.id).map(([x, y]) => ({ start: `${d}T${toHHMM(x)}`, end: `${d}T${toHHMM(y)}` }))])),
+              })),
+            machines: equipmentState.items.filter((m) => m.branchId === b.id).map((m) => ({ id: m.id, name: m.shortName })),
+          }
+        })
+      return HttpResponse.json({ from, to, plans } satisfies PlanResponse)
     }),
   ),
 
@@ -49,26 +62,23 @@ export const productionHandlers = [
   http.post(
     `${API}/production/ready`,
     handle(
-      async ({ request }) => {
-        const { items, order } = (await request.json()) as { items: PlanItem[]; order?: string }
-        const plan = currentPlan()
-        const s = db.planSettings
-        const branch = workshop().hours
-        const paidAt = now()
-        // an order in the queue already has its own time there, a new one goes after everything
-        const queued = order && [...plan.orders, ...plan.blocked].some((x) => x.order === order)
-        const own = queued ? null : plan.planner.add({ number: 'new', client: '', deadline: null, createdAt: '', urgent: false, items })
-        const tasks = own?.tasks ?? plan.tasks.filter((t) => t.order === order)
-        const found = plan.orders.find((o) => o.order === order)?.readyAt
-        const end = own ? own.readyAt : found ? new Date(found).getTime() : null
+      async (ctx) => {
+        const { items, order, ...asked } = (await ctx.request.json()) as { items: PlanItem[]; order?: string } & OrderBranches
+        const saved = db.orders.find((o) => o.number === order)
+        const branchId = asked.branchId ?? saved?.branch_id ?? oneBranch(ctx) ?? homeBranch(ctx.user)
+        const productionBranchId = asked.productionBranchId ?? saved?.production_branch_id ?? productionBranch(branchId, items)
+        const all = branchesReady(branchId, items, order)
+        const { ready, end, tasks, blocked } = all.find((x) => x.ready.branchId === productionBranchId) ?? all[0]
         return HttpResponse.json({
-          readyAt: end === null ? null : isoMinute((own ? promise(paidAt, end, s, branch) : standardFrom(new Date(end + s.bufferMin * 60_000), s, branch)).getTime()),
+          readyAt: ready.readyAt,
           workEnd: end === null ? null : isoMinute(end),
-          standardAt: isoMinute(standardReady(paidAt, s, branch).getTime()),
+          standardAt: isoMinute(standardReady(now(), planSettingsOf(productionBranchId), (db.branches.find((b) => b.id === branchId) ?? db.branches[0]).hours).getTime()),
           workMin: tasks.reduce((a, t) => a + t.minutes, 0),
           dryHours: Math.max(0, ...items.map((i) => i.dryHours)),
           tasks,
-          blocked: own?.blocked ?? plan.blocked.filter((b) => b.order === order),
+          blocked,
+          productionBranchId,
+          branches: all.map((x) => x.ready),
         } satisfies ReadyResponse)
       },
       { failable: false },
@@ -91,21 +101,30 @@ export const productionHandlers = [
     }),
   ),
 
-  http.get(`${API}/production/settings`, handle(() => HttpResponse.json({ ...db.planSettings, branch: workshop().hours }))),
+  // `?branchId=` or the choice in the header; «Усі філії» — the first one with a workshop
+  http.get(
+    `${API}/production/settings`,
+    handle((ctx) => {
+      const b = settingsBranch(ctx)
+      return HttpResponse.json({ ...planSettingsOf(b.id), branchId: b.id, branch: b.hours })
+    }),
+  ),
   http.put(
     `${API}/production/settings`,
-    handle(async ({ request, user }) => {
-      const no = denied(user)
+    handle(async (ctx) => {
+      const no = denied(ctx.user)
       if (no) return no
-      const { branch, ...s } = (await request.json()) as PlanSettings & { branch: BranchHours }
+      const { branch, branchId, ...s } = (await ctx.request.json()) as PlanSettings & { branch: BranchHours; branchId: string }
+      const target = db.branches.find((b) => b.id === branchId)
+      if (!target) return error(404, 'Філію не знайдено')
       if (!(s.bufferMin >= 0 && s.backupGainMin >= 0)) return error(422, 'Перевірте запас часу')
       if (!(s.standardReady > branch.start && s.standardReady <= branch.end)) return error(422, 'Час готовності має бути в межах робочого дня')
       const wrong = hoursError(branch)
       if (wrong) return error(422, wrong)
-      db.planSettings = s
-      workshop().hours = branch
+      db.planSettings[target.id] = s
+      target.hours = branch
       saveDb()
-      return HttpResponse.json({ ...s, branch })
+      return HttpResponse.json({ ...s, branchId, branch })
     }),
   ),
 ]

@@ -5,7 +5,8 @@ import { Segmented } from '@/components/shared/Segmented'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { isAbsent, isoDay, shiftOf, ymd } from '@/features/production/model/calendar'
+import { useBranchScope } from '@/features/branches/scope'
+import { branchHours, isAbsent, isoDay, shiftOf, ymd } from '@/features/production/model/calendar'
 import { now } from '@/lib/clock'
 import { formatMinutes, plural } from '@/lib/format'
 import { ROLE_LABEL } from '@/lib/permissions'
@@ -56,6 +57,7 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
   const navigate = useNavigate()
   const today = ymd(now())
   const week = weekDays(today)
+  const { showBranch, multi, nameOf } = useBranchScope()
   const scheduleName = (id: string | null) => data.schedules.find((s) => s.id === id)?.name
   return (
     <>
@@ -71,16 +73,17 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
           <table className="tbl w-full table-fixed border-collapse text-[13px]">
             <colgroup>
               <col />
-              <col style={{ width: 184 }} />
-              <col style={{ width: 124 }} />
-              <col style={{ width: 124 }} />
-              <col style={{ width: 196 }} />
-              <col style={{ width: 116 }} />
+              {showBranch && <col style={{ width: 128 }} />}
+              <col style={{ width: showBranch ? 156 : 184 }} />
+              <col style={{ width: showBranch ? 108 : 124 }} />
+              <col style={{ width: showBranch ? 116 : 124 }} />
+              <col style={{ width: showBranch ? 188 : 196 }} />
+              <col style={{ width: showBranch ? 108 : 116 }} />
               <col style={{ width: 116 }} />
             </colgroup>
             <thead>
               <tr>
-                {['Працівник', 'Посада', 'Доступ', 'У плані цеху', 'Графік', 'Цей тиждень', 'Сьогодні'].map((h) => (
+                {['Працівник', ...(showBranch ? ['Філія'] : []), 'Посада', 'Доступ', 'У плані цеху', 'Графік', 'Цей тиждень', 'Сьогодні'].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -107,6 +110,12 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
                         </span>
                       </span>
                     </td>
+                    {showBranch && (
+                      <td>
+                        <span className="block truncate">{nameOf(e.branchId)}</span>
+                        {e.extraBranchIds.length > 0 && <span className="block truncate text-xs leading-4 text-muted-foreground">також {e.extraBranchIds.map(nameOf).join(', ')}</span>}
+                      </td>
+                    )}
                     <td className="truncate">{e.title}</td>
                     <td className="text-muted-foreground">{ROLE_LABEL[e.role]}</td>
                     <td>
@@ -114,7 +123,12 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
                     </td>
                     <td className="truncate">{scheduleName(e.scheduleId) ?? <span className="text-muted-foreground">{e.otherJob ? 'За змінами, є інша робота' : 'За змінами'}</span>}</td>
                     <td className="num">{formatMinutes(week.reduce((s, d) => s + hoursOf(e, d, data), 0))}</td>
-                    <td className="num">{absent ? <span className="text-warning">{ABSENCE_LABEL[absent.type]}</span> : shift ? `${shift.start}–${shift.end}` : <span className="text-muted-foreground">{data.branch.days.includes(isoDay(today)) ? 'Не працює' : 'Вихідний'}</span>}</td>
+                    <td className="num">{absent ? <span className="text-warning">{ABSENCE_LABEL[absent.type]}</span> : shift ? (
+                      <>
+                        {shift.start}–{shift.end}
+                        {multi && shift.branchId !== e.branchId && <span className="block truncate text-xs leading-4 text-muted-foreground">{nameOf(shift.branchId)}</span>}
+                      </>
+                    ) : <span className="text-muted-foreground">{branchHours(data, e.branchId).days.includes(isoDay(today)) ? 'Не працює' : 'Вихідний'}</span>}</td>
                   </tr>
                 )
               })}

@@ -4,6 +4,7 @@ import type { PlanItem } from '@/features/production/types'
 import type { DeliveryType, PaymentMethod } from '@/types'
 
 import type { OrderItem } from '../types'
+import type { BranchRef } from './api'
 import type { ReqChannel, ReqDelivery } from './types'
 
 export const REQ_CHANNELS: Array<{ id: ReqChannel; icon: typeof Mail }> = [
@@ -17,14 +18,14 @@ export const REQ_CHANNELS: Array<{ id: ReqChannel; icon: typeof Mail }> = [
 export const PAYMENT_METHODS: PaymentMethod[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
 
 export function emptyDelivery(type: DeliveryType, recipient = '', phone = ''): ReqDelivery {
-  return { type, city: null, warehouse: null, branchId: null, address: null, time: null, payer: 'recipient', recipient, phone, comment: '' }
+  return { type, city: null, warehouse: null, address: null, time: null, payer: 'recipient', recipient, phone, comment: '' }
 }
 
 /** Delivery is complete enough to place the order */
 export function deliveryComplete(d: ReqDelivery | null | undefined) {
   if (!d) return false
   if (d.type === 'np') return Boolean(d.city && d.warehouse)
-  if (d.type === 'pickup') return Boolean(d.branchId)
+  if (d.type === 'pickup') return true
   return Boolean(d.address)
 }
 
@@ -42,6 +43,13 @@ export function leftText(ms: number) {
 export function initials(name: string) {
   const words = name.replace(/[«»"]/g, '').split(/\s+/).filter((w) => w && !/^(ТОВ|ФОП|ГО|ПП)$/u.test(w))
   return words.slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?'
+}
+
+/** «Оболонь ← Поділ»: hands over ← makes; one branch — its name */
+export function branchValue(branches: BranchRef[] | undefined, branchId: string | null, productionBranchId: string | null): string | null {
+  const name = (id: string | null) => branches?.find((b) => b.id === id)?.name
+  const [handover, maker] = [name(branchId), name(productionBranchId)]
+  return handover && maker && handover !== maker ? `${handover} ← ${maker}` : (handover ?? null)
 }
 
 /** order items for the plan of the workshop; an item without operations takes only the packing */
