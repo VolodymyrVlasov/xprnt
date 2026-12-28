@@ -198,6 +198,8 @@ export interface Item {
   cup?: CupSpec
   /** «Матеріал замовника»: price 0, only in the admin calculator — no UI yet */
   customerOwned?: boolean
+  /** code in BAF the item was imported by */
+  bafCode?: string
 }
 
 /** Journal row: the item with everything resolved for the table. */

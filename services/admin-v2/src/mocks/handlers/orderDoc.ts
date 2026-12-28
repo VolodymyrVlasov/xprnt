@@ -123,6 +123,9 @@ export const logDelivery = (o: Order, user: User, text: string) => log(o, user, 
 /** events of the super-order in the history of its orders */
 export const logMerged = (o: Order, user: User, text: string, group: OrderEvent['group'] = 'documents') => log(o, user, { group, text })
 
+/** how the order came to be */
+export const logDocument = (o: Order, user: User, text: string) => log(o, user, { group: 'origin', text })
+
 export const orderItemsOf = (orderRef: string): DocItem[] => {
   const o = findOrder(orderRef)
   return o ? itemsOf(o) : []
@@ -377,6 +380,7 @@ export const orderDocHandlers = [
         is_reprint: false,
         reprint_of: null,
         super_order_id: null,
+        baf: null,
         delivery: { ...o.delivery, ttn: null },
         manager_id: o.manager_id ?? user.id,
         manager_name: o.manager_name ?? nameOf(user),
@@ -423,6 +427,7 @@ export const orderDocHandlers = [
         created_at: now().toISOString(),
         done_at: null,
         is_reprint: true,
+        baf: null,
         super_order_id: null,
         summary: lines.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
         reprint_of: { number: o.number, reason: b.reason, responsible: b.responsible, loss },
@@ -458,7 +463,7 @@ export const orderDocHandlers = [
     handle(({ params }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now()), db.shipments[o.id]?.createdAt))
+      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now()), db.shipments[o.id]?.createdAt, db.bafOrders.find((x) => x.id === o.baf?.id)))
     }),
   ),
 ]

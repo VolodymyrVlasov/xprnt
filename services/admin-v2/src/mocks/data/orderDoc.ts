@@ -1,4 +1,5 @@
 import { STATE_LABEL } from '@/features/shipments/model'
+import type { BafOrder } from '@/features/baf/types'
 import type { ItemWork } from '@/features/production/types'
 import type { Consumption } from '@/features/stock/types'
 import { cents, MERGED_STATE_LABEL } from '@/features/merged/model'
@@ -273,8 +274,9 @@ function moneyNodes(m: OrderMoney): RelatedDoc[] {
   ]
 }
 
-export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?: SuperOrder, info?: OrderMergedInfo | null, ttnAt?: string): RelatedResponse {
+export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?: SuperOrder, info?: OrderMergedInfo | null, ttnAt?: string, baf?: BafOrder): RelatedResponse {
   const tree: RelatedDoc[] = []
+  if (baf) tree.push({ id: baf.id, type: 'baf', number: baf.number, datetime: new Date(baf.date).toISOString(), amount: baf.total, state: baf.state || '—', source: 'BAF', url: `/orders/baf/${baf.id}`, children: (o.baf?.refunds ?? []).map((r) => ({ id: r.id, type: 'refund', number: r.number, datetime: r.posting.at, amount: -r.amount, state: 'Проведено', source: money.baf ? WAY_SOURCE[money.baf.method] : 'BAF', url: `/orders/${o.number}`, note: r.posting.reason, children: [] })) })
   const created = new Date(o.created_at).getTime()
   const t = (min: number) => new Date(created + min * 60_000).toISOString()
   if (merged && info) tree.push(mergedNode(o, merged, info))
@@ -295,5 +297,5 @@ export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?
       children: [],
     })
   const { received, refunded, fiscalized } = money
-  return { number: o.number, summary: { received, refunded, balance: cents(received - refunded), fiscalized }, tree }
+  return { number: o.number, summary: { received, refunded, balance: cents(received - refunded), fiscalized, carried: money.baf ? cents(money.baf.paid - money.baf.refunded) : 0 }, tree }
 }

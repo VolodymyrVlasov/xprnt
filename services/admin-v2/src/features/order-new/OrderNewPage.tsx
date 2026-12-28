@@ -3,7 +3,7 @@ import { format } from 'date-fns'
 import { Calculator as CalculatorIcon, Check, Flag, LoaderCircle, Pencil, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type PathValue, useForm, useWatch } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
@@ -31,6 +31,7 @@ import { companyFor } from '@/features/companies/model'
 import { useDiscountLimits } from '@/features/settings/api'
 import { maxDiscount } from '@/features/settings/model'
 import { api, ApiError } from '@/lib/api'
+import type { BafOrderView } from '@/features/baf/types'
 import { useReady } from '@/features/production/api'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
@@ -39,8 +40,10 @@ import { cn } from '@/lib/utils'
 import type { Order, SalesChannel } from '@/types'
 
 import { Calculator } from '@/features/calculator/Calculator'
+import { Sum } from '@/features/baf/BafOrderPage'
 import { useCart } from '@/features/products/cart'
 
+import { type BafSource, bafDiscount, bafSource, keepLines, waiting } from './baf'
 import { DRAFT_KEY } from './draft'
 import { MissingDialog } from './MissingDialog'
 
@@ -53,6 +56,7 @@ interface Discount {
 interface FormValues extends Requisites {
   items: OrderItem[]
   discount: Discount | null
+  baf: BafSource | null
 }
 
 const DEFAULTS: FormValues = {
@@ -65,6 +69,7 @@ const DEFAULTS: FormValues = {
   urgent: false,
   items: [],
   discount: null,
+  baf: null,
 }
 
 // ---- Zod: what «Оформити» and «Зберегти як розрахунок» need (logic/08 «Щоб оформити») ----
@@ -114,7 +119,10 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const items = v.items ?? []
   const sum = items.reduce((s, i) => s + i.price, 0)
   const lineDiscounts = items.reduce((s, i) => s + i.discount, 0)
-  const manual = v.discount ? (v.discount.kind === 'pct' ? Math.round((sum * v.discount.value) / 100) : v.discount.value) + lineDiscounts : lineDiscounts
+  const baf = v.baf ?? null
+  const left = waiting(baf)
+  // the price of an old order is agreed: only «Сума як у BAF» changes the calculated one
+  const manual = lineDiscounts + (baf ? bafDiscount(baf, sum - lineDiscounts) : v.discount ? (v.discount.kind === 'pct' ? Math.round((sum * v.discount.value) / 100) : v.discount.value) : 0)
   const total = Math.max(0, sum - manual)
   const dirty = form.formState.isDirty || items.length > 0
   const overdue = Boolean(v.deadline && new Date(v.deadline).getTime() <= now().getTime())
@@ -173,6 +181,32 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
       })
     if (raw || pick) navigate(location.pathname, { replace: true, state: null })
   }, [form, location.state, location.pathname, navigate]) // eslint-disable-line react-hooks/exhaustive-deps
+  // ?baf= — an order imported from BAF: what is known of it is filled in once
+  const [params, setParams] = useSearchParams()
+  const bafId = params.get('baf')
+  const from = useRef<string | null>(null)
+  useEffect(() => {
+    if (!bafId || from.current === bafId) return
+    from.current = bafId
+    void (async () => {
+      try {
+        const o = await api.get<BafOrderView>(`/baf/orders/${encodeURIComponent(bafId)}`)
+        if (o.orderNumber) return void navigate(`/orders/baf/${o.id}`, { replace: true })
+        const c = o.contactId ? await getContact(o.contactId) : null
+        form.reset(DEFAULTS)
+        set('baf', bafSource(o))
+        if (c) set('client', { contact: c, payerCompanyId: o.companyId && c.companies.some((x) => x.company.id === o.companyId) ? o.companyId : null })
+        if (o.method) set('payment', o.method)
+        if (o.open && o.deadline && new Date(o.deadline) > now()) {
+          setOwnDeadline(true)
+          set('deadline', new Date(o.deadline).toISOString())
+        }
+        setParams({}, { replace: true })
+      } catch (e) {
+        toast.error('Не вдалося відкрити замовлення BAF', { description: e instanceof ApiError ? e.detail : undefined })
+      }
+    })()
+  }, [bafId]) // eslint-disable-line react-hooks/exhaustive-deps
   const deliveryValue = useMemo(() => {
     const d = v.delivery
     if (!d || !deliveryComplete(d)) return null
@@ -196,7 +230,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     { label: 'Доставка', ok: deliveryComplete(v.delivery), onClick: () => openDelivery() },
     { label: 'Дедлайн', ok: Boolean(v.deadline) && !overdue, onClick: () => setOpen('deadline') },
     { label: 'Канал звернення', ok: Boolean(v.channel), onClick: () => setOpen('channel') },
-    {
+    ...(left.length ? [{ label: `Вироби · ${baf!.lines.length - left.length} з ${baf!.lines.length}`, ok: false, onClick: () => undefined }] : [{
       label: items.length ? `Макети · ${layoutsOk} з ${items.length}` : 'Вироби · 0',
       ok: items.length > 0 && layoutsOk === items.length,
       onClick: () => {
@@ -206,7 +240,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           window.setTimeout(() => setFocusItem(null), 2500)
         }
       },
-    },
+    }]),
   ]
 
   const openDelivery = () => {
@@ -237,15 +271,17 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         channel: values.channel ? CHANNEL_TO_SALES[values.channel] : 'offline',
         urgent: values.urgent,
         as_quote: asQuote,
+        // the discounts of the lines are in the lines
         discount: manual - lineDiscounts,
+        baf_order_id: values.baf?.id,
         // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
         items: values.items.map(({ id: _id, ...i }) => i),
       })
-      await qc.invalidateQueries({ queryKey: ['orders'] })
+      await Promise.all([['orders'], ['baf'], ['clients']].map((queryKey) => qc.invalidateQueries({ queryKey })))
       // the lines brought from the cart of «Вироби» are sold: they leave it
       useCart.getState().remove(user.id, values.items.map((i) => i.id))
       toast.success(asQuote ? `Розрахунок ${o.number} збережено` : `Замовлення ${o.number} оформлено`, {
-        description: asQuote ? 'Стан «Розрахунок». Через 3 дні без підтвердження — «Нагадати».' : 'Стан «Очікує» · воно підсвічене в журналі',
+        description: o.payment_status === 'paid' ? 'Стан «Оплачено» · оплату зараховано з BAF' : asQuote ? 'Стан «Розрахунок». Через 3 дні без підтвердження — «Нагадати».' : 'Стан «Очікує» · воно підсвічене в журналі',
       })
       form.reset(DEFAULTS)
       navigate('/orders', { state: { highlight: o.id } })
@@ -286,17 +322,18 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     <>
       {/* actions row: «Оформити замовлення» is the leftmost primary button */}
       <div className="flex min-h-9 flex-none items-center gap-2">
-        <Button onClick={place} disabled={busy !== null} aria-busy={busy === 'place' || undefined}>
+        <Button onClick={place} disabled={busy !== null || left.length > 0} title={left.length ? 'Виберіть вироби для всіх рядків BAF' : undefined} aria-busy={busy === 'place' || undefined}>
           {busy === 'place' ? <LoaderCircle className="animate-spin" /> : <Check />}
           {busy === 'place' ? 'Оформлюємо…' : 'Оформити замовлення'}
         </Button>
-        <Button variant="outline" onClick={saveQuote} disabled={busy !== null}>
+        <Button variant="outline" onClick={saveQuote} disabled={busy !== null || left.length > 0}>
           {busy === 'quote' ? <LoaderCircle className="animate-spin" /> : <CalculatorIcon />}
           {busy === 'quote' ? 'Зберігаємо…' : 'Зберегти як розрахунок'}
         </Button>
         <Button variant="ghost" onClick={cancel} disabled={busy !== null}>
           Скасувати
         </Button>
+        {baf && <span className="num ml-auto inline-flex h-[22px] items-center rounded-sm bg-muted px-2 text-xs font-medium text-muted-foreground">З BAF · {baf.number}</span>}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -333,7 +370,24 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
 
         <ItemsCard
           items={items}
-          onChange={(xs) => set('items', xs)}
+          onChange={(xs) => {
+            set('items', xs)
+            if (baf) set('baf', keepLines(baf, xs))
+          }}
+          pending={left}
+          onPickPending={(line, item) => {
+            set('items', [...items, item])
+            set('baf', { ...baf!, lines: baf!.lines.map((l) => (l.id === line.id ? { ...l, itemId: item.id } : l)) })
+          }}
+          onDropPending={(line) => set('baf', { ...baf!, lines: baf!.lines.filter((l) => l.id !== line.id) })}
+          renderNote={
+            baf && canSeePrices
+              ? (id) => {
+                  const l = baf.lines.find((x) => x.id === id || x.itemId === id)
+                  return l && <span className="num flex-none text-[13px] text-muted-foreground">у BAF {formatMoney(l.sum)}</span>
+                }
+              : undefined
+          }
           showPrices={canSeePrices}
           focusId={focusItem}
           renderAddPanel={(ctx) => <Calculator ctx={ctx} showPrices={canSeePrices} canDiscount />}
@@ -356,7 +410,18 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
               ))}
             </div>
           </section>
-          {canSeePrices && (
+          {canSeePrices && baf && (
+            <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-4 rounded-lg border bg-card px-5 py-3">
+              <Sum label="Сума в BAF" value={baf.total} />
+              <Sum label="Оплачено в BAF" value={baf.paid} />
+              <Button variant="outline" aria-pressed={baf.same} disabled={left.length > 0 || !items.length || sum - lineDiscounts <= baf.total} className={cn(baf.same && 'border-primary text-primary')} onClick={() => set('baf', { ...baf, same: !baf.same })}>
+                {baf.same && <Check />}
+                Сума як у BAF
+              </Button>
+              <Sum label="Разом" value={total} big />
+            </section>
+          )}
+          {canSeePrices && !baf && (
             <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
               <Stat label="Сума" value={formatMoney(sum)} />
               <div className="flex flex-col">

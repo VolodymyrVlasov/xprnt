@@ -50,8 +50,8 @@ export function DeadlineCell({ order, info }: { order: Order; info: DeadlineInfo
 
 // ---------------------------------------------------------------- payment
 
-const PAY_ICON: Record<PaymentStatus, typeof Check> = { paid: Check, pending: Clock4, refunded: Undo2, failed: X }
-const PAY_CLASS: Record<PaymentStatus, string> = {
+export const PAY_ICON: Record<PaymentStatus, typeof Check> = { paid: Check, pending: Clock4, refunded: Undo2, failed: X }
+export const PAY_CLASS: Record<PaymentStatus, string> = {
   paid: 'bg-payment-paid text-payment-paid-foreground',
   pending: 'bg-payment-pending text-payment-pending-foreground',
   refunded: 'bg-payment-refunded text-payment-refunded-foreground',

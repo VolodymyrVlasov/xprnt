@@ -2,6 +2,7 @@ import { lazy } from 'react'
 
 // Route-level code splitting: feature pages load on demand (AppLayout wraps <Outlet /> in <Suspense>).
 export const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+export const SearchPage = lazy(() => import('@/features/search/SearchPage').then((m) => ({ default: m.SearchPage })))
 export const OrdersPage = lazy(() => import('@/features/orders/OrdersPage').then((m) => ({ default: m.OrdersPage })))
 export const OrderDetailPage = lazy(() => import('@/features/order-doc/OrderDocPage').then((m) => ({ default: m.OrderDocPage })))
 export const OrderNewPage = lazy(() => import('@/features/order-new/OrderNewPage').then((m) => ({ default: m.OrderNewPage })))
@@ -56,6 +57,9 @@ export const StockPage = lazy(() => import('@/features/stock/StockPage').then((m
 export const StockReceiptPage = lazy(() => import('@/features/stock/ReceiptPage').then((m) => ({ default: m.ReceiptPage })))
 export const StockTransferPage = lazy(() => import('@/features/stock/TransferPage').then((m) => ({ default: m.TransferPage })))
 export const StockCountPage = lazy(() => import('@/features/stock/CountPage').then((m) => ({ default: m.CountPage })))
+export const BafImportPage = lazy(() => import('@/features/baf/BafImportPage').then((m) => ({ default: m.BafImportPage })))
+export const BafOrderPage = lazy(() => import('@/features/baf/BafOrderPage').then((m) => ({ default: m.BafOrderPage })))
+export const IntegrationsPage = lazy(() => import('@/features/system/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
 export const PrintSettingsPage = lazy(() => import('@/features/settings/PrintSettingsPage').then((m) => ({ default: m.PrintSettingsPage })))
 export const MessagesPage = lazy(() => import('@/features/settings/MessagesPage').then((m) => ({ default: m.MessagesPage })))
 export const DiscountsPage = lazy(() => import('@/features/settings/DiscountsPage').then((m) => ({ default: m.DiscountsPage })))
