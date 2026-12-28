@@ -24,6 +24,7 @@ import { carriedPayment } from '../bafStore'
 import { homeBranch, oneBranch } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
+import { startBlock } from '../contractStore'
 import { paidThroughMerged } from '../mergedStore'
 import { materialsToAsk } from '../stockStore'
 import { payByStatus } from '../moneyStore'
@@ -237,9 +238,14 @@ interface CreateOrderBody {
   production_branch_id?: string
 }
 
+/** an unpaid order starts only under a contract and within its limit */
+function startStopped(user: User, o: Order, to: OrderStatus) {
+  const block = to === 'execution' ? startBlock(db, o, now()) : null
+  return block !== null && !(block.adminMay && user.role.role === 'admin')
+}
 /** orders of a super-order become paid only through its invoice */
 /** an order on the press is cancelled one by one: the stock asks how much material is gone */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length)
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length) && !startStopped(user, o, to)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid

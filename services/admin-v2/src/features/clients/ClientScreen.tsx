@@ -16,10 +16,14 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useClientContract } from '@/features/contracts/api'
+import { NewContractDialog } from '@/features/contracts/dialogs'
+import { PAY_LABEL, STATE_LABEL } from '@/features/contracts/model'
+import { OfferAcceptedDialog } from '@/features/contracts/OfferDialog'
 import { openPrint } from '@/features/print-forms/api'
 import { api, ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
-import { formatMoney } from '@/lib/format'
+import { formatDate, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -244,7 +248,7 @@ function Screen({
       for (const [rid, v] of Object.entries(roles)) await setMember(leftIsCompany ? { contact_id: rid, company_id: companyId!, ...v } : { contact_id: contactId!, company_id: rid, ...v })
       await qc.invalidateQueries({ queryKey: ['clients'] })
       setDirty(false)
-      toast.success(mode === 'new' ? (leftIsCompany ? 'Компанію створено' : 'Контакт створено') : 'Зміни збережено', { description: mode === 'new' && leftIsCompany ? 'Типовий договір створено' : undefined })
+      toast.success(mode === 'new' ? (leftIsCompany ? 'Компанію створено' : 'Контакт створено') : 'Зміни збережено')
       if (andReturn && returnTo) navigate(returnTo, { state: { pick: { contactId: contactId!, payerCompanyId: leftIsCompany ? companyId : (companyId ?? undefined) } } })
       else if (mode === 'new') navigate(leftIsCompany ? `/clients/companies/${companyId}` : `/clients/contacts/${contactId}`, { replace: true })
     } catch (e) {
@@ -386,9 +390,9 @@ function Screen({
                 collapsed={leftIsCompany ? <Collapsed name={co.name || 'Нова компанія'} phone={co.phone} company /> : <Collapsed name={`${c.first} ${c.last}`.trim() || 'Новий контакт'} phone={c.phones[0] ?? null} kinds={(['viber', 'telegram', 'whatsapp'] as const).filter((k) => contact?.points.some((p) => p.kind === k))} telegram={c.telegram} duplicate={Boolean(contact?.duplicate_of)} />}
               >
                 {leftIsCompany ? (
-                  <CompanyForm d={co} onChange={editCo} onEdr={edr} contract={company?.contract ?? null} isNew={mode === 'new'} />
+                  <CompanyForm d={co} onChange={editCo} onEdr={edr} clientId={company?.id ?? null} />
                 ) : (
-                  <ContactForm d={c} onChange={editC} onPhoneBlur={checkDuplicates} contract={contact?.contract ?? null} isNew={mode === 'new'} />
+                  <ContactForm d={c} onChange={editC} onPhoneBlur={checkDuplicates} clientId={contact?.id ?? null} isNew={mode === 'new'} />
                 )}
               </Block>
             </Column>
@@ -440,7 +444,7 @@ function Screen({
             })}
             {leftIsCompany && newContact && (
               <Block open={rightOpen === 'new-contact'} onToggle={() => setRightOpen(rightOpen === 'new-contact' ? null : 'new-contact')} collapsed={<Collapsed name={`${newContact.first} ${newContact.last}`.trim() || 'Новий контакт'} phone={newContact.phones[0] ?? null} />}>
-                <ContactForm d={newContact} onChange={(p) => (setNewContact((x) => ({ ...x!, ...p })), setDirty(true))} onPhoneBlur={() => undefined} contract={null} isNew />
+                <ContactForm d={newContact} onChange={(p) => (setNewContact((x) => ({ ...x!, ...p })), setDirty(true))} onPhoneBlur={() => undefined} clientId={null} isNew />
               </Block>
             )}
             {!leftIsCompany && newCompany && (
@@ -453,7 +457,7 @@ function Screen({
                   } catch {
                     toast('Немає в ЄДР', { description: 'Заповніть реквізити вручну' })
                   }
-                }} contract={null} isNew />
+                }} clientId={null} />
               </Block>
             )}
             <div className="flex items-center gap-4 px-5 py-3">
@@ -536,35 +540,45 @@ function Row({ children, action }: { children: React.ReactNode; action?: React.R
   )
 }
 
-function ContractLink({ contract, isNew, company }: { contract: Contact['contract']; isNew: boolean; company?: boolean }) {
+/** a company: its contract or a new one; a contact: the same, and without a contract the public offer */
+function ContractLink({ clientId, name, company }: { clientId: string | null; name: string; company?: boolean }) {
+  const go = useNavigate()
+  const q = useClientContract(clientId)
+  const [dialog, setDialog] = useState(false)
+  const c = q.data
+  const known = clientId !== null && !q.isLoading
   return (
     <Row>
       <Field label="Договір">
         <button
           type="button"
-          onClick={() => notImplemented('Документ договору')}
-          disabled={isNew}
+          onClick={() => (c ? void go(`/clients/contracts/${c.id}`) : setDialog(true))}
+          disabled={!known}
           className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-md border border-dashed border-input-soft bg-background px-3.5 text-left text-[13px] disabled:cursor-default"
         >
           <FileText className="size-4 flex-none text-muted-foreground" />
-          {isNew ? (
-            <span className="text-muted-foreground">{company ? 'Типовий договір буде створено при збереженні' : 'Публічна оферта — при першому замовленні'}</span>
-          ) : contract ? (
+          {c ? (
             <>
-              <span className="font-medium">{contract.type === 'offer' ? 'Публічна оферта' : `Договір ${contract.number}`}</span>
-              <span className="text-xs text-muted-foreground">{contract.type === 'offer' ? `прийнято ${contract.date}` : `типовий · з ${contract.date}`}</span>
+              <span className="num font-medium">Договір № {c.number}</span>
+              <span className="num truncate text-xs text-muted-foreground">
+                {STATE_LABEL[c.state].toLowerCase()} · {PAY_LABEL[c.terms.pay.kind].toLowerCase()} · до {formatDate(c.terms.until)}
+              </span>
             </>
-          ) : (
-            <span className="text-muted-foreground">Договору немає</span>
+          ) : q.isLoading ? null : (
+            <>
+              <span className="font-medium">Публічна оферта</span>
+              <span className="text-xs text-muted-foreground">передоплата 100 %</span>
+            </>
           )}
-          {!isNew && <ExternalLink className="ml-auto size-4 text-muted-foreground" />}
+          {known && (c || !company ? <ExternalLink className="ml-auto size-4 text-muted-foreground" /> : <span className="ml-auto text-primary">Укласти договір</span>)}
         </button>
       </Field>
+      {dialog && clientId && (company ? <NewContractDialog buyerId={clientId} onClose={() => setDialog(false)} /> : <OfferAcceptedDialog contactId={clientId} name={name} onClose={() => setDialog(false)} />)}
     </Row>
   )
 }
 
-function ContactForm({ d, onChange, onPhoneBlur, contract, isNew }: { d: ContactDraft; onChange: (p: Partial<ContactDraft>) => void; onPhoneBlur: (phone: string) => void; contract: Contact['contract']; isNew: boolean }) {
+function ContactForm({ d, onChange, onPhoneBlur, clientId, isNew }: { d: ContactDraft; onChange: (p: Partial<ContactDraft>) => void; onPhoneBlur: (phone: string) => void; clientId: string | null; isNew: boolean }) {
   return (
     <div className="flex flex-col gap-3">
       <Row>
@@ -599,13 +613,13 @@ function ContactForm({ d, onChange, onPhoneBlur, contract, isNew }: { d: Contact
         </Row>
       ))}
       <AddField options={[['Телефон', () => onChange({ phones: [...d.phones, ''] })], ['Telegram', () => onChange({ telegram: d.telegram ?? '@' })], ['Email', () => onChange({ emails: [...d.emails, ''] })]]} />
-      <ContractLink contract={contract} isNew={isNew} />
+      <ContractLink clientId={clientId} name={[d.first, d.last].filter(Boolean).join(' ')} />
       <Addresses list={d.addresses} onChange={(addresses) => onChange({ addresses })} />
     </div>
   )
 }
 
-function CompanyForm({ d, onChange, onEdr, contract, isNew }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; contract: Company['contract']; isNew: boolean }) {
+function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; clientId: string | null }) {
   const [busy, setBusy] = useState(false)
   const lookup = async (code: string) => {
     setBusy(true)
@@ -707,7 +721,7 @@ function CompanyForm({ d, onChange, onEdr, contract, isNew }: { d: CompanyDraft;
           </div>
         </Field>
       </Row>
-      <ContractLink contract={contract} isNew={isNew} company />
+      <ContractLink clientId={clientId} name={d.name} company />
       <Addresses list={d.addresses} onChange={(addresses) => onChange({ addresses })} />
     </div>
   )

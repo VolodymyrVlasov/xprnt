@@ -18,6 +18,7 @@ import { notificationsHandlers } from './notifications'
 import { officeHandlers } from './office'
 import { orderDocHandlers } from './orderDoc'
 import { posHandlers } from './pos'
+import { contractHandlers } from './contracts'
 import { prepressHandlers } from './prepress'
 import { printHandlers } from './print'
 import { purgeHandlers } from './purge'
@@ -60,6 +61,7 @@ export const handlers = [
   ...nomenclatureHandlers,
   ...stockHandlers,
   ...equipmentHandlers,
+  ...contractHandlers,
   ...clientsHandlers,
   ...companyHandlers,
   ...branchHandlers,

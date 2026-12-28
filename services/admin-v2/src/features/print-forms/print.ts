@@ -3,7 +3,9 @@ import css from './sheets.css?raw'
 import type { FormKind } from './types'
 import type { LabelSize } from './model'
 
-const PAGE: Record<Exclude<FormKind, 'label' | 'receipt'>, string> = { invoice: 'A4', waybill: 'A4', reconciliation: 'A4', ttn: 'A4 landscape' }
+/** a contract or the offer: many pages of one sheet */
+type PrintKind = FormKind | 'contract'
+const PAGE: Record<Exclude<PrintKind, 'label' | 'receipt'>, string> = { contract: 'A4', invoice: 'A4', waybill: 'A4', reconciliation: 'A4', ttn: 'A4 landscape' }
 const LABEL: Record<LabelSize, string> = { s: '60mm 40mm', q: '80mm 80mm' }
 
 /** faces of the app: the printed page is a document of its own and knows nothing of them */
@@ -21,12 +23,12 @@ function fontFaces(): string {
     .join('\n')
 }
 
-/** the sheets as they are on the screen, without what is only for the screen; hidden documents of the set are printed too */
-function pages(box: HTMLElement): string {
+/** the sheets as they are on the screen, without what is only for the screen; hidden documents of the set are printed too. An open place of a contract stays: without it the sentence would only look finished */
+function pages(box: HTMLElement, form: PrintKind): string {
   return [...box.querySelectorAll('.pf-rs')]
     .map((x) => {
       const page = x.cloneNode(true) as HTMLElement
-      for (const gap of page.querySelectorAll('.pf-gap')) gap.remove()
+      if (form !== 'contract') for (const gap of page.querySelectorAll('.pf-gap')) gap.remove()
       return page.outerHTML
     })
     .join('')
@@ -38,7 +40,7 @@ const MM = 96 / 25.4
 const rollLength = (receipt: HTMLElement) => Math.ceil(receipt.offsetHeight / MM) + 1
 
 interface Job {
-  form: FormKind
+  form: PrintKind
   size: LabelSize
   copies: number
   /** becomes the name of the file when it is saved as PDF */
@@ -50,7 +52,7 @@ interface Job {
  * they are repeated in the document. MOCK of the PDF: the backend will make the file itself.
  */
 export function printSheets(box: HTMLElement, { form, size, copies, title }: Job) {
-  const one = pages(box)
+  const one = pages(box, form)
   const page = form === 'receipt' ? `58mm ${Math.max(...[...box.querySelectorAll<HTMLElement>('.rc')].map(rollLength))}mm` : form === 'label' ? LABEL[size] : PAGE[form]
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0'

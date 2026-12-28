@@ -39,7 +39,8 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | 37 Налаштування, профіль | 13 | 13 | 0 | 0 |
 | 38 РМК | 11 | 11 | 0 | 0 |
 | 39 Імпорт з BAF | 9 | 9 | 0 | 0 |
-| **Разом** | **339** | **333** | **5** | **0** (⛔ 1) |
+| 43 Договори й оферта | 13 | 13 | 0 | 0 |
+| **Разом** | **352** | **346** | **5** | **0** (⛔ 1) |
 
 Поза таблицею: ⛔ імпорт CSV (Import-*) — у пакет не включено, не реалізовуємо.
 
@@ -440,6 +441,18 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Imp-Params | журнал і `/imposition/:id` | ✅ | файли спуску й порізки — за модулем імпозингу; формат порізки не визначено |
 | Help-Preflight, Help-Imposition | Sheet | ✅ ×2 | — |
 
+## 43. Договори з клієнтами, публічна оферта
+
+| Екран | Маршрут | Стан | Примітка |
+|---|---|---|---|
+| Contr-List | `/clients/contracts` | ✅ | — |
+| Contr-New, -Draft, -Signed, -Amend, -End | `/clients/contracts/:id` | ✅ ×5 | «від імені якого діє» замість «в особі» |
+| Contr-Send, -Sign | вікна договору й додаткової угоди | ✅ ×2 | лист і Вчасно.ЕДО — за бекендом, PDF робить вікно друку |
+| Contr-Set | `/system/settings/contracts` | ✅ | додано «Адреса сайту» й «Перевірив» |
+| Offer-Edit, -Publish | `/system/settings/contracts/offer` | ✅ ×2 | п. 8.2 (повернення передоплати) відкритий |
+| Offer-Accepted | картка контакта | ✅ | прийняття виводиться з оплачених замовлень |
+| Help-Contracts | «Довідка» | ✅ | — |
+
 ## 44. Цех: Склад і переоблік
 
 | Екран | Маршрут | Стан | Що зробити |
@@ -560,6 +573,10 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 ### Друковані форми (розділ 34, модель — `features/print-forms/types.ts`)
 - API вигадане: `GET /print-forms/documents?refs|merged`, `GET /print-forms/receipts/{id}`, `GET /print-forms/reconciliation?clientId&companyId&from&to`, `POST /print-forms/issued`. PDF і нумерацію документів має робити бекенд; реквізити фіксувати в документі.
 - Чек: посилання для QR і фіскальний номер ПРРО має повертати Вчасно.Каса, у моках їх немає.
+
+### Договори й оферта (розділ 43, модель — `features/contracts/types.ts`)
+- API вигадане: `/contracts` (+ `/count`, `/managers`, `/buyers`, `/:id/send|recall|sign|end|addenda|files|text|history`), `/contract-files`, `/contract-settings`, `/contract-templates`, `/offer`, `/offer/versions`, `/offer/draft`, `/offer/publish`, `/contacts/{id}/offer-acceptances`.
+- Замовлення має зберігати версію оферти або договір, за яким його оформлено: зараз це виводиться з дати. Номер договору й текст після надсилання фіксує бекенд.
 
 ### Інше
 - Сповіщення: `GET /notifications?cursor`, `GET /notifications/threads?tab&q`, `PATCH /notifications/read`, push (WebSocket `orders.created` тощо).

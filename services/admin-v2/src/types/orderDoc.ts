@@ -40,6 +40,8 @@ export interface OrderDoc extends Order {
   reprint_of: ReprintInfo | null
   /** payer works under a contract (moving into production without payment is allowed) */
   on_contract: boolean
+  /** why the unpaid order cannot start; a debt above the limit does not stop the admin */
+  start_block: { text: string; adminMay: boolean } | null
   /** the order is in a super-order: one invoice and payment there */
   merged: OrderMergedInfo | null
 }

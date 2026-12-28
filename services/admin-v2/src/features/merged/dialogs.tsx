@@ -279,9 +279,9 @@ const CHANNEL: Record<MergedChannel, string> = { email: 'Email', edo: 'Вчас�
 /** «Виставити рахунок» (Merged-Invoice) */
 export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onClose: () => void; onIssue: (b: { companyId: string; date: string; dueDate: string; channels: MergedChannel[] }) => Promise<unknown> }) {
   const orgs = useOrganizations()
-  const [org, setOrg] = useState<string | null>(null)
+  const [org, setOrg] = useState<string | null>(doc.sellerId)
   const [date, setDate] = useState<string | null>(day(now()))
-  const [due, setDue] = useState<string | null>(day(addWorkdays(now(), 5)))
+  const [due, setDue] = useState<string | null>(day(addWorkdays(now(), doc.payDays ?? 5)))
   const [off, setOff] = useState<MergedChannel[]>([])
   const seller = orgs.data?.find((o) => o.id === org) ?? defaultCompany(orgs.data ?? [])
   const companyId = seller?.id ?? null

@@ -166,7 +166,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   }
 
   // ---- states ----
-  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
+  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
   const readyCount = doc.items.filter((i) => i.ready).length
   const allReady = doc.items.length > 0 && readyCount === doc.items.length && stageIndex(doc.status) >= stageIndex('execution') && stageIndex(doc.status) < stageIndex('done')
   // the state is changed whether the client is told or not

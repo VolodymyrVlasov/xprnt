@@ -3,6 +3,7 @@
  * many-to-many through company_members (role, is_main, since, until). Mock contract — to be
  * confirmed with the backend.
  */
+import type { PayTerms } from '@/features/contracts/types'
 import type { MergedRule } from '@/features/merged/types'
 
 import type { OrderStatus } from './index'
@@ -33,6 +34,9 @@ export interface Contract {
   limit: number
   /** when one invoice for the collected orders is issued (super-orders) */
   billing?: MergedRule
+  /** how the buyer pays, and the own company that has signed it (features/contracts) */
+  pay?: PayTerms
+  sellerId?: string
 }
 
 export interface Contact {

@@ -251,7 +251,13 @@ function RuleInfo({ doc }: { doc: MergedView }) {
     <>
       <Collected total={doc.due} rule={doc.rule} ruleEndsAt={doc.ruleEndsAt} ready={doc.ready} />
       <KeyValue label="Умова">{ruleText(doc.rule).split(' · ')[0]}</KeyValue>
-      {doc.contract && <KeyValue label="Договір">{doc.contract}</KeyValue>}
+      {doc.contract && (
+        <KeyValue label="Договір">
+          <Link to={`/clients/contracts/${doc.contractId}`} className="text-primary no-underline hover:underline">
+            {doc.contract}
+          </Link>
+        </KeyValue>
+      )}
       {doc.ready && (
         <span className="flex items-center gap-1.5 text-[13px] text-warning">
           <Clock3 className="size-4" />
