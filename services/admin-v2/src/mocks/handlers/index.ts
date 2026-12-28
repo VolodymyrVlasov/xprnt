@@ -15,6 +15,7 @@ import { moneyHandlers } from './money'
 import { nomenclatureHandlers } from './nomenclature'
 import { notificationsHandlers } from './notifications'
 import { orderDocHandlers } from './orderDoc'
+import { printHandlers } from './print'
 import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productHandlers } from './products'
@@ -39,6 +40,7 @@ export const handlers = [
   ...shipmentHandlers,
   ...mergedHandlers,
   ...moneyHandlers,
+  ...printHandlers,
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,

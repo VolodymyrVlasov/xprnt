@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-import { notImplemented } from '@/lib/notImplemented'
+import { openPrint } from '@/features/print-forms/api'
 
 import type { Receipt } from './types'
 
@@ -17,7 +17,5 @@ export const usePrintOffer = create<{ offer: Offer | null }>()(() => ({ offer: n
 export const offerPrint = (receipt: Printable, change = 0) => usePrintOffer.setState({ offer: { receipt, change } })
 export const closePrintOffer = () => usePrintOffer.setState({ offer: null })
 
-/** prints a receipt on the 58 mm printer; the form itself comes with «Друковані форми» */
-export function printReceipt(_id: string) {
-  notImplemented('Друк чека 58 мм')
-}
+/** prints a receipt on the 58 mm printer at once; `change` is known only right after the payment */
+export const printReceipt = (id: string, change = 0) => openPrint({ type: 'receipt', id, change })

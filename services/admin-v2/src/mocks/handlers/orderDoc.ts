@@ -51,7 +51,7 @@ function itemsOf(o: Order): DocItem[] {
 }
 
 /** customer contact + payer of a seeded order (company → its main contact; person → the contact itself) */
-function clientOf(o: Order) {
+export function clientOf(o: Order) {
   if (o.contact_id !== undefined && o.contact_id !== null) return { contact_id: o.contact_id, payer_company_id: o.payer_company_id ?? null }
   const company = db.clientCompanies.find((c) => c.id === o.customer_id)
   if (company) {
