@@ -158,7 +158,7 @@ export function useMoneyWrites() {
     issue: (b: { key: string; orderId: string; method: PayWay; amount: number; reason: string; send: boolean }) => w(api.post<ReceiptView>('/fiscal/receipts', b)),
     recordOutside: (b: { key: string; orderId: string; number: string; at: string; reason: string }) => w(api.post<ReceiptView>('/fiscal/receipts/outside', b)),
     retry: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/retry`)),
-    returnOrder: (ref: string, b: { key: string; items: Array<{ id: string; quantity: number }>; reason: string; comment: string }) => w(api.post<ReceiptRow[]>(`/orders/${enc(ref)}/return`, b)),
+    returnOrder: (ref: string, b: { key: string; items: Array<{ id: string; quantity: number; materials?: number }>; reason: string; comment: string }) => w(api.post<ReceiptRow[]>(`/orders/${enc(ref)}/return`, b)),
     sendReceipt: (id: string) => w(api.post<ReceiptView>(`${receipt(id)}/send`)),
     moveCash: (t: Till, b: { key: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }) => w(api.post<ReceiptRow>(`/fiscal/shifts/${enc(t.companyId)}/${enc(t.branchId)}/cash`, b)),
     closeShift: (t: Till) => w(api.post<ShiftView>(`/fiscal/shifts/${enc(t.companyId)}/${enc(t.branchId)}/close`)),

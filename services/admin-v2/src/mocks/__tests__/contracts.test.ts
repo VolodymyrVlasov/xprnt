@@ -78,7 +78,7 @@ describe('model', () => {
   it('texts say nothing of services and keep the open places', () => {
     for (const s of [texts.offerSections(), texts.contractSections(), texts.addendumSections()]) expect(serviceWords(s)).toEqual([])
     expect(serviceWords([{ id: '1', title: 'Надання послуг', clauses: ['Виконані роботи', 'робочих днів, обробляє, роботодавець'] }])).toEqual(['послуг', 'роботи'])
-    expect(places(texts.offerSections()).find((p) => p.section === 7)?.text).toBe('[умова повернення передоплати]')
+    expect(places(texts.offerSections()).find((p) => p.section === 7)?.text).toBe('[кількість]')
   })
   it('clauses and the difference of two texts', () => {
     expect(toClauses('Один\nрядок\n\n\n Другий ')).toEqual(['Один рядок', 'Другий'])
@@ -103,12 +103,21 @@ describe('a contract gives its terms only when it is signed', () => {
     expect(store.recall(c, undefined, at, '')).toMatchObject({ ok: false })
   })
   it('missing requisites and open places stop the sending', () => {
+    Object.assign(db.ownCompanies[0], { code: '', address: '' })
+    db.contractBook.settings.site = ''
+    db.contractBook.templates[0].sections = texts.contractSections()
     const c = newContract()
     expect(store.viewOf(db, c, at).problems.map((p) => p.kind)).toEqual(['seller', 'office', 'places'])
     expect(store.send(db, c, undefined, { channel: 'paper' }, at, '')).toMatchObject({ ok: false, status: 409 })
     fill()
     expect(store.viewOf(db, c, at).problems).toEqual([])
     expect(store.send(db, c, undefined, { channel: 'edo' }, at, '')).toMatchObject({ ok: false, detail: 'Вчасно.ЕДО не підключено' })
+  })
+  it('the test data is enough to send a contract', () => {
+    must(store.send(db, newContract(), undefined, { channel: 'paper' }, at, ''))
+    // the return rule is new: the published versions do not have it
+    const has = (s: object) => JSON.stringify(s).includes('виготовлення вже почато')
+    expect([store.offerDraft(db).sections, ...db.contractBook.versions.map((v) => v.sections)].map(has)).toEqual([true, false, false])
   })
   it('the sent text does not change with the company card', () => {
     fill()

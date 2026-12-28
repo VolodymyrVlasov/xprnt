@@ -1,20 +1,24 @@
 /**
- * Seed of «Компанії» and «Філії»: what Володимир gave on 28.12.2026. Codes, addresses of registration and
- * accounts he has not given yet: they stay empty, nothing is invented here. Cash and cards: only the two ФОП.
+ * Seed of «Компанії» and «Філії»: what Володимир gave on 28.12.2026. Codes, addresses of registration, the director
+ * and accounts are TEST DATA on his word («Замокай фейкові данні»): zeros belong to nobody, see `isTestCompany`.
+ * Cash and cards: only the two ФОП.
  */
 import type { Branch } from '@/features/branches/types'
 import type { OwnCompany } from '@/features/companies/types'
 
 import { SELLER_COMPANIES } from './artboard'
 
-const blank = { code: '', vatCode: '', address: '', director: '', vat: false, retail: false, otherIncome: { year: 0, amount: 0 }, isDefault: false, accounts: [] }
+const TEST = { code: '0000000000', vatCode: '', address: 'ТЕСТОВІ РЕКВІЗИТИ, м. Київ, вул. Тестова, 1', director: '', vat: false, retail: false, otherIncome: { year: 0, amount: 0 }, isDefault: false }
+
+/** the bank 000000 does not exist */
+const account = (id: string, iban: string) => [{ id, iban, isMain: true }]
 
 export const seedOwnCompanies = (): OwnCompany[] =>
   structuredClone([
     // the default company is an ASSUMPTION
-    { ...blank, id: SELLER_COMPANIES[1].id, form: 'fop', name: 'Власов Володимир Євгенович', tax: 'single2', retail: true, isDefault: true },
-    { ...blank, id: SELLER_COMPANIES[2].id, form: 'fop', name: 'Смолов Павло Едуардович', tax: 'single2', retail: true },
-    { ...blank, id: SELLER_COMPANIES[0].id, form: 'tov', name: 'ПАПЕРОВИЙ ЛИС', tax: 'single3', vat: true },
+    { ...TEST, id: SELLER_COMPANIES[1].id, form: 'fop', name: 'Власов Володимир Євгенович', tax: 'single2', retail: true, isDefault: true, accounts: account('test-1', 'UA620000000000000000000000001') },
+    { ...TEST, id: SELLER_COMPANIES[2].id, form: 'fop', name: 'Смолов Павло Едуардович', tax: 'single2', retail: true, accounts: account('test-2', 'UA350000000000000000000000002') },
+    { ...TEST, id: SELLER_COMPANIES[0].id, form: 'tov', name: 'ПАПЕРОВИЙ ЛИС', code: '00000000', vatCode: '000000000000', director: 'Тестовий Директор', tax: 'single3', vat: true, accounts: account('test-3', 'UA080000000000000000000000003') },
   ])
 
 /** the name «Поділ», the city and the shelf are ASSUMPTIONS */

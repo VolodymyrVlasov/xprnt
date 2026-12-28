@@ -128,3 +128,6 @@ export const firstError = (e: CompanyErrors): string | null => e.name ?? e.code 
 export function missing(c: OwnCompany): string[] {
   return [!c.code && codeLabel(c.form), c.vat && !c.vatCode && 'ІПН', !c.address.trim() && 'адреса', c.form === 'tov' && !c.director.trim() && 'директор', !c.accounts.length && 'рахунок'].filter((x): x is string => Boolean(x))
 }
+
+/** requisites of the prototype: a code of zeros belongs to nobody */
+export const isTestCompany = (c: Pick<OwnCompany, 'code'>) => /^0+$/.test(c.code)
