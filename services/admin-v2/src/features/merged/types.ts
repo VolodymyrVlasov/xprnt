@@ -104,6 +104,7 @@ export interface MergedView extends MergedRow {
   orders: MergedOrder[]
   payments: MergedPayment[]
   contract: string | null
+  contractId: string | null
   /** the terms of the contract for the invoice: who sells, working days to pay */
   sellerId: string | null
   payDays: number | null

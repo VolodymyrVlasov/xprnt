@@ -240,7 +240,8 @@ export function rowOf(db: ContractDb, c: Contract, at: Date): ContractRow {
     terms: t,
     prolong: c.prolong,
     debt,
-    over: state !== 'ended' && t.pay.kind !== 'prepay' && debt > t.limit,
+    // the limit counts from the signature
+    over: (state === 'signed' || state === 'soon') && t.pay.kind !== 'prepay' && debt > t.limit,
     state,
     managerName: c.managerName,
   }

@@ -117,6 +117,7 @@ export function viewOf(db: MergedDb, s: SuperOrder, at: Date): MergedView {
     orders,
     payments: [...s.payments].reverse(),
     contract: payer?.contract?.number ?? null,
+    contractId: payer?.contract?.id ?? null,
     sellerId: payer?.contract?.sellerId ?? null,
     payDays: payer?.contract?.billing ? (payer.contract.pay?.days ?? null) : null,
     changedTo: s.invoice && s.invoice.amount !== m.billed ? m.billed : null,

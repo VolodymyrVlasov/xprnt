@@ -79,6 +79,8 @@ export function stateOn(c: Dates, day: string, remindDays: number): ContractStat
 export const STATE_LABEL: Record<ContractState, string> = { draft: 'Чернетка', sent: 'Надіслано', signed: 'Підписано', soon: 'Закінчується', ended: 'Завершено' }
 export const STATES = Object.keys(STATE_LABEL) as ContractState[]
 export const CHANNEL_LABEL: Record<SendChannel, string> = { edo: 'Вчасно.ЕДО', email: 'E-mail, PDF', paper: 'Папір' }
+/** the document that is sent or signed: the contract or its addendum */
+export const docName = (c: { number: string }, a?: { number: number }) => (a ? `Додаткова угода № ${a.number}` : `Договір № ${c.number}`)
 export const END_REASON: Record<EndReason, string> = { expired: 'Закінчився строк', agreed: 'За згодою сторін', debt: 'Порушення оплати', new: 'Новий договір' }
 export const OFFER_STATE: Record<OfferState, string> = { draft: 'Чернетка', planned: 'Діятиме', valid: 'Діє', old: 'Завершено' }
 export const ACCEPT_WAY: Record<AcceptWay, string> = { site: 'Позначка на сайті', bank: 'Оплата рахунку', link: 'Оплата за посиланням', office: 'Оплата в офісі' }

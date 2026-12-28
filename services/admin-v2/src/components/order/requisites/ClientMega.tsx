@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { DefaultMark } from '@/components/ui/field'
 import { useOpenMerged } from '@/features/merged/api'
 import { formatInt, formatMoney, plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { getContact, useClientSearch, useCompanyView } from './api'
@@ -150,7 +149,7 @@ export function ClientMega({
               </Line>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {co.contract && (
-                  <Chip onClick={() => notImplemented(`Договір ${co.contract!.number}`)}>
+                  <Chip onClick={() => onOpenCard(`/clients/contracts/${co.contract!.id}`)}>
                     <FileText className="size-3.5" />
                     Договір № {co.contract.number.replace(/^№\s*/u, "")}
                   </Chip>
