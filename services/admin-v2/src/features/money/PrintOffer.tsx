@@ -36,7 +36,7 @@ export function PrintOffer() {
           <Button
             autoFocus
             onClick={() => {
-              printReceipt(r.id)
+              printReceipt(r.id, change)
               closePrintOffer()
             }}
           >

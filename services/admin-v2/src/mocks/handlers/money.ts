@@ -69,7 +69,7 @@ function receiptRow(r: Receipt): ReceiptRow {
   return { ...r, companyName: store.companyName(db, r.companyId), orderNumber: o?.number ?? null, client: o?.customer_name ?? null }
 }
 
-function receiptView(r: Receipt): ReceiptView {
+export function receiptView(r: Receipt): ReceiptView {
   const o = r.orderId ? orderBy(r.orderId) : undefined
   // a part of the sum is one line: a receipt has to match its lines
   const items = o && r.kind === 'sale' && r.amount === Number(o.total_price) ? orderItemsOf(o.id) : []

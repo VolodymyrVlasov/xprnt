@@ -121,7 +121,7 @@ export function MergedPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <PrintForms hasInvoice={Boolean(one?.invoice)} />
+              {one && <PrintForms number={one.number} hasInvoice={one.invoice !== null} />}
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={!one} onClick={() => setHistoryOf(one)}>

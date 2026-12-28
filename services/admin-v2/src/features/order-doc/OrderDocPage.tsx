@@ -21,7 +21,7 @@ import { HeaderExtra } from '@/components/shared/HeaderExtra'
 import { RailStack } from '@/components/shared/RightRail'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
@@ -35,14 +35,13 @@ import { attempt } from '@/features/money/form'
 import { PayDialog } from '@/features/money/PayDialog'
 import { ReceiptDialog } from '@/features/money/ReceiptDialog'
 import { ReturnDialog } from '@/features/money/ReturnDialog'
-import { BasisItems, type MoneyAction } from '@/features/orders/ActionMenus'
+import { BasisItems, type MoneyAction, PrintItems } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageEvent, OrderMessage } from '@/features/settings/types'
 import { ApiError, api } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { formatInt, formatMoney, plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { EDITABLE_STATUSES, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import { cn } from '@/lib/utils'
@@ -316,11 +315,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
               {doc.status === 'calculation' && <DropdownMenuItem onSelect={() => setQuote(true)}>Комерційна пропозиція</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => notImplemented('Рахунок-фактура')}>Рахунок-фактура</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => notImplemented('Видаткова накладна')}>Видаткова накладна</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => notImplemented('Етикетка видачі')}>Етикетка видачі</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => navigate(`/orders/${doc.number}/history`)}>Хронологія змін</DropdownMenuItem>
+              <PrintItems kind="dropdown" selected={[doc]} />
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="ghost" size="icon" aria-label="Повʼязані документи" title="Повʼязані документи" onClick={() => navigate(`/orders/${doc.number}/documents`)}>

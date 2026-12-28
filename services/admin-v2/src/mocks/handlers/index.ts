@@ -18,6 +18,7 @@ import { officeHandlers } from './office'
 import { orderDocHandlers } from './orderDoc'
 import { posHandlers } from './pos'
 import { prepressHandlers } from './prepress'
+import { printHandlers } from './print'
 import { purgeHandlers } from './purge'
 import { orderHandlers } from './orders'
 import { productHandlers } from './products'
@@ -45,6 +46,7 @@ export const handlers = [
   ...mergedHandlers,
   ...moneyHandlers,
   ...posHandlers,
+  ...printHandlers,
   ...catalogHandlers,
   ...productHandlers,
   ...designHandlers,
