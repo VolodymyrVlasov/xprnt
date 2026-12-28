@@ -11,7 +11,7 @@ import { phoneOf, posOrders } from '../posStore'
 import { orderItemsOf } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
-// «РМК» (docs/admin-design/specs/38-pos.md). Reads only: payments, receipts and shifts are written through handlers/money.ts.
+// «Каса» → «Оплата» (docs/admin-design/specs/38-pos.md). Reads only: payments, receipts and shifts are written through handlers/money.ts.
 
 const staff = (f: Parameters<typeof handle>[0]) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? f(c) : error(403, 'Немає доступу до каси')))
 

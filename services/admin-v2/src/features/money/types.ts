@@ -160,6 +160,19 @@ export interface BankOperation {
   refunds: Array<{ amount: number; iban: string; purpose: string; reason: string; posting: Posting }>
 }
 
+/** a connected account of a company */
+export interface BankAccount {
+  /** «company:bank» */
+  id: string
+  companyId: string
+  company: string
+  bank: BankId
+  /** last digits */
+  account: string
+  /** only the admin gets the sums, the server does not send them to anyone else */
+  sums?: { in: number; out: number; balance: number }
+}
+
 /** a service pays for a day in one sum; its fee is what the statement says */
 export interface PayoutRow {
   service: AcquiringId

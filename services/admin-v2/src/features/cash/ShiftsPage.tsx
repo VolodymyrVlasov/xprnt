@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Lock, Plus } from 'lucide-react'
+import { Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import { JournalFooter } from '@/components/shared/JournalFooter'
@@ -15,7 +15,7 @@ import type { CompanyShift, ShiftView } from '@/features/money/types'
 import { formatDate, formatInt, formatMoney } from '@/lib/format'
 
 import { CashTabs } from './CashPage'
-import { CashDialog, CloseShiftDialog } from './dialogs'
+import { CloseShiftDialog } from './dialogs'
 
 type Col = 'date' | 'company' | 'branch' | 'number' | 'count' | 'cash' | 'card' | 'returned' | 'closed'
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
@@ -40,9 +40,7 @@ const COLS: Column<ShiftView, Col>[] = [
   },
 ]
 
-type Action = { kind: 'cashIn' | 'cashOut' | 'close'; company: CompanyShift }
-
-/** «Каса» → «Зміни» (/cash/shifts, Cash-Shifts, Cash-Withdraw, Cash-Close) */
+/** «Каса» → «Зміни» (/cash/shifts, Cash-Shifts, Cash-Close). Cash is put in and taken out in «Оплата» */
 export function ShiftsPage() {
   const { showBranch } = useBranchScope()
   const open = useShifts()
@@ -50,8 +48,7 @@ export function ShiftsPage() {
   const rows = closed.data?.pages.flatMap((p) => p.items) ?? []
   const { row, select } = useOne(rows, 'shifts')
   const [issuing, setIssuing] = useState(false)
-  const [action, setAction] = useState<Action | null>(null)
-  const close = () => setAction(null)
+  const [closing, setClosing] = useState<CompanyShift['shift']>(null)
   return (
     <>
       <div className="flex min-h-9 flex-none items-center gap-2">
@@ -62,19 +59,18 @@ export function ShiftsPage() {
         <CashTabs value="shifts" />
       </div>
       <div className="grid flex-none grid-cols-2 gap-4">
-        {open.data ? open.data.map((c) => <ShiftCard key={registerKey(c)} c={c} showBranch={showBranch} onAction={(kind) => setAction({ kind, company: c })} />) : [0, 1].map((i) => <Skeleton key={i} className="h-[316px] rounded-lg" />)}
+        {open.data ? open.data.map((c) => <ShiftCard key={registerKey(c)} c={c} showBranch={showBranch} onClose={() => setClosing(c.shift)} />) : [0, 1].map((i) => <Skeleton key={i} className="h-[316px] rounded-lg" />)}
       </div>
       <JournalTable cols={COLS.filter((c) => showBranch || c.id !== 'branch')} rows={rows} selected={row?.id ?? null} onSelect={select} onOpen={() => undefined} loading={!closed.data} more={{ can: closed.hasNextPage && !closed.isFetchingNextPage, run: closed.fetchNextPage }} empty={{ icon: <Lock />, title: 'Закритих змін ще немає' }}>
         <JournalFooter total={closed.data?.pages[0].total ?? 0} forms={['закрита зміна', 'закриті зміни', 'закритих змін']} loading={!closed.data} hasMore={Boolean(closed.hasNextPage)} fetchingMore={closed.isFetchingNextPage} onMore={() => void closed.fetchNextPage()} />
       </JournalTable>
       {issuing && <ReceiptDialog onClose={() => setIssuing(false)} />}
-      {action?.kind === 'close' && action.company.shift && <CloseShiftDialog shift={action.company.shift} onClose={close} />}
-      {(action?.kind === 'cashIn' || action?.kind === 'cashOut') && <CashDialog shift={action.company} kind={action.kind} onClose={close} />}
+      {closing && <CloseShiftDialog shift={closing} onClose={() => setClosing(null)} />}
     </>
   )
 }
 
-function ShiftCard({ c, showBranch, onAction }: { c: CompanyShift; showBranch: boolean; onAction: (k: Action['kind']) => void }) {
+function ShiftCard({ c, showBranch, onClose }: { c: CompanyShift; showBranch: boolean; onClose: () => void }) {
   const s = c.shift
   return (
     <section className="flex flex-col rounded-lg border bg-card" aria-label={showBranch ? `${c.companyName}, ${c.branchName}` : c.companyName}>
@@ -100,19 +96,11 @@ function ShiftCard({ c, showBranch, onAction }: { c: CompanyShift; showBranch: b
         )}
         {c.limitLeft != null && <KeyValue label="До ліміту доходу за рік">{formatMoney(c.limitLeft)}</KeyValue>}
       </div>
-      <div className="flex h-[52px] flex-none items-center justify-between border-t px-3">
-        <Button variant="outline" size="sm" disabled={!s} onClick={() => onAction('close')}>
+      <div className="flex h-[52px] flex-none items-center border-t px-3">
+        <Button variant="outline" size="sm" disabled={!s} onClick={onClose}>
           <Lock />
           Закрити зміну
         </Button>
-        <span className="flex gap-1">
-          <Button variant="ghost" size="icon-sm" disabled={!c.register} aria-label="Внести готівку" title="Внести готівку" onClick={() => onAction('cashIn')}>
-            <ArrowDownToLine />
-          </Button>
-          <Button variant="ghost" size="icon-sm" disabled={!c.register || c.drawer <= 0} aria-label="Видати готівку" title="Видати готівку" onClick={() => onAction('cashOut')}>
-            <ArrowUpFromLine />
-          </Button>
-        </span>
       </div>
     </section>
   )

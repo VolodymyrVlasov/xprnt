@@ -4,7 +4,7 @@ import type { Order } from '@/types'
 import { payerOf } from './mergedStore'
 import { canTake, type MoneyDb, moneyOf } from './moneyStore'
 
-/** «РМК» over the mock data: which orders wait for the cashier. The money itself is in moneyStore. */
+/** «Каса» → «Оплата» over the mock data: which orders wait for the cashier. The money itself is in moneyStore. */
 
 const DEAD = ['canceled', 'returned']
 /** the client has not agreed yet */
