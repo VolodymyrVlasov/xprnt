@@ -28,8 +28,7 @@ import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
-import type { OrderStatus } from '@/types'
-import type { Company, CompanyView, Contact, ContactPoint, ContactView, DeliveryAddress } from '@/types/clients'
+import type { ClientOrderRow, Company, CompanyView, Contact, ContactPoint, ContactView, DeliveryAddress } from '@/types/clients'
 
 import { archiveClient, createClient, edrLookup, findDuplicates, saveCompany, saveContact, setMember, useCompany, useContact } from './api'
 import { MergeContactsDialog } from './MergeContactsDialog'
@@ -179,7 +178,7 @@ function Screen({
   const related = leftIsCompany ? (company?.members ?? []).map((m) => ({ id: m.contact.id, name: m.contact.name, phone: m.contact.points.find((p) => p.kind === 'phone')?.value ?? null, kinds: (['viber', 'telegram', 'whatsapp'] as const).filter((k) => m.contact.points.some((p) => p.kind === k)), role: m.role, is_main: m.is_main, entity: m.contact as Contact | Company })) : (contact?.companies ?? []).map((x) => ({ id: x.company.id, name: x.company.name, phone: x.company.phone ?? null, kinds: [] as Array<'viber' | 'telegram' | 'whatsapp'>, role: x.role, is_main: x.is_main, entity: x.company as Contact | Company }))
   const ordersQ = useQuery({
     queryKey: ['clients', 'orders', mode, contact?.id ?? company?.id],
-    queryFn: () => api.get<Array<{ id: string; number: string; created_at: string; status: OrderStatus; total: number; summary: string }>>(`/clients/${mode}/${contact?.id ?? company?.id}/orders`),
+    queryFn: () => api.get<ClientOrderRow[]>(`/clients/${mode}/${contact?.id ?? company?.id}/orders`),
     enabled: mode !== 'new',
   })
 
@@ -359,14 +358,14 @@ function Screen({
             </thead>
             <tbody>
               {(ordersQ.data ?? []).map((o) => (
-                <tr key={o.id} onClick={() => navigate(`/orders/${o.number}`)} className="cursor-pointer hover:bg-accent/60 [&>td]:h-12 [&>td]:border-b [&>td]:px-3">
+                <tr key={o.id} onClick={() => navigate(o.status ? `/orders/${o.number}` : `/orders/baf/${o.id}`)} className="cursor-pointer hover:bg-accent/60 [&>td]:h-12 [&>td]:border-b [&>td]:px-3">
                   <td>
                     <span className="mono">{o.number}</span>
                     <span className="block text-xs text-muted-foreground">{format(new Date(o.created_at), 'dd.MM.yyyy')}</span>
                   </td>
                   <td className="max-w-[420px] truncate">{o.summary}</td>
                   <td>
-                    <StatusBadge status={o.status} />
+                    {o.status ? <StatusBadge status={o.status} /> : <span className="inline-flex h-[22px] items-center rounded-sm bg-muted px-2 text-xs font-medium whitespace-nowrap text-muted-foreground">BAF{o.bafState && ` · ${o.bafState}`}</span>}
                   </td>
                   <td className="text-right">{formatMoney(o.total)}</td>
                 </tr>

@@ -21,8 +21,8 @@ import { NumberField } from '@/features/shipments/fields'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 
-import { closePrint, usePrintMemory, usePrintPack, usePrintReceipt, usePrintTarget, useIssue, useReconciliation } from './api'
-import { basisOf, COPIES, dayText, FORM_LABEL, LABEL_SIZE, labelPages, type LabelSize, lastIssued } from './model'
+import { closePrint, useCopies, usePrintMemory, usePrintPack, usePrintReceipt, usePrintTarget, useIssue, useReconciliation } from './api'
+import { basisOf, dayText, FORM_LABEL, LABEL_SIZE, labelPages, type LabelSize, lastIssued } from './model'
 import { printSheets, sheetsCss } from './print'
 import { InvoiceSheet, OrderLabel, ReceiptSheet, ReconSheet, type SheetFields, TtnSheet, WaybillSheet } from './sheets'
 import type { FormKind, OrderForm, PrintDoc, PrintPack, PrintSeller, PrintTarget } from './types'
@@ -45,7 +45,8 @@ interface WindowProps {
   nav?: ReactNode
   form: FormKind
   size: LabelSize
-  copies: number
+  /** set by hand; null — as many as in the settings */
+  copies: number | null
   onCopies: (n: number) => void
   file: string
   blocked: boolean
@@ -54,7 +55,10 @@ interface WindowProps {
   onPrinted: () => void
 }
 
-function Window({ title, nav, form, size, copies, onCopies, file, blocked, panel, sheet, onPrinted }: WindowProps) {
+function Window({ title, nav, form, size, copies: own, onCopies, file, blocked: notReady, panel, sheet, onPrinted }: WindowProps) {
+  const usual = useCopies()
+  const copies = own ?? usual?.(form) ?? 1
+  const blocked = notReady || !usual
   const box = useRef<HTMLDivElement>(null)
   const print = (pdf: boolean) => {
     printSheets(box.current!, { form, size, copies: pdf ? 1 : copies, title: file })
@@ -197,7 +201,7 @@ function DocsWindow({ target }: { target: Extract<PrintTarget, { type: 'orders' 
   const q = usePrintPack(target.type === 'merged' ? { merged: target.ref } : { refs: target.refs })
   const noReceipt = target.form === 'receipt' && q.data && !q.data.docs.some((d) => d.receipts.length)
   if (q.data && !noReceipt) return <Docs target={target} pack={q.data} />
-  return <Window title={target.type === 'merged' ? target.ref : target.refs.length === 1 ? target.refs[0] : 'Друковані форми'} form={target.form} size="s" copies={1} onCopies={() => undefined} file="" blocked panel={null} sheet={noReceipt ? <StateBlock icon={<CircleAlert />} title="Немає фіскалізованого чека" /> : q.isError ? <Failed error={q.error} /> : <Loading />} onPrinted={() => undefined} />
+  return <Window title={target.type === 'merged' ? target.ref : target.refs.length === 1 ? target.refs[0] : 'Друковані форми'} form={target.form} size="s" copies={null} onCopies={() => undefined} file="" blocked panel={null} sheet={noReceipt ? <StateBlock icon={<CircleAlert />} title="Немає фіскалізованого чека" /> : q.isError ? <Failed error={q.error} /> : <Loading />} onPrinted={() => undefined} />
 }
 
 function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' | 'merged' }>; pack: PrintPack }) {
@@ -206,7 +210,7 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
   const memory = usePrintMemory()
   const [form, setForm] = useState<OrderForm>(target.form)
   const [at, setAt] = useState(0)
-  const [copies, setCopies] = useState(COPIES[target.form])
+  const [copies, setCopies] = useState<number | null>(null)
   /** by the form and the document: a change is for this document only */
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const key = (d: PrintDoc) => `${form}:${d.ref}`
@@ -230,7 +234,7 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
   const forms: OrderForm[] = target.type === 'merged' ? (doc.invoice ? ['invoice', 'waybill'] : ['waybill']) : !sellers.length ? ['label'] : ['invoice', 'waybill', 'ttn', 'label', ...(docs.some((d) => d.receipts.length) ? (['receipt'] as const) : [])]
   const pick = (v: string) => {
     setForm(v as OrderForm)
-    setCopies(COPIES[v as OrderForm])
+    setCopies(null)
     setAt(0)
   }
 
@@ -336,7 +340,7 @@ function ReconWindow({ target }: { target: Extract<PrintTarget, { type: 'client'
   const [from, setFrom] = useState(() => iso(startOfQuarter(now())))
   const [to, setTo] = useState(today)
   const [date, setDate] = useState(today)
-  const [copies, setCopies] = useState(COPIES.reconciliation)
+  const [copies, setCopies] = useState<number | null>(null)
   const q = useReconciliation({ clientId: target.clientId, companyId, from, to })
   const r = q.isError ? undefined : q.data
   const seller = r?.sellers.find((s) => s.id === (companyId ?? r.companyId))
@@ -388,6 +392,7 @@ function ReceiptNow({ id, change }: { id: string; change: number }) {
   const q = usePrintReceipt(id)
   const box = useRef<HTMLDivElement>(null)
   const issue = useIssue()
+  const usual = useCopies()
   const done = useRef(false)
   const r = q.data?.receipts[0]
   useEffect(() => {
@@ -397,12 +402,12 @@ function ReceiptNow({ id, change }: { id: string; change: number }) {
     }
   }, [q.isError, q.error])
   useEffect(() => {
-    if (!r || done.current) return
+    if (!r || !usual || done.current) return
     done.current = true
-    printSheets(box.current!, { form: 'receipt', size: 's', copies: 1, title: `${FORM_LABEL.receipt} ${r.number}` })
+    printSheets(box.current!, { form: 'receipt', size: 's', copies: usual('receipt'), title: `${FORM_LABEL.receipt} ${r.number}` })
     if (r.orderNumber) void issue([{ kind: 'receipt', ref: r.orderNumber, number: r.number ?? '', date: iso(new Date(r.at)), companyId: r.companyId }]).catch(() => undefined)
     closePrint()
-  }, [r, issue])
+  }, [r, issue, usual])
   if (!r) return null
   return (
     <div ref={box} aria-hidden className="invisible fixed top-0 left-0">

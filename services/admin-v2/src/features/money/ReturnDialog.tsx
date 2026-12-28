@@ -1,5 +1,6 @@
 import { Undo2 } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -14,7 +15,7 @@ import { formatInt, formatMoney } from '@/lib/format'
 
 import { useMoneyWrites, useReturnable } from './api'
 import { attempt, receiptDone, useFormKey } from './form'
-import { returnParts, returnSum, WAY_LABEL } from './model'
+import { needsReceipt, returnParts, returnSum, WAY_LABEL } from './model'
 import { Note } from './parts'
 import type { OrderReturn } from './types'
 
@@ -37,6 +38,7 @@ export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose:
   const all = open.length > 0 && open.every((l) => l.id in picked)
   const amount = r && !wrong && items.length ? returnSum(r, Object.fromEntries(items.map((i) => [i.id, i.quantity]))) : 0
 
+  const fiscal = !r || r.left <= 0 || returnParts(r, amount || r.left).some((s) => s.part > 0 && needsReceipt(s.method))
   const toggle = (id: string, on: boolean, left: number) => {
     const next = { ...picked }
     if (on) next[id] = left
@@ -45,16 +47,17 @@ export function ReturnDialog({ orderRef, onClose }: { orderRef: string; onClose:
   }
   return (
     <FormDialog
-      title={r ? `Чек повернення · ${r.number}` : 'Чек повернення'}
+      title={`${fiscal ? 'Чек повернення' : 'Повернення'}${r ? ` · ${r.number}` : ''}`}
       width={640}
       onClose={onClose}
       action={{
-        label: 'Повернути й фіскалізувати',
+        label: fiscal ? 'Повернути й фіскалізувати' : 'Повернути',
         icon: <Undo2 />,
         disabled: !amount || !reason,
         run: () =>
           attempt('Гроші не повернено')(writes.returnOrder(orderRef, { key, items, reason, comment }), (receipts) => {
-            receipts.forEach((x) => receiptDone(x))
+            if (receipts.length) receipts.forEach((x) => receiptDone(x))
+            else toast.success(`Повернено ${formatMoney(amount)}`)
             onClose()
           }),
       }}
@@ -148,7 +151,7 @@ function Destinations({ r, amount }: { r: OrderReturn; amount: number }) {
   return (
     <div className="flex flex-col gap-2">
       {parts.map((s) => (
-        <KeyValue key={s.id} label={s.method === 'cash' ? 'Готівкою з каси' : `На картку клієнта, ${WAY_LABEL[s.method]}`} strong>
+        <KeyValue key={s.id} label={`${s.method === 'cash' ? 'Готівкою з каси' : s.method === 'bank' ? 'На рахунок клієнта' : `На картку клієнта, ${WAY_LABEL[s.method]}`}${s.baf ? ' · оплачено в BAF' : ''}`} strong>
           {s.part ? formatMoney(s.part) : '—'}
         </KeyValue>
       ))}

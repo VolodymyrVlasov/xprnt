@@ -15,6 +15,7 @@ import type { DocItem, OrderComment, OrderEvent } from '@/types/orderDoc'
 import type { ClientCompany, DashboardLayout, DeliveryType, Order, OrderDelivery, OrderSource, OrderStatus, OrderTab, PaymentMethod, PaymentStatus, Role, SalesChannel, TableSettings, User } from '@/types'
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
+import type { BafOrder } from '@/features/baf/types'
 import type { Product as ConstructorProduct } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
 import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
@@ -40,7 +41,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 35
+const VERSION = 36
 const SEED = 20261125
 
 export interface MockCategory {
@@ -114,6 +115,8 @@ export interface MockDb {
   /** ТТН by order id, and the settings of Nova Poshta (specs/36-shipments.md) */
   shipments: Record<string, StoredShipment>
   delivery: DeliverySettings
+  /** orders imported from BAF (specs/39-baf-import.md) — /baf/orders */
+  bafOrders: BafOrder[]
   /** printed forms with their numbers (specs/34-print-forms.md) */
   printForms: IssuedForm[]
   /** contracts with clients and the public offer (specs/43-contracts-offer.md) */
@@ -517,6 +520,7 @@ function seed(): MockDb {
     contractBook: seedContracts(model),
     // «ФОП Смолов» is left without a connection to show that state
     delivery: seedDelivery(SELLER_COMPANIES[1].id),
+    bafOrders: [],
     prepress: { base: baseTech(), checks: {}, impositions: {} },
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),

@@ -77,7 +77,7 @@ export interface OrderHistory {
   events: OrderEvent[]
 }
 
-export type RelatedType = 'merged' | 'payment' | 'refund' | 'fiscal' | 'fiscal_return' | 'repeat' | 'reprint' | 'ttn'
+export type RelatedType = 'baf' | 'merged' | 'payment' | 'refund' | 'fiscal' | 'fiscal_return' | 'repeat' | 'reprint' | 'ttn'
 
 export interface RelatedDoc {
   id: string
@@ -96,7 +96,7 @@ export interface RelatedDoc {
 
 export interface RelatedResponse {
   number: string
-  summary: { received: number; refunded: number; balance: number; fiscalized: number }
+  summary: { received: number; refunded: number; balance: number; fiscalized: number; /** paid in BAF: the receipt was issued there */ carried: number }
   tree: RelatedDoc[]
 }
 

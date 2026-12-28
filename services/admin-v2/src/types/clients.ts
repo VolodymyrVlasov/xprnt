@@ -6,6 +6,7 @@
 import type { PayTerms } from '@/features/contracts/types'
 import type { MergedRule } from '@/features/merged/types'
 
+import type { OrderStatus } from './index'
 
 export type ContactPointKind = 'phone' | 'email' | 'telegram' | 'viber' | 'whatsapp' | 'instagram'
 
@@ -55,6 +56,8 @@ export interface Contact {
   duplicate_of: string | null
   archived: boolean
   contract: Contract | null
+  /** codes in BAF the record was imported by; several after a merge */
+  bafCodes?: string[]
 }
 
 export interface Company {
@@ -85,6 +88,8 @@ export interface Company {
   duplicate_of: string | null
   archived: boolean
   contract: Contract | null
+  /** codes in BAF the record was imported by; several after a merge */
+  bafCodes?: string[]
 }
 
 export interface CompanyMember {
@@ -108,6 +113,18 @@ export interface CompanyView extends Company {
 export interface ClientSearchResult {
   contacts: Array<{ id: string; name: string; phone: string | null; companies: string[]; duplicate: boolean }>
   companies: Array<{ id: string; name: string; code: string | null; contacts_count: number }>
+}
+
+/** «Замовлення» of the client screen: ours and the ones imported from BAF */
+export interface ClientOrderRow {
+  id: string
+  number: string
+  created_at: string
+  /** null — an order of BAF */
+  status: OrderStatus | null
+  bafState: string | null
+  total: number
+  summary: string
 }
 
 /** Row of the contacts journal (Clients-Contacts) */

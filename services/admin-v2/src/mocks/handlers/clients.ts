@@ -1,9 +1,11 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import type { ClientFilter, ClientKind, ClientSearchResult, ClientTab, Company, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
+import type { ClientFilter, ClientKind, ClientSearchResult, ClientTab, Company, CompanyRow, CompanyView, ClientOrderRow, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
 
 import { now } from '@/lib/clock'
+import { formatInt } from '@/lib/format'
 
+import { bafOrdersOf } from '../bafStore'
 import { mergeChats } from '../chatModel'
 import { debtOf, validOf } from '../contractStore'
 import { db, saveDb } from '../db'
@@ -318,7 +320,10 @@ clientsHandlers.push(
     handle(({ params }) => {
       const id = String(params.id)
       const os = db.orders.filter((o) => (params.kind === 'companies' ? o.customer_id === id || o.payer_company_id === id : o.contact_id === id || o.customer_id === id || db.members.some((m) => m.contact_id === id && m.is_main && m.company_id === o.customer_id && o.contact_name !== 'приватна особа')))
-      return HttpResponse.json(os.slice(0, 100).map((o) => ({ id: o.id, number: o.number, created_at: o.created_at, status: o.status, total: Number(o.total_price), summary: o.summary })))
+      // old orders stand among ours by date, with the state they had in BAF
+      const old = bafOrdersOf(db, params.kind === 'companies' ? 'companies' : 'contacts', id).map((o): ClientOrderRow => ({ id: o.id, number: o.number, created_at: new Date(o.date).toISOString(), status: null, bafState: o.state, total: o.total, summary: o.lines.length ? `${o.lines[0].name}, ${formatInt(o.lines[0].qty)} ${o.lines[0].unit}${o.lines.length > 1 ? ` · ще ${o.lines.length - 1}` : ''}` : '—' }))
+      const rows = [...os.map((o): ClientOrderRow => ({ id: o.id, number: o.number, created_at: o.created_at, status: o.status, bafState: null, total: Number(o.total_price), summary: o.summary })), ...old]
+      return HttpResponse.json(rows.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 500))
     }),
   ),
   // Merge duplicates: keep one record, chosen field values, union of lists, references rewritten
@@ -340,6 +345,8 @@ clientsHandlers.push(
       for (const m of db.members.filter((x) => x.contact_id === drop.id)) if (!db.members.some((x) => x.contact_id === keep.id && x.company_id === m.company_id)) m.contact_id = keep.id
       for (const o of db.orders) if (o.contact_id === drop.id) o.contact_id = keep.id
       for (const x of db.contractBook.contracts) if (x.buyerId === drop.id) x.buyerId = keep.id
+      for (const o of db.bafOrders) if (o.contactId === drop.id) o.contactId = keep.id
+      if (drop.bafCodes) keep.bafCodes = [...new Set([...(keep.bafCodes ?? []), ...drop.bafCodes])]
       mergeChats(keep.id, drop.id)
       db.contacts = db.contacts.filter((c) => c.id !== drop.id)
       for (const c of db.contacts) if (c.duplicate_of === drop.id || c.duplicate_of === keep.id) c.duplicate_of = null

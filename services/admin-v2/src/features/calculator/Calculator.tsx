@@ -13,11 +13,11 @@ import { CalcView } from '@/features/constructor/view/CalcView'
 import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
 import { ApiError } from '@/lib/api'
 import { formatInt, formatMoney, plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
+import { MultiRunDialog } from './MultiRunDialog'
 import { designLayouts, expectedFiles, itemParams, itemQty, makeItem, storedConfig } from './orderItem'
 import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
@@ -58,6 +58,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const [vdpFile, setVdpFile] = useState<VdpFile | null>(stored?.vdpFile ?? null)
   /** step ② was opened by «Змінити розміщення» */
   const [placing, setPlacing] = useState(false)
+  const [runsOpen, setRunsOpen] = useState(false)
   const [replaceAsk, setReplaceAsk] = useState(false)
   const [replacing, setReplacing] = useState(false)
 
@@ -66,7 +67,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const q = useProduct(productId ?? 'new')
   const product = productId && q.data?.id === productId ? q.data : undefined
   // until the manager changes anything, the values are the defaults of the product
-  const defaults = useMemo(() => (product && ix ? defaultValues(product, ix) : null), [product, ix])
+  const defaults = useMemo(() => (product && ix ? { ...defaultValues(product, ix), ...(ctx.quantity ? { quantity: ctx.quantity } : {}) } : null), [product, ix, ctx.quantity])
   const values = product && ix ? (edited ?? defaults) : null
   const live = useCalculation(productId ?? '', values, 'admin')
   // an order in production shows the prices it was sold for, not today's ones
@@ -185,7 +186,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                   locked={locked}
                   discount={discount.value}
                   startDesigning={placing}
-                  onMultiRun={() => notImplemented('Кілька тиражів')}
+                  onMultiRun={() => setRunsOpen(true)}
                   before={
                     locked || editing ? (
                       toLayouts
@@ -259,6 +260,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
         </div>
       </div>
 
+      {product && ix && values && <MultiRunDialog key={product.id} open={runsOpen} onOpenChange={setRunsOpen} product={product} ix={ix} values={values} onPick={setEdited} />}
       <Dialog open={replaceAsk} onOpenChange={setReplaceAsk}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Замінити виріб?</DialogTitle>

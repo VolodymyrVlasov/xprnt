@@ -19,8 +19,18 @@ export interface AddPanelContext {
   onClose: () => void
   /** item being edited («Редагувати» → calculator with current params), null when adding */
   editing: OrderItem | null
+  /** the calculator starts with this quantity (a line of an old order) */
+  quantity?: number
   /** order in production: the calculator opens read-only on «Макети» (Calc-Locked) */
   locked?: boolean
+}
+
+/** a line that still has to become an item: text of an old order */
+export interface PendingLine {
+  id: string
+  title: string
+  qty: number
+  unit: string
 }
 
 export interface ItemsCardProps {
@@ -38,6 +48,12 @@ export interface ItemsCardProps {
   focusId?: string | null
   /** extra control before the row actions (executor «ready» toggle, «Готово» badge — Order-Detail-Executor) */
   renderRowExtra?: (item: OrderItem, index: number) => React.ReactNode
+  /** lines after the items, each waits for «Вибрати виріб» */
+  pending?: PendingLine[]
+  onPickPending?: (line: PendingLine, item: OrderItem) => void
+  onDropPending?: (line: PendingLine) => void
+  /** grey note before the price: of an item or of a pending line */
+  renderNote?: (id: string) => React.ReactNode
   /** report pages behind «✓ Префлайт» / «✓ Спуск» (order document) */
   reportLinks?: (index: number) => { preflight?: string; imposition?: string }
 }
@@ -46,13 +62,14 @@ export interface ItemsCardProps {
  * Items card of an order (Order-New, Order-New-Layout): rows with chevron · № · preview · name, params,
  * ✓/✗ state line · price and run · actions; an expanded row shows «Матеріали й операції» and «Файли».
  */
-export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, reportLinks }: ItemsCardProps) {
+export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, pending = [], onPickPending, onDropPending, renderNote, reportLinks }: ItemsCardProps) {
   const [open, setOpen] = useState<string[]>([])
-  const [panel, setPanel] = useState<{ editing: OrderItem | null; locked?: boolean } | null>(null)
+  const [panel, setPanel] = useState<{ editing: OrderItem | null; pending?: PendingLine; locked?: boolean } | null>(null)
 
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
   const submit = (item: OrderItem) => {
-    onChange(panel?.editing ? items.map((i) => (i.id === panel.editing!.id ? item : i)) : [...items, item])
+    if (panel?.pending) onPickPending?.(panel.pending, item)
+    else onChange(panel?.editing ? items.map((i) => (i.id === panel.editing!.id ? item : i)) : [...items, item])
     setPanel(null)
   }
 
@@ -69,7 +86,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
 
       <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
         <div className="min-h-0 flex-1 overflow-auto">
-          {items.length === 0 && (
+          {items.length === 0 && pending.length === 0 && (
             <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
               <Image className="size-6" />
               <span>Додайте виріб — кнопка «Додати» над списком</span>
@@ -97,6 +114,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                     <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
                   </span>
                 </div>
+                {renderNote?.(it.id)}
                 <div className="flex flex-col items-end gap-0.5">
                   {showPrices && <span className="num font-semibold">{formatMoney(it.price - it.discount)}</span>}
                   <span className="num text-xs leading-4 text-muted-foreground">
@@ -145,12 +163,35 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
               <Fragment key={it.id}>{row}</Fragment>
             )
           })}
+          {pending.map((l, i) => (
+            <div key={l.id} className="flex min-h-[81px] items-center gap-3 border-b py-3 pr-5 pl-3">
+              <span className="size-8 flex-none" />
+              <span className="num w-4 text-muted-foreground">{items.length + i + 1}</span>
+              <div className="grid size-14 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
+                <Image className="size-5" />
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate font-medium">{l.title}</span>
+                <span className="num text-xs leading-4 text-muted-foreground">
+                  {formatInt(l.qty)} {l.unit}
+                </span>
+              </div>
+              {renderNote?.(l.id)}
+              <Button variant="outline" onClick={() => setPanel({ editing: null, pending: l })}>
+                <Plus />
+                Вибрати виріб
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Видалити" title="Видалити" onClick={() => onDropPending?.(l)}>
+                <Trash2 />
+              </Button>
+            </div>
+          ))}
         </div>
 
         {panel && (
           // drop-down panel over the items list (Calc-*): the body draws its own card (height by the step)
           <div className="pointer-events-none absolute -inset-x-px -top-2 bottom-0 z-10 flex flex-col" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
-            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, locked: panel.locked })}
+            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, quantity: panel.pending?.qty, locked: panel.locked })}
           </div>
         )}
       </section>

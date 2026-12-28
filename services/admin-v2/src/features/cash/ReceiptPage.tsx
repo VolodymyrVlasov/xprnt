@@ -146,6 +146,7 @@ function Document({ r }: { r: ReceiptView }) {
                 <KeyValue label="Провів">{byText(r.posting)}</KeyValue>
                 {r.posting.reason && <KeyValue label="Причина">{r.posting.reason}</KeyValue>}
                 {r.outside && <KeyValue label="Внесено">{formatDateTime(r.posting.at)}</KeyValue>}
+                {r.baf && <KeyValue label="Підстава">Замовлення BAF {r.baf}</KeyValue>}
                 {r.source && (
                   <KeyValue label="До чека">
                     <Link className="mono" to={`/cash/${r.source.id}`}>

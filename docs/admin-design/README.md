@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v60** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії, чати 28.12.2026)
+**Пакет від 28.12.2026, xprnt.css v62** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії, чати 28.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -76,7 +76,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 14. Калькулятор виробу — мегаменю «Додати»: ① виріб → ② параметри → ③ макети · редагування · замовлення в роботі
 Логіка: [specs/14-calc.md](specs/14-calc.md)  
-[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Help-Calc](screens/Help-Calc.html)
+[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Calc-Runs](screens/Calc-Runs.html) · [Help-Calc](screens/Help-Calc.html)
 
 ### 15. Клієнти: журнал контактів і компаній · фільтри · нічого не знайдено · новий клієнт · контакт · усе згорнуто · компанія із замовлення · обʼєднання дублікатів
 Логіка: [specs/15-clients.md](specs/15-clients.md)  
@@ -176,7 +176,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 30. Вироби: калькулятори для швидкого розрахунку, кошик
 Логіка: [specs/30-products.md](specs/30-products.md)  
-[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
+[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Runs](screens/Products-Runs.html) · [Products-Runs-Add](screens/Products-Runs-Add.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
 
 Реалізація: `services/admin-v2/src/features/products/`.
 
@@ -221,6 +221,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Pos-Start](screens/Pos-Start.html) · [Pos-Cash](screens/Pos-Cash.html) · [Pos-Card](screens/Pos-Card.html) · [Pos-Done](screens/Pos-Done.html) · [Pos-Print](screens/Pos-Print.html) · [Pos-Error](screens/Pos-Error.html) · [Pos-Return](screens/Pos-Return.html) · [Pos-Return-Part](screens/Pos-Return-Part.html) · [Pos-In](screens/Pos-In.html) · [Pos-Out](screens/Pos-Out.html) · [Help-Pos](screens/Help-Pos.html)
 
 Реалізація: `services/admin-v2/src/features/pos/`.
+
+### 39. Імпорт з BAF: клієнти, номенклатура, замовлення
+Логіка: [specs/39-baf-import.md](specs/39-baf-import.md)  
+[Baf-Import-1](screens/Baf-Import-1.html) · [Baf-Import-2](screens/Baf-Import-2.html) · [Baf-Check-Clients](screens/Baf-Check-Clients.html) · [Baf-Check-Nom](screens/Baf-Check-Nom.html) · [Baf-Check-Orders](screens/Baf-Check-Orders.html) · [Baf-Import-4](screens/Baf-Import-4.html) · [Baf-Client-Orders](screens/Baf-Client-Orders.html) · [Baf-Order](screens/Baf-Order.html) · [Baf-Order-Convert](screens/Baf-Order-Convert.html)
+
+Реалізація: `services/admin-v2/src/features/baf/`.
 
 ### 41. Цех: Префлайт, Імпозинг
 Логіка: [specs/41-prepress.md](specs/41-prepress.md)  

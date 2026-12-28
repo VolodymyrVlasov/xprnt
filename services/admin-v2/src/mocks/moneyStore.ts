@@ -59,6 +59,8 @@ export function incomeOf(db: MoneyDb, c: OwnCompany, year: number): number {
     otherIncome(c, year),
     ...own.filter((p) => inYear(p.at)).map((p) => p.amount),
     ...own.flatMap((p) => p.refunds.filter((r) => inYear(r.posting.at)).map((r) => -r.amount)),
+    // BAF money itself is typed in as income outside the system
+    ...db.orders.filter((o) => o.company_id === c.id).flatMap((o) => (o.baf?.refunds ?? []).filter((r) => inYear(r.posting.at)).map((r) => -r.amount)),
     ...db.superOrders.filter((s) => s.invoice?.companyId === c.id).flatMap((s) => s.payments.filter((p) => inYear(p.at)).map((p) => p.amount)),
   ])
 }
@@ -68,7 +70,11 @@ export function incomeOf(db: MoneyDb, c: OwnCompany, year: number): number {
 export const paymentsOf = (db: MoneyDb, orderId: string) => db.money.payments.filter((p) => p.orderId === orderId).sort((a, b) => a.at.localeCompare(b.at))
 export const receiptsOf = (db: MoneyDb, orderId: string) => db.money.receipts.filter((r) => r.orderId === orderId).sort((a, b) => a.at.localeCompare(b.at))
 
+/** money of the order that came before the import; what is given back is posted here */
+const bafMoney = (o: Order) => (o.baf?.paid ? { number: o.baf.number, paid: o.baf.paid, refunded: sum((o.baf.refunds ?? []).map((r) => r.amount)), method: o.baf.method ?? o.payment_method ?? ('cash' as const) } : null)
+
 export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
+  const baf = bafMoney(o)
   const payments = paymentsOf(db, o.id)
   const receipts = receiptsOf(db, o.id)
   const live = payments.filter((p) => !p.canceled)
@@ -76,9 +82,10 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
   // closed by a payment of its super-order: the money is there, not here
   const merged = Boolean(o.super_order_id && findMerged(db, o.super_order_id)?.covered.includes(o.id))
   const net = (ps: Payment[]) => sum(ps.map((p) => p.amount - sum(p.refunds.map((r) => r.amount))))
-  const received = merged ? total : sum(live.map((p) => p.amount))
+  const received = merged ? total : sum([baf?.paid ?? 0, ...live.map((p) => p.amount)])
   const needs = (merged && o.payment_method !== 'bank' ? total : 0) + net(live.filter((p) => needsReceipt(p.method)))
-  const issued = receipts.filter((r) => r.state === 'done')
+  // a return of BAF money has its sale in the old register
+  const issued = receipts.filter((r) => r.state === 'done' && !r.baf)
   const fiscalized = sum(issued.map((r) => (r.kind === 'return' ? -r.amount : r.amount)))
   return {
     orderId: o.id,
@@ -91,12 +98,13 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
     onContract: onContract(db, o.customer_id),
     total,
     received,
-    refunded: sum(live.flatMap((p) => p.refunds.map((r) => r.amount))),
+    refunded: sum([baf?.refunded ?? 0, ...live.flatMap((p) => p.refunds.map((r) => r.amount))]),
     due: Math.max(0, cents(total - received)),
     fiscalized,
     missing: Math.max(0, cents(needs - fiscalized)),
     payments,
     receipts,
+    baf,
   }
 }
 
@@ -120,7 +128,7 @@ function refresh(db: MoneyDb, o: Order, who: Actor, at: Date) {
 
 export const nextPaymentNo = (db: MoneyDb) =>
   `НР-${String(Math.max(740, lastNumber([...db.money.payments.map((p) => p.number), ...db.superOrders.flatMap((s) => s.payments.filter((p) => p.number.startsWith('НР')).map((p) => p.number))])) + 1).padStart(5, '0')}`
-const nextRefundNo = (db: MoneyDb) => `ПП-${String(lastNumber(db.money.payments.flatMap((p) => p.refunds.map((r) => r.number))) + 1).padStart(5, '0')}`
+const nextRefundNo = (db: MoneyDb) => `ПП-${String(lastNumber([...db.money.payments.flatMap((p) => p.refunds), ...db.orders.flatMap((o) => o.baf?.refunds ?? [])].map((r) => r.number)) + 1).padStart(5, '0')}`
 
 export interface NewPayment {
   key?: string
@@ -388,15 +396,17 @@ type Item = Pick<DocItem, 'id' | 'name' | 'unit' | 'qty' | 'price' | 'discount'>
 export function orderReturn(db: MoneyDb, o: Order, items: Item[]): OrderReturn {
   const receipts = receiptsOf(db, o.id)
   const sales = receipts.filter((r) => r.kind === 'sale' && r.state === 'done')
-  const back = receipts.flatMap((r) => (r.kind === 'return' ? (r.returned ?? []) : []))
-  const values = splitSum(sum(sales.map((r) => r.amount)), items.map((i) => i.price - i.discount))
-  const sources = sales.map((r) => ({ id: r.id, number: r.number, method: r.method, left: returnable(db, r) })).filter((r) => r.left > 0)
+  const baf = bafMoney(o)
+  const back = [...receipts.filter((r) => r.kind === 'return'), ...(o.baf?.refunds ?? [])].flatMap((r) => r.returned ?? [])
+  const values = splitSum(sum([baf?.paid ?? 0, ...sales.map((r) => r.amount)]), items.map((i) => i.price - i.discount))
+  const sources: OrderReturn['sources'] = sales.map((r) => ({ id: r.id, number: r.number, method: r.method, left: returnable(db, r) }))
+  if (baf) sources.push({ id: 'baf', number: baf.number, method: baf.method, left: cents(baf.paid - baf.refunded), baf: true })
   return {
     orderId: o.id,
     number: o.number,
     left: sum(sources.map((r) => r.left)),
     lines: items.map((i, n) => ({ id: i.id, name: i.name, unit: i.unit, quantity: i.qty, left: Math.max(0, i.qty - back.filter((l) => l.itemId === i.id).reduce((k, l) => k + l.quantity, 0)), value: values[n] })),
-    sources,
+    sources: sources.filter((r) => r.left > 0),
   }
 }
 
@@ -409,13 +419,13 @@ export interface NewReturn {
 
 /**
  * Receipt of a return on the basis of the order: chosen items or all of them. The money goes back the way it came;
- * an order paid in two ways gets a receipt for each of them.
+ * an order paid in two ways gets a receipt for each of them. A transfer paid in BAF goes back without a receipt.
  */
 export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, at: Date, who: Actor): Result<Receipt[]> {
   const same = b.key ? db.money.receipts.filter((x) => x.kind === 'return' && x.key === b.key) : []
-  if (same.length) return ok(same)
+  if (same.length || (b.key && o.baf?.refunds?.some((x) => x.key === b.key))) return ok(same)
   const base = orderReturn(db, o, items)
-  if (base.left <= 0) return fail(409, receiptsOf(db, o.id).some((r) => r.kind === 'sale' && r.state === 'done') ? 'Чек уже повернено' : 'Чека продажу немає')
+  if (base.left <= 0) return fail(409, o.baf?.refunds?.length || receiptsOf(db, o.id).some((r) => r.kind === 'sale' && r.state === 'done') ? 'Чек уже повернено' : 'Чека продажу немає')
   const picked: Record<string, number> = {}
   for (const i of b.items) {
     const l = base.lines.find((x) => x.id === i.id)
@@ -432,21 +442,27 @@ export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, 
   const parts = splitSum(total, chosen.map((l) => (l.value * picked[l.id]) / l.quantity))
   const lines = chosen.map((l, i) => ({ itemId: l.id, name: l.name, quantity: picked[l.id], sum: parts[i] }))
 
-  const plan = returnParts(base, total).filter((s) => s.part > 0).map((s) => ({ sale: db.money.receipts.find((r) => r.id === s.id)!, amount: s.part }))
-  const cash = sum(plan.filter((x) => x.sale.method === 'cash').map((x) => x.amount))
+  const plan = returnParts(base, total).filter((s) => s.part > 0).map((s) => ({ ...s, amount: s.part }))
+  const cash = sum(plan.filter((x) => x.method === 'cash').map((x) => x.amount))
   const inDrawer = drawerOf(db, o.company_id)
   if (cash > inDrawer) return fail(409, `У касі лише ${formatMoney(inDrawer)}`)
 
-  const receipts = plan.map(({ sale, amount }) => {
-    const r = newReceipt({ key: b.key, kind: 'return', companyId: sale.companyId, orderId: o.id, method: sale.method, amount, sourceId: sale.id, comment: b.comment, reason: b.reason }, at, who)
-    r.returned = takeLines(lines, amount)
-    refundPayments(db, o, sale.method, amount, b.reason, at, who)
+  const receipts = plan.flatMap(({ id, method, amount, baf }) => {
+    const returned = takeLines(lines, amount)
+    const receipt = needsReceipt(method)
+    if (baf) (o.baf!.refunds ??= []).push({ id: crypto.randomUUID(), key: b.key, number: nextRefundNo(db), amount, posting: posting(who, at, b.reason), ...(receipt ? {} : { returned }) })
+    else refundPayments(db, o, method, amount, b.reason, at, who)
+    if (!receipt) return []
+    const sale = baf ? undefined : db.money.receipts.find((r) => r.id === id)!
+    const r = newReceipt({ key: b.key, kind: 'return', companyId: sale?.companyId ?? o.company_id, orderId: o.id, method, amount, sourceId: sale?.id, comment: b.comment, reason: b.reason }, at, who)
+    r.returned = returned
+    if (baf) r.baf = o.baf!.number
     db.money.receipts.push(r)
     send(db, r, at, who)
     logReceipt(db, r, at, who)
-    return r
+    return [r]
   })
-  log(db, o, who, at, 'payment', `Повернено ${formatMoney(total)} · ${[...new Set(plan.map((x) => WAY_LABEL[x.sale.method]))].join(', ')} · ${b.reason.trim()}`)
+  log(db, o, who, at, 'payment', `Повернено ${formatMoney(total)} · ${[...new Set(plan.map((x) => WAY_LABEL[x.method]))].join(', ')} · ${b.reason.trim()}`)
   refresh(db, o, who, at)
   return ok(receipts)
 }
