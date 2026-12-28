@@ -1,5 +1,5 @@
-import { Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Paperclip, Plus, SendHorizontal, Sparkles, Unlink, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Plus, SendHorizontal, Sparkles, Unlink } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -20,7 +20,7 @@ import { AiOrderDialog, DraftBox, FlagBadge, FormStopDialog, FormTile, Requisite
 import type { FormDiff } from './aiTypes'
 import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useSendForm, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
-import { ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
+import { AttachButton, ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { SentPanel } from './SentPanel'
 import { attachments, canWrite, feedChannel, type FeedView, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatFile, ChatView } from './types'
@@ -282,7 +282,6 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
   const [file, setFile] = useState<ChatFile | null>(null)
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [ready, setReady] = useState('')
-  const input = useRef<HTMLInputElement>(null)
   const send = useSend(chat.id)
   const auto = useAutoReply(chat.id)
   const form = useSendForm(chat.id)
@@ -396,14 +395,7 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
             />
           )}
           <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} placeholder="Повідомлення" aria-label="Повідомлення" rows={2} className={cn(textareaClass, 'field-sizing-content max-h-40')} />
-          {file && (
-            <span className="flex items-center gap-2 self-start">
-              <FileTile file={file} />
-              <Button variant="ghost" size="icon-sm" aria-label="Прибрати файл" title="Прибрати файл" onClick={() => setFile(null)}>
-                <X />
-              </Button>
-            </span>
-          )}
+          {file && <PickedFile file={file} onRemove={() => setFile(null)} />}
         </>
       )}
       {(template || canWrite(r)) && (
@@ -416,19 +408,7 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
             <span className="ml-2 text-xs text-muted-foreground">≈ 0,03 $</span>
           ) : (
             <>
-              <input
-                ref={input}
-                type="file"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0]
-                  if (f) setFile({ name: f.name, size: f.size })
-                  e.target.value = ''
-                }}
-              />
-              <Button variant="ghost" size="icon" className="ml-1" aria-label="Додати файл" title="Додати файл" onClick={() => input.current?.click()}>
-                <Paperclip />
-              </Button>
+              <AttachButton className="ml-1" onPick={setFile} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Готова відповідь" title="Готова відповідь">

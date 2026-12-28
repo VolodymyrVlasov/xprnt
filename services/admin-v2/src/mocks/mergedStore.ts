@@ -81,6 +81,7 @@ export function rowOf(db: MergedDb, s: SuperOrder, at: Date): MergedRow {
     from,
     to,
     ordersCount: m.all.length,
+    orderNumbers: m.counted.map((o) => o.number).reverse(),
     total: m.total,
     received: m.received,
     due: m.due,

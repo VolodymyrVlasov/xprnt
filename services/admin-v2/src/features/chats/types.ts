@@ -135,6 +135,7 @@ export interface RoomMessage {
   author: string
   role: string | null
   text: string
+  file?: ChatFile
   at: string
 }
 
