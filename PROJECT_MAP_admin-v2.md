@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (branches: a manager sees all; based on develop 29353b9)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-ccv99i (phone view; based on develop ab324bb)_
 
 ## Service overview
 | Item | Value |
@@ -10,7 +10,7 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (branches: 
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 352 екрани: 346 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 382 екрани: 376 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
 | Tests | vitest: 39 файлів, 537 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
@@ -165,6 +165,17 @@ npm run lint · npx tsc -b · npm test · npm run build
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
 
 Кожен хендлер обгорнуто в `handle()` (mocks/handlers/utils.ts): затримка 300–700 мс, перевірка Bearer, демо-режим «помилка сервера» (`{failable: false}` — вимкнути для ендпоінта; так зроблено для preview). Щоб переключити ендпоінт на справжній API — видалити хендлер (MSW `onUnhandledFrame: 'bypass'`), Vite proxy перешле на VITE_API_TARGET. Моки не фільтрують дані за роллю — приховування фінансів зроблено в UI.
+
+## Phone view (29.12.2026)
+Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45-mobile.md`.
+- **Condition**: `(width < 768px) or ((height < 500px) and (pointer: coarse))`. Twice: `@custom-variant phone` in `styles/globals.css` and `PHONE_QUERY` in `lib/usePhone.ts`; keep them equal. Write `or`, not a comma: Tailwind splits a custom variant at commas and drops the second half.
+- Looks go through `phone:` classes; `usePhone()` only where markup or behaviour differs.
+- **Shell**: `layout/BottomBar.tsx` (first four of `bottomNavFor(role)` in `lib/permissions.ts` + «Меню»); `h-dvh`, `<main>` scrolls. `shared/RightRail` and `shared/PhonePane` put their buttons into `#header-rail`.
+- **Journals**: `mob-list` on `<table>`, place of a cell on `<td>`: `m-l1 m-r1 … m-l4 m-r4`, `m-wN` whole line, `m-lab` + `data-l` label, `m-one` single muted line. A cell without a place is hidden. `Column.m` and `phoneH` in `money/parts.tsx`; orders use `orders/OrderCard.tsx`. Card height in a virtual list is fixed.
+- **Touch**: `rowPress(phone, select, open)` from `lib/rowPress.ts`, spread after the mouse handlers.
+- **Other tables** scroll sideways inside their frame; `[--tbl-min:860px]` sets the width, `mob-fit` turns it off.
+- **Chats, cash**: list and detail take turns (`chatFrame`, `sideFrame` in `chats/parts.tsx`; `?order=` in `pos/PosPage.tsx`).
+- No phone layout: constructor, garment, Product Designer and contract text editors.
 
 ## Constructor module (27.12.2026)
 - Модель (`features/constructor/types.ts`): виріб = Основне (назва, категорія, шаблон, опис, стан Чернетка / Увімкнено / Вимкнено, іконка або фото) + `params[]` (18 типів, кожен раз на виріб, порядок = порядок полів калькулятора) + `calculation {code, isDefault, extras[], examples[]}` + `tech` (розкладка, вимоги до макета, `rules[]` за опцією). Шаблон дає лише початкові значення.
