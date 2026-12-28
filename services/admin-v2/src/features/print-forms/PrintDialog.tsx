@@ -231,7 +231,7 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
   const locked = form === 'invoice' && doc.invoice !== null
   const receiptOf = (x: (typeof all)[number]) => x.d.receipts.find((r) => r.id === x.e.receiptId) ?? x.d.receipts[0]
 
-  const forms: OrderForm[] = target.type === 'merged' ? (doc.invoice ? ['invoice', 'waybill'] : ['waybill']) : !sellers.length ? ['label'] : ['invoice', 'waybill', 'ttn', 'label', ...(docs.some((d) => d.receipts.length) ? (['receipt'] as const) : [])]
+  const forms: OrderForm[] = target.type === 'merged' ? (doc.invoice ? ['invoice', 'waybill'] : ['waybill']) : !sellers.length ? ['label'] : [...(docs.some((d) => d.superOrder) ? [] : (['invoice'] as const)), 'waybill', 'ttn', 'label', ...(docs.some((d) => d.receipts.length) ? (['receipt'] as const) : [])]
   const pick = (v: string) => {
     setForm(v as OrderForm)
     setCopies(null)

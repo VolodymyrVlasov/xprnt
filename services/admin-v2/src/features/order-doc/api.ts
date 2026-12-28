@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MessageChannel, MessageEvent, OrderMessage } from '@/features/settings/types'
 import { api } from '@/lib/api'
 import type { Order, OrderStatus } from '@/types'
+import type { ChatFile } from '@/features/chats/types'
 import type { DocItem, ImpositionReport, OrderComment, OrderDoc, OrderHistory, PreflightReport, RelatedResponse } from '@/types/orderDoc'
 
 export const docKey = (ref: string) => ['orders', 'doc', ref] as const
@@ -32,8 +33,8 @@ export function useDocWrites(ref: string) {
     requisites: (b: Record<string, unknown>) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}`, b)),
     items: (items: DocItem[]) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}/items`, { items })),
     itemReady: (itemId: string, ready: boolean) => apply(api.patch<OrderDoc>(`/orders/${enc(ref)}/items/${enc(itemId)}`, { ready })),
-    comment: async (text: string) => {
-      const c = await api.post<OrderComment>(`/orders/${enc(ref)}/comments`, { text })
+    comment: async (text: string, file?: ChatFile) => {
+      const c = await api.post<OrderComment>(`/orders/${enc(ref)}/comments`, { text, file })
       await qc.invalidateQueries({ queryKey: docKey(ref) })
       return c
     },

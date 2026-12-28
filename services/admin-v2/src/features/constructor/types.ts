@@ -501,6 +501,26 @@ export interface Product {
   updatedBy: string
 }
 
+/** one line of «Хронологія змін»; only a label — changed, without details */
+export interface ProductChange {
+  /** «Матеріал · Папір крейдований» */
+  label: string
+  from?: string
+  to?: string
+  added?: string[]
+  removed?: string[]
+  /** lines of the calculation code */
+  code?: boolean
+}
+/** GET /products/{id}/history */
+export interface ProductEvent {
+  id: string
+  at: string
+  author: string
+  text: string
+  changes: ProductChange[]
+}
+
 /** GET /products/{id}: the product + URL of its photo */
 export interface ProductDetail extends Product {
   imageUrl: string | null

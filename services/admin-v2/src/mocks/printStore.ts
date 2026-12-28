@@ -80,6 +80,7 @@ export function orderDoc(db: PrintDb, o: Order, client: ClientRef, items: DocIte
   return {
     ref: o.number,
     merged: false,
+    superOrder: o.super_order_id ?? null,
     companyId: sellerIdOf(db, o),
     buyer,
     lines: linesOf(items, total),
@@ -102,6 +103,7 @@ export function mergedDoc(db: PrintDb, s: SuperOrder, itemsOf: (o: Order) => Doc
   return {
     ref: s.number,
     merged: true,
+    superOrder: null,
     companyId: s.invoice?.companyId ?? orders[0]?.company_id ?? '',
     buyer,
     lines: billed.flatMap((o) => linesOf(itemsOf(o), Number(o.total_price), o.number)),

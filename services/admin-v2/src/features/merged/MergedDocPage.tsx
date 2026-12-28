@@ -11,9 +11,9 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
+import { openPrint } from '@/features/print-forms/api'
 import { now } from '@/lib/clock'
 import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useMerged, useMergedWrites } from './api'
@@ -133,8 +133,8 @@ function MergedDocument({ doc }: { doc: MergedView }) {
                 <Printer />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              <PrintForms number={doc.number} hasInvoice={doc.invoice !== null} />
+            <DropdownMenuContent align="end" className="w-72">
+              <PrintForms kind="dropdown" doc={doc} />
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => setHistory(true)}>
@@ -190,7 +190,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
                   <Button variant="ghost" size="icon-sm" aria-label="Надіслати ще раз" title="Надіслати ще раз" disabled={busy || !doc.invoice.channels.length} onClick={() => void act(writes.sendInvoice(doc.number), `Рахунок ${doc.invoice!.number} надіслано`, 'Рахунок не надіслано')}>
                     <Send />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label="Друкувати рахунок" title="Друкувати рахунок" onClick={() => notImplemented('Друк «Рахунок-фактура»')}>
+                  <Button variant="ghost" size="icon-sm" aria-label="Друкувати рахунок" title="Друкувати рахунок" onClick={() => openPrint({ type: 'merged', form: 'invoice', ref: doc.number })}>
                     <Printer />
                   </Button>
                 </span>

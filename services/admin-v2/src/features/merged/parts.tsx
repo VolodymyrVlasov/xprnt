@@ -1,22 +1,19 @@
 import { format } from 'date-fns'
-import { uk } from 'date-fns/locale'
-import { CircleAlert, FileText, History, Receipt, X } from 'lucide-react'
+import { FileText, Receipt, Scale, Tag, Truck } from 'lucide-react'
 
 import { Avatar } from '@/components/order/requisites/parts'
-import { StateBlock } from '@/components/shared/StateBlock'
-import { Button } from '@/components/ui/button'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
+import { HistoryPanel } from '@/components/shared/HistoryPanel'
+import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { openPrint } from '@/features/print-forms/api'
 import { FORM_LABEL } from '@/features/print-forms/model'
-import { formatMoney } from '@/lib/format'
+import { formatInt, formatMoney } from '@/lib/format'
 import { ORDER_STATUS_CLASS } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 import { useMergedHistory } from './api'
 import { MERGED_STATE_LABEL } from './model'
-import type { MergedEvent, MergedState } from './types'
+import type { MergedRow, MergedState } from './types'
 
 const STATE_CLASS: Record<MergedState, string> = {
   open: ORDER_STATUS_CLASS.execution,
@@ -71,18 +68,48 @@ export function Collected({ total, rule, ruleEndsAt, ready }: { total: number; r
   )
 }
 
-/** «Друковані форми» of the document: one invoice and one waybill for all its orders */
-export function PrintForms({ number, hasInvoice }: { number: string; hasInvoice: boolean }) {
+const PRIMS = {
+  dropdown: { Item: DropdownMenuItem, Label: DropdownMenuLabel, Separator: DropdownMenuSeparator },
+  context: { Item: ContextMenuItem, Label: ContextMenuLabel, Separator: ContextMenuSeparator },
+}
+
+/** «Друковані форми»: one invoice and one waybill for all; the orders are delivered apart, so each has its own 1-ТН and labels */
+export function PrintForms({ kind, doc }: { kind: keyof typeof PRIMS; doc: Pick<MergedRow, 'number' | 'payerId' | 'payerName' | 'invoice' | 'orderNumbers'> }) {
+  const P = PRIMS[kind]
+  const refs = doc.orderNumbers
+  const n = refs.length
+  const label = 'text-xs font-medium text-muted-foreground'
+  const count = <span className="num ml-auto text-xs text-muted-foreground">{formatInt(n)}</span>
   return (
     <>
-      <DropdownMenuItem disabled={!hasInvoice} onSelect={() => openPrint({ type: 'merged', form: 'invoice', ref: number })}>
+      <P.Label className={label}>Для {doc.number}</P.Label>
+      <P.Item disabled={!doc.invoice} onSelect={() => openPrint({ type: 'merged', form: 'invoice', ref: doc.number })}>
         <Receipt />
-        {FORM_LABEL.invoice}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => openPrint({ type: 'merged', form: 'waybill', ref: number })}>
+        <span className="flex flex-col">
+          {FORM_LABEL.invoice}
+          {!doc.invoice && <span className="text-xs text-muted-foreground">рахунок ще не виставлено</span>}
+        </span>
+      </P.Item>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'merged', form: 'waybill', ref: doc.number })}>
         <FileText />
         {FORM_LABEL.waybill}
-      </DropdownMenuItem>
+      </P.Item>
+      <P.Item onSelect={() => openPrint({ type: 'client', clientId: doc.payerId, name: doc.payerName })}>
+        <Scale />
+        {FORM_LABEL.reconciliation}
+      </P.Item>
+      <P.Separator />
+      <P.Label className={label}>Для кожного замовлення</P.Label>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'orders', form: 'ttn', refs })}>
+        <Truck />
+        {FORM_LABEL.ttn}
+        {count}
+      </P.Item>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'orders', form: 'label', refs })}>
+        <Tag />
+        {FORM_LABEL.label}
+        {count}
+      </P.Item>
     </>
   )
 }
@@ -90,44 +117,18 @@ export function PrintForms({ number, hasInvoice }: { number: string; hasInvoice:
 /** «Хронологія змін» (Merged-History): days, time · author · event */
 export function MergedHistory({ doc, onClose }: { doc: { number: string; payerName: string } | null; onClose: () => void }) {
   const q = useMergedHistory(doc?.number ?? null)
-  const days = new Map<string, MergedEvent[]>()
-  for (const e of q.data ?? []) {
-    const k = format(new Date(e.at), 'yyyy-MM-dd')
-    days.set(k, [...(days.get(k) ?? []), e])
-  }
   return (
-    <Sheet open={doc !== null} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" showCloseButton={false} className="w-[480px] gap-0 p-0 sm:max-w-[480px]">
-        <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <SheetDescription className="truncate text-xs leading-[14px]">{doc && `${doc.number} · ${doc.payerName}`}</SheetDescription>
-            <SheetTitle className="text-[15px] leading-5">Хронологія змін</SheetTitle>
+    <HistoryPanel open={doc !== null} onClose={onClose} name={doc ? `${doc.number} · ${doc.payerName}` : undefined} events={q.data} failed={q.isError}>
+      {(e) => (
+        <div className="flex items-start gap-3 border-b py-3 last:border-b-0">
+          <span className="num w-11 flex-none pt-1.5 text-[13px] text-muted-foreground">{format(new Date(e.at), 'HH:mm')}</span>
+          <Avatar name={e.author} />
+          <div className="flex min-w-0 flex-1 flex-col text-[13px]" title={e.author}>
+            <span className="num pt-1.5">{e.text}</span>
+            {e.sub && <span className="num text-xs text-muted-foreground">{e.sub}</span>}
           </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Закрити панель" onClick={onClose}>
-            <X />
-          </Button>
         </div>
-        <div className="min-h-0 flex-1 overflow-auto px-5">
-          {q.isLoading && <Skeleton className="my-4 h-14 w-full" />}
-          {q.isError && <StateBlock tone="error" icon={<CircleAlert />} title="Не вдалося завантажити хронологію" />}
-          {q.data?.length === 0 && <StateBlock icon={<History />} title="Подій ще немає" />}
-          {[...days].map(([day, events]) => (
-            <section key={day}>
-              <h3 className="sticky top-0 z-[1] -mx-5 m-0 bg-background px-5 pt-4 pb-2 text-xs font-semibold text-muted-foreground">{format(new Date(day), 'd MMMM yyyy', { locale: uk })}</h3>
-              {events.map((e) => (
-                <div key={e.id} className="flex items-start gap-3 border-b py-3 last:border-b-0">
-                  <span className="num w-11 flex-none pt-1.5 text-[13px] text-muted-foreground">{format(new Date(e.at), 'HH:mm')}</span>
-                  <Avatar name={e.author} />
-                  <div className="flex min-w-0 flex-1 flex-col text-[13px]" title={e.author}>
-                    <span className="num pt-1.5">{e.text}</span>
-                    {e.sub && <span className="num text-xs text-muted-foreground">{e.sub}</span>}
-                  </div>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-      </SheetContent>
-    </Sheet>
+      )}
+    </HistoryPanel>
   )
 }

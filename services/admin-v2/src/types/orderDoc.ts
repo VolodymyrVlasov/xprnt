@@ -1,3 +1,4 @@
+import type { ChatFile } from '@/features/chats/types'
 import type { OrderMergedInfo } from '@/features/merged/types'
 import type { OrderItem } from '@/components/order/types'
 
@@ -18,6 +19,7 @@ export interface OrderComment {
   author: string
   role?: string
   text: string
+  file?: ChatFile
   created_at: string
   /** system entries (state change, return with a reason, «Виріб 2 готовий», reprint) — centred, grey */
   system?: boolean

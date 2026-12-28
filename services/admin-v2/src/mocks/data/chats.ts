@@ -145,10 +145,10 @@ export function seedChats(contacts: Contact[]): StoredChat[] {
 }
 
 export function seedRooms(): StoredRoom[] {
-  const msg = (id: string, authorId: string, author: string, role: string, day: number, time: string, text: string) => ({ id, kind: 'message' as const, authorId, author, role, text, at: at(day, time) })
+  const msg = (id: string, authorId: string, author: string, role: string, day: number, time: string, text: string, file?: [name: string, size: number]) => ({ id, kind: 'message' as const, authorId, author, role, text, at: at(day, time), ...(file ? { file: { name: file[0], size: file[1], ...(PICTURES[file[0]] ? { preview: PICTURES[file[0]] } : {}) } } : {}) })
   return [
-    { id: 'shop', kind: 'group', title: 'Цех', memberIds: null, messages: [msg('s1', sasha, 'Олександр Самек', 'друкар', 25, '13:22', 'Коли звільниться гільйотина?'), msg('s2', diana, 'Діана Кутова', 'постобробник', 25, '13:40', 'Гільйотина вільна після 15:00')] },
-    { id: 'all', kind: 'group', title: 'Загальний', memberIds: null, messages: [msg('a1', pavlo, 'Павло Смолов', 'адміністратор', 25, '12:05', 'Завтра буду з 12:00')] },
+    { id: 'shop', kind: 'group', title: 'Цех', memberIds: null, messages: [msg('s1', sasha, 'Олександр Самек', 'друкар', 25, '13:22', 'Коли звільниться гільйотина?'), msg('s2', diana, 'Діана Кутова', 'постобробник', 25, '13:40', 'Гільйотина вільна після 15:00'), msg('s3', diana, 'Діана Кутова', 'постобробник', 25, '13:41', 'Зразок наліпки на пакеті, колір звірила', ['nalipka_na_paketi.jpg', 2_202_010])] },
+    { id: 'all', kind: 'group', title: 'Загальний', memberIds: null, messages: [msg('a1', pavlo, 'Павло Смолов', 'адміністратор', 25, '12:05', 'Завтра буду з 12:00'), msg('a2', pavlo, 'Павло Смолов', 'адміністратор', 25, '12:06', '', ['hrafik_hruden.pdf', 143_360])] },
     { id: 'd1', kind: 'direct', title: '', memberIds: [iryna, sasha], messages: [msg('d11', sasha, 'Олександр Самек', 'друкар', 25, '11:20', 'Листівки O-0936 на столі видачі'), msg('d12', iryna, 'Ірина Кардаш', 'менеджер', 25, '11:26', 'Дякую, передам клієнтці')] },
   ]
 }

@@ -9,6 +9,7 @@ import type { MessageChannel, MessageEvent } from '@/features/settings/types'
 import { now } from '@/lib/clock'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
+import type { ChatFile } from '@/features/chats/types'
 import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderDoc'
 
 import { generateItems, historyFrame, relatedOf, synthesizeHistory } from '../data/orderDoc'
@@ -314,12 +315,12 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      const { text } = (await request.json()) as { text: string }
-      if (!text?.trim()) return error(422, 'Коментар порожній')
-      const c: OrderComment = { id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), created_at: now().toISOString() }
+      const { text = '', file } = (await request.json()) as { text?: string; file?: ChatFile }
+      if (!text.trim() && !file) return error(422, 'Коментар порожній')
+      const c: OrderComment = { id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), created_at: now().toISOString(), ...(file ? { file } : {}) }
       db.comments.push(c)
       notifyMentions({ text: c.text, actor: user, order: o.number })
-      log(o, user, { group: 'comments', text: 'Додано коментар' })
+      log(o, user, { group: 'comments', text: file ? `Додано файл «${file.name}» до коментарів` : 'Додано коментар' })
       saveDb()
       return HttpResponse.json(c, { status: 201 })
     }),

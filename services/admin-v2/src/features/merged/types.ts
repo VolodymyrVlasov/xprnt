@@ -71,6 +71,8 @@ export interface MergedRow {
   from: string | null
   to: string | null
   ordersCount: number
+  /** without the canceled and returned ones, the oldest first: what is printed */
+  orderNumbers: string[]
   total: number
   received: number
   /** left to pay */

@@ -78,6 +78,8 @@ export interface PrintDoc {
   /** number of the order or the super-order */
   ref: string
   merged: boolean
+  /** the super-order of an order: the invoice is there */
+  superOrder: string | null
   companyId: string
   buyer: PrintBuyer
   lines: PrintLine[]

@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, LoaderCircle, SendHorizontal, UsersRound } from 'lucide-react'
+import { ArrowRight, ClipboardList, Images, LoaderCircle, SendHorizontal, UsersRound, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -14,13 +14,17 @@ import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { type RoomFilter, useReadRoom, useRoom, useRooms, useSayInRoom } from './api'
-import { Empty, Feed, SearchField, SystemLine, Unread } from './parts'
-import type { ChatContext, ChatPerson } from './types'
+import { AttachButton, Empty, Feed, FileTile, LinkedText, PickedFile, SearchField, SystemLine, Unread } from './parts'
+import { attachments } from './rules'
+import { SentPanel } from './SentPanel'
+import type { ChatContext, ChatFile, ChatPerson } from './types'
 import { bubble, hm, onEnter, rowClass, shortTime, textareaClass } from './view'
 
 export function InternalChats({ ctx, active, onOpen }: { ctx: ChatContext; active: string | null; onOpen: (id: string) => void }) {
   const [tab, setTab] = useState<RoomFilter>('all')
   const [q, setQ] = useState('')
+  // stays open from one conversation to another
+  const [sent, setSent] = useState(false)
   const list = useRooms(tab, q.trim())
   const id = active ?? list.data?.[0]?.id ?? null
   const unread = list.data?.find((r) => r.id === id)?.unread ?? 0
@@ -68,18 +72,25 @@ export function InternalChats({ ctx, active, onOpen }: { ctx: ChatContext; activ
           {list.data?.length === 0 && <Empty>Розмов немає</Empty>}
         </div>
       </div>
-      {!id ? <div className="flex">{list.data && <Empty>Розмов немає</Empty>}</div> : id.startsWith('order:') ? <OrderRoom key={id} id={id} number={id.slice(6)} people={ctx.people} /> : <Room key={id} id={id} people={ctx.people} />}
+      {!id ? <div className="flex">{list.data && <Empty>Розмов немає</Empty>}</div> : id.startsWith('order:') ? <OrderRoom key={id} id={id} number={id.slice(6)} people={ctx.people} sent={sent} onSent={setSent} /> : <Room key={id} id={id} people={ctx.people} sent={sent} onSent={setSent} />}
     </section>
   )
 }
 
-function OrderRoom({ id, number, people }: { id: string; number: string; people: ChatPerson[] }) {
+interface RoomProps {
+  id: string
+  people: ChatPerson[]
+  /** «Медіа й файли» beside the feed */
+  sent: boolean
+  onSent: (open: boolean) => void
+}
+function OrderRoom({ number, ...room }: RoomProps & { number: string }) {
   const navigate = useNavigate()
   const doc = useOrderDoc(number).data
   const writes = useDocWrites(number)
   return (
     // a message about an order is its comment
-    <Talk id={id} people={people} say={(text) => writes.comment(text)}>
+    <Talk {...room} say={(text, file) => writes.comment(text, file)}>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="mono text-sm">{number}</span>
         <span className="truncate text-xs text-muted-foreground">{[doc?.customer_name, doc?.finish_at && `до ${formatDate(doc.finish_at)}`].filter(Boolean).join(' · ')}</span>
@@ -92,31 +103,42 @@ function OrderRoom({ id, number, people }: { id: string; number: string; people:
     </Talk>
   )
 }
-function Room({ id, people }: { id: string; people: ChatPerson[] }) {
-  const say = useSayInRoom(id)
-  const title = useRoom(id).data?.title
+function Room(room: RoomProps) {
+  const say = useSayInRoom(room.id)
+  const title = useRoom(room.id).data?.title
   return (
-    <Talk id={id} people={people} say={(text) => say.mutateAsync(text)}>
-      <b className="truncate text-sm font-semibold">{title}</b>
+    <Talk {...room} say={(text, file) => say.mutateAsync({ text, file })}>
+      <b className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</b>
     </Talk>
   )
 }
 
-function Talk({ id, people, say, children }: { id: string; people: ChatPerson[]; say: (text: string) => Promise<unknown>; children: React.ReactNode }) {
+function Talk({ id, people, sent, onSent, say, children }: RoomProps & { say: (text: string, file?: ChatFile) => Promise<unknown>; children: React.ReactNode }) {
   const user = useCurrentUser()
   const me = `${user.name} ${user.lastname ?? ''}`.trim()
   const room = useRoom(id)
   const [text, setText] = useState('')
+  const [file, setFile] = useState<ChatFile | null>(null)
+  const [jump, setJump] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // «@Ір» at the end of the text offers the colleagues
   const typed = /(?:^|\s)@(\p{L}*)$/u.exec(text)?.[1]
   const offer = typed === undefined ? [] : people.filter((p) => p.id !== user.id && p.name.toLowerCase().startsWith(typed.toLowerCase()))
+  useEffect(() => {
+    if (!jump) return
+    const t = setTimeout(() => setJump(null), 2500)
+    return () => clearTimeout(t)
+  }, [jump])
+  const all = attachments(room.data?.messages ?? [])
+  const count = all.media.length + all.files.length + all.links.length
+  const can = Boolean(text.trim()) || file !== null
   const send = async () => {
-    if (!text.trim() || busy) return
+    if (!can || busy) return
     setBusy(true)
     try {
-      await say(text.trim())
+      await say(text.trim(), file ?? undefined)
       setText('')
+      setFile(null)
       await room.refetch()
     } catch (e) {
       toast.error('Не вдалося надіслати', { description: (e as Error).message })
@@ -125,55 +147,79 @@ function Talk({ id, people, say, children }: { id: string; people: ChatPerson[];
     }
   }
   return (
-    <div className="flex min-h-0 min-w-0 flex-col">
-      <header className="flex h-16 flex-none items-center gap-3 border-b px-5">{children}</header>
-      {room.isError ? (
-        <Empty>Не вдалося відкрити розмову</Empty>
-      ) : !room.data ? (
-        <Skeleton className="m-4 flex-1" />
-      ) : (
-        <Feed items={room.data.messages}>
-          {(m) =>
-            m.kind === 'system' ? (
-              <SystemLine text={m.text} at={m.at} />
-            ) : (
-              <div className={cn('flex max-w-[75%] items-end gap-2', m.author === me && 'self-end')}>
-                {m.author !== me && <Avatar name={m.author} />}
-                <div className={cn('flex min-w-0 flex-col gap-1', m.author === me && 'items-end')}>
-                  <span className="num text-xs text-muted-foreground">{[...(m.author === me ? [] : [m.author, m.role]), hm(m.at)].filter(Boolean).join(' · ')}</span>
-                  <span className={bubble(m.author === me)}>
-                    {m.text.split(/(@\p{L}+)/u).map((p, i) =>
-                      p.startsWith('@') && m.author !== me ? (
-                        <mark key={i} className="rounded-sm bg-warning-soft px-0.5 text-foreground">
-                          {p}
-                        </mark>
-                      ) : (
-                        p
-                      ),
-                    )}
-                  </span>
+    <div className="flex min-h-0 min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
+          {children}
+          <Button variant={sent ? 'secondary' : 'ghost'} aria-pressed={sent} title="Медіа й файли" aria-label="Медіа й файли" className="px-2.5" onClick={() => onSent(!sent)}>
+            <Images />
+            {count > 0 && <span className="num">{count}</span>}
+          </Button>
+        </header>
+        {room.isError ? (
+          <Empty>Не вдалося відкрити розмову</Empty>
+        ) : !room.data ? (
+          <Skeleton className="m-4 flex-1" />
+        ) : (
+          <Feed items={room.data.messages} jump={jump}>
+            {(m) =>
+              m.kind === 'system' ? (
+                <SystemLine text={m.text} at={m.at} />
+              ) : (
+                <div className={cn('flex max-w-[75%] items-end gap-2', m.author === me && 'self-end')}>
+                  {m.author !== me && <Avatar name={m.author} />}
+                  <div className={cn('flex min-w-0 flex-col gap-1', m.author === me && 'items-end')}>
+                    <span className="num text-xs text-muted-foreground">{[...(m.author === me ? [] : [m.author, m.role]), hm(m.at)].filter(Boolean).join(' · ')}</span>
+                    {m.text && <span className={bubble(m.author === me)}>
+                      {m.text.split(/(@\p{L}+)/u).map((p, i) =>
+                        p.startsWith('@') && m.author !== me ? (
+                          <mark key={i} className="rounded-sm bg-warning-soft px-0.5 text-foreground">
+                            {p}
+                          </mark>
+                        ) : (
+                          <LinkedText key={i} text={p} />
+                        ),
+                      )}
+                    </span>}
+                    {m.file && <FileTile file={m.file} />}
+                  </div>
                 </div>
-              </div>
-            )
-          }
-        </Feed>
-      )}
-      <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
-        {offer.length > 0 && (
-          <div role="group" aria-label="Згадати колегу" className="flex flex-wrap gap-1.5">
-            {offer.map((p) => (
-              <Button key={p.id} variant="outline" size="sm" onClick={() => setText(text.replace(/@\p{L}*$/u, `@${p.name.split(' ')[0]} `))}>
-                {p.name}
-              </Button>
-            ))}
-          </div>
+              )
+            }
+          </Feed>
         )}
-        <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(() => void send())} rows={2} placeholder="Повідомлення… @ — згадати колегу" aria-label="Повідомлення" className={textareaClass} />
-        <Button className="self-start" onClick={() => void send()} disabled={!text.trim() || busy}>
-          {busy ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
-          Надіслати
-        </Button>
+        <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
+          {offer.length > 0 && (
+            <div role="group" aria-label="Згадати колегу" className="flex flex-wrap gap-1.5">
+              {offer.map((p) => (
+                <Button key={p.id} variant="outline" size="sm" onClick={() => setText(text.replace(/@\p{L}*$/u, `@${p.name.split(' ')[0]} `))}>
+                  {p.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(() => void send())} rows={2} placeholder="Повідомлення… @ — згадати колегу" aria-label="Повідомлення" className={textareaClass} />
+          {file && <PickedFile file={file} onRemove={() => setFile(null)} />}
+          <div className="flex items-center gap-1">
+            <Button onClick={() => void send()} disabled={!can || busy}>
+              {busy ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
+              Надіслати
+            </Button>
+            <AttachButton className="ml-1" onPick={setFile} />
+          </div>
+        </div>
       </div>
+      {sent && (
+        <aside aria-label="Медіа й файли" className="flex min-h-0 w-[300px] flex-none flex-col border-l">
+          <div className="flex h-16 flex-none items-center justify-between border-b pr-3 pl-4">
+            <h2 className="m-0 text-sm font-semibold">Медіа й файли</h2>
+            <Button variant="ghost" size="icon-sm" aria-label="Закрити панель" title="Закрити панель" onClick={() => onSent(false)}>
+              <X />
+            </Button>
+          </div>
+          {room.data && <SentPanel sent={all} onJump={(m) => setJump(m.id)} />}
+        </aside>
+      )}
     </div>
   )
 }

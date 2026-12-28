@@ -16,7 +16,7 @@ import type { ClientCompany, DashboardLayout, DeliveryType, Order, OrderDelivery
 
 import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEGORIES } from './data/artboard'
 import type { BafOrder } from '@/features/baf/types'
-import type { Product as ConstructorProduct } from '@/features/constructor/types'
+import type { Product as ConstructorProduct, ProductEvent } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
 import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
@@ -93,6 +93,8 @@ export interface MockDb {
   permissions?: Record<string, boolean>
   /** product constructor (specs/16-cnst.md) — /products */
   cnstProducts: ConstructorProduct[]
+  /** «Хронологія змін» by product; absent until its first change, see productHistory */
+  cnstHistory?: Record<string, ProductEvent[]>
   /** measurements of the shirts (specs/28-garments.md) — /garment-templates */
   garmentTemplates: GarmentTemplate[]
   /** people of the workshop, their time and the norms (specs/31-employees.md, 08-rsch.md) */
