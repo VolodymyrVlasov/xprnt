@@ -5,6 +5,7 @@ import { CAPABILITIES } from '@/lib/permissions'
 import type { Order, User } from '@/types'
 import type { Contact, ContactPointKind } from '@/types/clients'
 
+import { aiView, flagOf, runAuto } from './aiModel'
 import { chatStore } from './chatStore'
 import type { StoredChat } from './data/chats'
 import { db, workshop } from './db'
@@ -35,12 +36,18 @@ export function assigneeOf(c: StoredChat): string {
 }
 
 const talk = (c: StoredChat) => c.messages.filter((m) => m.direction !== 'system')
-/** the client wrote last and nobody has said that no answer is needed; an auto reply is not an answer */
-function waitsSince(c: StoredChat): string | null {
-  const people = talk(c).filter((m) => !m.auto)
+/** what the client wrote last and nobody has said that no answer is needed; «we are closed» is not an answer, one of the AI is */
+export function waitingOf(c: StoredChat): ChatMessage[] {
+  const people = talk(c).filter((m) => !m.auto || m.ai)
   const answered = people.findLastIndex((m) => m.direction === 'out')
-  const first = people.slice(answered + 1).find((m) => !c.settledAt || m.at > c.settledAt)
-  return first?.at ?? null
+  return people.slice(answered + 1).filter((m) => !c.settledAt || m.at > c.settledAt)
+}
+const waitsSince = (c: StoredChat): string | null => waitingOf(c)[0]?.at ?? null
+/** the workshop is open at this moment */
+export function openHours(at: Date): boolean {
+  const { days, start, end } = workshop().hours
+  const hm = at.toTimeString().slice(0, 5)
+  return days.includes(at.getDay() || 7) && hm >= start && hm < end
 }
 export function lateMinutes(c: StoredChat): number | null {
   const since = waitsSince(c)
@@ -72,12 +79,13 @@ export function rowOf(c: StoredChat, u: User): ChatRow {
     channel: last.channel,
     address: c.identities.find((i) => i.channel === last.channel)?.address ?? '',
     orderNumber: c.orderNumber,
-    lastText: last.text || last.file?.name || '',
+    lastText: last.text || last.file?.name || (last.form ? `Форма замовлення ${last.form.orderNumber}` : ''),
     lastAt: last.at,
     lastMine: last.direction === 'out',
     unread: unreadOf(c, u),
     waiting: waitsSince(c) !== null,
     late: lateMinutes(c) !== null,
+    flag: flagOf(c),
   }
 }
 
@@ -118,16 +126,18 @@ export const replyOf = (c: StoredChat | undefined, ch: Channel) => replyState(ch
 export function viewOf(c: StoredChat, u: User): ChatView {
   const contact = contactOf(c)
   const prices = CAPABILITIES[u.role.role].canSeePrices
+  const canReply = accessOf(u).clients === 'reply'
   const twin = contact && db.contacts.find((x) => x.duplicate_of === contact.id || x.id === contact.duplicate_of)
   return {
     ...rowOf(c, u),
     identities: c.identities.map((i) => ({ ...i, reply: replyOf(c, i.channel) })),
-    messages: c.messages,
+    messages: prices ? c.messages : c.messages.map((m) => (m.form ? { ...m, form: { ...m.form, total: null } } : m)),
     orders: openOrders(c.contactId).map((o): ChatOrder => ({ number: o.number, status: o.status, summary: o.summary, total: prices ? o.total_price : null, finishAt: o.finish_at })),
     assigneeId: assigneeOf(c),
     matches: matchesOf(c),
     duplicate: twin ? contactOption(twin) : null,
-    canReply: accessOf(u).clients === 'reply',
+    canReply,
+    ai: aiView(c, canReply),
   }
 }
 
@@ -199,12 +209,12 @@ export function receive(i: ChatIdentity, text: string): StoredChat {
     if (exact.length === 1) c = linkChat(c, exact[0])
   }
   c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'in', text, at: at.toISOString(), author: null, orderNumber: c.orderNumber })
-  const today = workshop().hours.days.includes(at.getDay() || 7)
-  const hm = at.toTimeString().slice(0, 5)
-  const open = today && hm >= workshop().hours.start && hm < workshop().hours.end
+  const open = openHours(at)
+  // a typical question gets a real answer at once instead of «we are closed»
+  runAuto()
   // once until somebody answers
   const since = c.messages.findLastIndex((m) => m.direction === 'out' && !m.auto)
-  if (s.settings.auto.on && !open && !c.messages.slice(since + 1).some((m) => m.auto)) c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'out', text: s.settings.auto.text, at: new Date(at.getTime() + 1).toISOString(), author: null, auto: true })
+  if (s.settings.auto.on && !open && c.messages.at(-1)!.direction === 'in' && !c.messages.slice(since + 1).some((m) => m.auto)) c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'out', text: s.settings.auto.text, at: new Date(at.getTime() + 1).toISOString(), author: null, auto: true })
   chatStore.save()
   return c
 }

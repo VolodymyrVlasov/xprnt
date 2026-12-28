@@ -7,6 +7,7 @@ import { formatMoney } from '@/lib/format'
 import type { User } from '@/types'
 import type { Contact } from '@/types/clients'
 
+import { checkForm, formOf, logForced, runAuto, sendAuto } from '../aiModel'
 import { accessOf, chatsFor, contactOption, linkChat, openOrders, receive, replyOf, rowOf, unlinkChannel, unreadOf, viewOf } from '../chatModel'
 import { chatStore } from '../chatStore'
 import type { StoredChat, StoredRoom } from '../data/chats'
@@ -24,9 +25,15 @@ const saveAll = () => {
   chatStore.save()
   saveDb()
 }
+/** the timer of the server that sends the answers of the AI */
+const live = (fn: (ctx: Ctx) => Response | Promise<Response>) =>
+  handle((ctx) => {
+    runAuto()
+    return fn(ctx)
+  })
 /** a conversation the person may open */
 const chat = (fn: (ctx: Ctx, c: StoredChat) => Response | Promise<Response>, need: 'read' | 'reply' = 'reply') =>
-  handle((ctx) => {
+  live((ctx) => {
     const c = chatsFor(ctx.user).find((x) => x.id === ctx.params.id)
     if (!c) return error(404, 'Розмову не знайдено')
     if (need === 'reply' && accessOf(ctx.user).clients !== 'reply') return error(403, 'Відповідати клієнтам не дозволено')
@@ -114,7 +121,7 @@ export const chatHandlers = [
       return HttpResponse.json(body)
     }),
   ),
-  http.get(`${API}/chats/unread`, handle(({ user }) => HttpResponse.json(unreadChats(user)))),
+  http.get(`${API}/chats/unread`, live(({ user }) => HttpResponse.json(unreadChats(user)))),
   // stands in for the chats.message WebSocket
   http.get(
     `${API}/chats/incoming`,
@@ -138,12 +145,15 @@ export const chatHandlers = [
       const p = (await request.json()) as Partial<ChatSettings>
       if (p.slaMinutes !== undefined && !(p.slaMinutes >= 1 && p.slaMinutes <= 1440)) return error(422, 'Час нагадування: від 1 до 1 440 хв')
       if (p.templates?.some((t) => !t.name.trim() || !t.text.trim())) return error(422, 'Заповніть назву й текст відповіді')
+      if (p.ai?.auto.on && !(p.ai.auto.minutes >= 1 && p.ai.auto.minutes <= 60)) return error(422, 'Відповідь ШІ: через 1–60 хв')
+      if (p.ai?.model === 'local' && !p.ai.server.trim()) return error(422, 'Вкажіть адресу локальної моделі')
       if (p.auto?.on && !p.auto.text.trim()) return error(422, 'Напишіть текст автовідповіді')
       Object.assign(store().settings, p)
       chatStore.save()
       return HttpResponse.json(store().settings)
     }),
   ),
+  http.get(`${API}/chats/ai/log`, admin(() => HttpResponse.json(store().aiLog))),
   http.post(
     `${API}/chats/channels/:channel/:act`,
     admin(async ({ params, request }) => {
@@ -262,7 +272,7 @@ export const chatHandlers = [
   ),
   http.get(
     `${API}/chats`,
-    handle(({ url, user }) => {
+    live(({ url, user }) => {
       const tab = url.searchParams.get('tab') ?? 'all'
       const channel = url.searchParams.get('channel')
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
@@ -273,6 +283,8 @@ export const chatHandlers = [
         .filter(({ c, r }) => (tab === 'waiting' ? r.waiting : tab === 'mine' ? viewOf(c, user).assigneeId === user.id : true))
         .filter(({ c, r }) => !q || [r.name, r.company, r.orderNumber, ...c.identities.map((i) => i.address), ...c.messages.map((m) => m.text)].some((x) => x?.toLowerCase().includes(q)))
         .map(({ r }) => r)
+      // whom to answer first
+      if (tab === 'waiting') rows.sort((a, b) => Number(b.flag !== null) - Number(a.flag !== null))
       return HttpResponse.json({ items: rows, waiting: all.filter((c) => rowOf(c, user).waiting).length })
     }),
   ),
@@ -327,6 +339,35 @@ export const chatHandlers = [
       if (problem) return error(422, problem)
       saveAll()
       return HttpResponse.json(viewOf(c, user), { status: 201 })
+    }),
+  ),
+  // the answer of the AI: send it now or leave it to the manager
+  http.post(
+    `${API}/chats/:id/auto`,
+    chat(async ({ request, user }, c) => {
+      const { act } = (await request.json()) as { act: 'send' | 'hold' }
+      if (act === 'hold') c.aiHeld = c.messages.findLast((m) => m.direction === 'in')?.id ?? null
+      else if (!sendAuto(c)) return error(409, 'На це повідомлення вже відповіли')
+      if (act === 'send') c.readAt[user.id] = now().toISOString()
+      chatStore.save()
+      return HttpResponse.json(viewOf(c, user))
+    }),
+  ),
+  // the order form goes to the client only when it agrees with the conversation, or when the manager insists
+  http.post(
+    `${API}/chats/:id/order-form`,
+    chat(async ({ request, user }, c) => {
+      const b = (await request.json()) as { channel: Channel; force?: boolean }
+      const o = db.orders.find((x) => x.number === c.orderNumber)
+      if (!o) return error(422, 'Виберіть замовлення розмови')
+      if (!c.identities.some((i) => i.channel === b.channel) || !canWrite(replyOf(c, b.channel))) return error(422, 'Канал зараз не приймає повідомлень')
+      const diffs = checkForm(c, o)
+      if (diffs.length && !b.force) return HttpResponse.json({ sent: false, diffs })
+      if (diffs.length) logForced(c, nameOf(user), diffs)
+      c.messages.push({ id: crypto.randomUUID(), channel: b.channel, direction: 'out', text: '', at: now().toISOString(), author: nameOf(user), orderNumber: o.number, form: formOf(o) })
+      c.readAt[user.id] = now().toISOString()
+      saveAll()
+      return HttpResponse.json({ sent: true, chat: viewOf(c, user) }, { status: 201 })
     }),
   ),
   http.post(

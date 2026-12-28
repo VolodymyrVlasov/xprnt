@@ -3,6 +3,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
 
+import type { AiLogRow, FormResult } from './aiTypes'
 import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, ReachView, IncomingMessage, RoomMessage, RoomRow } from './types'
 
 const enc = encodeURIComponent
@@ -49,6 +50,16 @@ function useWrite<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => void refreshChats(qc) })
 }
 export const useSend = (id: string) => useWrite((b: Outgoing) => api.post<ChatView>(`/chats/${enc(id)}/messages`, b))
+export const useAutoReply = (id: string) => useWrite((act: 'send' | 'hold') => api.post<ChatView>(`/chats/${enc(id)}/auto`, { act }))
+export const useSendForm = (id: string) => useWrite((b: { channel: Channel; force?: boolean }) => api.post<FormResult<ChatView>>(`/chats/${enc(id)}/order-form`, b))
+export const useSaveRequisites = () => {
+  const qc = useQueryClient()
+  return useWrite(async (b: { companyId: string; values: Record<string, string> }) => {
+    await api.put(`/companies/${enc(b.companyId)}`, b.values)
+    void qc.invalidateQueries({ queryKey: ['clients'] })
+  })
+}
+export const useAiLog = () => useQuery({ queryKey: ['chats', 'ai-log'], queryFn: ({ signal }) => api.get<AiLogRow[]>('/chats/ai/log', undefined, signal) })
 export const useStartChat = () => useWrite((b: Outgoing & { contactId: string; address: string }) => api.post<ChatView>('/chats', b))
 export const usePatchChat = (id: string) => useWrite((b: { orderNumber?: string | null; assigneeId?: string; settled?: boolean }) => api.patch<ChatView>(`/chats/${enc(id)}`, b))
 export const useLinkChat = (id: string) => useWrite((b: { contactId: string } | { contact: { name: string; phone: string } }) => api.post<ChatView>(`/chats/${enc(id)}/link`, b))

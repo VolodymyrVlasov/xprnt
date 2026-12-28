@@ -2,6 +2,7 @@
 import type { ChatMessage, ChatSettings, Channel, EventMatrix, RoomMessage } from '@/features/chats/types'
 import type { Contact } from '@/types/clients'
 
+import { seedAiSettings } from './chatAi'
 import { EMPLOYEE_ID } from './employees'
 
 export interface StoredChat {
@@ -15,6 +16,8 @@ export interface StoredChat {
   readAt: Record<string, string>
   /** the last message of the client that needs no answer */
   settledAt: string | null
+  /** the message the AI must not answer by itself: the manager does it */
+  aiHeld?: string | null
 }
 export interface StoredRoom {
   id: string
@@ -64,6 +67,7 @@ export const seedChatSettings = (): ChatSettings => {
       { id: 'tpl-layout', name: 'Потрібен інший макет', text: 'Макет до замовлення {order} має низьку якість. Надішліть, будь ласка, інший файл.', whatsapp: 'review' },
       { id: 'tpl-hours', name: 'Графік роботи', text: 'Працюємо пн–пт 10:00–19:00, вул. Ярославська, 20/14.', whatsapp: null },
     ],
+    ai: seedAiSettings(),
   }
 }
 
@@ -87,10 +91,9 @@ export function seedChats(contacts: Contact[]): StoredChat[] {
     if (name && !c) return []
     const phone = c?.points.find((x) => x.kind === 'phone')?.value ?? ''
     const messages: ChatMessage[] = lines.map(([channel, day, time, text, who, file], i) => ({ id: `${id}-${i}`, channel, direction: who === 'me' ? 'out' : who === 'sys' ? 'system' : 'in', text, at: at(day, time), author: who === 'me' ? 'Ірина Кардаш' : null, orderNumber, ...(who === 'me' ? { read: true } : {}), ...(file ? { file: { name: file[0], size: file[1], ...(PICTURES[file[0]] ? { preview: PICTURES[file[0]] } : {}) } } : {}) }))
-    const last = messages.at(-1)!
     // `seen` = how many of the last messages nobody has opened yet
     const read = messages.at(-1 - (p.seen ?? 0))?.at ?? at(1, '00:00')
-    return [{ id, contactId: c?.id ?? null, identities: Object.entries(addresses).map(([channel, a]) => ({ channel: channel as Channel, address: a || phone })), messages, orderNumber, assigneeId: null, readAt: { [volodymyr]: read, [iryna]: read, [sasha]: read, [diana]: read, [pavlo]: read }, settledAt: p.settled ? last.at : null }]
+    return [{ id, contactId: c?.id ?? null, identities: Object.entries(addresses).map(([channel, a]) => ({ channel: channel as Channel, address: a || phone })), messages, orderNumber, assigneeId: null, readAt: { [volodymyr]: read, [iryna]: read, [sasha]: read, [diana]: read, [pavlo]: read }, settledAt: p.settled ? read : null }]
   }
   return [
     ...chat('ch-1', 'Ірина Мельник', { telegram: '', whatsapp: '', email: 'i.melnyk@kava-guild.ua' }, 'W-2481', [
@@ -127,11 +130,13 @@ export function seedChats(contacts: Contact[]): StoredChat[] {
     ...chat('ch-6', 'Оксана Гуменюк', { telegram: '' }, 'W-2476', [
       ['telegram', 24, '10:31', 'Наліпки готові, можна забирати або відправимо Новою поштою', 'me'],
       ['telegram', 24, '10:40', 'Добре, передзвоню'],
-    ], { settled: true }),
+      ['telegram', 25, '14:18', 'Доброго дня! До котрої сьогодні можна забрати наліпки?'],
+    ], { seen: 1, settled: true }),
     ...chat('ch-7', 'Іван Петренко', { viber: '' }, 'W-2490', [
-      ['viber', 24, '09:50', 'Надсилаю постер', undefined, ['poster_a2.pdf', 9_437_184]],
+      ['viber', 24, '09:50', 'Надсилаю постер А2, потрібно 3 штуки', undefined, ['poster_a2.pdf', 9_437_184]],
       ['viber', 24, '10:04', 'Макет прийнято, дякуємо', 'me'],
-    ]),
+      ['viber', 25, '14:08', 'Втретє питаю: коли буде мій постер? Ніхто не відповідає'],
+    ], { seen: 1 }),
     ...chat('ch-8', 'Роман Мельничук', { instagram: '@melnychuk.rs' }, 'O-0941', [
       ['instagram', 22, '12:15', 'Чи є чорний папір для візиток?'],
       ['instagram', 22, '12:31', 'Так, є 300 г/м²', 'me'],

@@ -1,4 +1,4 @@
-import { Check, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Paperclip, Plus, SendHorizontal, Unlink, X } from 'lucide-react'
+import { Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Paperclip, Plus, SendHorizontal, Sparkles, Unlink, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -16,7 +16,9 @@ import { formatDayMonth, formatMoney } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 
-import { type ClientFilter, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
+import { AiOrderDialog, DraftBox, FlagBadge, FormStopDialog, FormTile, RequisitesDialog, SummaryPanel } from './AiParts'
+import type { FormDiff } from './aiTypes'
+import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useSendForm, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
 import { ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
 import { SentPanel } from './SentPanel'
@@ -81,7 +83,8 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-baseline gap-2">
                   <b className="truncate text-[13px] font-semibold">{r.name}</b>
-                  <span title={r.late ? 'Чекає довше за норму' : undefined} className={cn('num ml-auto flex-none text-xs text-muted-foreground', r.late && 'font-semibold text-destructive')}>
+                  {r.flag && <span className="ml-auto flex-none self-center"><FlagBadge flag={r.flag} /></span>}
+                  <span title={r.late ? 'Чекає довше за норму' : undefined} className={cn('num flex-none text-xs text-muted-foreground', !r.flag && 'ml-auto', r.late && 'font-semibold text-destructive')}>
                     {shortTime(r.lastAt)}
                   </span>
                 </span>
@@ -119,7 +122,9 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
 /** The feed and, beside it, the client or everything sent in the conversation. */
 function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; onOpen: (id: string | null) => void }) {
   const [view, setView] = useState<FeedView | null>(null)
-  const [side, setSide] = useState<'client' | 'sent'>('client')
+  const [side, setSide] = useState<'client' | 'summary' | 'sent'>('client')
+  const [text, setText] = useState('')
+  const [ordering, setOrdering] = useState(false)
   const [jump, setJump] = useState<string | null>(null)
   const only = feedChannel(chat.messages, view)
   useEffect(() => {
@@ -128,43 +133,65 @@ function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext;
     return () => clearTimeout(t)
   }, [jump])
   const sent = attachments(chat.messages)
+  const jumpTo = (id: string) => {
+    const m = chat.messages.find((x) => x.id === id)
+    // the message may be hidden by the chosen channel
+    if (only && m && only !== m.channel) setView(null)
+    setJump(id)
+  }
   const count = sent.media.length + sent.files.length + sent.links.length
   return (
     <>
-      <Thread chat={chat} ctx={ctx} only={only} onView={setView} jump={jump} />
+      <Thread chat={chat} ctx={ctx} only={only} onView={setView} jump={jump} onJump={jumpTo} text={text} onText={setText} />
       <aside className="flex min-h-0 flex-col border-l">
         <div className="flex h-16 flex-none items-center border-b px-4">
-          <Segmented<'client' | 'sent'>
+          <Segmented<'client' | 'summary' | 'sent'>
             ariaLabel="Права панель"
             value={side}
             onChange={setSide}
             className="w-full [&>button]:flex-1 [&>button]:justify-center"
             options={[
               { value: 'client', label: 'Клієнт' },
-              { value: 'sent', label: <>Медіа й файли {count > 0 && <span className="num">{count}</span>}</> },
+              { value: 'summary', label: 'Підсумок' },
+              { value: 'sent', label: <>Файли {count > 0 && <span className="num">{count}</span>}</> },
             ]}
           />
         </div>
         {side === 'client' ? (
           <ClientCard chat={chat} ctx={ctx} onOpen={onOpen} />
+        ) : side === 'summary' ? (
+          <SummaryPanel chat={chat} onJump={jumpTo} onOrder={() => setOrdering(true)} />
         ) : (
-          <SentPanel
-            sent={sent}
-            onJump={(m) => {
-              // the message may be hidden by the chosen channel
-              if (only && only !== m.channel) setView(null)
-              setJump(m.id)
-            }}
-          />
+          <SentPanel sent={sent} onJump={(m) => jumpTo(m.id)} />
         )}
       </aside>
+      {ordering && (
+        <AiOrderDialog
+          chat={chat}
+          onClose={() => setOrdering(false)}
+          onAsk={(q) => {
+            setOrdering(false)
+            setText(q)
+          }}
+          onJump={(id) => {
+            setOrdering(false)
+            jumpTo(id)
+          }}
+        />
+      )}
     </>
   )
 }
 
-function Thread({ chat, ctx, only, onView, jump }: { chat: ChatView; ctx: ChatContext; only: Channel | null; onView: (v: FeedView | null) => void; jump: string | null }) {
+interface TextState {
+  text: string
+  onText: (text: string) => void
+  onJump: (messageId: string) => void
+}
+function Thread({ chat, ctx, only, onView, jump, ...text }: { chat: ChatView; ctx: ChatContext; only: Channel | null; onView: (v: FeedView | null) => void; jump: string | null } & TextState) {
   const patch = usePatchChat(chat.id)
   const [picked, setPicked] = useState<string | null>(null)
+  const [reading, setReading] = useState<string | null>(null)
   const used = CHANNELS.filter((c) => chat.messages.some((m) => m.channel === c && m.direction !== 'system'))
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
@@ -227,29 +254,47 @@ function Thread({ chat, ctx, only, onView, jump }: { chat: ChatView; ctx: ChatCo
             <div className={cn('flex max-w-[78%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
               {m.text && <span className={bubble(mine)}><LinkedText text={m.text} /></span>}
               {m.file && <FileTile file={m.file} />}
+              {chat.ai.requisites[m.id] && (
+                <Button variant="outline" size="sm" onClick={() => setReading(m.id)}>
+                  <Sparkles />
+                  Заповнити картку з файлу
+                </Button>
+              )}
+              {m.form && <FormTile form={m.form} />}
               <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ChannelMark channel={m.channel} size={16} />
-                {[mine && (m.auto ? 'Автовідповідь' : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
+                {[mine && (m.ai ? 'ШІ' : m.auto ? 'Автовідповідь' : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
               </span>
             </div>
           )
         }}
       </Feed>
-      {chat.canReply && <Composer chat={chat} ctx={ctx} channel={only ?? chat.channel} picked={picked} onPick={setPicked} />}
+      {chat.canReply && <Composer chat={chat} ctx={ctx} channel={only ?? chat.channel} picked={picked} onPick={setPicked} {...text} />}
+      {reading && chat.ai.requisites[reading] && <RequisitesDialog file={chat.messages.find((m) => m.id === reading)?.file?.name ?? 'файлу'} data={chat.ai.requisites[reading]} onClose={() => setReading(null)} />}
     </div>
   )
 }
 
 /** `channel`: where the client wrote last or the channel shown in the feed; the answer goes there until the manager picks another. */
-function Composer({ chat, ctx, channel, picked, onPick }: { chat: ChatView; ctx: ChatContext; channel: Channel; picked: string | null; onPick: (key: string) => void }) {
+function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: { chat: ChatView; ctx: ChatContext; channel: Channel; picked: string | null; onPick: (key: string) => void } & TextState) {
   const key = (i: { channel: Channel; address: string }) => `${i.channel} ${i.address}`
   const to = chat.identities.find((i) => key(i) === picked) ?? chat.identities.find((i) => i.channel === channel) ?? chat.identities[0]
-  const [text, setText] = useState('')
   const [file, setFile] = useState<ChatFile | null>(null)
   const [templateId, setTemplateId] = useState<string | null>(null)
   const [ready, setReady] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const send = useSend(chat.id)
+  const auto = useAutoReply(chat.id)
+  const form = useSendForm(chat.id)
+  const [diffs, setDiffs] = useState<FormDiff[] | null>(null)
+  /** the proposal the manager has used or removed */
+  const [hidden, setHidden] = useState<string | null>(null)
+  const { draft } = chat.ai
+  const setText = (v: string) => {
+    onText(v)
+    // the manager answers: the AI must not do it too
+    if (v && draft?.sendAt && !auto.isPending) auto.mutate('hold', { onError: failed })
+  }
   if (!to) return null
   const r = to.reply
   const note = replyNote(to.channel, r)
@@ -270,6 +315,17 @@ function Composer({ chat, ctx, channel, picked, onPick }: { chat: ChatView; ctx:
       onError: failed,
     })
   }
+  const sendForm = (force = false) =>
+    form.mutate(
+      { channel: to.channel, force },
+      {
+        onSuccess: (r) => {
+          setDiffs(r.sent ? null : r.diffs)
+          if (r.sent) toast.success('Форму замовлення надіслано')
+        },
+        onError: failed,
+      },
+    )
   return (
     <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
       <div className="flex items-center gap-3">
@@ -322,7 +378,24 @@ function Composer({ chat, ctx, channel, picked, onPick }: { chat: ChatView; ctx:
       )}
       {canWrite(r) && (
         <>
-          <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} placeholder="Повідомлення" aria-label="Повідомлення" rows={2} className={textareaClass} />
+          {draft && !text && hidden !== draft.variants[0] && (
+            <DraftBox
+              key={draft.variants[0]}
+              draft={draft}
+              busy={auto.isPending}
+              onInsert={(v) => {
+                setHidden(draft.variants[0])
+                setText(v)
+              }}
+              onSendNow={() => auto.mutate('send', { onError: failed })}
+              onHold={() => {
+                setHidden(draft.variants[0])
+                auto.mutate('hold', { onError: failed })
+              }}
+              onHide={() => setHidden(draft.variants[0])}
+            />
+          )}
+          <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} placeholder="Повідомлення" aria-label="Повідомлення" rows={2} className={cn(textareaClass, 'field-sizing-content max-h-40')} />
           {file && (
             <span className="flex items-center gap-2 self-start">
               <FileTile file={file} />
@@ -370,9 +443,27 @@ function Composer({ chat, ctx, channel, picked, onPick }: { chat: ChatView; ctx:
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
+              {chat.orderNumber && (
+                <Button variant="ghost" size="icon" aria-label="Надіслати форму замовлення" title="Надіслати форму замовлення" disabled={form.isPending} onClick={() => sendForm()}>
+                  {form.isPending ? <LoaderCircle className="animate-spin" /> : <ClipboardList />}
+                </Button>
+              )}
             </>
           )}
         </div>
+      )}
+      {diffs && (
+        <FormStopDialog
+          chat={chat}
+          diffs={diffs}
+          busy={form.isPending}
+          onClose={() => setDiffs(null)}
+          onForce={() => sendForm(true)}
+          onJump={(id) => {
+            setDiffs(null)
+            onJump(id)
+          }}
+        />
       )}
     </div>
   )
