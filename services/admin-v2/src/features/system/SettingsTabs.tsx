@@ -10,9 +10,10 @@ const TABS = [
   { value: 'designer', label: 'Редактор дизайну', path: '/system/settings/designer' },
   { value: 'modules', label: 'Модулі', path: '/system/settings/modules' },
   { value: 'payments', label: 'Каса і банк', path: '/system/settings/payments' },
+  { value: 'chats', label: 'Чати', path: '/system/settings/chats' },
   { value: 'integrations', label: 'Інтеграції' },
 ]
-export function SettingsTabs({ value }: { value: 'access' | 'designer' | 'modules' | 'payments' }) {
+export function SettingsTabs({ value }: { value: 'access' | 'designer' | 'modules' | 'chats' | 'payments' }) {
   const go = useNavigate()
   const open = (v: string) => {
     const path = TABS.find((t) => t.value === v)?.path

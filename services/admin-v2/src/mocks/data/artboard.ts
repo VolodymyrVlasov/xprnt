@@ -75,8 +75,8 @@ export const READY_ORDERS: ReadyOrder[] = [
 ]
 
 export const NAV_COUNTERS = {
-  admin: { notifications: 4, orders: 18, preflight: 3 },
-  manager: { notifications: 2, orders: 9, preflight: 0 },
-  prepress: { notifications: 3, orders: 0, preflight: 3 },
-  postpress: { notifications: 1, orders: 0, preflight: 0 },
+  admin: { orders: 18, preflight: 3 },
+  manager: { orders: 9, preflight: 0 },
+  prepress: { orders: 0, preflight: 3 },
+  postpress: { orders: 0, preflight: 0 },
 }

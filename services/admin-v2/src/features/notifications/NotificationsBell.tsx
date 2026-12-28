@@ -1,4 +1,4 @@
-import { ArrowRight, Bell } from 'lucide-react'
+import { Bell, Settings } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useCurrentUser } from '@/features/auth/authStore'
 import { cn } from '@/lib/utils'
 import type { AppNotification } from '@/types/notifications'
 
@@ -13,12 +14,13 @@ import { useMarkRead, useNotifications } from './api'
 import { NOTIF_ICON, notifLink, TOAST_TYPE, when } from './meta'
 
 /**
- * Bell in the app header (Notif-Popover): red unread counter; popover 400 px with the last 6,
- * «Усі / Згадки», «Позначити всі прочитаними», «Усі сповіщення →». New ones also pop up as toasts
- * (8 s, click opens the order chat, or the machine card for a breakdown without an order).
+ * Bell in the app header (Notif-Popover): events only, messages of people are in «Чати». Red unread counter;
+ * popover 400 px with the last 6, «Усі / Згадки», «Позначити всі прочитаними». New ones also pop up as toasts
+ * (8 s, click opens what the event is about).
  */
 export function NotificationsBell() {
   const navigate = useNavigate()
+  const isAdmin = useCurrentUser().role.role === 'admin'
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'all' | 'mentions'>('all')
   const q = useNotifications(tab)
@@ -29,7 +31,8 @@ export function NotificationsBell() {
   const openItem = async (n: AppNotification) => {
     setOpen(false)
     await markRead({ ids: [n.id] })
-    navigate(notifLink(n))
+    const to = notifLink(n)
+    if (to) void navigate(to)
   }
   const openRef = useRef(openItem)
   useEffect(() => {
@@ -97,17 +100,19 @@ export function NotificationsBell() {
           })}
           {q.data && q.data.items.length === 0 && <span className="px-3 py-6 text-center text-[13px] text-muted-foreground">Сповіщень немає</span>}
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false)
-            navigate('/notifications')
-          }}
-          className="flex h-11 cursor-pointer items-center justify-center gap-1.5 border-x-0 border-t border-b-0 bg-transparent text-[13px] text-primary hover:bg-accent"
-        >
-          Усі сповіщення
-          <ArrowRight className="size-4" />
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false)
+              void navigate('/system/settings/chats')
+            }}
+            className="flex h-11 cursor-pointer items-center justify-center gap-1.5 border-x-0 border-t border-b-0 bg-transparent text-[13px] text-primary hover:bg-accent"
+          >
+            <Settings className="size-4" />
+            Налаштувати сповіщення
+          </button>
+        )}
       </PopoverContent>
     </Popover>
   )

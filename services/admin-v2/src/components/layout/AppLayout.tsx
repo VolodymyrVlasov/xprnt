@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { SessionOverlays } from '@/features/auth/SessionOverlays'
 import { cn } from '@/lib/utils'
 import { useSessionStore } from '@/features/auth/sessionStore'
+import { ChatToasts } from '@/features/chats/ChatToasts'
 import { useIdleTimer } from '@/features/auth/useIdleTimer'
 
 import { AppHeader } from './AppHeader'
@@ -13,7 +14,7 @@ import { HelpSheet } from './HelpSheet'
 import { pageTitle } from './pageTitle'
 import { Sidebar } from './Sidebar'
 
-const FIT_ROUTES = ['/orders', '/orders/new', '/super-orders', '/cash', '/bank', '/catalog/products', '/catalog/constructor', '/catalog/nomenclature', '/workshop/equipment', '/clients', '/clients/new', '/notifications', '/admin/purge']
+const FIT_ROUTES = ['/orders', '/orders/new', '/super-orders', '/cash', '/bank', '/catalog/products', '/catalog/constructor', '/catalog/nomenclature', '/workshop/equipment', '/clients', '/clients/new', '/chats', '/admin/purge']
 const isFit = (path: string) =>
   FIT_ROUTES.includes(path) || /^\/catalog\/(products|constructor|constructor\/garments|nomenclature)\/[^/]+$/.test(path) || /^\/workshop\/equipment\/[^/]+$/.test(path) || /^\/(super-orders|cash|bank)\/[^/]+$/.test(path) || /^\/orders\/[^/]+(\/(history|documents))?$/.test(path) || /^\/(preflight|imposition)\/[^/]+$/.test(path) || /^\/clients\/(contacts|companies)\/[^/]+$/.test(path)
 
@@ -55,6 +56,7 @@ export function AppLayout() {
         </main>
       </div>
       <HelpSheet pageTitle={title} />
+      <ChatToasts />
       <BusyStack />
       <SessionOverlays />
     </div>

@@ -1,0 +1,446 @@
+import { Check, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Paperclip, Plus, SendHorizontal, Unlink, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { toast } from 'sonner'
+
+import { Segmented } from '@/components/shared/Segmented'
+import { StatusBadge } from '@/components/shared/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { MergeContactsDialog } from '@/features/clients/MergeContactsDialog'
+import { formatDayMonth, formatMoney } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
+import { cn } from '@/lib/utils'
+
+import { type ClientFilter, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
+import { LinkDialog, NewContactDialog } from './dialogs'
+import { ChannelMark, Empty, Feed, FileTile, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
+import { canWrite, fillTemplate } from './rules'
+import type { Channel, ChatContext, ChatFile, ChatView } from './types'
+import { blanks, bubble, CHANNEL_LABEL, CHANNELS, hm, onEnter, reach, replyNote, rowClass, shortTime, textareaClass } from './view'
+
+const failed = (e: unknown) => toast.error((e as Error).message)
+const NONE = 'none'
+
+export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active: string | null; onOpen: (id: string | null) => void }) {
+  const [tab, setTab] = useState<ClientFilter>('all')
+  const [channel, setChannel] = useState<Channel | null>(null)
+  const [q, setQ] = useState('')
+  const list = useClientChats({ tab, channel, q: q.trim() })
+  const id = active ?? list.data?.items[0]?.id ?? null
+  const chat = useChat(id)
+  const read = useReadChat().mutate
+  const unread = chat.data?.unread ?? 0
+  useEffect(() => {
+    if (id && unread > 0) read(id)
+  }, [id, unread, read])
+
+  return (
+    <section className="grid min-h-0 flex-1 grid-cols-[340px_minmax(0,1fr)_300px] overflow-hidden rounded-lg border bg-card">
+      <div className="flex min-h-0 flex-col border-r">
+        <div className="flex flex-none flex-col gap-2.5 border-b p-3">
+          <div className="flex gap-2">
+            <SearchField value={q} onChange={setQ} />
+            <Select value={channel ?? NONE} onValueChange={(v) => setChannel(v === NONE ? null : (v as Channel))}>
+              <SelectTrigger aria-label="Канал" className="w-[132px] flex-none">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>Усі канали</SelectItem>
+                {CHANNELS.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {CHANNEL_LABEL[c]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Segmented<ClientFilter>
+            ariaLabel="Розмови"
+            value={tab}
+            onChange={setTab}
+            className="w-full [&>button]:flex-1 [&>button]:justify-center"
+            options={[
+              { value: 'all', label: 'Усі' },
+              { value: 'waiting', label: `Без відповіді ${list.data?.waiting || ''}` },
+              { value: 'mine', label: 'Мої' },
+            ]}
+          />
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+          {!list.data && !list.isError && <Skeleton className="m-3 h-40" />}
+          {list.isError && <Empty>Не вдалося завантажити розмови</Empty>}
+          {list.data?.items.map((r) => (
+            <button key={r.id} type="button" aria-current={r.id === id || undefined} onClick={() => onOpen(r.id)} className={rowClass(r.id === id)}>
+              <PersonAvatar name={r.contactId ? r.name : null} channel={r.channel} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-baseline gap-2">
+                  <b className="truncate text-[13px] font-semibold">{r.name}</b>
+                  <span title={r.late ? 'Чекає довше за норму' : undefined} className={cn('num ml-auto flex-none text-xs text-muted-foreground', r.late && 'font-semibold text-destructive')}>
+                    {shortTime(r.lastAt)}
+                  </span>
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{r.contactId ? [r.company, r.orderNumber].filter(Boolean).join(' · ') || formatPhone(r.address) : formatPhone(r.address)}</span>
+                <span className="flex items-center gap-2">
+                  <span className={cn('truncate text-[13px]', r.unread ? 'font-medium' : 'text-muted-foreground')}>
+                    {r.lastMine && 'Ви: '}
+                    {r.lastText}
+                  </span>
+                  <Unread n={r.unread} />
+                </span>
+              </span>
+            </button>
+          ))}
+          {list.data?.items.length === 0 && <Empty>Розмов немає</Empty>}
+        </div>
+      </div>
+      {!id ? (
+        <div className="col-span-2 flex">{list.data && <Empty>Розмов немає</Empty>}</div>
+      ) : chat.isError ? (
+        <div className="col-span-2 flex">
+          <Empty>Не вдалося відкрити розмову</Empty>
+        </div>
+      ) : !chat.data ? (
+        <Skeleton className="col-span-2 m-4" />
+      ) : (
+        <>
+          <Thread key={`t-${chat.data.id}`} chat={chat.data} ctx={ctx} />
+          <ClientCard key={`c-${chat.data.id}`} chat={chat.data} ctx={ctx} onOpen={onOpen} />
+        </>
+      )}
+    </section>
+  )
+}
+
+function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
+  const patch = usePatchChat(chat.id)
+  return (
+    <div className="flex min-h-0 min-w-0 flex-col">
+      <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <b className="truncate text-sm font-semibold">{chat.name}</b>
+          <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : formatPhone(chat.address)}</span>
+        </div>
+        {chat.canReply && chat.waiting && (
+          <Button variant="ghost" size="icon" aria-label="Відповідь не потрібна" title="Відповідь не потрібна" disabled={patch.isPending} onClick={() => patch.mutate({ settled: true }, { onError: failed })}>
+            <Check />
+          </Button>
+        )}
+        {chat.orders.length > 0 && (
+          <Select value={chat.orderNumber ?? NONE} disabled={!chat.canReply} onValueChange={(v) => patch.mutate({ orderNumber: v === NONE ? null : v }, { onError: failed })}>
+            <SelectTrigger aria-label="Замовлення розмови" className="w-[190px] flex-none">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {chat.orders.map((o) => (
+                <SelectItem key={o.number} value={o.number}>
+                  <span className="mono">{o.number}</span>
+                </SelectItem>
+              ))}
+              <SelectItem value={NONE}>Без замовлення</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </header>
+      <Feed items={chat.messages}>
+        {(m) => {
+          if (m.direction === 'system') return <SystemLine text={m.text} at={m.at} />
+          const mine = m.direction === 'out'
+          return (
+            <div className={cn('flex max-w-[78%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
+              {m.text && <span className={bubble(mine)}>{m.text}</span>}
+              {m.file && <FileTile file={m.file} />}
+              <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ChannelMark channel={m.channel} size={16} />
+                {[mine && (m.auto ? 'Автовідповідь' : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
+              </span>
+            </div>
+          )
+        }}
+      </Feed>
+      {chat.canReply && <Composer chat={chat} ctx={ctx} />}
+    </div>
+  )
+}
+
+function Composer({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
+  // the answer goes where the client wrote last, until the manager picks another channel
+  const [picked, setPicked] = useState<string | null>(null)
+  const key = (i: { channel: Channel; address: string }) => `${i.channel} ${i.address}`
+  const to = chat.identities.find((i) => key(i) === picked) ?? chat.identities.find((i) => i.channel === chat.channel) ?? chat.identities[0]
+  const [text, setText] = useState('')
+  const [file, setFile] = useState<ChatFile | null>(null)
+  const [templateId, setTemplateId] = useState<string | null>(null)
+  const [ready, setReady] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  const send = useSend(chat.id)
+  if (!to) return null
+  const r = to.reply
+  const note = replyNote(to.channel, r)
+  const order = chat.orders.find((o) => o.number === chat.orderNumber)
+  const fill = (t: { text: string }) => fillTemplate(t, { client: chat.contactId ? chat.name.split(' ')[0] : undefined, order: order?.number, sum: order?.total ? formatMoney(order.total) : undefined, ready: ready.trim() })
+  const approved = ctx.templates.filter((t) => t.whatsapp === 'approved')
+  const template = r.mode === 'template' ? (approved.find((t) => t.id === templateId) ?? approved[0]) : undefined
+  const filled = template && fill(template)
+  const can = template ? filled!.missing.length === 0 : canWrite(r) && (Boolean(text.trim()) || file !== null)
+  const submit = () => {
+    if (!can || send.isPending) return
+    send.mutate(template ? { channel: to.channel, templateId: template.id, ready } : { channel: to.channel, text, ...(file ? { file } : {}) }, {
+      onSuccess: () => {
+        setText('')
+        setFile(null)
+        setReady('')
+      },
+      onError: failed,
+    })
+  }
+  return (
+    <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
+      <div className="flex items-center gap-3">
+        <Select value={key(to)} onValueChange={setPicked}>
+          <SelectTrigger aria-label="Канал відповіді" className="w-[170px] flex-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {chat.identities.map((i) => (
+              <SelectItem key={key(i)} value={key(i)}>
+                <ChannelMark channel={i.channel} />
+                {CHANNEL_LABEL[i.channel]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {note && (
+          <span className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', note.warn && 'text-warning')}>
+            <Clock className="size-4 flex-none" />
+            {note.text}
+          </span>
+        )}
+      </div>
+      {template && (
+        <>
+          <div className="flex gap-3">
+            <Field label="Шаблон" className="flex-1">
+              <Select value={template.id} onValueChange={setTemplateId}>
+                <SelectTrigger aria-label="Шаблон" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {approved.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+            {template.text.includes('{ready}') && (
+              <Field label="Коли забрати" className="flex-1">
+                <Input aria-label="Коли забрати" value={ready} onChange={(e) => setReady(e.target.value)} placeholder="сьогодні до 19:00" />
+              </Field>
+            )}
+          </div>
+          <span className="rounded-md bg-muted px-3 py-2.5 text-[13px] leading-5">{blanks(filled!.text)}</span>
+          {filled!.missing.includes('order') && <span className="text-xs text-warning">Виберіть замовлення розмови</span>}
+        </>
+      )}
+      {canWrite(r) && (
+        <>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onEnter(submit)} placeholder="Повідомлення" aria-label="Повідомлення" rows={2} className={textareaClass} />
+          {file && (
+            <span className="flex items-center gap-2 self-start">
+              <FileTile file={file} />
+              <Button variant="ghost" size="icon-sm" aria-label="Прибрати файл" title="Прибрати файл" onClick={() => setFile(null)}>
+                <X />
+              </Button>
+            </span>
+          )}
+        </>
+      )}
+      {(template || canWrite(r)) && (
+        <div className="flex items-center gap-1">
+          <Button disabled={!can || send.isPending} onClick={submit}>
+            {send.isPending ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
+            {template ? 'Надіслати шаблон' : 'Надіслати'}
+          </Button>
+          {template ? (
+            <span className="ml-2 text-xs text-muted-foreground">≈ 0,03 $</span>
+          ) : (
+            <>
+              <input
+                ref={input}
+                type="file"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) setFile({ name: f.name, size: f.size })
+                  e.target.value = ''
+                }}
+              />
+              <Button variant="ghost" size="icon" className="ml-1" aria-label="Додати файл" title="Додати файл" onClick={() => input.current?.click()}>
+                <Paperclip />
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Готова відповідь" title="Готова відповідь">
+                    <FileText />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  {ctx.templates.map((t) => (
+                    <DropdownMenuItem key={t.id} onSelect={() => setText(blanks(fill(t).text))}>
+                      {t.name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; onOpen: (id: string | null) => void }) {
+  const navigate = useNavigate()
+  const [dialog, setDialog] = useState<'link' | 'new' | 'merge' | null>(null)
+  const patch = usePatchChat(chat.id)
+  const link = useLinkChat(chat.id)
+  const unlink = useUnlinkChannel(chat.id)
+  const linked = (v: ChatView) => {
+    setDialog(null)
+    toast.success(`Привʼязано до клієнта ${v.name}`)
+    onOpen(v.id)
+  }
+  const head = 'm-0 text-[13px] font-semibold'
+  return (
+    <aside className="flex min-h-0 flex-col overflow-auto border-l">
+      <div className="flex flex-col gap-3 border-b p-4">
+        <div className="flex items-center gap-3">
+          <PersonAvatar name={chat.contactId ? chat.name : null} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <b className="truncate text-sm font-semibold">{chat.name}</b>
+            <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : formatPhone(chat.address)}</span>
+          </span>
+          {chat.contactId && (
+            <Button variant="ghost" size="icon" aria-label="Відкрити картку клієнта" title="Відкрити картку клієнта" onClick={() => void navigate(`/clients/contacts/${chat.contactId}`)}>
+              <ExternalLink />
+            </Button>
+          )}
+        </div>
+        <Field label="Відповідальний">
+          <Select value={chat.assigneeId ?? undefined} disabled={!chat.canReply} onValueChange={(v) => patch.mutate({ assigneeId: v }, { onError: failed })}>
+            <SelectTrigger aria-label="Відповідальний" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ctx.people.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      </div>
+      <div className="flex flex-col gap-2.5 border-b p-4">
+        <h2 className={head}>Канали</h2>
+        {chat.identities.map((i) => {
+          const s = reach(i.channel, i.reply)
+          return (
+            <div key={`${i.channel}${i.address}`} className="flex items-center gap-2.5">
+              <ChannelMark channel={i.channel} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="num truncate text-[13px]">{formatPhone(i.address)}</span>
+                <span className={cn('num text-xs text-muted-foreground', s.warn && 'text-warning')}>{s.text}</span>
+              </span>
+              {chat.contactId && chat.canReply && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Відвʼязати ${CHANNEL_LABEL[i.channel]}`}
+                  title="Відвʼязати канал"
+                  disabled={unlink.isPending}
+                  onClick={() =>
+                    unlink.mutate(i, {
+                      onSuccess: () => toast.success(`${CHANNEL_LABEL[i.channel]} відвʼязано`, { description: 'Листування каналу стало окремою розмовою' }),
+                      onError: failed,
+                    })
+                  }
+                >
+                  <Unlink />
+                </Button>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {chat.contactId ? (
+        <div className="flex flex-col gap-2.5 p-4">
+          {chat.duplicate && chat.canReply && (
+            <div className="flex items-center gap-2 rounded-md bg-warning-soft px-3 py-2 text-[13px]">
+              <span className="min-w-0 flex-1">Можливий дубль: {chat.duplicate.name}</span>
+              <Button variant="outline" size="sm" onClick={() => setDialog('merge')}>
+                <Merge />
+                Обʼєднати
+              </Button>
+            </div>
+          )}
+          <h2 className={head}>Відкриті замовлення</h2>
+          {chat.orders.map((o) => (
+            <button key={o.number} type="button" onClick={() => void navigate(`/orders/${o.number}`)} className="flex cursor-pointer flex-col gap-1 rounded-md border bg-transparent px-3 py-2.5 text-left hover:bg-accent/60">
+              <span className="flex items-center justify-between gap-2">
+                <span className="mono text-[13px]">{o.number}</span>
+                <StatusBadge status={o.status} />
+              </span>
+              <span className="text-[13px]">{o.summary}</span>
+              <span className="num text-xs text-muted-foreground">{[o.total && `${formatMoney(o.total)}`, o.finishAt && `до ${formatDayMonth(o.finishAt)}`].filter(Boolean).join(' · ')}</span>
+            </button>
+          ))}
+          {chat.orders.length === 0 && <span className="text-[13px] text-muted-foreground">Немає</span>}
+          {chat.canReply && (
+            <Button variant="outline" onClick={() => void navigate('/orders/new', { state: { pick: { contactId: chat.contactId } } })}>
+              <Plus />
+              Нове замовлення
+            </Button>
+          )}
+        </div>
+      ) : (
+        chat.canReply && (
+          <div className="flex flex-col gap-2.5 p-4">
+            {chat.matches.length > 0 && <h2 className={head}>Можливо, це</h2>}
+            {chat.matches.map((m) => (
+              <div key={m.id} className="flex items-center gap-2.5">
+                <PersonAvatar name={m.name} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[13px]">{m.name}</span>
+                  <span className="truncate text-xs text-muted-foreground">{m.company}</span>
+                  <span className="truncate text-xs text-muted-foreground">{m.reason}</span>
+                </span>
+                <Button variant="outline" size="sm" disabled={link.isPending} onClick={() => link.mutate({ contactId: m.id }, { onSuccess: linked, onError: failed })}>
+                  Привʼязати
+                </Button>
+              </div>
+            ))}
+            <Button variant="outline" onClick={() => setDialog('link')}>
+              <Link2 />
+              Вибрати клієнта
+            </Button>
+            <Button variant="outline" onClick={() => setDialog('new')}>
+              <Plus />
+              Новий контакт
+            </Button>
+          </div>
+        )
+      )}
+      {dialog === 'link' && <LinkDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
+      {dialog === 'new' && <NewContactDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
+      {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeContactsDialog ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
+    </aside>
+  )
+}

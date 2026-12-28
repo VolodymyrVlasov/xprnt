@@ -14,6 +14,7 @@ import { autoCollect, find as findMerged, infoFor, removeOrder } from '../merged
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { sourceIndex } from '../products'
+import { notifyMentions } from './notifications'
 import { shortNameOf } from './companies'
 import { API, error, handle } from './utils'
 
@@ -21,7 +22,7 @@ import { API, error, handle } from './utils'
 
 const findOrder = (ref: string) => db.orders.find((o) => o.id === ref || o.number === ref)
 const nameOf = (u: User) => `${u.name} ${u.lastname ?? ''}`.trim()
-const ROLE_TITLE: Record<string, string> = { admin: 'адміністратор', manager: 'менеджер', prepress: 'допечатка', postpress: 'післядрук' }
+export const ROLE_TITLE: Record<string, string> = { admin: 'адміністратор', manager: 'менеджер', prepress: 'допечатка', postpress: 'післядрук' }
 
 /** the stickers of W-2481 were sold by the calculator: the line keeps its values, so step ② shows them (Calc-Edit, Calc-Locked) */
 function soldStickers(item: DocItem) {
@@ -65,8 +66,8 @@ function seedComments(o: Order) {
   const t = (h: number) => new Date(base + h * 3_600_000).toISOString()
   db.comments.push(
     { id: `${o.id}-c1`, order_id: o.id, author: 'Володимир Власов', role: 'адміністратор', text: 'Ірина просить матову ламінацію на наліпках — погоджено, ціна та сама.', created_at: t(1) },
-    { id: `${o.id}-c2`, order_id: o.id, author: 'Діана Кутова', role: 'постобробник', text: 'Наліпки надруковані, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(20) },
-    { id: `${o.id}-c3`, order_id: o.id, author: 'Ірина Кардаш', role: 'менеджер', text: '@Діана Кутова клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(26) },
+    { id: `${o.id}-c2`, order_id: o.id, author: 'Діана Кутова', role: 'постобробник', text: 'Наліпки надруковані, 42 арк. SRA3. Візитки — 4+4, перевірила звороток.', created_at: t(3) },
+    { id: `${o.id}-c3`, order_id: o.id, author: 'Ірина Кардаш', role: 'менеджер', text: '@Діана Кутова клієнт забере в п’ятницю до 12:00, НП Київ.', created_at: t(4.5) },
   )
   saveDb()
 }
@@ -284,6 +285,7 @@ export const orderDocHandlers = [
       if (!text?.trim()) return error(422, 'Коментар порожній')
       const c: OrderComment = { id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), created_at: now().toISOString() }
       db.comments.push(c)
+      notifyMentions({ text: c.text, actor: user, order: o.number })
       log(o, user, { group: 'comments', text: 'Додано коментар' })
       saveDb()
       return HttpResponse.json(c, { status: 201 })

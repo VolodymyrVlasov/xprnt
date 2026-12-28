@@ -6,7 +6,7 @@
 import type { MergedRule } from '@/features/merged/types'
 
 
-export type ContactPointKind = 'phone' | 'email' | 'telegram' | 'viber' | 'whatsapp'
+export type ContactPointKind = 'phone' | 'email' | 'telegram' | 'viber' | 'whatsapp' | 'instagram'
 
 /** phones / messengers / emails as one list (CHANGELOG 06.12: contact_points) */
 export interface ContactPoint {

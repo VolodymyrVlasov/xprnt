@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { BankPage, BranchCardPage, BranchesPage, CashPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, NotificationsPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OperationPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
+import { BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -40,7 +40,9 @@ export const router = createBrowserRouter([
               // :id is the item id (DB autoincrement) or «new» (?groupId=)
               { path: '/catalog/nomenclature/:id', element: <NomenclatureItemPage /> },
               // Any other sidebar section → «Розділ у розробці»
-              { path: '/notifications', element: <NotificationsPage /> },
+              { path: '/chats', element: <ChatsPage /> },
+              // the section before it became «Чати»
+              { path: '/notifications', element: <Navigate to="/chats" replace /> },
               { path: '/admin/purge', element: <PurgePage /> },
               { path: '/catalog/products', element: <ProductsPage /> },
               // :id is the product of the constructor; ?line= opens a line of the cart
@@ -55,6 +57,7 @@ export const router = createBrowserRouter([
               { path: '/cash/:id', element: <ReceiptPage /> },
               { path: '/bank', element: <BankPage /> },
               { path: '/bank/:id', element: <OperationPage /> },
+              { path: '/system/settings/chats', element: <ChatSettingsPage /> },
               { path: '/analytics/finance', element: <ReportFinance /> },
               { path: '/analytics/revenue', element: <ReportRevenue /> },
               { path: '/analytics/categories', element: <ReportCategories /> },

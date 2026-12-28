@@ -5,7 +5,6 @@
  */
 import {
   Banknote,
-  Bell,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -18,6 +17,7 @@ import {
   List,
   type LucideIcon,
   MapPin,
+  MessageCircle,
   Printer,
   Package,
   Send,
@@ -44,7 +44,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export type NavKey =
   | 'dashboard'
-  | 'notifications'
+  | 'chats'
   | 'orders'
   | 'super_orders'
   | 'cash'
@@ -68,7 +68,7 @@ export type NavKey =
   | 'settings'
   | 'purge'
 
-export type CounterKey = 'notifications' | 'orders' | 'preflight'
+export type CounterKey = 'chats' | 'orders' | 'preflight'
 
 export interface NavItem {
   key: NavKey
@@ -88,7 +88,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Робота',
     items: [
       { key: 'dashboard', label: 'Дашборд', path: '/dashboard', icon: LayoutDashboard },
-      { key: 'notifications', label: 'Сповіщення', path: '/notifications', icon: Bell, counter: 'notifications' },
+      { key: 'chats', label: 'Чати', path: '/chats', icon: MessageCircle, counter: 'chats' },
       { key: 'orders', label: 'Замовлення', path: '/orders', icon: ClipboardList, counter: 'orders' },
       { key: 'super_orders', label: 'Зведені замовлення', path: '/super-orders', icon: Layers },
       { key: 'cash', label: 'Каса', path: '/cash', icon: Banknote },
@@ -142,9 +142,9 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 /** Menu access per role — exactly the Sidebars artboard. */
 export const NAV_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
-  manager: ['dashboard', 'notifications', 'orders', 'super_orders', 'cash', 'products', 'clients', 'equipment', 'profile'],
-  prepress: ['dashboard', 'notifications', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'profile'],
-  postpress: ['dashboard', 'notifications', 'orders', 'schedule', 'equipment', 'profile'],
+  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'products', 'clients', 'equipment', 'profile'],
+  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'profile'],
+  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'profile'],
 }
 
 export function navGroupsFor(role: Role): NavGroup[] {

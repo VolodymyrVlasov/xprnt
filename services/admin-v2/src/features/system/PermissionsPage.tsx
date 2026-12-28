@@ -26,6 +26,7 @@ const GEN: Record<string, string> = { manager: 'менеджера', prepress: '
 /** Section descriptions and role notes as on the Permissions board. */
 const SUB: Partial<Record<NavKey, string>> = {
   orders: 'перегляд і зміна статусів у межах ролі',
+  chats: 'розмови з клієнтами й колегами; хто бачить клієнтів — у «Чати»',
   cash: 'прийом оплат, фіскальні чеки',
   bank: 'виписки, безготівкові оплати, рахунки',
   products: 'готові вироби: калькулятори, склад з номенклатури, ціни',
@@ -76,7 +77,7 @@ function Permissions() {
   const [draft, setDraft] = useState<Record<string, boolean>>({})
   const groups = useMemo<Array<{ title: string; rows: Row[] }>>(
     () => [
-      { title: 'Розділи', rows: NAV_ITEMS.filter((i) => i.key !== 'notifications').map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
+      { title: 'Розділи', rows: NAV_ITEMS.map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
       {
         title: 'Віджети дашборду',
         rows: WIDGET_ORDER.filter((id) => id !== 'schedule_week').map((id) => ({ key: `w:${id}`, label: WIDGETS[id].panelTitle.replace(' · день', ''), sub: WIDGETS[id].category === 'analytics' ? 'аналітичний — лише з «Фінансові дані»' : 'допоміжний', def: (r: Role) => WIDGETS[id].allowed(r) })),

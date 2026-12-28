@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Чати замість «Сповіщень» · Новий
+- **Борди:** Chat-Clients, Chat-Clients-Window, -New, Chat-Link, -Merge, -Start, -Internal, -Workshop, Chat-Set-Channels, -Connect, -Access, -Events, -Replies, Help-Chat; змінено Notif-Popover, Notif-Toasts, Sidebars; видалено Notif-Page, Help-Notif
+- **Що змінено:** Клієнти з Viber, пошти, Telegram, WhatsApp та Instagram в одному переліку, внутрішні — окрема вкладка. Нові замовлення з сайту не створюють рядків і не сповіщають. Привʼязка до клієнта, злиття каналів, вікно відповіді за правилами каналу, налаштування
+- **Для коду:** Зроблено на тестових даних: features/chats, моки `/chats`. Справжні канали не підключено
+
 ## 28.12.2026 · Компанії та Філії · Додано
 - **Борди:** Comp-List, Comp-Card, Comp-Card-Vat, Comp-New, Comp-Order-Pay, Help-Companies, Branch-List, Branch-Card, Help-Branches; змінено Order-New-Mega-Pay, Order-Detail-Pay, -Paid, -Paid-Bank, -Delivery-New, -Pickup, -Taxi, Order-Quote, Client-Company, Client-New, Permissions, Merged-Invoice, -Payment, -Part, -History, Dashboard-Admin, -Dark, -Customize, Report-Finance, Widget-Finance, Search-Typing
 - **Що змінено:** Три власні компанії: реквізити, група податку, ПДВ, рахунки, ліміт доходу. В оплаті замовлення сама вибирається компанія, яка може продати цьому платнику; для 2 групи є попередження. У компанії клієнта — «Система оподаткування». Одна філія, її робочі години — єдине джерело для графіка робіт

@@ -1,25 +1,27 @@
 import { http, HttpResponse } from 'msw'
 
+import type { RoomMessage } from '@/features/chats/types'
 import { now } from '@/lib/clock'
-import type { User } from '@/types'
-import type { AppNotification, NotifThread, ThreadMessage } from '@/types/notifications'
+import type { Order, User } from '@/types'
+import type { AppNotification } from '@/types/notifications'
 
+import { chatsFor, lateMinutes, rowOf } from '../chatModel'
+import { chatStore } from '../chatStore'
 import { db, saveDb } from '../db'
 import { buildDoc } from './orderDoc'
 import { API, handle } from './utils'
 
-// Notifications (specs/10-notif): bell popover, toasts, messenger-like page. Mock contract — to be confirmed.
+// Notifications (specs/10-notif): events of the bell and toasts; messages of people are «Чати». Mock contract — to be confirmed.
 
 const ago = (min: number) => new Date(now().getTime() - min * 60_000).toISOString()
 
-/** Artboard set for a user (Notif-Popover / Notif-Page), created on first read. */
+/** Artboard set for a user (Notif-Popover), created on first read. */
 function seedFor(u: User): AppNotification[] {
   const exists = (n: string) => db.orders.some((o) => o.number === n)
   const pick = (want: string) => (exists(want) ? want : (db.orders.find((o) => o.manager_id)?.number ?? want))
   const me = u.name
   const list: AppNotification[] = [
-    { id: crypto.randomUUID(), type: 'mention', order: pick('W-2481'), actor: 'Діана Кутова', title: 'Діана Кутова згадав вас у коментарі', text: `@${me}, матовий ламінат закінчився на половині тиражу. Беремо глянцевий чи чекаємо поставку до завтра 10:00?`, at: ago(2), read: false },
-    { id: crypto.randomUUID(), type: 'new_order', order: pick('W-2494'), actor: 'Сайт', title: 'Нове замовлення з сайту — Кавʼярня «Ранок»', text: 'Нове замовлення з сайту — очікує прийняття', at: ago(8), read: false },
+    { id: crypto.randomUUID(), type: 'mention', order: pick('W-2481'), actor: 'Діана Кутова', title: 'Діана Кутова — згадка про вас', text: `@${me}, матовий ламінат закінчився на половині тиражу. Беремо глянцевий чи чекаємо поставку до завтра 10:00?`, at: ago(2), read: false },
     { id: crypto.randomUUID(), type: 'urgent', order: pick('O-0936'), actor: 'Система', title: 'Терміново — до дедлайну 1 год 40 хв', text: 'Терміново: до дедлайну 1 год 40 хв', at: ago(12), read: false },
     { id: crypto.randomUUID(), type: 'assigned', order: pick('W-2480'), actor: 'Ірина Кардаш', title: 'Ірина Кардаш призначила вас виконавцем', text: 'Ірина призначила вас виконавцем', at: ago(62), read: false },
     { id: crypto.randomUUID(), type: 'status', order: pick('W-2481'), actor: 'Олександр Самек', title: 'Олександр Самек змінив стан на «Друк»', text: 'Олександр Самек змінив стан: В роботі → Друк', at: ago(258), read: true },
@@ -36,10 +38,40 @@ function listFor(u: User) {
   return db.notifications[u.id]
 }
 
-/** a new site order → a notification for staff (WebSocket notifications.created) */
+/** a client waits longer than the norm: one event per wait */
+function addWaiting(u: User) {
+  const list = listFor(u)
+  for (const c of chatsFor(u)) {
+    const min = lateMinutes(c)
+    if (min === null) continue
+    const r = rowOf(c, u)
+    const id = `wait-${c.id}-${r.lastAt}`
+    if (!list.some((n) => n.id === id)) list.unshift({ id, type: 'waiting', chatId: c.id, actor: r.name, title: `${r.name} чекає відповіді ${min} хв`, text: r.lastText, at: r.lastAt, read: false })
+  }
+}
+/** what the role is told about: Налаштування → Чати → Сповіщення */
+function visibleFor(u: User) {
+  const { events } = chatStore.get().settings
+  const role = u.role.role
+  if (events.waiting[role]) addWaiting(u)
+  return listFor(u)
+    .filter((n) => events[n.type][role])
+    .sort((a, b) => b.at.localeCompare(a.at))
+}
+
+/** a new site order: nobody is told unless the settings say so (Володимир, 27.12.2026); the counter of «Замовлення» shows it */
 export function notifyNewOrder(number: string, customer: string) {
-  for (const id of Object.keys(db.notifications))
-    db.notifications[id].unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
+  const { new_order } = chatStore.get().settings.events
+  for (const u of db.users.filter((x) => new_order[x.role.role]))
+    listFor(u).unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
+}
+
+/** @Імʼя in an order or a conversation → the bell of that person */
+export function notifyMentions({ text, actor, order, room, memberIds }: { text: string; actor: User; order?: string; room?: string; memberIds?: string[] | null }) {
+  const who = `${actor.name} ${actor.lastname ?? ''}`.trim()
+  for (const u of db.users.filter((x) => x.id !== actor.id && (!memberIds || memberIds.includes(x.id)) && new RegExp(`@${x.name}(?![\\p{L}])`, 'u').test(text)))
+    listFor(u).unshift({ id: crypto.randomUUID(), type: 'mention', order, room, actor: who, title: `${who} — згадка про вас`, text, at: now().toISOString(), read: false })
+  saveDb()
 }
 
 /** equipment breakdown → admins and managers; `order` only when it was reported from an order */
@@ -49,13 +81,29 @@ export function notifyBreakdown({ order, equipmentId, machine, comment, actor }:
   saveDb()
 }
 
-export const unreadCount = (u: User) => listFor(u).filter((n) => !n.read).length
+export const unreadCount = (u: User) => visibleFor(u).filter((n) => !n.read).length
+
+export function markOrderRead(u: User, order: string) {
+  for (const n of listFor(u)) if (n.order === order) n.read = true
+  saveDb()
+}
+
+/** Conversation about an order: its comments + the events that concern me */
+export function threadOf(o: Order, user: User): RoomMessage[] {
+  const comments = o.number === 'W-2481' ? buildDoc(o).comments : db.comments.filter((c) => c.order_id === o.id)
+  const mine = listFor(user).filter((n) => n.order === o.number)
+  return [
+    ...comments.map((c) => ({ id: c.id, kind: c.system ? ('system' as const) : ('message' as const), author: c.author, role: c.role ?? null, text: c.text, at: c.created_at })),
+    ...mine.filter((n) => n.type === 'mention' && !comments.some((c) => c.text === n.text)).map((n) => ({ id: n.id, kind: 'message' as const, author: n.actor, role: 'постобробник', text: n.text, at: n.at })),
+    ...mine.filter((n) => n.type === 'assigned' || n.type === 'status' || n.type === 'urgent').map((n) => ({ id: n.id, kind: 'system' as const, author: n.actor, role: null, text: n.type === 'assigned' ? 'Вас призначено відповідальним за видачу' : n.title, at: n.at })),
+  ].sort((a, b) => a.at.localeCompare(b.at))
+}
 
 export const notificationsHandlers = [
   http.get(
     `${API}/notifications`,
     handle(({ url, user }) => {
-      const all = listFor(user)
+      const all = visibleFor(user)
       const tab = url.searchParams.get('tab') ?? 'all'
       const items = tab === 'mentions' ? all.filter((n) => n.type === 'mention') : all
       return HttpResponse.json({ items: items.slice(0, Number(url.searchParams.get('limit') ?? 50)), unread: all.filter((n) => !n.read).length, mentions_unread: all.filter((n) => n.type === 'mention' && !n.read).length, mentions: all.filter((n) => n.type === 'mention').length, total: all.length })
@@ -68,46 +116,6 @@ export const notificationsHandlers = [
       for (const n of listFor(user)) if (b.all || b.ids?.includes(n.id) || (b.order && n.order === b.order)) n.read = true
       saveDb()
       return HttpResponse.json({ unread: unreadCount(user) })
-    }),
-  ),
-  // Messenger page: one thread per order with events for me
-  http.get(
-    `${API}/notifications/threads`,
-    handle(({ url, user }) => {
-      const tab = url.searchParams.get('tab') ?? 'all'
-      const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
-      const byOrder = new Map<string, AppNotification[]>()
-      // a breakdown without an order has no thread: it lives in the bell and opens the machine card
-      for (const n of listFor(user)) if (n.order) byOrder.set(n.order, [...(byOrder.get(n.order) ?? []), n])
-      const threads: NotifThread[] = [...byOrder.entries()]
-        .map(([order, ns]) => {
-          const o = db.orders.find((x) => x.number === order)
-          const last = ns[0]
-          return { order, customer: o?.customer_name ?? '', status: o?.status ?? 'pending', last_text: last.type === 'mention' ? `${last.actor.split(' ')[0]}: ${last.text}` : last.text, last_at: last.at, unread: ns.filter((n) => !n.read).length, types: [...new Set(ns.map((n) => n.type))] }
-        })
-        .filter((t) => (tab === 'mentions' ? t.types.includes('mention') : tab === 'mine' ? t.types.includes('assigned') || t.types.includes('urgent') : tab === 'new' ? t.types.includes('new_order') : true))
-        .filter((t) => !q || t.order.toLowerCase().includes(q) || t.customer.toLowerCase().includes(q) || t.last_text.toLowerCase().includes(q))
-        .sort((a, b) => b.last_at.localeCompare(a.last_at))
-      return HttpResponse.json(threads)
-    }),
-  ),
-  // Thread of an order: comments of the order + events that concern me
-  http.get(
-    `${API}/orders/:ref/thread`,
-    handle(({ params, user }) => {
-      const o = db.orders.find((x) => x.number === decodeURIComponent(String(params.ref)))
-      if (!o) return HttpResponse.json([])
-      const doc = buildDoc(o)
-      const mine = listFor(user).filter((n) => n.order === o.number)
-      const msgs: ThreadMessage[] = [
-        ...doc.comments.map((c) => ({ id: c.id, kind: c.system ? ('system' as const) : ('message' as const), author: c.author, role: c.role ?? null, text: c.text, at: c.created_at })),
-        ...mine
-          .filter((n) => n.type === 'mention')
-          .filter((n) => !doc.comments.some((c) => c.text === n.text))
-          .map((n) => ({ id: n.id, kind: 'message' as const, author: n.actor, role: 'Післядрук', text: n.text, at: n.at })),
-        ...mine.filter((n) => n.type === 'assigned' || n.type === 'status' || n.type === 'urgent').map((n) => ({ id: n.id, kind: 'system' as const, author: n.actor, role: null, text: n.type === 'assigned' ? 'Вас призначено відповідальним за видачу' : n.title, at: n.at })),
-      ].sort((a, b) => a.at.localeCompare(b.at))
-      return HttpResponse.json(msgs)
     }),
   ),
 ]
