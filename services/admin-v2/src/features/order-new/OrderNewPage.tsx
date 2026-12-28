@@ -140,7 +140,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   // Esc on the form = «Скасувати» (mega-menus and dialogs handle their own Esc first)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || open || document.querySelector('[role="dialog"][data-state="open"]')) return
+      if (e.key !== 'Escape' || e.defaultPrevented || open || document.querySelector('[role="dialog"][data-state="open"]')) return
       const t = e.target as HTMLElement
       if (t.closest('input, textarea')) return
       cancel()

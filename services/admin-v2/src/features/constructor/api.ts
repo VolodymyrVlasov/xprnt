@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 
 import { useAuthStore, useRole } from '@/features/auth/authStore'
@@ -86,6 +86,15 @@ export const validateProduct = (id: string, product?: Product) => api.post<Valid
 export const previewCalculation = (id: string, product: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>, values: CalcValues, signal?: AbortSignal) =>
   api.post<Preview>(`/products/${id}/calculation/preview`, { product, values }, signal)
 
+/** one request of the calculator: the same values are asked for once, whoever shows them */
+export const calculationQuery = (id: string, values: CalcValues | null, audience: Audience, product?: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>) =>
+  queryOptions({
+    queryKey: ['products', 'calculate', id, audience, values, product],
+    queryFn: ({ signal }) => api.post<CalculateResponse>(`/products/${id}/calculate`, { values, audience, product }, signal),
+    enabled: values !== null,
+    retry: false,
+    staleTime: 60_000,
+  })
 
 /** price, layouts and wrong values of the calculator; the constructor sends its unsaved product (only an admin may) */
 export function useCalculation(id: string, values: CalcValues | null, audience: Audience, draft?: Product) {
@@ -97,14 +106,7 @@ export function useCalculation(id: string, values: CalcValues | null, audience: 
     return () => window.clearTimeout(t)
   }, [values])
   const product = draft && admin ? { params: draft.params, templateKey: draft.templateKey, tech: draft.tech, calculation: draft.calculation } : undefined
-  const q = useQuery({
-    queryKey: ['products', 'calculate', id, audience, settled, product],
-    queryFn: ({ signal }) => api.post<CalculateResponse>(`/products/${id}/calculate`, { values: settled, audience, product }, signal),
-    enabled: settled !== null,
-    retry: false,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-  })
+  const q = useQuery({ ...calculationQuery(id, settled, audience, product), placeholderData: keepPreviousData })
   return { ...q, pending: settled !== values || q.isPlaceholderData || q.isPending }
 }
 
