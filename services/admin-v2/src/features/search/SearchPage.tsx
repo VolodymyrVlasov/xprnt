@@ -103,7 +103,7 @@ function Results({ q }: { q: string }) {
               {id === 'orders' && <Orders rows={r.orders.items.slice(0, n)} q={q} />}
               {id === 'shipments' && <Shipments rows={r.shipments.items.slice(0, n)} q={q} />}
               {id === 'products' && <Products rows={r.products.items.slice(0, n)} q={q} />}
-              {!all && <JournalFooter total={r[id].total} forms={forms} hasMore={r[id].items.length < r[id].total} fetchingMore={query.isFetching} onMore={() => setLimit(limit + STEP)} />}
+              {!all && r[id].items.length < r[id].total && <JournalFooter total={r[id].total} forms={forms} hasMore fetchingMore={query.isFetching} onMore={() => setLimit(limit + STEP)} />}
             </section>
           )
         })
@@ -137,7 +137,7 @@ function Clients({ rows, q }: { rows: ClientHit[]; q: string }) {
               </span>
             </div>
             <Button asChild variant="ghost" size="sm">
-              <Link to={to} className="no-underline">
+              <Link to={to} className="text-foreground! no-underline">
                 Відкрити
                 <ArrowRight />
               </Link>
@@ -168,7 +168,7 @@ function Table({ head, children }: { head: React.ReactNode; children: React.Reac
 function Open({ to, label }: { to: string; label: string }) {
   return (
     <Button asChild variant="ghost" size="icon-sm" aria-label={label} title="Відкрити">
-      <Link to={to} onClick={(e) => e.stopPropagation()}>
+      <Link to={to} className="text-foreground!" onClick={(e) => e.stopPropagation()}>
         <ArrowRight />
       </Link>
     </Button>

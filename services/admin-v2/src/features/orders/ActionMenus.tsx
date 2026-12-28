@@ -238,7 +238,7 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
         <Receipt />
         <Two title="Фіскалізувати чек…" sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
       </P.Item>
-      <P.Item disabled={!fiscal && !(paid && order.baf?.paid)} onSelect={post('return')}>
+      <P.Item disabled={!fiscal && !(order.baf?.paid && order.payment_status !== 'refunded')} onSelect={post('return')}>
         <Undo2 />
         Чек повернення…
       </P.Item>
