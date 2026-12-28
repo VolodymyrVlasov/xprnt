@@ -1,9 +1,11 @@
-import { ExternalLink, LoaderCircle, Paperclip, SendHorizontal } from 'lucide-react'
+import { ExternalLink, LoaderCircle, SendHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 import { Avatar } from '@/components/order/requisites/parts'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { AttachButton, FileTile, PickedFile } from '@/features/chats/parts'
+import type { ChatFile } from '@/features/chats/types'
 import { formatDateTime } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
@@ -26,21 +28,24 @@ export function CommentsSheet({
   number: string
   comments: OrderComment[]
   me: string
-  onSend: (text: string) => Promise<unknown>
+  onSend: (text: string, file?: ChatFile) => Promise<unknown>
 }) {
   const [text, setText] = useState('')
+  const [file, setFile] = useState<ChatFile | null>(null)
   const [busy, setBusy] = useState(false)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (open) requestAnimationFrame(() => end.current?.scrollIntoView({ block: 'end' }))
   }, [open, comments.length])
 
+  const can = Boolean(text.trim()) || file !== null
   const send = async () => {
-    if (!text.trim() || busy) return
+    if (!can || busy) return
     setBusy(true)
     try {
-      await onSend(text)
+      await onSend(text, file ?? undefined)
       setText('')
+      setFile(null)
     } finally {
       setBusy(false)
     }
@@ -75,7 +80,7 @@ export function CommentsSheet({
                     <b className="font-medium text-foreground">{c.author}</b>
                     {c.role && ` · ${c.role}`} · <span className="num">{formatDateTime(c.created_at)}</span>
                   </span>
-                  <span className={cn('rounded-lg px-3 py-2 text-[13px] leading-[18px] whitespace-pre-wrap', c.author === me ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                  {c.text && <span className={cn('rounded-lg px-3 py-2 text-[13px] leading-[18px] whitespace-pre-wrap', c.author === me ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
                     {c.text.split(/(@[А-ЯІЇЄҐA-Z][\p{L}’'-]+(?: [А-ЯІЇЄҐA-Z][\p{L}’'-]+)?)/u).map((part, i) =>
                       part.startsWith('@') ? (
                         <b key={i} className="font-semibold">
@@ -85,17 +90,25 @@ export function CommentsSheet({
                         part
                       ),
                     )}
-                  </span>
+                  </span>}
+                  {c.file && (
+                    <span className={cn('max-w-full', c.author === me ? 'self-end' : 'self-start')}>
+                      <FileTile file={c.file} />
+                    </span>
+                  )}
                 </div>
               </div>
             ),
           )}
           <div ref={end} />
         </div>
-        <div className="flex items-end gap-2 border-t p-3">
-          <Button variant="ghost" size="icon" aria-label="Вкласти файл" title="Вкласти файл" onClick={() => notImplemented('Вкладення в коментарі')}>
-            <Paperclip />
-          </Button>
+        {file && (
+          <div className="flex border-t px-3 pt-3">
+            <PickedFile file={file} onRemove={() => setFile(null)} />
+          </div>
+        )}
+        <div className={cn('flex items-end gap-2 p-3', !file && 'border-t')}>
+          <AttachButton onPick={setFile} />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -110,7 +123,7 @@ export function CommentsSheet({
             aria-label="Новий коментар"
             className="max-h-32 min-h-10 flex-1 resize-none rounded-md border border-input-soft bg-background px-3.5 py-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
           />
-          <Button size="icon" aria-label="Надіслати" disabled={!text.trim() || busy} onClick={() => void send()}>
+          <Button size="icon" aria-label="Надіслати" disabled={!can || busy} onClick={() => void send()}>
             {busy ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { columnVisibilityFeature, createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
-import { CircleHelp, Copy, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
+import { CircleHelp, Copy, History, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -26,6 +26,7 @@ import { duplicateProduct, productKeys, setProductStatus, useCategories, useProd
 import { changedText } from './changed'
 import { ConstructorTabs } from './ConstructorTabs'
 import { useProductFilters } from './filters'
+import { ProductHistory } from './ProductHistory'
 import { productIcon, STATUS_LABEL, STATUSES } from './labels'
 import { StatusPill } from './StatusPill'
 import type { Issue, ProductRow, TemplateKey } from './types'
@@ -72,6 +73,7 @@ export function ConstructorListPage() {
 
   const tplName = (key: TemplateKey) => templates.data?.find((t) => t.key === key)?.name ?? key
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? '—'
+  const [historyOf, setHistoryOf] = useState<ProductRow | null>(null)
   const refresh = () => qc.invalidateQueries({ queryKey: productKeys.all })
   const create = () => navigate('/catalog/constructor/new')
 
@@ -288,6 +290,10 @@ export function ConstructorListPage() {
                   <Copy />
                   Дублювати
                 </ContextMenuItem>
+                <ContextMenuItem onSelect={() => setHistoryOf(selected[0])}>
+                  <History />
+                  Хронологія змін
+                </ContextMenuItem>
               </>
             )}
             <ContextMenuItem disabled={!selected.length} onSelect={() => selected.forEach((p) => toggleCalc(p, p.status !== 'enabled'))}>
@@ -297,6 +303,8 @@ export function ConstructorListPage() {
           </ContextMenuContent>
         </ContextMenu>
       )}
+
+      <ProductHistory product={historyOf} onClose={() => setHistoryOf(null)} />
 
       <RailStack tabs={[{ label: 'Фільтри й налаштування', badge: groups || undefined, onClick: () => setPanel('template') }]} />
 

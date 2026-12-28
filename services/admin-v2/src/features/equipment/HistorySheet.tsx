@@ -1,13 +1,9 @@
 import { format } from 'date-fns'
-import { uk } from 'date-fns/locale'
-import { ArrowRightLeft, Check, CircleAlert, History, X } from 'lucide-react'
+import { ArrowRightLeft, Check, CircleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Avatar } from '@/components/order/requisites/parts'
-import { StateBlock } from '@/components/shared/StateBlock'
-import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
-import { Skeleton } from '@/components/ui/skeleton'
+import { HistoryPanel } from '@/components/shared/HistoryPanel'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -20,44 +16,10 @@ import type { EquipmentEvent } from './types'
  */
 export function HistorySheet({ machine, onClose, showCost }: { machine: { id: string; name: string } | null; onClose: () => void; showCost: boolean }) {
   const q = useEvents(machine?.id ?? null)
-  const days = new Map<string, EquipmentEvent[]>()
-  for (const e of q.data ?? []) {
-    const k = format(new Date(e.at), 'yyyy-MM-dd')
-    days.set(k, [...(days.get(k) ?? []), e])
-  }
   return (
-    <Sheet open={machine !== null} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" showCloseButton={false} className="w-[480px] gap-0 p-0 sm:max-w-[480px]">
-        <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <SheetDescription className="truncate text-xs leading-[14px]">{machine?.name}</SheetDescription>
-            <SheetTitle className="text-[15px] leading-5">Хронологія змін</SheetTitle>
-          </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Закрити панель" onClick={onClose}>
-            <X />
-          </Button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-auto px-5">
-          {!q.data && !q.isError && (
-            <div className="flex flex-col gap-3 py-4">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-14 w-full" />
-              <Skeleton className="h-14 w-full" />
-            </div>
-          )}
-          {q.isError && <StateBlock tone="error" icon={<CircleAlert />} title="Не вдалося завантажити хронологію" />}
-          {q.data?.length === 0 && <StateBlock icon={<History />} title="Подій ще немає" />}
-          {[...days.entries()].map(([day, evs]) => (
-            <section key={day}>
-              <h3 className="sticky top-0 z-[1] -mx-5 m-0 bg-background px-5 pt-4 pb-2 text-xs font-semibold text-muted-foreground">{format(new Date(day), 'd MMMM yyyy', { locale: uk })}</h3>
-              {evs.map((e) => (
-                <EventRow key={e.id} e={e} showCost={showCost} />
-              ))}
-            </section>
-          ))}
-        </div>
-      </SheetContent>
-    </Sheet>
+    <HistoryPanel open={machine !== null} onClose={onClose} name={machine?.name} events={q.data} failed={q.isError}>
+      {(e) => <EventRow e={e} showCost={showCost} />}
+    </HistoryPanel>
   )
 }
 

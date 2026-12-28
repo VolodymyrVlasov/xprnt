@@ -6,7 +6,7 @@ import { api, API_BASE, ApiError } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
 import { indexSources } from './model/sources'
-import type { Audience, CalculateResponse, CalcValues, Category, Preview, Product, ProductDetail, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
+import type { Audience, CalculateResponse, CalcValues, Category, Preview, Product, ProductDetail, ProductEvent, ProductFacets, ProductRow, ProductStatus, ProductTemplate, Sources, TemplateKey, ValidationResult } from './types'
 
 export interface ProductFilters {
   templates: TemplateKey[]
@@ -77,6 +77,9 @@ export interface SaveResult {
 }
 
 export type ProductInput = Omit<Product, 'id' | 'updatedAt' | 'updatedBy'>
+
+/** «Хронологія змін»: the newest first, admin only */
+export const useProductHistory = (id: string | null) => useQuery({ queryKey: [...productKeys.all, 'history', id], queryFn: ({ signal }) => api.get<ProductEvent[]>(`/products/${id}/history`, undefined, signal), enabled: id !== null })
 
 export const createProduct = (p: ProductInput) => api.post<SaveResult>('/products', p)
 export const saveProduct = (p: Product) => api.put<SaveResult>(`/products/${p.id}`, p)

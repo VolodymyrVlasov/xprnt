@@ -5,11 +5,13 @@
 import { amortPerUnit, optionPrices } from '@/features/equipment/pricing'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
 import type { ModeUsage } from '@/features/nomenclature/types'
+import { STATUS_LABEL } from '@/features/constructor/labels'
 import { getParam, PART_KEYS } from '@/features/constructor/model/params'
 import { availableOptions, enabledItems, indexSources, type SourceIndex, variantItems } from '@/features/constructor/model/sources'
-import type { OptionsConfig, Product, SourceItem, Sources } from '@/features/constructor/types'
+import type { OptionsConfig, Product, ProductChange, ProductEvent, SourceItem, Sources } from '@/features/constructor/types'
 
 import { FX } from './data/nomenclature'
+import { TEMPLATE_NAME } from './data/products'
 import { db, saveDb } from './db'
 import { equipmentState, withStatus } from './equipmentStore'
 import { liveRolls, nomState } from './nomenclatureStore'
@@ -117,6 +119,23 @@ export function productModeUsage(): ModeUsage[] {
   return [...map.values()]
 }
 
+// ---------------------------------------------------------------- «Хронологія змін»
+
+/** the oldest first; a product of the seed has only its creation and the switch of the calculator */
+export function productHistory(p: Product): ProductEvent[] {
+  const all = (db.cnstHistory ??= {})
+  return (all[p.id] ??= [
+    { id: `${p.id}-1`, at: new Date(new Date(p.updatedAt).getTime() - 40 * 60_000).toISOString(), author: 'Володимир Власов', text: createdText(p), changes: [] },
+    ...(p.status === 'draft' ? [] : [{ id: `${p.id}-2`, at: p.updatedAt, author: 'Володимир Власов', text: 'Змінено виріб', changes: [{ label: 'Стан', from: STATUS_LABEL.draft, to: STATUS_LABEL[p.status] }] }]),
+  ])
+}
+export const createdText = (p: Pick<Product, 'templateKey'>) => `Створено за шаблоном «${p.templateKey ? TEMPLATE_NAME[p.templateKey] : '—'}»`
+
+/** call before the product is changed: the history of a seeded one starts from what it was */
+export function logProduct(p: Product, author: string, text: string, changes: ProductChange[] = []) {
+  productHistory(p).push({ id: crypto.randomUUID(), at: new Date().toISOString(), author, text, changes })
+}
+
 /** After an option is deleted: option names no machine offers any more leave the products (and their rules). */
 export function productsRemoveOption() {
   const names = new Set(equipmentState.items.flatMap((e) => e.options.map((o) => o.name)))
@@ -126,11 +145,13 @@ export function productsRemoveOption() {
     if (cfg.defaultOptionKey && !names.has(cfg.defaultOptionKey)) cfg.defaultOptionKey = null
   }
   for (const p of db.cnstProducts) {
+    const was = JSON.stringify([p.params, p.tech.rules])
     for (const prm of p.params) {
       if (prm.type === 'print' || prm.type === 'cut') clean(prm)
       if (prm.type === 'cover' || prm.type === 'block' || prm.type === 'insert') clean(prm.print)
     }
     p.tech.rules = p.tech.rules.filter((r) => !/^(print|cut):/.test(r.optionKey) || names.has(r.optionKey.slice(r.optionKey.indexOf(':') + 1)))
+    if (JSON.stringify([p.params, p.tech.rules]) !== was) logProduct(p, 'Система', 'Прибрано опції, видалені з обладнання')
   }
   saveDb()
 }

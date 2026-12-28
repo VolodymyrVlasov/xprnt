@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
@@ -26,6 +25,7 @@ import { defaultValues } from './model/inputs'
 import { getParam } from './model/params'
 import { replaceParam } from './model/params'
 import type { SourceIndex } from './model/sources'
+import { ProductHistory } from './ProductHistory'
 import { StatusPill } from './StatusPill'
 import type { Audience, CalcValues, Category, EditorTab, Issue, Param, ParamType, Product, ProductDetail, ProductTemplate, TemplateKey, ValidationResult } from './types'
 import { CalcView } from './view/CalcView'
@@ -108,6 +108,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
   const [validation, setValidation] = useState<ValidationResult | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [history, setHistory] = useState(false)
   const [openParam, setOpenParam] = useState<ParamType | null>(null)
   const [highlight, setHighlight] = useState<ParamType | null>(null)
   const [gotoLine, setGotoLine] = useState<{ line: number; n: number } | null>(null)
@@ -299,7 +300,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
           <Button variant="ghost" size="icon" aria-label="Дублювати виріб" title="Дублювати виріб" disabled={isNew || busy} onClick={duplicate}>
             <Copy />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => notImplemented('Хронологія змін виробу')}>
+          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={isNew} onClick={() => setHistory(true)}>
             <History />
           </Button>
         </div>
@@ -393,6 +394,8 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         }}
         onClose={() => setOpenParam(null)}
       />
+
+      <ProductHistory product={history ? base : null} onClose={() => setHistory(false)} />
 
       <Dialog open={askTemplate !== null} onOpenChange={(v) => !v && setAskTemplate(null)}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>

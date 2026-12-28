@@ -78,7 +78,7 @@ const staffName = (id: string) => {
   return e ? nameOf(e) : ''
 }
 const titleOf = (r: StoredRoom, u: User) => (r.kind === 'direct' ? staffName(r.memberIds!.find((id) => id !== u.id)!) : r.title)
-const preview = (m: RoomMessage, u: User) => `${m.author === nameOf(u) ? 'Ви' : m.author.split(' ')[0]}: ${m.text}`
+const preview = (m: RoomMessage, u: User) => `${m.author === nameOf(u) ? 'Ви' : m.author.split(' ')[0]}: ${m.text || m.file?.name || ''}`
 /** @Ірина or @Ірина Кардаш; a longer name does not count */
 export const mentions = (text: string, u: Pick<User, 'name'>) => new RegExp(`@${u.name}(?![\\p{L}])`, 'u').test(text)
 
@@ -216,11 +216,11 @@ export const chatHandlers = [
     `${API}/chats/internal/:id/messages`,
     handle(async ({ params, request, user }) => {
       const id = decodeURIComponent(String(params.id))
-      const { text } = (await request.json()) as { text: string }
-      if (!text?.trim()) return error(422, 'Повідомлення порожнє')
+      const { text = '', file } = (await request.json()) as { text?: string; file?: ChatFile }
+      if (!text.trim() && !file) return error(422, 'Повідомлення порожнє')
       const r = roomsOf(user).find((x) => x.id === id)
       if (!r) return error(404, 'Розмову не знайдено')
-      const m = { id: crypto.randomUUID(), kind: 'message' as const, authorId: user.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), at: now().toISOString() }
+      const m = { id: crypto.randomUUID(), kind: 'message' as const, authorId: user.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text: text.trim(), at: now().toISOString(), ...(file ? { file } : {}) }
       r.messages.push(m)
       notifyMentions({ text: m.text, actor: user, room: r.id, memberIds: r.memberIds })
       chatStore.save()
