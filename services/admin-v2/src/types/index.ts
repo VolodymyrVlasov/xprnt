@@ -27,16 +27,6 @@ export interface User {
   role: RoleResponse
 }
 
-export interface Company {
-  id: string
-  name: string
-  edrpou_code: string
-  itn_code: string | null
-  email: string | null
-  phone1: string | null
-  address1: string | null
-}
-
 export type OrderStatus =
   | 'calculation'
   | 'remind'

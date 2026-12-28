@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { MergeContactsDialog } from '@/features/clients/MergeContactsDialog'
 import { formatDayMonth, formatMoney } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 
 import { type ClientFilter, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
@@ -20,7 +21,7 @@ import { LinkDialog, NewContactDialog } from './dialogs'
 import { ChannelMark, Empty, Feed, FileTile, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
 import { canWrite, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatFile, ChatView } from './types'
-import { blanks, bubble, CHANNEL_LABEL, CHANNELS, hm, onEnter, phoneText, reach, replyNote, rowClass, shortTime, textareaClass } from './view'
+import { blanks, bubble, CHANNEL_LABEL, CHANNELS, hm, onEnter, reach, replyNote, rowClass, shortTime, textareaClass } from './view'
 
 const failed = (e: unknown) => toast.error((e as Error).message)
 const NONE = 'none'
@@ -83,7 +84,7 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
                     {shortTime(r.lastAt)}
                   </span>
                 </span>
-                <span className="truncate text-xs text-muted-foreground">{r.contactId ? [r.company, r.orderNumber].filter(Boolean).join(' · ') || phoneText(r.address) : phoneText(r.address)}</span>
+                <span className="truncate text-xs text-muted-foreground">{r.contactId ? [r.company, r.orderNumber].filter(Boolean).join(' · ') || formatPhone(r.address) : formatPhone(r.address)}</span>
                 <span className="flex items-center gap-2">
                   <span className={cn('truncate text-[13px]', r.unread ? 'font-medium' : 'text-muted-foreground')}>
                     {r.lastMine && 'Ви: '}
@@ -122,7 +123,7 @@ function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
       <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
         <div className="flex min-w-0 flex-1 flex-col">
           <b className="truncate text-sm font-semibold">{chat.name}</b>
-          <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : phoneText(chat.address)}</span>
+          <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : formatPhone(chat.address)}</span>
         </div>
         {chat.canReply && chat.waiting && (
           <Button variant="ghost" size="icon" aria-label="Відповідь не потрібна" title="Відповідь не потрібна" disabled={patch.isPending} onClick={() => patch.mutate({ settled: true }, { onError: failed })}>
@@ -324,7 +325,7 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
           <PersonAvatar name={chat.contactId ? chat.name : null} />
           <span className="flex min-w-0 flex-1 flex-col">
             <b className="truncate text-sm font-semibold">{chat.name}</b>
-            <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : phoneText(chat.address)}</span>
+            <span className="truncate text-xs text-muted-foreground">{chat.contactId ? (chat.company ?? 'приватна особа') : formatPhone(chat.address)}</span>
           </span>
           {chat.contactId && (
             <Button variant="ghost" size="icon" aria-label="Відкрити картку клієнта" title="Відкрити картку клієнта" onClick={() => void navigate(`/clients/contacts/${chat.contactId}`)}>
@@ -355,7 +356,7 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
             <div key={`${i.channel}${i.address}`} className="flex items-center gap-2.5">
               <ChannelMark channel={i.channel} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="num truncate text-[13px]">{phoneText(i.address)}</span>
+                <span className="num truncate text-[13px]">{formatPhone(i.address)}</span>
                 <span className={cn('num text-xs text-muted-foreground', s.warn && 'text-warning')}>{s.text}</span>
               </span>
               {chat.contactId && chat.canReply && (

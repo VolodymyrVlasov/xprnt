@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Компанії та Філії · Додано
+- **Борди:** Comp-List, Comp-Card, Comp-Card-Vat, Comp-New, Comp-Order-Pay, Help-Companies, Branch-List, Branch-Card, Help-Branches; змінено Order-New-Mega-Pay, Order-Detail-Pay, -Paid, -Paid-Bank, -Delivery-New, -Pickup, -Taxi, Order-Quote, Client-Company, Client-New, Permissions, Merged-Invoice, -Payment, -Part, -History, Dashboard-Admin, -Dark, -Customize, Report-Finance, Widget-Finance, Search-Typing
+- **Що змінено:** Три власні компанії: реквізити, група податку, ПДВ, рахунки, ліміт доходу. В оплаті замовлення сама вибирається компанія, яка може продати цьому платнику; для 2 групи є попередження. У компанії клієнта — «Система оподаткування». Одна філія, її робочі години — єдине джерело для графіка робіт
+- **Для коду:** Зроблено на тестових даних: features/companies, features/branches, моки `/own-companies`, `/branches`. Старі вигадані компанії та філії видалено з даних
+
 ## 28.12.2026 · Product Designer: чашки, полотна, нанесення, модулі · Змінено
 - **Борди:** Pd-Shirt-Arc, Pd-Shirt-Circle, Pd-Shirt-Multi, Pd-Cup, Pd-Cup-3D, Pd-Canvas, Pd-Admin-Multi, Pd-Admin-Cup, Pd-Admin-Canvas, Pd-Set-Fonts, Pd-Set-Modules, Pd-Set-Module-Add; змінено Pd-Shirt, -Empty, -File, -Text-Add, -Text, -Bg, -Half, Pd-Admin-Shirt, -File, Pd-Zone, Cnst-P-Places, Cnst-Desk-Shirt-Site, -Cup-Site, -Canvas-Site, Help-Calc, Help-Constructor
 - **Що змінено:** Одна кнопка «Додати дизайн» замість «Створити дизайн» і «Завантажити макет». Редактор для чашок і полотен. Текст по дузі й колу. Поле друку — уся футболка, не ближче 1 см від шва чи згину; одне нанесення обмежене столом DTG, шириною рулону DTF і плитою термопреса; на стороні може бути кілька нанесень. Нові налаштування редактора: шрифти, кольори, якість, файли. Растр, видалення фону, префлайт та імпозинг — модулі

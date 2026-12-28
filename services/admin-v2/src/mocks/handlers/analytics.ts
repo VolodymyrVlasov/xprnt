@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { DEMO_NOW } from '@/lib/clock'
 import type { TopCategory, TopProduct } from '@/types'
 
-import { CATEGORY_PRODUCTS, REVENUE_PLAN_AMOUNT, TOP_CATEGORIES } from '../data/artboard'
+import { CATEGORY_PRODUCTS, REVENUE_PLAN_AMOUNT, SELLER_COMPANIES, TOP_CATEGORIES } from '../data/artboard'
 import { channels, finance, periodScale, revenueSeries, ymd } from '../data/series'
 import { db } from '../db'
 import { API, dateParam, error, handle } from './utils'
@@ -42,7 +42,7 @@ export const analyticsHandlers = [
         const f = finance(from, to)
         return { month: `${year}-${String(m + 1).padStart(2, '0')}`, by_company: f.by_company.map((c) => ({ company_id: c.company_id, name: c.name, revenue: c.revenue })) }
       })
-      const unpaid = Object.fromEntries(db.companies.map((c, i) => [c.id, [61400, 18200, 6800][i] ?? 0]))
+      const unpaid = Object.fromEntries(SELLER_COMPANIES.map((c, i) => [c.id, [61400, 18200, 6800][i] ?? 0]))
       return HttpResponse.json({ months, unpaid })
     }),
   ),

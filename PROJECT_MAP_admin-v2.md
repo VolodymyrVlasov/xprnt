@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-xdc2c4 (employees, workshop plan, ready time; based on develop 06fac81)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-qbu0ru (own companies, branches; based on develop b5f29d2)_
 
 ## Service overview
 | Item | Value |
@@ -10,9 +10,9 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-xdc2c4 (employees,
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 237 екранів: 231 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 246 екранів: 240 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 19 файлів, 243 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 22 файли, 294 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -46,6 +46,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
 | features/employees | «Працівники»: люди, зміни, графіки роботи, норми — див. «Production module» |
+| features/companies | «Компанії» — від кого продаємо: реквізити, податок, ПДВ, рахунки — див. «Companies and branches module» |
+| features/branches | «Філії»: адреса, контакти, робочі години, видача |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
 | features/order-new | Нове замовлення (RHF + zod), чернетка в sessionStorage (`draft.ts`; `startOrderWith(items)` — нове замовлення з готовими рядками), «Контакт · Платник» |
 | features/merged | «Зведені замовлення»: журнал, документ, рахунок, оплата — див. «Merged orders module» |
@@ -64,7 +66,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 25; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (20 файлів), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 26; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -90,6 +92,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/products/:sku/price | Ціни виробу |
 | /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels | Звіти |
 | /production/schedule | Графік робіт (admin, prepress, postpress) |
+| /system/companies, /system/companies/:id (`new`) | Компанії (admin) |
+| /system/branches, /system/branches/:id (`new`) | Філії (admin) |
 | /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
@@ -115,6 +119,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
+| companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
@@ -180,6 +185,14 @@ npm run lint · npx tsc -b · npm test · npm run build
 - UI: `Timeline.tsx` (стрічка дня, тиждень), `SchedulePage.tsx`, `TaskCard.tsx`, `SettingsDialog.tsx`; `features/employees/*`. Віджет дашборда бере ті самі компоненти.
 - `DeadlineMega` питає `POST /production/ready`; у новому замовленні дедлайн ставиться сам, доки менеджер не вибере свій.
 - Дизайн: docs/admin-design/specs/08-rsch.md, 31-employees.md, screens/Report-Schedule*, Emp-*.
+
+## Companies and branches module (28.12.2026)
+- `features/companies/model.ts` (чисті функції): `suggestCompany` і `saleCheck` — хто може продати цьому платнику (2 група ЄП: послуги лише людям і платникам ЄП); `incomeLimit` — річний ліміт з мінімальної зарплати, новий рік додається в `MIN_WAGE`; контрольні цифри ЄДРПОУ, РНОКПП, IBAN; `missing` — чого бракує для рахунка.
+- Оплата замовлення (`PaymentMega`) бере платника (`Payer.tax`) з картки компанії клієнта; `organizationId: null` = запропонована компанія. Попередження не блокує.
+- Не плутати: `/companies` — компанії клієнтів, `/own-companies` — свої.
+- Робочі години — лише у філії з цехом (`db.workshop()`); «Налаштування розрахунку» й планувальник читають і пишуть їх там же.
+- Підключення каси, LiqPay, Monopay і виписок посилаються на id компанії (розділ «Каса і Банк»); у картці поки «Не підключено».
+- Дизайн: docs/admin-design/specs/32-companies-branches.md, screens/Comp-*, Branch-*.
 
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).

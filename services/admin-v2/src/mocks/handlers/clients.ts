@@ -273,7 +273,7 @@ clientsHandlers.push(
       const co = db.clientCompanies.find((x) => x.id === params.id)
       if (!co) return error(404, 'Компанію не знайдено')
       const b = (await request.json()) as Partial<Company>
-      for (const k of ['name', 'full_name', 'code', 'iban', 'address', 'email', 'phone', 'vat', 'edo', 'addresses'] as const) if (b[k] !== undefined) (co as unknown as Record<string, unknown>)[k] = b[k]
+      for (const k of ['name', 'full_name', 'code', 'iban', 'address', 'email', 'phone', 'vat', 'tax', 'edo', 'addresses'] as const) if (b[k] !== undefined) (co as unknown as Record<string, unknown>)[k] = b[k]
       saveDb()
       return HttpResponse.json(companyView(co))
     }),

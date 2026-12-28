@@ -1,0 +1,91 @@
+import { CircleAlert, Plus, RefreshCw } from 'lucide-react'
+import { useNavigate } from 'react-router'
+
+import { StateBlock } from '@/components/shared/StateBlock'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { plural } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
+
+import { useBranchList } from './api'
+import { fullAddress, hoursText, lunchText } from './model'
+
+const th = 'sticky top-0 z-[1] h-10 border-b bg-muted px-3 text-left text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted-foreground'
+
+/** Система → Філії (Branch-List). */
+export function BranchesPage() {
+  const navigate = useNavigate()
+  const q = useBranchList()
+  if (q.isError)
+    return (
+      <section className="flex flex-1 rounded-lg border bg-card">
+        <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Не вдалося завантажити філії">
+          <Button onClick={() => void q.refetch()}>
+            <RefreshCw />
+            Спробувати ще раз
+          </Button>
+        </StateBlock>
+      </section>
+    )
+  if (!q.data) return <Skeleton className="h-[360px] rounded-lg" />
+  return (
+    <>
+      <div className="flex min-h-9 items-center gap-2">
+        <Button onClick={() => navigate('/system/branches/new')}>
+          <Plus />
+          Додати філію
+        </Button>
+      </div>
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table className="tbl w-full table-fixed border-collapse text-[13px]">
+            <colgroup>
+              <col />
+              <col style={{ width: 190 }} />
+              <col style={{ width: 160 }} />
+              <col style={{ width: 170 }} />
+              <col style={{ width: 200 }} />
+            </colgroup>
+            <thead>
+              <tr>
+                {['Філія', 'Робочі години', 'Телефон', 'Месенджери', 'Призначення'].map((h) => (
+                  <th key={h} className={th}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {q.data.map((b) => {
+                const open = () => navigate(`/system/branches/${b.id}`)
+                const lunch = lunchText(b.hours)
+                return (
+                  <tr key={b.id} onDoubleClick={open} className="h-[53px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
+                    <td>
+                      <span className="flex min-w-0 flex-col">
+                        <button type="button" onClick={open} className="cursor-pointer truncate self-start border-none bg-transparent p-0 text-left text-sm leading-5 font-medium hover:underline">
+                          {b.name}
+                        </button>
+                        <span className="truncate text-xs leading-4 text-muted-foreground">{fullAddress(b)}</span>
+                      </span>
+                    </td>
+                    <td className="num">
+                      {hoursText(b.hours)}
+                      {lunch && <div className="text-xs leading-4 text-muted-foreground">обід {lunch}</div>}
+                    </td>
+                    <td className="num">{formatPhone(b.phone) || '—'}</td>
+                    <td className="num">{formatPhone(b.messengerPhone) || '—'}</td>
+                    <td>{[b.workshop && 'Цех', b.pickup && 'Видача замовлень'].filter(Boolean).join(' · ') || '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+        <footer className="num flex h-12 flex-none items-center border-t px-4 text-[13px] text-muted-foreground">
+          {q.data.length} {plural(q.data.length, ['філія', 'філії', 'філій'])}
+        </footer>
+      </section>
+    </>
+  )
+}

@@ -1,6 +1,7 @@
 import { addMinutes } from 'date-fns'
 import { delay, http, HttpResponse } from 'msw'
 
+import { suggestCompany } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
@@ -15,8 +16,8 @@ import type {
   User,
 } from '@/types'
 
-import { ATTENTION, READY_ORDERS, SELLER_COMPANIES } from '../data/artboard'
-import { NP_CITIES, NP_WAREHOUSES, PICKUP_BRANCHES } from '../data/journal'
+import { ATTENTION, READY_ORDERS } from '../data/artboard'
+import { NP_CITIES, NP_WAREHOUSES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
@@ -341,6 +342,7 @@ export const orderHandlers = [
       if (!contact) return error(422, 'Контакт не знайдено')
       const payer = b.payer_company_id ? db.clientCompanies.find((c) => c.id === b.payer_company_id) : null
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
+      const seller = db.ownCompanies.find((c) => c.id === b.organization_id) ?? suggestCompany(db.ownCompanies, payer ?? null)!
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
@@ -348,6 +350,7 @@ export const orderHandlers = [
       const total = Math.max(0, sum - (b.discount ?? 0))
       const o: Order = {
         ...db.orders[0],
+        company_id: seller.id,
         id: crypto.randomUUID(),
         order_number_id: num,
         source: 'O',
@@ -440,10 +443,6 @@ export const orderHandlers = [
     { id: 'monopay', name: 'Monopay', sub: 'посилання / QR' },
     { id: 'bank', name: 'Безготівка', sub: 'рахунок-фактура' },
   ]))),
-  http.get(`${API}/references/organizations`, handle(() => HttpResponse.json(
-    SELLER_COMPANIES.map((c, i) => ({ id: c.id, name: c.name, sub: `ЄДРПОУ ${c.edrpou_code} · ${i === 0 ? 'платник ПДВ' : '3 група · без ПДВ'}` })),
-  ))),
-  http.get(`${API}/references/branches`, handle(() => HttpResponse.json(PICKUP_BRANCHES))),
   http.get(
     `${API}/references/np-cities`,
     handle(({ url }) => {

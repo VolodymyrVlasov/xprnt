@@ -2,7 +2,7 @@ import { addDays, addHours, format } from 'date-fns'
 
 import { addWorkdays, ruleEnd } from '@/features/merged/model'
 import { DEMO_NOW } from '@/lib/clock'
-import type { Company as Seller, Order } from '@/types'
+import type { Order } from '@/types'
 
 import { addPayment, create, issueInvoice, type MergedDb } from '../mergedStore'
 
@@ -23,7 +23,7 @@ const SKIP_STATUS = ['canceled', 'returned', 'calculation', 'remind']
  * Documents of the past months are paid, those of November stand at the stage of the plan. Built by the same
  * rules as in the app; hand-written artboard orders are not touched.
  */
-export function seedSuperOrders(src: Pick<MergedDb, 'orders' | 'clientCompanies' | 'contacts' | 'members'> & { companies: Seller[]; skip: Set<string> }): Pick<MergedDb, 'superOrders' | 'superOrderNo'> {
+export function seedSuperOrders(src: Pick<MergedDb, 'orders' | 'clientCompanies' | 'contacts' | 'members'> & { companies: { id: string; name: string }[]; skip: Set<string> }): Pick<MergedDb, 'superOrders' | 'superOrderNo'> {
   const db: MergedDb = { ...src, superOrders: [], superOrderNo: 0 }
   const seller = src.companies[0]
   const groups = PLAN.flatMap(({ payer, current }) => {

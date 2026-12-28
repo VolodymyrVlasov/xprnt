@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw'
 
 import type { MergedChannel, MergedFacets, MergedPayMethod, MergedRow, MergedRule, MergedState, SuperOrder } from '@/features/merged/types'
 import { MERGED_STATES } from '@/features/merged/model'
+import { shortName } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
@@ -148,10 +149,10 @@ export const mergedHandlers = [
     `${S}/:number/invoice`,
     onDoc(async (s, { request, user }) => {
       const b = (await request.json()) as { companyId: string; date: string; dueDate: string; channels: MergedChannel[] }
-      const company = db.companies.find((c) => c.id === b.companyId)
+      const company = db.ownCompanies.find((c) => c.id === b.companyId)
       if (!company) return error(422, 'Виберіть організацію')
       await delay(500)
-      const r = store.issueInvoice(db, s, { ...b, companyName: company.name }, now(), nameOf(user))
+      const r = store.issueInvoice(db, s, { ...b, companyName: shortName(company) }, now(), nameOf(user))
       if (r.ok) for (const o of numbers(s)) logMerged(o, user, `Рахунок ${s.invoice!.number} за зведеним ${s.number}`)
       return done(r)
     }),

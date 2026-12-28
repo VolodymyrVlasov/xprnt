@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ROLE_LABEL } from '@/lib/permissions'
+import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { useCurrentUser } from '@/features/auth/authStore'
 
@@ -15,7 +16,7 @@ import { useContactSearch, useLinkChat, useNewRoom, useReach, useStartChat } fro
 import { ChannelMark, PersonAvatar, SearchField } from './parts'
 import { canWrite, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatPerson, ChatView, ContactOption } from './types'
-import { CHANNEL_LABEL, phoneText, reach, textareaClass } from './view'
+import { CHANNEL_LABEL, reach, textareaClass } from './view'
 
 const failed = (e: unknown) => toast.error((e as Error).message)
 
@@ -66,7 +67,7 @@ function ContactList({ q, value, onChange, reasons }: { q: string; value: string
           <PersonAvatar name={c.name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[13px] font-medium">{c.name}</span>
-            <span className="num truncate text-xs text-muted-foreground">{[c.company ?? 'приватна особа', c.phone && phoneText(c.phone)].filter(Boolean).join(' · ')}</span>
+            <span className="num truncate text-xs text-muted-foreground">{[c.company ?? 'приватна особа', c.phone && formatPhone(c.phone)].filter(Boolean).join(' · ')}</span>
           </span>
           {reasons?.has(c.id) && <span className="text-xs text-muted-foreground">{reasons.get(c.id)}</span>}
         </label>
@@ -104,7 +105,7 @@ export function LinkDialog({ chat, onClose, onDone }: { chat: ChatView; onClose:
           {[...chat.identities, ...theirs].map((i) => (
             <span key={`${i.channel}${i.address}`} className="num flex items-center gap-1.5">
               <ChannelMark channel={i.channel} />
-              {phoneText(i.address)}
+              {formatPhone(i.address)}
             </span>
           ))}
         </div>
@@ -139,7 +140,7 @@ export function NewContactDialog({ chat, onClose, onDone }: { chat: ChatView; on
       </Field>
       <span className="num flex items-center gap-2 text-[13px]">
         <ChannelMark channel={chat.channel} />
-        {phoneText(chat.address)}
+        {formatPhone(chat.address)}
       </span>
     </Sheet>
   )
@@ -210,7 +211,7 @@ export function StartDialog({ ctx, onClose, onDone }: { ctx: ChatContext; onClos
                 <ChannelMark channel={i.channel} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-[13px] font-medium">{CHANNEL_LABEL[i.channel]}</span>
-                  {i.address && <span className="num truncate text-xs text-muted-foreground">{phoneText(i.address)}</span>}
+                  {i.address && <span className="num truncate text-xs text-muted-foreground">{formatPhone(i.address)}</span>}
                 </span>
                 <span className="num text-xs text-muted-foreground">{reach(i.channel, i.reply).text}</span>
               </label>

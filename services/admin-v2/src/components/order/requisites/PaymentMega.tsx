@@ -1,5 +1,6 @@
-import { Banknote, Check, CreditCard, Landmark, QrCode, Wallet } from 'lucide-react'
+import { Banknote, Check, CreditCard, Landmark, QrCode, TriangleAlert, Wallet } from 'lucide-react'
 
+import { type Payer, SALE_TEXT, saleCheck, suggestCompany } from '@/features/companies/model'
 import { cn } from '@/lib/utils'
 import type { PaymentMethod } from '@/types'
 
@@ -15,6 +16,7 @@ const ICON: Record<PaymentMethod, typeof Banknote> = { cash: Banknote, liqpay: C
 export function PaymentMega({
   method,
   organizationId,
+  payer,
   onChange,
   editable,
   badge,
@@ -23,7 +25,10 @@ export function PaymentMega({
   methodAction,
 }: {
   method: PaymentMethod | null
+  /** null — the suggested one */
   organizationId: string | null
+  /** the company that pays; null — a private person */
+  payer: Payer | null
   onChange: (p: { method?: PaymentMethod; organizationId?: string }) => void
   editable: boolean
   /** document: «Очікує оплати» next to the title, «Перевірити оплату» on the right, the totals box */
@@ -34,6 +39,9 @@ export function PaymentMega({
   methodAction?: (m: PaymentMethod) => React.ReactNode
 }) {
   const orgs = useOrganizations()
+  const list = orgs.data ?? []
+  const seller = list.find((o) => o.id === organizationId) ?? suggestCompany(list, payer)
+  const check = seller ? saleCheck(seller, payer) : 'ok'
   return (
     <>
       <MegaTop
@@ -83,8 +91,8 @@ export function PaymentMega({
         </div>
         <div className="flex flex-col gap-2">
           <span className="anno">Організація</span>
-          {(orgs.data ?? []).map((o) => {
-            const on = organizationId === o.id
+          {list.map((o) => {
+            const on = seller?.id === o.id
             return (
               <button
                 key={o.id}
@@ -103,6 +111,12 @@ export function PaymentMega({
               </button>
             )
           })}
+          {check !== 'ok' && (
+            <p role="status" className="m-0 flex gap-2 rounded-md bg-warning/10 px-3 py-2 text-[13px] leading-[18px]">
+              <TriangleAlert className="mt-px size-4 flex-none text-warning" />
+              {SALE_TEXT[check]}
+            </p>
+          )}
           {footer}
         </div>
       </div>

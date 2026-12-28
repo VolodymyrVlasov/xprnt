@@ -27,7 +27,8 @@ export function useSavePlanSettings() {
     mutationFn: (s: PlanSettingsForm) => api.put<PlanSettingsForm>('/production/settings', s),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: planKey })
-      void qc.invalidateQueries({ queryKey: ['employees'] })
+      // the hours belong to the branch
+      for (const queryKey of [['employees'], ['branches'], ['references', 'branches']]) void qc.invalidateQueries({ queryKey })
     },
   })
 }

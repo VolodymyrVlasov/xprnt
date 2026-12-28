@@ -7,7 +7,7 @@ import type { Contact, ContactPointKind } from '@/types/clients'
 
 import { chatStore } from './chatStore'
 import type { StoredChat } from './data/chats'
-import { db } from './db'
+import { db, workshop } from './db'
 
 /** What the server does with conversations: whose they are, what may be answered, how they join. */
 export const accessOf = (u: User): RoleAccess => chatStore.get().settings.access[u.role.role]
@@ -45,7 +45,7 @@ function waitsSince(c: StoredChat): string | null {
 export function lateMinutes(c: StoredChat): number | null {
   const since = waitsSince(c)
   if (!since) return null
-  const min = workMinutes(new Date(since), now(), db.branch)
+  const min = workMinutes(new Date(since), now(), workshop().hours)
   return min > chatStore.get().settings.slaMinutes ? min : null
 }
 
@@ -199,9 +199,9 @@ export function receive(i: ChatIdentity, text: string): StoredChat {
     if (exact.length === 1) c = linkChat(c, exact[0])
   }
   c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'in', text, at: at.toISOString(), author: null, orderNumber: c.orderNumber })
-  const today = db.branch.days.includes(at.getDay() || 7)
+  const today = workshop().hours.days.includes(at.getDay() || 7)
   const hm = at.toTimeString().slice(0, 5)
-  const open = today && hm >= db.branch.start && hm < db.branch.end
+  const open = today && hm >= workshop().hours.start && hm < workshop().hours.end
   // once until somebody answers
   const since = c.messages.findLastIndex((m) => m.direction === 'out' && !m.auto)
   if (s.settings.auto.on && !open && !c.messages.slice(since + 1).some((m) => m.auto)) c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'out', text: s.settings.auto.text, at: new Date(at.getTime() + 1).toISOString(), author: null, auto: true })

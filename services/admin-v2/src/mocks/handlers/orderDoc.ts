@@ -14,6 +14,7 @@ import { autoCollect, find as findMerged, infoFor, removeOrder } from '../merged
 import { nameLayouts } from '../layoutNames'
 import { sourceIndex } from '../products'
 import { notifyMentions } from './notifications'
+import { shortNameOf } from './companies'
 import { API, error, handle } from './utils'
 
 // Order document (specs/21-detail, 11-odocs, 18–20 mega-menus). Mock contract — to be confirmed with the backend.
@@ -177,7 +178,7 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery'] }>
+      const b = (await request.json()) as Partial<{ payment_method: PaymentMethod; organization_id: string; finish_at: string; channel: SalesChannel; is_urgent: boolean; contact_id: string; payer_company_id: string | null; delivery: Order['delivery'] }>
       // only the deadline may move after production starts (Order-Detail-Deadline-Overdue)
       const onlyDeadline = Object.keys(b).every((k) => k === 'finish_at')
       const staff = user.role.role === 'admin' || user.role.role === 'manager'
@@ -188,6 +189,12 @@ export const orderDocHandlers = [
       if (b.payment_method) {
         field('Оплата', o.payment_method ?? '—', b.payment_method)
         o.payment_method = b.payment_method
+      }
+      if (b.organization_id) {
+        const name = (id: string) => shortNameOf(id) ?? '—'
+        if (!shortNameOf(b.organization_id)) return error(422, 'Виберіть організацію')
+        field('Організація', name(o.company_id), name(b.organization_id))
+        o.company_id = b.organization_id
       }
       if (b.finish_at) {
         field('Дедлайн', o.finish_at ?? '—', b.finish_at)

@@ -10,8 +10,6 @@ import type { Channel, ReplyState } from './types'
 export const CHANNELS: Channel[] = ['telegram', 'whatsapp', 'viber', 'instagram', 'email']
 export const CHANNEL_LABEL: Record<Channel, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', instagram: 'Instagram', email: 'Пошта' }
 
-/** «+380 67 214 55 90»; anything else as it is */
-export const phoneText = (x: string) => x.replace(/^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')
 /** what a ready reply still lacks: no code names for the manager */
 export const blanks = (x: string) => x.replace(/\{\w+\}/g, '…')
 export const hm = (iso: string) => format(new Date(iso), 'HH:mm')
