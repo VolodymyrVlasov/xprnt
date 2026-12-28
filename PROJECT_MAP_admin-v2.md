@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-mswvnu (chats; based on develop 6c18cf4)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-1rrfa5 (cash and bank; based on develop 3b22e51)_
 
 ## Service overview
 | Item | Value |
@@ -55,6 +55,10 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
+| features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Провести чек» — див. «Cash and bank module» |
+| features/cash | «Каса»: чеки, помилки, зміни |
+| features/bank | «Банк»: виписки й рознесення |
+| features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
 | features/notifications | Дзвіночок і тости подій (`meta.ts` → `notifLink`: розмова, замовлення або машина) |
 | features/constructor | Конструктор виробів (розділ 16) — див. «Constructor module» |
 | features/designer | Product Designer: редактор дизайну футболки, чашки, полотна — див. «Product Designer module» |
@@ -67,7 +71,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 26; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 27; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/ (21 файл), data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -83,6 +87,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
+| /cash, /cash/shifts, /cash/:id | Каса (admin, manager) |
+| /bank, /bank/:id, /system/settings/payments | Банк, підключення (admin) |
 | /catalog/constructor | Журнал виробів (лише admin) |
 | /catalog/constructor/new, /catalog/constructor/:id `?tab=main\|params\|calc\|tech`, `?validate=1` | Редактор виробу (лише admin) |
 | /catalog/constructor/garments, /garments/:id, /garments/new `?from=`, `?group=&Модель=&Стать=` | Лекала: перелік і редактор мірок (лише admin) |
@@ -121,6 +127,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
+| money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, return, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
@@ -203,6 +210,17 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Робочі години — лише у філії з цехом (`db.workshop()`); «Налаштування розрахунку» й планувальник читають і пишуть їх там же.
 - Підключення каси, LiqPay, Monopay і виписок посилаються на id компанії (розділ «Каса і Банк»); у картці поки «Не підключено».
 - Дизайн: docs/admin-design/specs/32-companies-branches.md, screens/Comp-*, Branch-*.
+
+## Cash and bank module
+
+- `mocks/moneyStore.ts` — усі правила без HTTP: оплата, чек, повернення, зміна, рознесення. Система й людина йдуть через ті самі функції (`Actor.manual`), тому ручна дія не створює другої оплати чи чека. Тести: `mocks/__tests__/money.test.ts`.
+- Стан оплати й стан замовлення рахуються з оплат (`refresh`). Стан «Оплачено», вибраний вручну в журналі, створює оплату на залишок (`payByStatus`).
+- Кожна форма має ключ (`useFormKey`) — повторний запит повертає вже створений документ.
+- Оплати й чеки замовлення: `GET /orders/:ref/money` → `OrderMoney` (`due`, `received`, `fiscalized`, `missing`).
+- Оплата зведеного лишається в `mergedStore`; нумерація НР- спільна.
+- MOCK: `gateway` (оплати, сповіщення про які загубилось: W-2479, W-2491), `incoming` (операції наступного «Оновити виписку»). Каса ФОП Смолова в помилці 1019.
+- `components/shared/FormDialog.tsx` — діалог із кнопкою дії, спільний зі зведеними.
+- Дизайн: docs/admin-design/specs/33-cash-bank.md, screens/Cash-*, Bank-*.
 
 ## Nomenclature module (16.12.2026)
 - Дані: папки (вкладені) → групи (множники 11 порогів 1…1000, округлення, одиниця, відлежування) → позиції (аркуш або рулон, залишок, ціни за порогами, режими друку, покриття, порізка).

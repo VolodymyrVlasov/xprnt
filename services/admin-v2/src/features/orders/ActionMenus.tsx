@@ -182,13 +182,19 @@ export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions 
 const REPRINT_FROM: OrderStatus[] = ['printed', 'postprint', 'done', 'waiting_delivery', 'shipped', 'successful']
 
 /** Створити на підставі (F9) — Orders-Basis. Items not available for the order are disabled with a reason. */
-export function BasisItems({ kind, order, withLabel = true, onReprint }: { kind: MenuKind; order: Order; withLabel?: boolean; onReprint?: () => void }) {
+/** dialogs of the order document: post a payment, a receipt, a return */
+export type MoneyAction = 'pay' | 'receipt' | 'return'
+
+export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }: { kind: MenuKind; order: Order; withLabel?: boolean; onReprint?: () => void; onMoney?: (a: MoneyAction) => void }) {
   const P = PRIMS[kind]
   const paid = order.payment_status === 'paid'
   const fiscal = paid && order.payment_method !== 'bank'
+  const merged = Boolean(order.super_order_id)
+  const free = order.is_reprint || ['canceled', 'returned'].includes(order.status)
   const np = order.delivery.type === 'np'
   const ni = (what: string) => () => notImplemented(`${what} · на підставі ${order.number}`)
   const navigate = useNavigate()
+  const post = (a: MoneyAction) => () => (onMoney ? onMoney(a) : navigate(`/orders/${order.number}`, { state: { money: a } }))
   const qc = useQueryClient()
   const repeat = (withChanges: boolean) => async () => {
     try {
@@ -217,22 +223,17 @@ export function BasisItems({ kind, order, withLabel = true, onReprint }: { kind:
       </P.Item>
       <BreakdownSubmenu kind={kind} order={order} />
       <P.Separator />
-      <P.Item disabled={paid} onSelect={ni('Надходження на рахунок')}>
+      <P.Item disabled={paid || merged || free} onSelect={post('pay')}>
         <Banknote />
-        <Two title="Надходження на рахунок…" sub={paid ? 'Документ банку · замовлення вже оплачене' : 'Документ банку'} />
+        <Two title="Провести оплату…" sub={paid ? 'Замовлення вже оплачене' : merged ? 'Оплата у зведеному замовленні' : undefined} />
       </P.Item>
-      <P.Item disabled={!paid} onSelect={ni('Фіскалізувати')}>
+      <P.Item disabled={!paid || order.payment_method === 'bank'} onSelect={post('receipt')}>
         <Receipt />
-        <Two title="Фіскалізувати…" sub={paid ? 'Документ каси' : 'Документ каси · немає оплати'} />
+        <Two title="Провести чек…" sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
       </P.Item>
-      <P.Separator />
-      <P.Item disabled={!paid} onSelect={ni('Повернення платежу')}>
+      <P.Item disabled={!fiscal} onSelect={post('return')}>
         <Undo2 />
-        Повернення платежу…
-      </P.Item>
-      <P.Item disabled={!fiscal} onSelect={ni('Чек на повернення')}>
-        <Undo2 />
-        Чек на повернення…
+        Повернення платежу й чек…
       </P.Item>
       <P.Separator />
       <P.Item disabled={!np || Boolean(order.delivery.ttn)} onSelect={ni('ТТН')}>

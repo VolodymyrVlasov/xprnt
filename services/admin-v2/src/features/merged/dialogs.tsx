@@ -4,12 +4,12 @@ import { useMemo, useState } from 'react'
 
 import { useOrganizations } from '@/components/order/requisites/api'
 import { DateInput } from '@/components/shared/DateInput'
+import { FormDialog } from '@/components/shared/FormDialog'
 import { Segmented } from '@/components/shared/Segmented'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -31,39 +31,6 @@ import type { MergedCandidate, MergedChannel, MergedPayer, MergedPayMethod, Merg
 const day = (d: Date) => format(d, 'yyyy-MM-dd')
 const sumOf = (xs: Array<{ sum: number }>) => cents(xs.reduce((n, x) => n + x.sum, 0))
 const orders = (n: number) => `${formatInt(n)} ${plural(n, ['замовлення', 'замовлення', 'замовлень'])}`
-
-/** Buttons of a dialog: busy while the request runs, the dialog closes itself on success. */
-function Shell({ title, description, width = 560, children, action, onClose }: { title: string; description?: string; width?: number; children?: React.ReactNode; action: { label: string; icon: React.ReactNode; disabled?: boolean; destructive?: boolean; run: () => Promise<unknown> }; onClose: () => void }) {
-  const [busy, setBusy] = useState(false)
-  const run = async () => {
-    setBusy(true)
-    try {
-      await action.run()
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-48px)] overflow-y-auto" style={{ maxWidth: width }} aria-describedby={description ? undefined : ''}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        {children}
-        <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
-            Скасувати
-          </Button>
-          <Button variant={action.destructive ? 'destructive' : 'default'} disabled={busy || action.disabled} aria-busy={busy || undefined} onClick={() => void run()}>
-            {action.icon}
-            {action.label}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
 
 function Total({ label, value }: { label: React.ReactNode; value: number }) {
   return (
@@ -232,7 +199,7 @@ export function NewMergedDialog({ onClose, onCreate }: { onClose: () => void; on
   const auto = payer ? autoTitle(payer.name, picked.at(-1)?.createdAt ?? null, picked[0]?.createdAt ?? null) : ''
   const built = ruleOf(rule)
   return (
-    <Shell
+    <FormDialog
       title="Нове зведене замовлення"
       width={600}
       onClose={onClose}
@@ -265,7 +232,7 @@ export function NewMergedDialog({ onClose, onCreate }: { onClose: () => void; on
           <Total label={`Разом · ${orders(picked.length)}`} value={sumOf(picked)} />
         </>
       )}
-    </Shell>
+    </FormDialog>
   )
 }
 
@@ -276,10 +243,10 @@ export function AddOrdersDialog({ doc, onClose, onAdd }: { doc: MergedView; onCl
   const items = q.data ?? []
   const picked = items.filter((o) => !off.includes(o.id))
   return (
-    <Shell title={`Додати замовлення до ${doc.number}`} onClose={onClose} action={{ label: 'Додати', icon: <ListPlus />, disabled: !picked.length, run: () => onAdd(picked.map((o) => o.id)) }}>
+    <FormDialog title={`Додати замовлення до ${doc.number}`} onClose={onClose} action={{ label: 'Додати', icon: <ListPlus />, disabled: !picked.length, run: () => onAdd(picked.map((o) => o.id)) }}>
       <OrderChecks items={items} off={off} onOff={setOff} loading={q.isLoading} />
       <Total label="Стане у зведеному" value={cents(doc.total + sumOf(picked))} />
-    </Shell>
+    </FormDialog>
   )
 }
 
@@ -292,7 +259,7 @@ export function RequisitesDialog({ doc, onClose, onSave }: { doc: MergedView; on
   const locked = doc.invoice !== null
   const built = ruleOf(rule)
   return (
-    <Shell
+    <FormDialog
       title="Реквізити зведеного"
       width={520}
       onClose={onClose}
@@ -303,7 +270,7 @@ export function RequisitesDialog({ doc, onClose, onSave }: { doc: MergedView; on
       </Field>
       <RuleFields value={rule} onChange={setRule} disabled={locked} />
       <ManagerSelect value={manager} onChange={setManager} />
-    </Shell>
+    </FormDialog>
   )
 }
 
@@ -321,7 +288,7 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
   const check = seller ? saleCheck(seller, doc.payer) : 'ok'
   const wrong = Boolean(date && due && due < date)
   return (
-    <Shell
+    <FormDialog
       title="Виставити рахунок"
       width={520}
       onClose={onClose}
@@ -369,7 +336,7 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
         </div>
       )}
       <Total label={`До сплати · ${orders(doc.ordersCount)}`} value={doc.due} />
-    </Shell>
+    </FormDialog>
   )
 }
 
@@ -385,7 +352,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
     return allocate(left, amount ?? 0)
   }, [doc.orders, amount])
   return (
-    <Shell title="Внести оплату" width={520} onClose={onClose} action={{ label: 'Внести', icon: <Check />, disabled: !amount || tooMuch || !date, run: () => onPay({ method, amount: amount!, date: date! }) }}>
+    <FormDialog title="Внести оплату" width={520} onClose={onClose} action={{ label: 'Внести', icon: <Check />, disabled: !amount || tooMuch || !date, run: () => onPay({ method, amount: amount!, date: date! }) }}>
       <Segmented
         ariaLabel="Спосіб"
         value={method}
@@ -423,7 +390,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
         </div>
       )}
       <Total label="Залишиться" value={Math.max(0, cents(doc.due - (amount ?? 0)))} />
-    </Shell>
+    </FormDialog>
   )
 }
 
@@ -431,7 +398,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
 export function DisbandDialog({ doc, onClose, onConfirm }: { doc: Pick<MergedView, 'number' | 'ordersCount'>; onClose: () => void; onConfirm: () => Promise<unknown> }) {
   const n = doc.ordersCount
   return (
-    <Shell
+    <FormDialog
       title={`Розформувати ${doc.number}?`}
       description={n ? `${orders(n)} ${n === 1 ? 'лишиться як є й оплачуватиметься окремо' : 'лишаться як є, кожне оплачуватиметься окремо'}.` : 'У ньому немає замовлень.'}
       width={440}
@@ -449,7 +416,7 @@ export function AddToMergedDialog({ order, onClose, onAdd }: { order: Order; onC
   const value = picked ?? list[0]?.number ?? 'new'
   const target = list.find((r) => r.number === value)
   return (
-    <Shell title={`Додати ${order.number} до зведеного`} width={520} onClose={onClose} action={{ label: 'Додати', icon: <Layers />, disabled: q.isLoading, run: () => onAdd(target?.number ?? null) }}>
+    <FormDialog title={`Додати ${order.number} до зведеного`} width={520} onClose={onClose} action={{ label: 'Додати', icon: <Layers />, disabled: q.isLoading, run: () => onAdd(target?.number ?? null) }}>
       {q.isLoading ? (
         <Skeleton className="h-[104px] w-full" />
       ) : (
@@ -478,6 +445,6 @@ export function AddToMergedDialog({ order, onClose, onAdd }: { order: Order; onC
         </RadioGroup>
       )}
       <Total label="Стане у зведеному" value={cents((target?.total ?? 0) + Number(order.total_price))} />
-    </Shell>
+    </FormDialog>
   )
 }

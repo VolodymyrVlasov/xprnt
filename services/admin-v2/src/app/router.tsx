@@ -6,7 +6,7 @@ import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
-import { BranchCardPage, BranchesPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage } from './lazyPages'
+import { BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -51,6 +51,12 @@ export const router = createBrowserRouter([
               { path: '/system/settings', element: <PermissionsPage /> },
               { path: '/system/settings/designer', element: <DesignerSettingsPage /> },
               { path: '/system/settings/modules', element: <ModulesPage /> },
+              { path: '/system/settings/payments', element: <PaymentSettingsPage /> },
+              { path: '/cash', element: <CashPage /> },
+              { path: '/cash/shifts', element: <ShiftsPage /> },
+              { path: '/cash/:id', element: <ReceiptPage /> },
+              { path: '/bank', element: <BankPage /> },
+              { path: '/bank/:id', element: <OperationPage /> },
               { path: '/system/settings/chats', element: <ChatSettingsPage /> },
               { path: '/analytics/finance', element: <ReportFinance /> },
               { path: '/analytics/revenue', element: <ReportRevenue /> },

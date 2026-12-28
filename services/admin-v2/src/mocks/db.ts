@@ -19,6 +19,7 @@ import type { Product as ConstructorProduct } from '@/features/constructor/types
 import type { GarmentTemplate } from '@/features/garments/types'
 import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
+import type { MoneyData } from '@/features/money/types'
 import type { Branch } from '@/features/branches/types'
 import type { OwnCompany } from '@/features/companies/types'
 
@@ -27,11 +28,12 @@ import { SEED_BRANCHES, seedOwnCompanies } from './data/companies'
 import { EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seedNorms, seedShifts } from './data/employees'
 import { seedGarments } from './data/garments'
 import { seedSuperOrders } from './data/merged'
+import { seedMoney } from './data/money'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 26
+const VERSION = 27
 const SEED = 20261125
 
 export interface MockCategory {
@@ -100,6 +102,8 @@ export interface MockDb {
   /** orders of one payer collected for one invoice (specs/29-merged-orders.md) — /super-orders */
   superOrders: SuperOrder[]
   superOrderNo: number
+  /** payments, receipts, shifts and statements (specs/33-cash-bank.md) */
+  money: MoneyData
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -463,6 +467,7 @@ function seed(): MockDb {
   }
 
   const model = clientModel(clients, orders)
+  const merged = seedSuperOrders({ orders, companies, skip: handNumbers, ...model })
 
   return {
     version: VERSION,
@@ -485,7 +490,9 @@ function seed(): MockDb {
     tableSettings: {},
     orderTabs: {},
     ...model,
-    ...seedSuperOrders({ orders, companies, skip: handNumbers, ...model }),
+    ...merged,
+    // after the super-orders: they take their orders and change how those are paid
+    money: seedMoney({ orders, ...merged }),
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
     employees: seedEmployees(),

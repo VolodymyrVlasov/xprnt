@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ArrowLeft, Check, CircleAlert, Clock3, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -13,7 +13,7 @@ import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
-import { PaymentPaid } from '@/components/order/requisites/PaymentPaid'
+import { PaymentPaid, Payments } from '@/components/order/requisites/PaymentPaid'
 import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, payerOf, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
 import { useEmployees } from '@/features/employees/api'
 import { fullName } from '@/features/employees/view'
@@ -28,8 +28,13 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
+import { ReturnDialog } from '@/features/cash/dialogs'
 import { MergedMega } from '@/features/merged/MergedMega'
-import { BasisItems } from '@/features/orders/ActionMenus'
+import { useMoneyWrites, useOrderMoney, useReceipt } from '@/features/money/api'
+import { attempt } from '@/features/money/form'
+import { PayDialog } from '@/features/money/PayDialog'
+import { ReceiptDialog } from '@/features/money/ReceiptDialog'
+import { BasisItems, type MoneyAction } from '@/features/orders/ActionMenus'
 import { Calculator } from '@/features/calculator/Calculator'
 import { ApiError, api } from '@/lib/api'
 import { now } from '@/lib/clock'
@@ -107,6 +112,10 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const [quote, setQuote] = useState(false)
   const [basisOpen, setBasisOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  // «Створити на підставі» of the journal opens the same dialogs
+  const [posting, setPosting] = useState<MoneyAction | null>(() => (location.state as { money?: MoneyAction } | null)?.money ?? null)
+  const money = useOrderMoney(doc.number, caps.canEditOrder).data
+  const moneyWrites = useMoneyWrites()
 
   // ---- client (contact + payer) ----
   const contactQ = useQuery({ queryKey: ['clients', 'contact', doc.client.contact_id], queryFn: () => getContact(doc.client.contact_id!), enabled: Boolean(doc.client.contact_id) })
@@ -195,7 +204,8 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
 
   // «Передрук (брак)…» from the journal arrives as navigation state (the dialog opens on mount)
   useEffect(() => {
-    if ((location.state as { reprint?: boolean } | null)?.reprint) navigate(location.pathname, { replace: true, state: null })
+    const s = location.state as { reprint?: boolean; money?: MoneyAction } | null
+    if (s?.reprint || s?.money) navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
 
   // F9 — «Створити на підставі»
@@ -213,7 +223,17 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   // ---- summary ----
   const lineDiscounts = doc.items.reduce((s, i) => s + i.discount, 0)
   const total = Number(doc.total_price)
-  const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : merged ? `У зведеному ${merged.number}` : doc.on_contract ? 'За договором' : 'Очікує оплати'
+  const part = money && money.received > 0 && money.due > 0 ? `Сплачено ${formatMoney(money.received).replace(/\s₴$/u, '')} із ${formatMoney(money.total)}` : null
+  const canPay = caps.canEditOrder && !merged && !doc.reprint_of && !['canceled', 'returned'].includes(doc.status) && Boolean(money && money.due > 0)
+  const check = async () => {
+    setBusy(true)
+    await attempt('Не вдалося перевірити оплату')(moneyWrites.check(doc.number), (r) => {
+      if (r.payment) toast.success(`Оплату знайдено: ${formatMoney(r.payment.amount)}`)
+      else toast('Оплату ще не отримано')
+    })
+    setBusy(false)
+  }
+  const payTag = doc.reprint_of ? 'Без оплати' : doc.payment_status === 'paid' ? 'Оплачено' : merged ? `У зведеному ${merged.number}` : (part ?? (doc.on_contract ? 'За договором' : 'Очікує оплати'))
 
   const employees = useEmployees()
   const staff = [...new Set([doc.manager_name, ...doc.executor_names, ...(employees.data?.employees ?? []).map(fullName)].filter((x): x is string => Boolean(x)))]
@@ -260,7 +280,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
             pulse={allReady}
             canCancel={caps.canEditOrder && !['successful', 'canceled', 'returned'].includes(doc.status)}
             onCancel={() => setCancel(true)}
-            onPick={(s, dir) => (dir === 'back' ? setBack(s) : void move(s))}
+            onPick={(s, dir) => (dir === 'back' ? setBack(s) : s === 'paid' && canPay ? setPosting('pay') : void move(s))}
           />
         )}
         <StateStepper status={doc.status} />
@@ -277,7 +297,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-80">
-              <BasisItems kind="dropdown" order={doc} onReprint={() => setReprint(true)} />
+              <BasisItems kind="dropdown" order={doc} onReprint={() => setReprint(true)} onMoney={setPosting} />
             </DropdownMenuContent>
           </DropdownMenu>
           <DropdownMenu>
@@ -340,8 +360,8 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
           {open === 'payment' &&
             (merged ? (
               <MergedMega info={merged} order={{ id: doc.id, number: doc.number, sum: Number(doc.total_price) }} editable={caps.canEditOrder} />
-            ) : doc.payment_status === 'paid' ? (
-              <PaymentPaid order={doc} />
+            ) : doc.payment_status !== 'pending' ? (
+              money ? <PaymentPaid order={doc} money={money} editable={caps.canEditOrder} onReceipt={() => setPosting('receipt')} /> : <span className="text-[13px] text-muted-foreground">Оплачено</span>
             ) : (
               <PaymentMega
                 method={doc.payment_method}
@@ -349,12 +369,20 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                 payer={reqClient ? (payerOf(reqClient)?.company ?? null) : null}
                 editable={canEdit}
                 onChange={(p) => void save({ payment_method: p.method, organization_id: p.organizationId })}
-                badge={<span className="inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-muted-foreground"><Clock3 className="size-3" />{doc.reprint_of ? 'Без оплати' : 'Очікує оплати'}</span>}
+                badge={<span className="inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-muted-foreground"><Clock3 className="size-3" />{doc.reprint_of ? 'Без оплати' : (part ?? 'Очікує оплати')}</span>}
                 action={
-                  <Button variant="ghost" size="sm" onClick={() => toast('Оплату ще не отримано', { description: 'Платіжний шлюз і виписка банку перевірені щойно' })}>
-                    <RefreshCw />
-                    Перевірити оплату
-                  </Button>
+                  canPay && (
+                    <span className="flex items-center gap-1">
+                      <Button variant="ghost" size="sm" disabled={busy} onClick={() => void check()}>
+                        <RefreshCw />
+                        Перевірити оплату
+                      </Button>
+                      <Button size="sm" onClick={() => setPosting('pay')}>
+                        <Banknote />
+                        Провести оплату
+                      </Button>
+                    </span>
+                  )
                 }
                 methodAction={(m) => (
                   <span title={m === 'bank' ? 'Рахунок-фактура' : m === 'cash' ? 'Чек у касі' : 'Посилання на оплату'} className="grid size-7 place-items-center rounded-md border bg-background text-muted-foreground [&_svg]:size-3.5">
@@ -362,11 +390,20 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                   </span>
                 )}
                 footer={
-                  <div className="mt-1 grid grid-cols-3 gap-2 rounded-md bg-muted px-3 py-2.5">
-                    <Stat label="До сплати" value={formatMoney(total)} strong />
-                    <Stat label="Надійшло" value={formatMoney(0)} />
-                    <Stat label="Фіскалізовано" value={formatMoney(0)} />
-                  </div>
+                  <>
+                    <div className="mt-1 grid grid-cols-3 gap-2 rounded-md bg-muted px-3 py-2.5">
+                      <Stat label="До сплати" value={formatMoney(money?.due ?? total)} strong />
+                      <Stat label="Надійшло" value={formatMoney(money?.received ?? 0)} />
+                      <Stat label="Фіскалізовано" value={formatMoney(money?.fiscalized ?? 0)} />
+                    </div>
+                    {money && money.missing > 0 && caps.canEditOrder && (
+                      <Button variant="outline" size="sm" onClick={() => setPosting('receipt')}>
+                        <ReceiptText />
+                        Провести чек
+                      </Button>
+                    )}
+                    {money && <Payments money={money} editable={caps.canEditOrder} />}
+                  </>
                 }
               />
             ))}
@@ -528,8 +565,23 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         />
       )}
       <OrderBreakdownDialog />
+      {posting === 'pay' && money && money.due > 0 && <PayDialog money={money} onClose={() => setPosting(null)} />}
+      {posting === 'receipt' && money && <ReceiptDialog order={money} onClose={() => setPosting(null)} />}
+      {posting === 'return' && money && <ReturnLast id={money.receipts.findLast((r) => r.kind === 'sale' && r.state === 'done')?.id ?? null} onClose={() => setPosting(null)} />}
     </>
   )
+}
+
+/** a return is made from the last receipt of the order */
+function ReturnLast({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const q = useReceipt(id ?? 'none')
+  useEffect(() => {
+    if (q.isError || (q.data && q.data.returnable <= 0)) {
+      toast.error(q.isError ? 'Чека продажу немає' : 'Чек уже повернено')
+      onClose()
+    }
+  }, [q.isError, q.data, onClose])
+  return q.data && q.data.returnable > 0 ? <ReturnDialog receipt={q.data} onClose={onClose} /> : null
 }
 
 /** tracking strip position of the delivery (NP: created → … → received; pickup / taxi: 3 steps) */

@@ -21,6 +21,7 @@ import { NP_CITIES, NP_WAREHOUSES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
+import { payByStatus } from '../moneyStore'
 import { notifyNewOrder } from './notifications'
 import { collect } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
@@ -283,7 +284,7 @@ export const orderHandlers = [
           const confirmed = o.status === 'calculation' || o.status === 'remind'
           o.status = status
           if (confirmed) collect(o, user)
-          if (status === 'paid') o.payment_status = 'paid'
+          if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
           changed.push(o.number)
         } else skipped.push(o.number)
       }

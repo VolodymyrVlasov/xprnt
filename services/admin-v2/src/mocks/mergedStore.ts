@@ -321,12 +321,12 @@ export function cancelInvoice(s: SuperOrder, at: Date, author: string): Result<S
 const ORDER_METHOD: Record<MergedPayMethod, PaymentMethod> = { bank: 'bank', cash: 'cash', card: 'monopay' }
 
 /** A payment may be partial. Fully covered orders become paid, «Очікує» moves to «Оплачено»; other states stay. */
-export function addPayment(db: MergedDb, s: SuperOrder, b: { method: MergedPayMethod; amount: number; at: Date }, at: Date, author: string): Result<{ superOrder: SuperOrder; closed: Order[] }> {
+export function addPayment(db: MergedDb, s: SuperOrder, b: { method: MergedPayMethod; amount: number; at: Date; /** given by «Банк», one numbering for all */ number?: string }, at: Date, author: string): Result<{ superOrder: SuperOrder; closed: Order[] }> {
   if (!s.invoice) return fail(409, 'Спершу виставте рахунок')
   const m = money(db, s)
   if (!(b.amount > 0)) return fail(422, 'Вкажіть суму')
   if (b.amount > m.due) return fail(422, `До сплати лишилось ${formatMoney(m.due)}`)
-  const number = nextNumber(b.method === 'bank' ? 'НР-' : 'ПК-', db.superOrders.flatMap((x) => x.payments.map((p) => p.number)), 740)
+  const number = b.number ?? nextNumber(b.method === 'bank' ? 'НР-' : 'ПК-', db.superOrders.flatMap((x) => x.payments.map((p) => p.number)), 740)
   s.payments.push({ id: `${s.number}-p${s.payments.length + 1}`, number, method: b.method, at: b.at.toISOString(), amount: cents(b.amount) })
   const parts = allocate(asLines(m.toPay), cents(m.paid + b.amount))
   const closed = parts.filter((p) => p.full && !s.covered.includes(p.order.id)).map((p) => db.orders.find((o) => o.id === p.order.id)!)

@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Каса і Банк · Додано
+- **Борди:** Cash-List, Cash-Errors, Cash-List-Filters, Cash-Receipt, Cash-Receipt-Error, Cash-Return, Cash-Shifts, Cash-Withdraw, Cash-Close, Cash-Fiscal, Cash-Manual, Cash-Manual-Done, Cash-Manual-Exists, Cash-Pay-Manual, Cash-Order-Part, Bank-List, Bank-List-All, Bank-List-Filters, Bank-Match, Bank-Split, Bank-Over, Bank-Refund, Bank-Income, Bank-Op, Cash-Set, Cash-Set-Prro, Cash-Set-Bank, Help-Cash, Help-Bank
+- **Що змінено:** Журнал чеків із помилками, зміни кас, повернення. Виписки ПриватБанку й monobank, рознесення на кілька замовлень, переплата, повернення платежу. Підключення для кожної компанії. Оплату й чек проводить система або людина; другого чека чи оплати не буває; видно, хто й коли провів
+- **Для коду:** Зроблено на тестових даних: features/money, features/cash, features/bank, features/payment-settings, моки `/fiscal/*`, `/bank/*`, `/payment-settings`. У «Створити на підставі» тепер «Провести оплату…», «Провести чек…», «Повернення платежу й чек…». Справжні сервіси не підключено
+
 ## 28.12.2026 · Чати замість «Сповіщень» · Новий
 - **Борди:** Chat-Clients, Chat-Clients-Window, -New, Chat-Link, -Merge, -Start, -Internal, -Workshop, Chat-Set-Channels, -Connect, -Access, -Events, -Replies, Help-Chat; змінено Notif-Popover, Notif-Toasts, Sidebars; видалено Notif-Page, Help-Notif
 - **Що змінено:** Клієнти з Viber, пошти, Telegram, WhatsApp та Instagram в одному переліку, внутрішні — окрема вкладка. Нові замовлення з сайту не створюють рядків і не сповіщають. Привʼязка до клієнта, злиття каналів, вікно відповіді за правилами каналу, налаштування
