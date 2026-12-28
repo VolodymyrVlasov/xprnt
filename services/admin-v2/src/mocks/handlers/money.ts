@@ -10,7 +10,7 @@ import type { Order, User } from '@/types'
 import { db, saveDb } from '../db'
 import { find as findMerged, type Result } from '../mergedStore'
 import * as store from '../moneyStore'
-import { orderItemsOf } from './orderDoc'
+import { autoMessage, orderItemsOf } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // «Каса», «Банк» and their connections (docs/admin-design/specs/33-cash-bank.md). Mock contract, ours until the backend has one.
@@ -19,10 +19,19 @@ type Ctx = Parameters<Parameters<typeof handle>[0]>[0]
 type Resolver = (ctx: Ctx) => Response | Promise<Response>
 
 const me = (u: User): store.Actor => ({ name: `${u.name} ${u.lastname ?? ''}`.trim(), manual: true })
+/** an order that has become paid tells the client about it; the parts of a super-order are paid by one invoice */
+const watchPaid = (f: Resolver): Resolver => async (c) => {
+  const waiting = db.orders.filter((o) => o.payment_status !== 'paid' && !o.super_order_id)
+  const r = await f(c)
+  const paid = waiting.filter((o) => o.payment_status === 'paid')
+  paid.forEach((o) => autoMessage(o, c.user, 'paid'))
+  if (paid.length) saveDb()
+  return r
+}
 /** the register: admin and manager */
-const staff = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? f(c) : error(403, 'Немає доступу до каси')))
+const staff = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? watchPaid(f)(c) : error(403, 'Немає доступу до каси')))
 /** the accounts and the keys: admin only */
-const admin = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' ? f(c) : error(403, 'Доступно лише адміністратору')))
+const admin = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' ? watchPaid(f)(c) : error(403, 'Доступно лише адміністратору')))
 
 function done<T>(r: Result<T>, view: (v: T) => unknown = (v) => v, status = 200) {
   if (!r.ok) return error(r.status, r.detail)

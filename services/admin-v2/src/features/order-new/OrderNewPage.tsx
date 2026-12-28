@@ -28,6 +28,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { companyFor } from '@/features/companies/model'
+import { useDiscountLimits } from '@/features/settings/api'
+import { maxDiscount } from '@/features/settings/model'
 import { api, ApiError } from '@/lib/api'
 import { useReady } from '@/features/production/api'
 import { now } from '@/lib/clock'
@@ -239,7 +241,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         channel: values.channel ? CHANNEL_TO_SALES[values.channel] : 'offline',
         urgent: values.urgent,
         as_quote: asQuote,
-        discount: auto + manual,
+        discount_auto: auto,
+        discount: manual - lineDiscounts,
         // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
         items: values.items.map(({ id: _id, ...i }) => i),
       })
@@ -366,7 +369,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
                 <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">Ручна знижка</span>
                 <span className="flex items-center gap-1">
                   <span className="num">{manual ? `−${formatMoney(manual)}` : formatMoney(0)}</span>
-                  <DiscountPopover value={values.discount} onApply={(d) => set('discount', d)} />
+                  <DiscountPopover sum={sum} base={sum - auto} given={lineDiscounts} value={values.discount} onApply={(d) => set('discount', d)} />
                 </span>
               </div>
               <div className="flex flex-col items-end">
@@ -428,13 +431,18 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Manual order discount: % or ₴ + required reason (manager / admin). */
-function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: (d: Discount | null) => void }) {
+function DiscountPopover({ sum, base, given, value, onApply }: { /** of the positions, ₴ */ sum: number; /** what the percent is taken from */ base: number; /** discounts of the positions */ given: number; value: Discount | null; onApply: (d: Discount | null) => void }) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Discount['kind']>(value?.kind ?? 'pct')
   const [amount, setAmount] = useState(value ? String(value.value) : '')
   const [reason, setReason] = useState(value?.reason ?? '')
   const num = Number(amount.replace(',', '.'))
-  const valid = num > 0 && (kind === 'uah' || num <= 100) && reason.trim().length >= 3
+  const { managerOrderPct } = useDiscountLimits()
+  // together with the discounts of the positions
+  const max = Math.max(0, maxDiscount(sum, managerOrderPct) - given)
+  const over = (kind === 'pct' ? Math.round((base * num) / 100) : num) > max + 0.01
+  const limit = kind === 'pct' ? `${String(base > 0 ? Math.floor((max / base) * 1000) / 10 : 0).replace('.', ',')} %` : formatMoney(max)
+  const valid = num > 0 && !over && (kind === 'uah' || num <= 100) && reason.trim().length >= 3
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -447,8 +455,8 @@ function DiscountPopover({ value, onApply }: { value: Discount | null; onApply: 
       <PopoverContent align="end" className="flex w-72 flex-col gap-3">
         <span className="font-medium">Ручна знижка на замовлення</span>
         <Segmented ariaLabel="Тип знижки" value={kind} onChange={setKind} className="self-start" options={[{ value: 'pct', label: '%' }, { value: 'uah', label: '₴' }]} />
-        <Field label="Розмір знижки">
-          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" />
+        <Field label="Розмір знижки" error={over ? `До ${limit}` : undefined}>
+          <InputWithUnit unit={kind === 'pct' ? '%' : '₴'} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Розмір знижки" aria-invalid={over || undefined} />
         </Field>
         <Field label="Причина">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Причина знижки" aria-invalid={reason.length > 0 && reason.trim().length < 3 ? true : undefined} />

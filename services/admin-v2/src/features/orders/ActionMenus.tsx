@@ -47,6 +47,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useRole } from '@/features/auth/authStore'
 import { api, ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -287,6 +288,8 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
   const P = PRIMS[kind]
   const m = selected.length
   const openShipment = useShipmentDialog((s) => s.open)
+  const navigate = useNavigate()
+  const admin = useRole() === 'admin'
   const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn)
   const fiscal = selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank').length
   const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
@@ -312,11 +315,15 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
           </P.Item>
         )
       })}
-      <P.Separator />
-      <P.Item onSelect={() => notImplemented('Налаштування друку')}>
-        <Settings />
-        Налаштування друку
-      </P.Item>
+      {admin && (
+        <>
+          <P.Separator />
+          <P.Item onSelect={() => navigate('/system/settings/print')}>
+            <Settings />
+            Налаштування друку
+          </P.Item>
+        </>
+      )}
     </>
   )
 }

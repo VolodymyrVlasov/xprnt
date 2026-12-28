@@ -2,6 +2,7 @@ import { addMinutes } from 'date-fns'
 import { delay, http, HttpResponse } from 'msw'
 
 import { companyFor, takes } from '@/features/companies/model'
+import { eventOf } from '@/features/settings/model'
 import { now } from '@/lib/clock'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
@@ -24,7 +25,8 @@ import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
-import { collect } from './orderDoc'
+import { discountRefusal } from './office'
+import { autoMessage, collect } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -219,7 +221,10 @@ interface CreateOrderBody {
   channel: SalesChannel
   urgent: boolean
   as_quote?: boolean
+  /** the discount of the whole order, ₴; the lines have their own */
   discount?: number
+  /** the part of the total counted by the form itself */
+  discount_auto?: number
   items: Array<Omit<MockItem, 'id'>>
 }
 
@@ -286,6 +291,7 @@ export const orderHandlers = [
           o.status = status
           if (confirmed) collect(o, user)
           if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
+          autoMessage(o, user, eventOf(status, o.delivery.type) ?? (confirmed ? 'accepted' : null))
           changed.push(o.number)
         } else skipped.push(o.number)
       }
@@ -329,6 +335,7 @@ export const orderHandlers = [
       const me = staffForUser(user)
       o.manager_id = me.id
       o.manager_name = me.name
+      autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o)
     }),
@@ -346,11 +353,13 @@ export const orderHandlers = [
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
       const seller = db.ownCompanies.find((c) => c.id === b.organization_id) ?? companyFor(db.ownCompanies, undefined, b.payment_method)
       if (!seller || !takes(seller, b.payment_method)) return error(422, 'Ця організація приймає лише оплату на рахунок')
+      const refusal = discountRefusal(user, b.items, b.discount ?? 0)
+      if (refusal) return error(422, refusal)
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
-      const total = Math.max(0, sum - (b.discount ?? 0))
+      const total = Math.max(0, sum - (b.discount ?? 0) - (b.discount_auto ?? 0))
       const o: Order = {
         ...db.orders[0],
         company_id: seller.id,
@@ -367,6 +376,7 @@ export const orderHandlers = [
         payment_status: 'pending',
         payment_method: b.payment_method,
         total_price: total.toFixed(2),
+        discount_auto: b.discount_auto ?? 0,
         manager_id: me.id,
         manager_name: me.name,
         executor_ids: [],
@@ -395,6 +405,7 @@ export const orderHandlers = [
         payer.orders_sum += total
         payer.last_order_at = o.created_at
       }
+      if (!b.as_quote) autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),

@@ -16,6 +16,8 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/system/branches')) return 'Branches'
   if (pathname.startsWith('/system/employees')) return 'Employees'
   if (pathname.startsWith('/chats') || pathname === '/system/settings/chats') return 'Chat'
+  if (pathname.startsWith('/system/settings')) return 'Settings'
+  if (pathname.startsWith('/profile')) return 'Profile'
   if (pathname.startsWith('/clients')) return 'Clients'
   if (pathname.startsWith('/catalog/products')) return 'Products'
   if (pathname.startsWith('/catalog/constructor')) return 'Constructor'

@@ -4,6 +4,8 @@ import type { ItemCalcConfig } from '@/features/calculator/types'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import type { CalcValues } from '@/features/constructor/types'
 import { takes } from '@/features/companies/model'
+import { EVENTS, eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
+import type { MessageChannel, MessageEvent } from '@/features/settings/types'
 import { now } from '@/lib/clock'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
@@ -14,9 +16,12 @@ import { db, saveDb } from '../db'
 import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
+import { officeStore } from '../officeStore'
+import { messageFor, quietNow } from '../orderMessages'
 import { sourceIndex } from '../products'
 import { notifyMentions } from './notifications'
 import { shortNameOf } from './companies'
+import { discountRefusal } from './office'
 import { API, error, handle } from './utils'
 
 // Order document (specs/21-detail, 11-odocs, 18–20 mega-menus). Mock contract — to be confirmed with the backend.
@@ -103,6 +108,14 @@ export function logProduction(orderRef: string, user: User, text: string): Order
   }
   return o
 }
+/** the automatic message of an event; one with something missing (no ТТН yet) is not sent */
+export function autoMessage(o: Order, user: User, event: MessageEvent | null) {
+  if (!event || o.is_reprint) return
+  const m = messageFor(o, clientOf(o).contact_id, event)
+  if (m.mode !== 'auto' || !m.channel || m.missing.length) return
+  const what = `«${EVENTS[event].label}» · ${MESSAGE_CHANNEL[m.channel]}`
+  log(o, user, { group: 'comments', text: quietNow() ? `Повідомлення клієнту чекає до ${officeStore.get().messages.from}: ${what}` : `Клієнту надіслано повідомлення ${what}` })
+}
 /** events of the ТТН in the history of its order */
 export const logDelivery = (o: Order, user: User, text: string) => log(o, user, { group: 'delivery', text })
 /** events of the super-order in the history of its orders */
@@ -153,6 +166,7 @@ export const orderDocHandlers = [
         o.status = 'canceled'
         sysComment(o, user, `✕ Замовлення скасовано: ${b.reason}${b.comment ? `. ${b.comment}` : ''}`)
         log(o, user, { group: 'status', text: `Замовлення скасовано · ${b.reason}`, from, to: 'canceled' })
+        autoMessage(o, user, 'canceled')
         saveDb()
         return HttpResponse.json(buildDoc(o))
       }
@@ -176,6 +190,7 @@ export const orderDocHandlers = [
         log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
       } else {
         log(o, user, { group: 'status', text: 'Стан змінено', from, to: b.status, skipped: skipped.length ? skipped : undefined })
+        autoMessage(o, user, eventOf(b.status, o.delivery.type) ?? (from === 'calculation' || from === 'remind' ? 'accepted' : null))
       }
       saveDb()
       return HttpResponse.json(buildDoc(o))
@@ -259,6 +274,10 @@ export const orderDocHandlers = [
       if (!o) return error(404, 'Замовлення не знайдено')
       if (!editable(o, user)) return error(409, 'Замовлення в роботі — вироби змінюються через «Створити на підставі»')
       const { items } = (await request.json()) as { items: DocItem[] }
+      // a larger discount given by the admin stays; the manager only cannot give one
+      const had = new Map(itemsOf(o).map((i) => [i.id, i.discount]))
+      const refusal = discountRefusal(user, items.filter((i) => i.discount > (had.get(i.id) ?? 0)), 0)
+      if (refusal) return error(422, refusal)
       db.items[o.id] = nameLayouts(o.number, items)
       const total = items.reduce((s, i) => s + i.price - i.discount, 0)
       o.total_price = Math.max(0, total - (o.discount_auto ?? 0)).toFixed(2)
@@ -309,11 +328,25 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      const { channel } = (await request.json()) as { channel: string; text: string }
+      const { channel, text } = (await request.json()) as { channel: MessageChannel; text: string }
+      if (!text.trim() || /\{[^{}]*\}/.test(text)) return error(422, 'Заповніть текст повідомлення')
       await delay(700)
-      log(o, user, { group: 'comments', text: `Клієнту надіслано повідомлення · ${channel}` })
+      log(o, user, { group: 'comments', text: `Клієнту надіслано повідомлення · ${MESSAGE_CHANNEL[channel]}` })
       saveDb()
       return HttpResponse.json({ ok: true })
+    }),
+  ),
+
+  // the text of an event for this order, «Повідомити клієнта?» shows it
+  http.get(
+    `${API}/orders/:ref/message`,
+    handle(({ params, url }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const event = url.searchParams.get('event') as MessageEvent
+      if (!(event in EVENTS)) return error(422, 'Невідома подія')
+      const { mode, text, channel, channels } = messageFor(o, clientOf(o).contact_id, event)
+      return HttpResponse.json({ mode, text, channel, channels })
     }),
   ),
 
