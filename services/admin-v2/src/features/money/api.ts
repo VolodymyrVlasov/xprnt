@@ -138,7 +138,7 @@ export function useMoneyWrites() {
   const qc = useQueryClient()
   const w = async <T>(p: Promise<T>): Promise<T> => {
     const r = await p
-    await Promise.all([FISCAL, `${FISCAL}-closed`, BANK, 'orders', 'super-orders', 'own-companies'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+    await Promise.all([FISCAL, `${FISCAL}-closed`, BANK, 'orders', 'super-orders', 'own-companies'].map((k) => qc.invalidateQueries({ queryKey: [k] })).concat(qc.invalidateQueries({ queryKey: ['references', 'organizations'] })))
     return r
   }
   const settings = async (p: Promise<MoneySettings>) => {

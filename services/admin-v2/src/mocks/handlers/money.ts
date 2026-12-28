@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import { operationLeft, operationState, SERVICES } from '@/features/money/model'
+import { limitLeft } from '@/features/companies/model'
+import { operationLeft, operationState, servicesOf } from '@/features/money/model'
 import type { BankOperation, Connection, MoneyRules, NewConnection, OperationRow, OperationView, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView } from '@/features/money/types'
 import { cents } from '@/features/merged/model'
 import { now } from '@/lib/clock'
@@ -73,7 +74,7 @@ function receiptView(r: Receipt): ReceiptView {
     lines: items.length && itemsSum === r.amount
       ? items.map((i) => ({ name: i.name, quantity: i.qty, price: cents((i.price - i.discount) / i.qty), sum: cents(i.price - i.discount) }))
       : o
-        ? [{ name: `${r.kind === 'return' ? 'Повернення' : 'Оплата'} за замовлення ${o.number}`, quantity: 1, price: r.amount, sum: r.amount }]
+        ? [{ name: `Друкована продукція, замовлення ${o.number}`, quantity: 1, price: r.amount, sum: r.amount }]
         : [],
     payment: o ? (store.paymentsOf(db, o.id).findLast((p) => !p.canceled && p.method === r.method) ?? null) : null,
     source: r.sourceId ? { id: r.sourceId, number: db.money.receipts.find((x) => x.id === r.sourceId)?.number ?? null } : null,
@@ -185,11 +186,12 @@ export const moneyHandlers = [
   // -------------------------------------------------------------- shifts
   http.get(
     `${API}/fiscal/shifts`,
-    staff(() =>
+    staff(({ user }) =>
       HttpResponse.json(
-        db.ownCompanies.map((c) => {
+        db.ownCompanies.filter((c) => c.retail || store.openShift(db, c.id)).map((c) => {
           const s = store.openShift(db, c.id)
-          return { companyId: c.id, companyName: store.companyName(db, c.id), register: store.connection(db, c.id, 'prro').name, drawer: store.drawerOf(db, c.id), shift: s ? shiftView(s) : null }
+          const year = now().getFullYear()
+          return { companyId: c.id, companyName: store.companyName(db, c.id), register: store.connection(db, c.id, 'prro').name, drawer: store.drawerOf(db, c.id), ...(user.role.role === 'admin' && { limitLeft: limitLeft(c.tax, year, store.incomeOf(db, c, year)) }), shift: s ? shiftView(s) : null }
         }),
       ),
     ),
@@ -336,8 +338,9 @@ export const moneyHandlers = [
 ]
 
 function onService(params: Ctx['params'], f: (companyId: string, service: ServiceId) => Response | Promise<Response>) {
-  const service = SERVICES.find((s) => s === params.service)
-  return service && db.ownCompanies.some((c) => c.id === params.companyId) ? f(String(params.companyId), service) : error(404, 'Підключення не знайдено')
+  const c = db.ownCompanies.find((x) => x.id === params.companyId)
+  const service = c && servicesOf(c).find((s) => s === params.service)
+  return service ? f(String(params.companyId), service) : error(404, 'Підключення не знайдено')
 }
 
 /** MOCK of the check: a new key works, the old one answers what it has answered before */

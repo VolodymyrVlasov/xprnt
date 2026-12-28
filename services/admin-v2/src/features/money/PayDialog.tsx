@@ -19,16 +19,15 @@ import type { OrderMoney, PayWay } from './types'
 import { useWhen } from './useWhen'
 import { WhenFields } from './WhenFields'
 
-const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay', 'bank']
-
 /**
  * «Провести оплату» of an order by hand (Cash-Pay-Manual, Cash-Fiscal): cash, or money the system has not seen.
+ * The whole debt is paid at once; a part only under a contract.
  * LiqPay and monopay are asked first; if they know the payment, it is posted as theirs.
  */
 export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () => void }) {
   const writes = useMoneyWrites()
   const key = useFormKey()
-  const [method, setMethod] = useState<PayWay>(money.method ?? 'cash')
+  const [method, setMethod] = useState<PayWay>(money.method && money.ways.includes(money.method) ? money.method : money.ways[0])
   const [text, setText] = useState(moneyText(money.due))
   const [given, setGiven] = useState('')
   const [externalId, setExternalId] = useState('')
@@ -67,7 +66,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
 
   return (
     <FormDialog title="Провести оплату" width={560} onClose={onClose} action={{ label: 'Провести оплату', icon: <Check />, disabled: !ready || checking, run }}>
-      <Segmented ariaLabel="Спосіб оплати" value={method} onChange={setMethod} className="w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:px-1.5" options={WAYS.map((m) => ({ value: m, label: <WayLabel m={m} /> }))} />
+      <Segmented ariaLabel="Спосіб оплати" value={method} onChange={setMethod} className="w-full [&>button]:flex-1 [&>button]:justify-center [&>button]:px-1.5" options={money.ways.map((m) => ({ value: m, label: <WayLabel m={m} /> }))} />
       {online && (
         <div className="flex items-center justify-between gap-3">
           {asked === method ? <Note tone="warn">{WAY_LABEL[method]} оплати не бачить</Note> : <span className="text-[13px] text-muted-foreground">До сплати {formatMoney(money.due)}</span>}
@@ -79,7 +78,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
       )}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Сума" error={tooMuch && `До сплати ${formatMoney(money.due)}`}>
-          <InputWithUnit unit="₴" aria-label="Сума" aria-invalid={!amount || tooMuch || undefined} value={text} onChange={(e) => setText(e.target.value)} />
+          <InputWithUnit unit="₴" aria-label="Сума" disabled={!money.onContract} aria-invalid={!amount || tooMuch || undefined} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
         {method === 'cash' && (
           <Field label="Отримано" error={short && 'Менше за суму'}>
@@ -94,6 +93,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
           <span className="num">{formatMoney(cents(got - amount))}</span>
         </div>
       )}
+      {method === 'card' && <span className="text-[13px]">Застосунок monobank: {money.companyName}</span>}
       {(online || method === 'bank') && (
         <>
           <Field label={online ? 'Номер транзакції' : '№ документа'}>

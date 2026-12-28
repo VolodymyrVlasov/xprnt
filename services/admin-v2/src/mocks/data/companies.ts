@@ -1,19 +1,19 @@
 /**
  * Seed of «Компанії» and «Філії»: what Володимир gave on 28.12.2026. Codes, addresses of registration and
- * accounts he has not given yet: they stay empty, nothing is invented here.
+ * accounts he has not given yet: they stay empty, nothing is invented here. Cash and cards: only the two ФОП.
  */
 import type { Branch } from '@/features/branches/types'
 import type { OwnCompany } from '@/features/companies/types'
 
 import { SELLER_COMPANIES } from './artboard'
 
-const blank = { code: '', vatCode: '', address: '', director: '', vat: false, isDefault: false, accounts: [] }
+const blank = { code: '', vatCode: '', address: '', director: '', vat: false, retail: false, otherIncome: { year: 0, amount: 0 }, isDefault: false, accounts: [] }
 
 export const seedOwnCompanies = (): OwnCompany[] =>
   structuredClone([
     // the default company is an ASSUMPTION
-    { ...blank, id: SELLER_COMPANIES[1].id, form: 'fop', name: 'Власов Володимир Євгенович', tax: 'single2', isDefault: true },
-    { ...blank, id: SELLER_COMPANIES[2].id, form: 'fop', name: 'Смолов Павло Едуардович', tax: 'single2' },
+    { ...blank, id: SELLER_COMPANIES[1].id, form: 'fop', name: 'Власов Володимир Євгенович', tax: 'single2', retail: true, isDefault: true },
+    { ...blank, id: SELLER_COMPANIES[2].id, form: 'fop', name: 'Смолов Павло Едуардович', tax: 'single2', retail: true },
     { ...blank, id: SELLER_COMPANIES[0].id, form: 'tov', name: 'ПАПЕРОВИЙ ЛИС', tax: 'single3', vat: true },
   ])
 

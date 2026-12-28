@@ -14,7 +14,7 @@ import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { PaymentPaid, Payments } from '@/components/order/requisites/PaymentPaid'
-import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, payerOf, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
+import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
 import { useEmployees } from '@/features/employees/api'
 import { fullName } from '@/features/employees/view'
 import { HeaderExtra } from '@/components/shared/HeaderExtra'
@@ -310,7 +310,6 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               {doc.status === 'calculation' && <DropdownMenuItem onSelect={() => setQuote(true)}>Комерційна пропозиція</DropdownMenuItem>}
               <DropdownMenuItem onSelect={() => notImplemented('Рахунок-фактура')}>Рахунок-фактура</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => notImplemented('Видаткова накладна')}>Видаткова накладна</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => notImplemented('Акт виконаних робіт')}>Акт виконаних робіт</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => notImplemented('Етикетка видачі')}>Етикетка видачі</DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => navigate(`/orders/${doc.number}/history`)}>Хронологія змін</DropdownMenuItem>
@@ -366,7 +365,6 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               <PaymentMega
                 method={doc.payment_method}
                 organizationId={doc.company_id}
-                payer={reqClient ? (payerOf(reqClient)?.company ?? null) : null}
                 editable={canEdit}
                 onChange={(p) => void save({ payment_method: p.method, organization_id: p.organizationId })}
                 badge={<span className="inline-flex h-6 items-center gap-1 rounded-sm border px-2 text-xs font-medium text-muted-foreground"><Clock3 className="size-3" />{doc.reprint_of ? 'Без оплати' : (part ?? 'Очікує оплати')}</span>}
@@ -385,7 +383,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                   )
                 }
                 methodAction={(m) => (
-                  <span title={m === 'bank' ? 'Рахунок-фактура' : m === 'cash' ? 'Чек у касі' : 'Посилання на оплату'} className="grid size-7 place-items-center rounded-md border bg-background text-muted-foreground [&_svg]:size-3.5">
+                  <span title={m === 'bank' ? 'Рахунок-фактура' : m === 'cash' ? 'Чек у касі' : m === 'card' ? 'Термінал' : 'Посилання на оплату'} className="grid size-7 place-items-center rounded-md border bg-background text-muted-foreground [&_svg]:size-3.5">
                     {m === 'bank' ? <Landmark /> : <ReceiptText />}
                   </span>
                 )}

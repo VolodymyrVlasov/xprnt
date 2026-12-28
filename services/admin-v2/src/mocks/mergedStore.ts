@@ -36,6 +36,9 @@ const ordersOf = (db: MergedDb, s: SuperOrder) => db.orders.filter((o) => o.supe
 
 const realContract = (c: Contract | null | undefined) => (c && c.type !== 'offer' ? c : null)
 
+/** the payer works under a contract: only then an order may be paid later or in parts */
+export const onContract = (db: MergedDb, payerId: string) => Boolean(payerOf(db, payerId)?.contract)
+
 function payerOf(db: MergedDb, id: string) {
   const company = db.clientCompanies.find((c) => c.id === id)
   const link = company && (db.members.find((m) => m.company_id === id && m.is_main) ?? db.members.find((m) => m.company_id === id))
@@ -111,7 +114,6 @@ export function viewOf(db: MergedDb, s: SuperOrder, at: Date): MergedView {
     orders,
     payments: [...s.payments].reverse(),
     contract: payer?.contract?.number ?? null,
-    payer: payer?.company ? { tax: payer.company.tax } : null,
     changedTo: s.invoice && s.invoice.amount !== m.billed ? m.billed : null,
     channels: [
       ...(email ? [{ id: 'email' as const, address: email }] : []),
@@ -318,7 +320,7 @@ export function cancelInvoice(s: SuperOrder, at: Date, author: string): Result<S
   return ok(s)
 }
 
-const ORDER_METHOD: Record<MergedPayMethod, PaymentMethod> = { bank: 'bank', cash: 'cash', card: 'monopay' }
+const ORDER_METHOD: Record<MergedPayMethod, PaymentMethod> = { bank: 'bank', cash: 'cash', card: 'card' }
 
 /** A payment may be partial. Fully covered orders become paid, «Очікує» moves to «Оплачено»; other states stay. */
 export function addPayment(db: MergedDb, s: SuperOrder, b: { method: MergedPayMethod; amount: number; at: Date; /** given by «Банк», one numbering for all */ number?: string }, at: Date, author: string): Result<{ superOrder: SuperOrder; closed: Order[] }> {

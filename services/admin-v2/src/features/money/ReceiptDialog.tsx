@@ -15,7 +15,7 @@ import { formatDateTime, formatMoney } from '@/lib/format'
 
 import { useLookup, useMoneyWrites, useReceiptOrders } from './api'
 import { attempt, receiptToast, useFormKey } from './form'
-import { byText, moneyText, needsReceipt, WAY_LABEL } from './model'
+import { byText, moneyText, needsReceipt, WAY_LABEL, WAYS } from './model'
 import { Note, PickDocument } from './parts'
 import { Toggle } from './PayDialog'
 import type { OrderMoney, PayWay } from './types'
@@ -27,7 +27,6 @@ const REASONS: Record<Mode, string[]> = {
   issue: ['Чек не пробився автоматично', 'Оплату проведено вручну', 'Інше'],
   outside: ['Пробито в кабінеті Вчасно.Каси', 'Пробито на іншій касі', 'Інше'],
 }
-const WAYS: PayWay[] = ['cash', 'card', 'liqpay', 'monopay']
 const wayOf = (m: OrderMoney | null): PayWay => m?.receipts.find((r) => r.state === 'error')?.method ?? m?.payments.findLast((p) => !p.canceled && needsReceipt(p.method))?.method ?? 'cash'
 
 /**
@@ -132,7 +131,7 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {WAYS.map((m) => (
+                {WAYS.filter(needsReceipt).map((m) => (
                   <SelectItem key={m} value={m}>
                     {WAY_LABEL[m]}
                   </SelectItem>
@@ -141,7 +140,7 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
             </Select>
           </Field>
           <Field label="Сума чека" error={tooMuch && `Без чека ${formatMoney(picked!.missing)}`}>
-            <InputWithUnit unit="₴" aria-label="Сума чека" aria-invalid={tooMuch || undefined} value={text} onChange={(e) => setText(e.target.value)} />
+            <InputWithUnit unit="₴" aria-label="Сума чека" disabled={picked ? !picked.onContract : false} aria-invalid={tooMuch || undefined} value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
         </div>
       ) : (

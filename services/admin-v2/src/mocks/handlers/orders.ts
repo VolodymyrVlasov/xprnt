@@ -1,7 +1,7 @@
 import { addMinutes } from 'date-fns'
 import { delay, http, HttpResponse } from 'msw'
 
-import { suggestCompany } from '@/features/companies/model'
+import { companyFor, takes } from '@/features/companies/model'
 import { now } from '@/lib/clock'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
@@ -343,7 +343,8 @@ export const orderHandlers = [
       if (!contact) return error(422, 'Контакт не знайдено')
       const payer = b.payer_company_id ? db.clientCompanies.find((c) => c.id === b.payer_company_id) : null
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
-      const seller = db.ownCompanies.find((c) => c.id === b.organization_id) ?? suggestCompany(db.ownCompanies, payer ?? null)!
+      const seller = db.ownCompanies.find((c) => c.id === b.organization_id) ?? companyFor(db.ownCompanies, undefined, b.payment_method)
+      if (!seller || !takes(seller, b.payment_method)) return error(422, 'Ця організація приймає лише оплату на рахунок')
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
@@ -440,6 +441,7 @@ export const orderHandlers = [
   ]))),
   http.get(`${API}/references/payment-types`, handle(() => HttpResponse.json([
     { id: 'cash', name: 'Готівка', sub: 'каса філії' },
+    { id: 'card', name: 'Термінал', sub: 'monobank на телефоні' },
     { id: 'liqpay', name: 'LiqPay', sub: 'посилання / картка' },
     { id: 'monopay', name: 'Monopay', sub: 'посилання / QR' },
     { id: 'bank', name: 'Безготівка', sub: 'рахунок-фактура' },

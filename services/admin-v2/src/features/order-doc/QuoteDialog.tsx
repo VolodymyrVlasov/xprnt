@@ -35,7 +35,7 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
       ...(doc.discount_auto ? [`Знижка за обсягом: −${formatMoney(doc.discount_auto)}`] : []),
       `Разом: ${formatMoney(total)}`,
       '',
-      'Термін виготовлення — 2 робочі дні після погодження макетів.',
+      'Товар готовий за 2 робочі дні після погодження макетів.',
       `Пропозиція дійсна до ${until}.`,
       ...(branch ? ['', `xprnt · ${branch.address} · ${formatPhone(branch.phone)}`] : []),
     ].join('\n'),
@@ -92,7 +92,7 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
               <span>Разом</span>
               <span className="num">{formatMoney(total)}</span>
             </div>
-            <div className="text-muted-foreground">Пропозиція дійсна до {until} · 2 робочі дні після погодження макетів</div>
+            <div className="text-muted-foreground">Пропозиція дійсна до {until} · товар готовий за 2 робочі дні після погодження макетів</div>
           </div>
         )}
         <DialogFooter className="items-center sm:justify-between">

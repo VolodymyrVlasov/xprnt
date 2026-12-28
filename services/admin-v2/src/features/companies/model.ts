@@ -1,11 +1,13 @@
 /**
  * Tax rules of the seller. Checked on 28.12.2026:
- * - the 2nd group sells services only to the population and payers of the single tax; goods — to anyone
- *   (Податковий кодекс, пп. 2 п. 291.4);
- * - limits of the yearly income: 834 and 1167 minimal wages of 1 January (п. 291.4);
+ * - everything the print shop sells is goods (his decision of 28.12.2026), and goods of the 2nd group may be bought by anyone;
+ * - limits of the yearly income: 834 and 1167 minimal wages of 1 January (Податковий кодекс, п. 291.4);
  * - the 2nd group cannot be a payer of VAT; legal entities may be only in the 3rd group.
  */
-import type { CompanyForm, Organization, OwnCompany, TaxSystem } from './types'
+import { cents } from '@/features/merged/model'
+import type { PaymentMethod } from '@/types'
+
+import type { CompanyForm, OwnCompany, TaxSystem } from './types'
 
 export const TAX_LABEL: Record<TaxSystem, string> = { single2: 'Єдиний податок, 2 група', single3: 'Єдиний податок, 3 група', general: 'Загальна система' }
 export const TAX_SHORT: Record<TaxSystem, string> = { single2: '2 група ЄП', single3: '3 група ЄП', general: 'Загальна система' }
@@ -42,29 +44,30 @@ export function incomeLimit(tax: TaxSystem, year: number): number | null {
   return wages && wage ? wages * wage : null
 }
 
-// ---------------------------------------------------------------- who may buy
-
-/** tax system of the payer; null — not known. A private person has no `Payer` at all */
-export interface Payer {
-  tax: 'single' | 'general' | null
+/** what is left of the limit, ₴ (below zero — exceeded); null — no limit */
+export function limitLeft(tax: TaxSystem, year: number, income: number): number | null {
+  const limit = incomeLimit(tax, year)
+  return limit === null ? null : cents(limit - income)
 }
-/** `goods` — services are forbidden, `unknown` — may be forbidden: the tax system of the payer is not entered */
-export type SaleCheck = 'ok' | 'goods' | 'unknown'
-
-export function saleCheck(seller: Pick<OwnCompany, 'tax'>, payer: Payer | null): SaleCheck {
-  if (seller.tax !== 'single2' || !payer || payer.tax === 'single') return 'ok'
-  return payer.tax === 'general' ? 'goods' : 'unknown'
+/** `near` — more than 80 % is used */
+export type LimitState = 'ok' | 'near' | 'over'
+export function limitState(income: number, limit: number | null): LimitState {
+  if (limit === null) return 'ok'
+  return income >= limit ? 'over' : income >= limit * 0.8 ? 'near' : 'ok'
 }
-export const SALE_TEXT: Record<Exclude<SaleCheck, 'ok'>, string> = {
-  goods: 'Платник на загальній системі: від 2 групи ЄП йому можна продати лише товар, не послугу',
-  unknown: 'Не вказано систему оподаткування платника: послуги від 2 групи ЄП можна лише платникам ЄП',
-}
+export const LIMIT_TEXT: Record<Exclude<LimitState, 'ok'>, string> = { near: 'до ліміту доходу лишилось менше 20 %', over: 'ліміт доходу за рік вичерпано' }
 
-/** the default company, or the first one that may sell anything to this payer */
-export function suggestCompany<T extends Pick<Organization, 'tax' | 'isDefault'>>(list: T[], payer: Payer | null): T | undefined {
-  const main = list.find((c) => c.isDefault) ?? list[0]
-  if (!main || saleCheck(main, payer) === 'ok') return main
-  return list.find((c) => saleCheck(c, payer) === 'ok') ?? main
+export const otherIncome = (c: Pick<OwnCompany, 'otherIncome'>, year: number) => (c.otherIncome.year === year ? c.otherIncome.amount : 0)
+
+// ---------------------------------------------------------------- how it may be paid
+
+/** a company without the cash register takes only transfers to its account */
+export const takes = (c: Pick<OwnCompany, 'retail'>, m: PaymentMethod) => c.retail || m === 'bank'
+export const defaultCompany = <T extends Pick<OwnCompany, 'isDefault'>>(list: T[]): T | undefined => list.find((c) => c.isDefault) ?? list[0]
+/** the company for this way of payment: the chosen one if it can take it, else the default one that can */
+export function companyFor<T extends Pick<OwnCompany, 'retail' | 'isDefault'>>(list: T[], chosen: T | undefined, m: PaymentMethod | null): T | undefined {
+  const c = chosen ?? defaultCompany(list)
+  return !m || !c || takes(c, m) ? c : defaultCompany(list.filter((x) => takes(x, m)))
 }
 
 // ---------------------------------------------------------------- requisites

@@ -149,7 +149,7 @@ export function CashPage() {
           </Field>
         </FilterSection>
         <FilterSection value="company" title="Компанія" summary={some(f.companies, (id) => orgs.find((o) => o.id === id)?.name ?? '')} changed={f.companies !== null}>
-          <CheckList value={f.companies} onChange={(companies) => store.setFilters({ companies })} options={orgs.map((o) => ({ id: o.id, label: o.name, count: first?.facets.companies[o.id] ?? 0 }))} />
+          <CheckList value={f.companies} onChange={(companies) => store.setFilters({ companies })} options={orgs.filter((o) => o.retail || first?.facets.companies[o.id]).map((o) => ({ id: o.id, label: o.name, count: first?.facets.companies[o.id] ?? 0 }))} />
         </FilterSection>
         <FilterSection value="method" title="Спосіб оплати" summary={some(f.methods, (m) => (m === 'service' ? 'Службові' : WAY_LABEL[m]))} changed={f.methods !== null}>
           <CheckList value={f.methods} onChange={(methods) => store.setFilters({ methods })} options={METHODS.map((m) => ({ id: m, label: m === 'service' ? 'Службові' : WAY_LABEL[m], count: first?.facets.methods[m] ?? 0 }))} />

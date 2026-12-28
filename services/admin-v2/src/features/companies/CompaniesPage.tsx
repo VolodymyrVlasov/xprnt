@@ -54,7 +54,7 @@ export function CompaniesPage() {
             </colgroup>
             <thead>
               <tr>
-                {['Компанія', 'Оподаткування', 'ПДВ', `Оплачено за ${year}`, 'Реквізити для рахунка'].map((h) => (
+                {['Компанія', 'Оподаткування', 'ПДВ', `Отримано за ${year}`, 'Реквізити для рахунка'].map((h) => (
                   <th key={h} className={th}>
                     {h}
                   </th>
@@ -65,7 +65,7 @@ export function CompaniesPage() {
               {companies.map((c) => {
                 const lacks = missing(c)
                 return (
-                  <tr key={c.id} onDoubleClick={() => open(c)} className="h-[53px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
+                  <tr key={c.id} onDoubleClick={() => open(c)} className="h-[69px] [&>td]:border-b [&>td]:px-3 [&>td]:align-middle hover:[&>td]:bg-accent/60">
                     <td>
                       <span className="flex min-w-0 flex-col">
                         <span className="flex min-w-0 items-center gap-1.5">

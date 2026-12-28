@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { branchError, hoursText, lunchText } from '@/features/branches/model'
-import { companyErrors, edrpouValid, firstError, ibanValid, incomeLimit, missing, normalize, rnokppValid, saleCheck, shortName, suggestCompany, taxText } from '@/features/companies/model'
+import { companyErrors, companyFor, edrpouValid, firstError, ibanValid, incomeLimit, limitLeft, limitState, missing, normalize, rnokppValid, shortName, takes, taxText } from '@/features/companies/model'
 import { formatPhone, normalizePhone } from '@/lib/phone'
 
 import { SEED_BRANCHES, seedOwnCompanies } from '../data/companies'
@@ -16,20 +16,16 @@ describe('companies', () => {
     expect([vlasov, smolov, fox].map(shortName)).toEqual(['ФОП Власов В. Є.', 'ФОП Смолов П. Е.', 'ТОВ «ПАПЕРОВИЙ ЛИС»'])
     expect([vlasov, fox].map(taxText)).toEqual(['2 група ЄП · без ПДВ', '3 група ЄП · платник ПДВ'])
   })
-  it('the 2nd group sells services to people and payers of the single tax only', () => {
-    expect(saleCheck(vlasov, null)).toBe('ok')
-    expect(saleCheck(vlasov, { tax: 'single' })).toBe('ok')
-    expect(saleCheck(vlasov, { tax: 'general' })).toBe('goods')
-    expect(saleCheck(vlasov, { tax: null })).toBe('unknown')
-    expect(saleCheck(fox, { tax: 'general' })).toBe('ok')
-  })
-  it('the suggested company may sell to the payer', () => {
+  it('cash and cards: only the two ФОП; the company follows the way of payment', () => {
     const all = [vlasov, smolov, fox]
-    expect(suggestCompany(all, null)).toBe(vlasov)
-    expect(suggestCompany(all, { tax: 'general' })).toBe(fox)
-    expect(suggestCompany(all, { tax: null })).toBe(fox)
-    expect(suggestCompany([vlasov, smolov], { tax: 'general' })).toBe(vlasov)
-    expect(suggestCompany([], null)).toBeUndefined()
+    expect(all.map((c) => takes(c, 'card'))).toEqual([true, true, false])
+    expect(takes(fox, 'bank')).toBe(true)
+    expect([companyFor(all, fox, 'bank'), companyFor(all, fox, 'cash'), companyFor(all, smolov, 'cash'), companyFor(all, undefined, null)]).toEqual([fox, vlasov, smolov, vlasov])
+    expect(companyFor([fox], fox, 'cash')).toBeUndefined()
+  })
+  it('what is left of the limit', () => {
+    expect([limitLeft('single2', 2026, 7_000_000), limitLeft('single2', 2026, 7_300_000), limitLeft('general', 2026, 1)]).toEqual([211_598, -88_402, null])
+    expect([5_700_000, 5_800_000, 7_211_598].map((x) => limitState(x, 7_211_598))).toEqual(['ok', 'near', 'over'])
   })
   it('limits of the income', () => {
     expect(incomeLimit('single2', 2026)).toBe(7_211_598)
