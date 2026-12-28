@@ -5,7 +5,8 @@ import type { Role } from '@/types'
 
 import { NAV_COUNTERS } from '../data/artboard'
 import { chatStore } from '../chatStore'
-import { db, resetDb, saveDb, userByRole } from '../db'
+import { db, findUser, resetDb, saveDb, userByRole } from '../db'
+import { addDemoBranch, DEMO_MANAGER_ID, hasDemoBranch, removeDemoBranch } from '../demoBranch'
 import { officeStore } from '../officeStore'
 import { openErrors } from '../prepressStore'
 import { settingsStore } from '../settingsStore'
@@ -28,6 +29,32 @@ export const systemHandlers = [
         db.currentUserId = user.id
         saveDb()
         return HttpResponse.json({ access_token: makeToken(user.id), user })
+      },
+      { failable: false },
+    ),
+  ),
+
+  // Demo: the second branch, its manager
+  http.get(`${API}/__demo/branch`, handle(() => HttpResponse.json({ on: hasDemoBranch() }), { failable: false })),
+  http.post(
+    `${API}/__demo/branch`,
+    handle(
+      async ({ request, user }) => {
+        if (user.id === DEMO_MANAGER_ID) return error(409, 'Спершу змініть роль: це менеджер другої філії')
+        const { on } = (await request.json()) as { on: boolean }
+        if (on) addDemoBranch()
+        else removeDemoBranch()
+        return HttpResponse.json({ on })
+      },
+      { failable: false },
+    ),
+  ),
+  http.post(
+    `${API}/__demo/branch/manager`,
+    handle(
+      () => {
+        const user = findUser(DEMO_MANAGER_ID)
+        return user ? HttpResponse.json({ access_token: makeToken(user.id), user }) : error(404, 'Другу філію вимкнено')
       },
       { failable: false },
     ),

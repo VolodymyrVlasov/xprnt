@@ -78,6 +78,10 @@ export interface Order {
   payment_id: string | null
   delivery_id: string | null
   manager_id: string | null
+  /** the branch that accepts and hands over the order */
+  branch_id: string
+  /** the branch that makes it: its people, machines and stock */
+  production_branch_id: string
   /** Deadline (order-service finish_at) */
   finish_at: string | null
   done_at: string | null

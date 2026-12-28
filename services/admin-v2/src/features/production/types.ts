@@ -56,6 +56,10 @@ export interface Employee {
   scheduleId: string | null
   otherJob: OtherJob | null
   absences: Absence[]
+  /** «Основна філія» */
+  branchId: string
+  /** «Також працює»: a shift can be set there, its data is visible too */
+  extraBranchIds: string[]
 }
 
 /** working hours of the branch: the frame of the grid and the limit of every shift */

@@ -8,6 +8,7 @@ import { useUiStore } from '@/lib/uiStore'
 
 import { NotificationsBell } from '@/features/notifications/NotificationsBell'
 
+import { BranchSwitch } from './BranchSwitch'
 import { GlobalSearch } from './GlobalSearch'
 import { ProfileMenu } from './ProfileMenu'
 
@@ -26,6 +27,7 @@ export function AppHeader({ title }: { title: string }) {
       {/* pages put a badge next to the title here (e.g. «Передрук» on the order document) */}
       <div id="header-title-extra" className="flex items-center gap-2" />
       <div className="flex-1" />
+      <BranchSwitch />
       <GlobalSearch key={user.id} />
       <NotificationsBell />
       <Button variant="ghost" size="icon" aria-label="Перемкнути тему" title={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>

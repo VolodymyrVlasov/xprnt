@@ -1,5 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, FlaskConical, Globe, LogOut, MessageCircle, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ChevronDown, FlaskConical, Globe, LogOut, MapPin, MessageCircle, RotateCcw, ServerCrash, Timer, UserRound } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -17,7 +17,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { logout, switchDemoRole } from '@/features/auth/api'
+import { logout, switchDemoBranchManager, switchDemoRole } from '@/features/auth/api'
 import { useCurrentUser, userFullName, userInitials } from '@/features/auth/authStore'
 import { useSessionStore } from '@/features/auth/sessionStore'
 import { refreshChats } from '@/features/chats/api'
@@ -42,6 +42,16 @@ export function ProfileMenu() {
   const failServer = useDemoStore((s) => s.failServer)
   const setFailServer = useDemoStore((s) => s.setFailServer)
   const role = user.role.role
+  const second = useQuery({ queryKey: ['demo', 'branch'], queryFn: () => api.get<{ on: boolean }>('/__demo/branch') }).data?.on ?? false
+
+  const onSecond = async (on: boolean) => {
+    try {
+      await api.post('/__demo/branch', { on })
+      await queryClient.invalidateQueries()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Не вдалося змінити')
+    }
+  }
 
   const onRole = async (r: string) => {
     try {
@@ -107,6 +117,16 @@ export function ProfileMenu() {
               <ServerCrash />
               Імітувати помилку сервера
             </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem checked={second} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => void onSecond(Boolean(v))}>
+              <MapPin />
+              Друга філія (приклад)
+            </DropdownMenuCheckboxItem>
+            {second && (
+              <DropdownMenuItem onSelect={() => void switchDemoBranchManager()}>
+                <UserRound />
+                Увійти як менеджер «Оболоні»
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={async () => {
                 await api.post('/__demo/new-order')

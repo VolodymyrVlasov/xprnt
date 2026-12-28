@@ -88,8 +88,12 @@ export async function logout() {
 }
 
 /** Demo menu: switch the signed-in demo user to another role. */
-export async function switchDemoRole(role: Role) {
-  const res = await api.post<{ access_token: string; user: User }>('/__demo/role', { role })
+export const switchDemoRole = (role: Role) => signInDemo('/__demo/role', { role })
+/** Demo menu: the manager of the second branch, who sees only its orders. */
+export const switchDemoBranchManager = () => signInDemo('/__demo/branch/manager')
+
+async function signInDemo(path: string, body?: unknown) {
+  const res = await api.post<{ access_token: string; user: User }>(path, body)
   useAuthStore.getState().setSession(res.access_token, res.user)
   queryClient.clear()
 }
