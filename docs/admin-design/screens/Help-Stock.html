@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Склад · Довідка</title>
+<link rel="stylesheet" href="../xprnt.css">
+<style>body{margin:0;width:480px;min-height:960px}</style>
+<!-- SPEC (для реалізації)
+Довідка розділу «Склад» (F1).
+-->
+</head>
+<body>
+<div class="xp" style="width:480px;min-height:960px;background:var(--background);display:flex;flex-direction:column;border-left:1px solid var(--border)"><div class="rp-head"><div class="stack" style="flex:1;min-width:0"><span class="sub">Довідка</span><h2 class="h3" style="font-size:15px">Склад</h2></div><button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="Закрити довідку"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div><div style="padding:12px 20px;border-bottom:1px solid var(--border)"><div class="input-wrap"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg><input class="input" placeholder="Пошук у довідці" aria-label="Пошук у довідці"></div></div><div class="stack" style="gap:20px;padding:20px 20px 24px;flex:1"><p style="margin:0" class="muted">Тут видно, скільки матеріалів і товарів є, що надійшло й що списано.</p><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Залишки</h3><ul class="help-list"><li>«Доступно» — це залишок мінус резерв. Матеріал резервується, коли замовлення очікує оплати, і списується, коли воно «Готово».</li><li>Щоб побачити рух однієї позиції або її рулони, двічі клацніть рядок.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Прийшов товар</h3><ul class="help-list"><li>Натисніть «Надходження», виберіть постачальника й додайте позиції.</li><li>Якщо ціна змінилась, система оновить собівартість і ціни продажу. Не треба — вимкніть «Оновити собівартість».</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Зіпсували матеріал</h3><ul class="help-list"><li>Натисніть «Списання», вкажіть кількість і причину. На замовлення матеріал списується сам.</li></ul></section><section class="stack" style="gap:8px"><h3 class="h3" style="font-size:15px">Переоблік</h3><ul class="help-list"><li>«Новий переоблік»: виберіть весь склад, групи або окремі позиції.</li><li>Введіть, скільки є насправді. Можна рахувати пачками: 3*250+120.</li><li>«У роботі» — надруковане, але ще не готове. Його на полиці немає, система це враховує.</li><li>Цех зупиняти не треба.</li><li>Адміністратор перевіряє різницю й натискає «Провести». Непораховане не змінюється.</li></ul></section></div></div>
+</body>
+</html>
