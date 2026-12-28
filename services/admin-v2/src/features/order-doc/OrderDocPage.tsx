@@ -51,7 +51,7 @@ import type { DocItem, OrderDoc } from '@/types/orderDoc'
 import { useDocWrites, useOrderDoc } from './api'
 import { CommentsSheet } from './CommentsSheet'
 import { QuoteDialog } from './QuoteDialog'
-import { CancelDialog, NotifyDialog, ReprintDialog, StateBackDialog } from './dialogs'
+import { CancelDialog, NotifyDialog, ReprintDialog, StateBackDialog, type WriteOff } from './dialogs'
 import { StateButtons, StateStepper } from './StateControls'
 
 const SALES_TO_REQ: Partial<Record<SalesChannel, ReqChannel>> = { viber: 'viber', telegram: 'telegram', email: 'email', offline: 'office' }
@@ -176,7 +176,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
     const message = await writes.message(event).catch(() => null)
     if (message?.mode === 'manual') setNotify({ event, message })
   }
-  const move = async (status: OrderStatus, extra?: { reason: string; comment: string; notify?: string[] }) => {
+  const move = async (status: OrderStatus, extra?: { reason: string; comment: string; notify?: string[]; writeOff?: WriteOff }) => {
     const from = doc.status
     setBusy(true)
     try {
@@ -514,6 +514,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         }}
       />
       <CancelDialog
+        order={doc.number}
         open={cancel}
         onClose={() => setCancel(false)}
         onConfirm={async (b) => {

@@ -5,6 +5,7 @@
  */
 import {
   Banknote,
+  Boxes,
   Building2,
   CalendarClock,
   ClipboardList,
@@ -63,6 +64,7 @@ export type NavKey =
   | 'imposition'
   | 'schedule'
   | 'equipment'
+  | 'stock'
   | 'profile'
   | 'companies'
   | 'branches'
@@ -123,6 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'imposition', label: 'Імпозинг', path: '/production/imposition', icon: LayoutGrid },
       { key: 'schedule', label: 'Графік робіт', path: '/production/schedule', icon: CalendarClock },
       { key: 'equipment', label: 'Обладнання', path: '/workshop/equipment', icon: Printer },
+      { key: 'stock', label: 'Склад', path: '/stock', icon: Boxes },
     ],
   },
   {
@@ -145,9 +148,9 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 /** Menu access per role — exactly the Sidebars artboard. */
 export const NAV_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
-  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'pos', 'cash', 'products', 'clients', 'equipment', 'profile'],
-  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'profile'],
-  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'profile'],
+  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'pos', 'cash', 'products', 'clients', 'equipment', 'stock', 'profile'],
+  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile'],
+  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'stock', 'profile'],
 }
 
 export function navGroupsFor(role: Role): NavGroup[] {
