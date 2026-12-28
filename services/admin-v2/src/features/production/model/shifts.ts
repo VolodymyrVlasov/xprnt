@@ -17,7 +17,8 @@ const COVERED_DAY = 40
 /** without equal days: the price of one more trip */
 const TRIP = 60
 
-export function distribute(all: Employee[], branch: BranchHours, input: DistributeInput): DistributeResult {
+/** `busy` — the person already has a shift in another branch on that day */
+export function distribute(all: Employee[], branch: BranchHours, input: DistributeInput, busy: (e: Employee, day: Ymd) => boolean = () => false): DistributeResult {
   const people = input.ids.flatMap((id) => all.find((e) => e.id === id) ?? [])
   const days = daysBetween(input.from, input.to).filter((d) => branch.days.includes(isoDay(d)))
   const lunch = lunchOf(branch)
@@ -28,7 +29,7 @@ export function distribute(all: Employee[], branch: BranchHours, input: Distribu
   // ---- what each day may look like
   const options: DayPlan[][] = days.map((day) => {
     const free = people.map((e, who) => {
-      const at = freeWindow(e, day, branch)
+      const at = busy(e, day) ? null : freeWindow(e, day, branch)
       if (!at) return []
       // the whole window, or a shorter shift at its beginning or end
       const sizes = [at[1] - at[0], ...[input.minShiftMin, input.minShiftMin + 60, input.minShiftMin + 120].flatMap((x) => [x, x + branch.lunchMinutes])]
@@ -108,6 +109,7 @@ export function distribute(all: Employee[], branch: BranchHours, input: Distribu
   people.forEach((e, who) => {
     const own: Record<Ymd, Hours | null> = {}
     days.forEach((d, i) => {
+      if (busy(e, d)) return
       const x = plan[i].find((y) => y.who === who)
       own[d] = x ? { start: toHHMM(x.at[0]), end: toHHMM(x.at[1]) } : null
     })

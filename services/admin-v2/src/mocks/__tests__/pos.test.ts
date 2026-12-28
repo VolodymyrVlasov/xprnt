@@ -50,7 +50,7 @@ describe('list of the cashier', () => {
   it('the register is down: the order stays in the list, a repeat finishes the same receipt', () => {
     const o = waiting()
     const amount = store.moneyOf(d, o).due
-    const prro = d.money.settings.connections[o.company_id].prro!
+    const prro = store.register(d, store.tillOf(o))
     must(store.addPayment(d, o, { method: 'cash', amount }, at, iryna))
     prro.state = 'error'
     must(store.issueSale(d, o, { method: 'cash', amount }, at, iryna))

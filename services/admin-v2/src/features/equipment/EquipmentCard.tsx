@@ -12,6 +12,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { BranchField } from '@/features/branches/BranchField'
+import { useBranchScope } from '@/features/branches/scope'
 import { useFx } from '@/features/nomenclature/api'
 import { nDec } from '@/features/nomenclature/format'
 import { CardRule, NomCard } from '@/features/nomenclature/parts'
@@ -23,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { useEquipmentAccess } from './access'
 import { uploadFile, useDuplicateEquipment, useEquipmentItem, useSaveEquipment } from './api'
 import { blankDraft, type DraftErrors, type EquipmentDraft, fromDraft, num, toDraft, validateDraft } from './draft'
+import { DuplicateDialog } from './DuplicateDialog'
 import { EquipIcon } from './EquipIcon'
 import { HistorySheet } from './HistorySheet'
 import { EQUIP_ICONS } from './icons'
@@ -61,13 +64,17 @@ export function EquipmentCard() {
 }
 
 function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folderId: string | null }) {
+  const { multi, branches, branchId } = useBranchScope()
+  const [copying, setCopying] = useState(false)
+  /** unfinished work of the machine that moves to another branch */
+  const [moving, setMoving] = useState<string | null>(null)
   const navigate = useNavigate()
   const access = useEquipmentAccess()
   const fx = useFx()
   const save = useSaveEquipment()
   const duplicate = useDuplicateEquipment()
   const isNew = detail === null
-  const [initial] = useState<EquipmentDraft>(() => (detail ? toDraft(detail) : blankDraft(folderId)))
+  const [initial] = useState<EquipmentDraft>(() => (detail ? toDraft(detail) : blankDraft(folderId, branchId ?? '')))
   const [d, setD] = useState<EquipmentDraft>(initial)
   const [errors, setErrors] = useState<DraftErrors>({})
   const [history, setHistory] = useState(false)
@@ -76,7 +83,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
   usePageTitle(d.name.trim() || (isNew ? 'Нове обладнання' : null))
 
   const dirty = JSON.stringify(d) !== JSON.stringify(initial)
-  const canSave = access.canEdit && dirty && (!isNew || (d.name.trim() !== '' && d.carrier !== null))
+  const canSave = access.canEdit && dirty && (!isNew || (d.name.trim() !== '' && d.carrier !== null && (!multi || d.branchId !== '')))
   const rates = fx.data ?? { EUR: 55, USD: 50, UAH: 1 }
   const amort = amortPerUnit(num(d.amortCost) || null, num(d.amortUnits) || null, d.amortCurrency, rates)
 
@@ -89,24 +96,39 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const submit = () => {
+  const submit = (move = false) => {
     const e = validateDraft(d)
     setErrors(e)
     if (Object.keys(e).length) return toast.error('Перевірте поля картки')
     save.mutate(
-      { id: detail?.id ?? null, body: fromDraft(d) },
+      { id: detail?.id ?? null, body: fromDraft(d), move },
       {
         onSuccess: (res) => {
+          setMoving(null)
           toast.success(isNew ? `«${res.name}» додано` : `«${res.name}» збережено`)
           if (isNew) {
             leaving.current = true
             navigate(`/workshop/equipment/${res.id}`, { replace: true })
           }
         },
-        onError: (err) => toast.error('Не вдалося зберегти', { description: err instanceof ApiError ? err.detail : undefined }),
+        onError: (err) => {
+          if (err instanceof ApiError && err.status === 409 && !move) return setMoving(err.detail)
+          toast.error('Не вдалося зберегти', { description: err instanceof ApiError ? err.detail : undefined })
+        },
       },
     )
   }
+  const copy = (to?: string) =>
+    detail &&
+    duplicate.mutate(
+      { id: detail.id, branchId: to },
+      {
+        onSuccess: (c) => {
+          toast.success(`Створено копію «${detail.name}»`)
+          navigate(`/workshop/equipment/${c.id}`)
+        },
+      },
+    )
 
   const cancel = () => {
     if (isNew) return navigate('/workshop/equipment')
@@ -120,7 +142,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {access.canEdit && (
           <>
-            <Button onClick={submit} disabled={!canSave || save.isPending}>
+            <Button onClick={() => submit()} disabled={!canSave || save.isPending}>
               <Check />
               Зберегти
             </Button>
@@ -134,15 +156,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
             label="Дублювати"
             icon={Copy}
             disabled={isNew || !access.canEdit}
-            onClick={() =>
-              detail &&
-              duplicate.mutate(detail.id, {
-                onSuccess: (c) => {
-                  toast.success(`Створено копію «${detail.name}»`)
-                  navigate(`/workshop/equipment/${c.id}`)
-                },
-              })
-            }
+            onClick={() => (multi ? setCopying(true) : copy())}
           />
           <IconAction label="Хронологія змін" icon={History} disabled={isNew} onClick={() => setHistory(true)} />
         </div>
@@ -160,6 +174,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
               <Field label="Коротка назва">
                 <Input value={d.shortName} placeholder="4065" maxLength={10} disabled={!access.canEdit} onChange={(e) => up({ shortName: e.target.value })} className={DISABLED} />
               </Field>
+              {multi && <BranchField value={d.branchId} branches={branches} disabled={!access.canEdit} onChange={(id) => up({ branchId: id })} />}
               <Field label="Опис">
                 <textarea
                   value={d.description}
@@ -233,6 +248,21 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
 
       <HistorySheet machine={history && detail ? { id: detail.id, name: detail.name } : null} onClose={() => setHistory(false)} showCost={access.canSeeFinance} />
 
+      <DuplicateDialog machine={copying ? detail : null} onClose={() => setCopying(false)} onPick={copy} />
+      <Dialog open={moving !== null} onOpenChange={(v) => !v && setMoving(null)}>
+        <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
+          <DialogTitle className="text-xl leading-7">{moving}</DialogTitle>
+          <DialogDescription>Вони залишаться в старій філії без машини: графік покаже їх серед робіт, які нема кому зробити.</DialogDescription>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setMoving(null)} autoFocus>
+              Скасувати
+            </Button>
+            <Button disabled={save.isPending} onClick={() => submit(true)}>
+              Перенести
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={blocker.state === 'blocked'} onOpenChange={(v) => !v && blocker.reset?.()}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Вийти без збереження?</DialogTitle>

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import type { PosOrder, PosTab } from '@/features/pos/types'
 import { now } from '@/lib/clock'
 
+import { scopeOf } from '../branchScope'
 import { db } from '../db'
 import { find as findMerged } from '../mergedStore'
 import { moneyOf } from '../moneyStore'
@@ -17,7 +18,7 @@ const staff = (f: Parameters<typeof handle>[0]) => handle((c) => (c.user.role.ro
 export const posHandlers = [
   http.get(
     `${API}/pos/orders`,
-    staff(({ url }) => HttpResponse.json(cursorPage(url, posOrders(db, { tab: (url.searchParams.get('tab') ?? 'pay') as PosTab, q: url.searchParams.get('q') ?? '' }, now())))),
+    staff((ctx) => HttpResponse.json(cursorPage(ctx.url, posOrders(db, { branches: scopeOf(ctx), tab: (ctx.url.searchParams.get('tab') ?? 'pay') as PosTab, q: ctx.url.searchParams.get('q') ?? '' }, now())))),
   ),
   http.get(
     `${API}/pos/orders/:ref`,

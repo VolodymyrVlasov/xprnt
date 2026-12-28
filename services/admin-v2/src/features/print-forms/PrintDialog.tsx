@@ -205,7 +205,7 @@ function DocsWindow({ target }: { target: Extract<PrintTarget, { type: 'orders' 
 }
 
 function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' | 'merged' }>; pack: PrintPack }) {
-  const { docs, sellers, branch } = pack
+  const { docs, sellers } = pack
   const issue = useIssue()
   const memory = usePrintMemory()
   const [form, setForm] = useState<OrderForm>(target.form)
@@ -239,13 +239,13 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
   }
 
   const render = (x: (typeof all)[number]) => {
-    const p = { doc: x.d, seller: x.seller, branch, f: x.f }
+    const p = { doc: x.d, seller: x.seller, branch: x.d.branch, f: x.f }
     if (form === 'invoice') return <InvoiceSheet {...p} />
     if (form === 'waybill') return <WaybillSheet {...p} />
     if (form === 'ttn') return <TtnSheet {...p} />
     if (form === 'receipt') {
       const r = receiptOf(x)
-      return <ReceiptSheet r={r} seller={sellers.find((s) => s.id === r.companyId)!} branch={branch} />
+      return <ReceiptSheet r={r} seller={sellers.find((s) => s.id === r.companyId)!} branch={x.d.branch} />
     }
     const pages = labelPages(x.d.lines, memory.labelSize, Boolean(x.d.ttn))
     return pages.map((lines, n) => <OrderLabel key={n} size={memory.labelSize} number={x.d.ref} ttn={x.d.ttn} lines={lines} page={pages.length > 1 ? `${n + 1}/${pages.length}` : ''} />)

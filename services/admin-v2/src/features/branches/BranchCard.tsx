@@ -20,15 +20,16 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 import { useBranchList, useSaveBranch } from './api'
 import { hoursError } from './model'
-import type { Branch } from './types'
+import type { Branch, BranchRow } from './types'
 
-const BLANK: Branch = { id: '', name: '', city: 'Київ', address: '', phone: '', messengerPhone: '', pickup: true, workshop: false, shelf: '', hours: { days: [1, 2, 3, 4, 5], start: '10:00', end: '19:00', lunchStart: '13:00', lunchMinutes: 0 } }
+const BLANK: Branch = { id: '', name: '', city: 'Київ', address: '', phone: '', messengerPhone: '', pickup: true, workshop: false, shelf: '', hours: { days: [1, 2, 3, 4, 5], start: '10:00', end: '19:00', lunchStart: '13:00', lunchMinutes: 0 }, transferHours: 0 }
 
 /** /system/branches/:id — Branch-Card. */
 export function BranchCard() {
   const { id = '' } = useParams()
   const q = useBranchList()
   const found = q.data?.find((b) => b.id === id)
+  const branch = found && toBranch(found)
   if (!q.data && !q.isError) return <Skeleton className="h-[480px] rounded-lg" />
   if (!q.data || (id !== 'new' && !found))
     return (
@@ -36,8 +37,10 @@ export function BranchCard() {
         <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Філію не знайдено" />
       </section>
     )
-  return <Form key={`${id}:${JSON.stringify(found)}`} branch={found ?? null} others={q.data.filter((b) => b.id !== id)} />
+  return <Form key={`${id}:${JSON.stringify(branch)}`} branch={branch ?? null} others={q.data.filter((b) => b.id !== id)} />
 }
+
+const toBranch = ({ employees: _e, equipment: _m, ...b }: BranchRow): Branch => b
 
 function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
   const navigate = useNavigate()
@@ -75,9 +78,9 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
       <TimeInput aria-label={label} value={b.hours[key]} onChange={(v) => hours({ [key]: v })} />
     </Field>
   )
-  // one workshop and at least one place of collecting have to stay
+  // at least one workshop and one place of collecting have to stay
   const lastPickup = b.pickup && !others.some((x) => x.pickup)
-  const onlyWorkshop = b.workshop || others.some((x) => x.workshop)
+  const lastWorkshop = b.workshop && !others.some((x) => x.workshop)
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
@@ -123,13 +126,18 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
             <NomCard title="Призначення">
               <label className="flex items-center justify-between gap-3 text-sm">
                 Цех
-                <Switch checked={b.workshop} disabled={onlyWorkshop} onCheckedChange={(workshop) => up({ workshop })} />
+                <Switch checked={b.workshop} disabled={lastWorkshop} onCheckedChange={(workshop) => up({ workshop })} />
               </label>
               <label className="flex items-center justify-between gap-3 text-sm">
                 Видача замовлень
                 <Switch checked={b.pickup} disabled={lastPickup} onCheckedChange={(pickup) => up({ pickup })} />
               </label>
               {b.pickup && text('shelf', 'Місце видачі')}
+              {others.length > 0 && (
+                <Field label="Перевезення з інших філій">
+                  <InputWithUnit unit="год" inputMode="numeric" value={b.transferHours} onChange={(x) => up({ transferHours: Number(x.target.value.replace(/\D/g, '')) })} />
+                </Field>
+              )}
             </NomCard>
           </div>
         </div>

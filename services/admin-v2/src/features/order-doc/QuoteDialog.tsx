@@ -22,7 +22,7 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
   const until = format(addDays(now(), 3), 'dd.MM.yyyy')
   const total = Number(doc.total_price)
   const lines = doc.items.map((i, n) => `${n + 1}. ${i.name}${i.params ? `, ${i.params.split(' · ').slice(1).join(', ')}` : ''} — ${formatInt(i.qty)} ${i.unit} — ${formatMoney(i.price - i.discount)}`)
-  const branch = useBranches().data?.find((b) => b.workshop)
+  const branch = useBranches().data?.find((b) => b.id === doc.branch_id)
   const [view, setView] = useState<View>('chat')
   const [text, setText] = useState(
     [

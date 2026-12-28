@@ -14,7 +14,7 @@ import { Note } from '@/features/money/parts'
 import type { CompanyShift, ShiftView } from '@/features/money/types'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 
-type Drawer = Pick<CompanyShift, 'companyId' | 'companyName' | 'drawer'>
+type Drawer = Pick<CompanyShift, 'companyId' | 'branchId' | 'companyName' | 'drawer'>
 /** «Внесення готівки» / «Видача готівки» (Cash-Withdraw, Pos-In, Pos-Out) */
 export function CashDialog({ shift: start, drawers = [], kind, onClose }: { shift: Drawer; /** the company may be changed to one of these */ drawers?: Drawer[]; kind: 'cashIn' | 'cashOut'; onClose: () => void }) {
   const writes = useMoneyWrites()
@@ -36,7 +36,7 @@ export function CashDialog({ shift: start, drawers = [], kind, onClose }: { shif
         icon: out ? <ArrowUpFromLine /> : <ArrowDownToLine />,
         disabled: !amount || tooMuch,
         run: () =>
-          attempt('Готівку не проведено')(writes.moveCash(shift.companyId, { key, kind, amount: amount!, comment }), () => {
+          attempt('Готівку не проведено')(writes.moveCash(shift, { key, kind, amount: amount!, comment }), () => {
             toast.success(`${out ? 'Видано' : 'Внесено'} ${formatMoney(amount!)}`)
             onClose()
           }),
@@ -86,7 +86,7 @@ export function CloseShiftDialog({ shift: s, onClose }: { shift: ShiftView; onCl
         label: 'Закрити зміну',
         icon: <Lock />,
         run: () =>
-          attempt('Зміну не закрито')(writes.closeShift(s.companyId), (x) => {
+          attempt('Зміну не закрито')(writes.closeShift(s), (x) => {
             toast.success(`Зміну №${x.number} закрито`)
             onClose()
           }),

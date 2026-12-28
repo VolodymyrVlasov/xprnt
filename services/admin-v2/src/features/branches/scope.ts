@@ -17,6 +17,8 @@ export interface MyBranches {
   branches: { id: string; name: string; address: string }[]
   /** every branch of the system is visible: «Усі філії» is offered */
   all: boolean
+  /** «Основна філія»: takes a new order while «Усі філії» is chosen */
+  home: string
   /** what is chosen before the person chooses: a branch id or `all` */
   initial: string
 }
@@ -43,6 +45,8 @@ export interface BranchScope {
   canAll: boolean
   /** null — «Усі філії» */
   branchId: string | null
+  /** the chosen branch or, with «Усі філії», the main one of the person */
+  home: string | null
   /** «Усі філії» of several: the tables have the column «Філія» */
   showBranch: boolean
   nameOf: (id: string) => string
@@ -59,5 +63,5 @@ export function useBranchScope(): BranchScope {
   const id = valid ? chosen : data?.initial
   // one branch is never «all»: a new order, a machine, a shift get it silently
   const branchId = multi ? (id === ALL_BRANCHES ? null : (id ?? null)) : (branches[0]?.id ?? null)
-  return { branches, multi, canAll, branchId, showBranch: multi && branchId === null, nameOf: (x) => branches.find((b) => b.id === x)?.name ?? 'Інша філія' }
+  return { branches, multi, canAll, branchId, home: branchId ?? data?.home ?? null, showBranch: multi && branchId === null, nameOf: (x) => branches.find((b) => b.id === x)?.name ?? 'Інша філія' }
 }

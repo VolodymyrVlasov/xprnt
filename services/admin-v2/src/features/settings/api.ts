@@ -15,8 +15,16 @@ function useSave<B, T = B>(path: string) {
   }
 }
 
-export const usePrintSettings = () => useQuery(setting<PrintSettings>('print-settings'))
-export const useSavePrint = () => useSave<PrintSettings>('print-settings')
+/** without an id — of the branch chosen in the header */
+export const usePrintSettings = (branchId?: string) => useQuery({ queryKey: ['print-settings', branchId ?? null], queryFn: ({ signal }) => api.get<PrintSettings>('/print-settings', { branchId }, signal) })
+export function useSavePrint() {
+  const qc = useQueryClient()
+  return async (b: PrintSettings) => {
+    const saved = await api.put<PrintSettings>(`/print-settings?branchId=${encodeURIComponent(b.branchId)}`, b)
+    await qc.invalidateQueries({ queryKey: ['print-settings'] })
+    return saved
+  }
+}
 
 export const useMessageSettings = () => useQuery(setting<MessageSettings>('message-settings'))
 export const useSaveMessages = () => useSave<MessageSettings>('message-settings')

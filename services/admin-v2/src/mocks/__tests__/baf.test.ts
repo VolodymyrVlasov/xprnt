@@ -13,7 +13,7 @@ const { resetDb } = await import('../db')
 const { importBaf, indexOf, bafView, bafOrdersOf } = await import('../bafStore')
 const { SUPPLIERS } = await import('../data/nomenclature')
 const { nomState } = await import('../nomenclatureStore')
-const { drawerOf, incomeOf, moneyOf, moveCash, orderReturn, returnOrder } = await import('../moneyStore')
+const { drawerOf, incomeOf, moneyOf, moveCash, orderReturn, register, returnOrder, tillOf } = await import('../moneyStore')
 const { generateItems } = await import('../data/orderDoc')
 const { search } = await import('../searchStore')
 const live = () => import('../db').then((m) => m.db)
@@ -215,12 +215,12 @@ describe('returning what was paid in BAF', () => {
 
   it('cash leaves the drawer with a receipt that names the BAF order and asks for no other one', () => {
     const o = made('cash')
-    db.money.settings.connections[o.company_id] = { ...db.money.settings.connections[o.company_id], prro: { ...db.money.settings.connections[o.company_id].prro!, state: 'on', error: null } }
-    moveCash(db, o.company_id, { kind: 'cashIn', amount: 5000, comment: '' }, at, { name: 'Ірина', manual: true })
-    const before = drawerOf(db, o.company_id)
+    Object.assign(register(db, tillOf(o)), { state: 'on', error: null })
+    moveCash(db, tillOf(o), { kind: 'cashIn', amount: 5000, comment: '' }, at, { name: 'Ірина', manual: true })
+    const before = drawerOf(db, tillOf(o))
     const r = back(o, [['i0', 5]])
     expect(r).toMatchObject({ ok: true, value: [{ kind: 'return', amount: 300, baf: 'ПФ-1', sourceId: null, state: 'done' }] })
-    expect(drawerOf(db, o.company_id)).toBe(before - 300)
+    expect(drawerOf(db, tillOf(o))).toBe(before - 300)
     expect(moneyOf(db, o)).toMatchObject({ received: 1000, refunded: 300, fiscalized: 0, missing: 0, baf: { refunded: 300 } })
     // the same request again gives nothing twice; the rest closes the order
     back(o, [['i0', 5]])

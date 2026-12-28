@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-wesjnd (contracts and public offer; based on develop 127f535)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (split by branches; based on develop 0869e58)_
 
 ## Service overview
 | Item | Value |
@@ -82,7 +82,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | features/stock | «Склад»: залишки, документи, надходження, списання, переоблік, переміщення між філіями; `model.ts` — чисті правила, `parts.tsx` — спільні частини |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 43; `contractBook` — договори, шаблони, версії оферти; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 44; `contractBook` — договори, шаблони, версії оферти; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -158,7 +158,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | print.ts | GET /print-forms/documents, /print-forms/receipts/:id, /print-forms/reconciliation · POST /print-forms/issued | новий |
-| companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
+| companies.ts | GET /own-companies, /branches, /branches/mine, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
@@ -264,6 +264,16 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Робочі години — лише у філії з цехом (`db.workshop()`); «Налаштування розрахунку» й планувальник читають і пишуть їх там же.
 - Підключення каси, LiqPay, Monopay і виписок посилаються на id компанії (розділ «Каса і Банк»); у картці поки «Не підключено».
 - Дизайн: docs/admin-design/specs/32-companies-branches.md, screens/Comp-*, Branch-*.
+
+## Split by branches module (28.12.2026)
+- `features/branches/scope.ts` — `useBranchScope()` (список, вибір, `home`, `showBranch`, `nameOf`) і `chooseBranch`; вибір у шапці — `BranchSwitch`. Клієнт додає `X-Branch-Id` до кожного запиту. Поки доступна одна філія, вибору й колонок «Філія» немає.
+- `mocks/branchScope.ts` — доступ на «сервері»: `scopeOf(ctx)`, `oneBranch`, `visibleBranches(user)`, `visibleOrder`, `foreignOrder`, `branchShare`. `handle()` у `handlers/utils.ts` відмовляє (403) у зміні чужого замовлення; `OrderDoc.view_only` вмикає перегляд.
+- Замовлення: `branch_id` приймає й видає, `production_branch_id` виготовляє (графік, префлайт, імпозинг ідуть за нею). Вибір — `components/order/requisites/BranchMega.tsx`; немає машини — 422; після чека або ТТН `branch_id` не змінюється.
+- Каса = `Till {companyId, branchId}`, `settings.registers[registerKey(till)]`; РМК працює в одній філії.
+- `mocks/production.ts` планує кожну філію окремо: лише її люди (філія дня зміни) й машини. Працівник: `branchId`, `extraBranchIds`; машина: `branchId`.
+- `mocks/demoBranch.ts` — друга філія-приклад «Оболонь» («Профіль» → «Демо»), вмикається й прибирається.
+- Права: ключ `branches_all:<роль>`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.
+- Тести: `mocks/__tests__/branches.test.ts`, `branchOrders.test.ts`. Дизайн: docs/admin-design/specs/42-branches-split.md, screens/Br-*.
 
 ## Cash and bank module
 

@@ -3,6 +3,7 @@ import { delay, HttpResponse } from 'msw'
 import { DEMO_STORAGE_KEY } from '@/lib/demo'
 import type { User } from '@/types'
 
+import { foreignOrder } from '../branchScope'
 import { findUser } from '../db'
 
 export const API = '/api/v1'
@@ -57,6 +58,8 @@ export function handle(
     if (failable && isFailing()) return error(500, 'Сервер тимчасово недоступний (демо: імітація помилки)')
     const user = userFromRequest(request)
     if (auth && !user) return error(401, 'Not authenticated')
+    // another branch sells it: only to look at
+    if (user && request.method !== 'GET' && typeof params.ref === 'string' && foreignOrder(decodeURIComponent(params.ref), user)) return error(403, 'Замовлення іншої філії можна лише переглядати')
     return resolver({ request, params, url: new URL(request.url), user: user as User })
   }
 }

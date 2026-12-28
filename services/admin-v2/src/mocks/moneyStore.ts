@@ -7,8 +7,8 @@ import { otherIncome, shortName, takes } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { feeIn, needsReceipt, numbersIn, operationLeft, PAID_BY, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
-import type { AcquiringId, Allocation, BankOperation, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, ServiceId, Shift, ShiftTotals, Target } from '@/features/money/types'
+import { feeIn, needsReceipt, numbersIn, operationLeft, PAID_BY, registerKey, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
+import type { AcquiringId, Allocation, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
 import type { Order } from '@/types'
@@ -40,7 +40,11 @@ export const companyName = (db: MoneyDb, id: string) => {
   return c ? shortName(c) : '—'
 }
 const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, account: null, from: null, error: null }
-export const connection = (db: MoneyDb, companyId: string, service: ServiceId): Connection => db.money.settings.connections[companyId]?.[service] ?? OFF
+export const connection = (db: MoneyDb, companyId: string, service: CompanyService): Connection => db.money.settings.connections[companyId]?.[service] ?? OFF
+export const register = (db: MoneyDb, t: Till): Connection => db.money.settings.registers[registerKey(t)] ?? OFF
+/** the register of the branch that hands the order over */
+export const tillOf = (o: Order): Till => ({ companyId: o.company_id, branchId: o.branch_id })
+const inTill = (t: Till) => (x: Till) => x.companyId === t.companyId && x.branchId === t.branchId
 
 function log(db: MoneyDb, o: Order, who: Actor, at: Date, group: OrderEvent['group'], text: string, more?: Partial<OrderEvent>) {
   db.history.push({ id: crypto.randomUUID(), order_id: o.id, at: at.toISOString(), author: who.name, group, text, ...more })
@@ -226,13 +230,13 @@ export function payByStatus(db: MoneyDb, o: Order, at: Date, who: Actor) {
 
 // ---------------------------------------------------------------- shifts
 
-export const openShift = (db: MoneyDb, companyId: string) => db.money.shifts.find((s) => s.companyId === companyId && !s.closed)
+export const openShift = (db: MoneyDb, t: Till) => db.money.shifts.filter(inTill(t)).find((s) => !s.closed)
 
 /** the first receipt of the day opens the shift */
-function shiftFor(db: MoneyDb, companyId: string, at: Date): Shift {
-  const open = openShift(db, companyId)
+function shiftFor(db: MoneyDb, t: Till, at: Date): Shift {
+  const open = openShift(db, t)
   if (open) return open
-  const s: Shift = { id: crypto.randomUUID(), companyId, number: Math.max(0, ...db.money.shifts.filter((x) => x.companyId === companyId).map((x) => x.number)) + 1, openedAt: at.toISOString(), closed: null }
+  const s: Shift = { id: crypto.randomUUID(), companyId: t.companyId, branchId: t.branchId, number: Math.max(0, ...db.money.shifts.filter(inTill(t)).map((x) => x.number)) + 1, openedAt: at.toISOString(), closed: null }
   db.money.shifts.push(s)
   return s
 }
@@ -241,13 +245,13 @@ const drawerSign = (r: Receipt) => (r.kind === 'cashOut' || r.kind === 'return' 
 const issuedCash = (r: Receipt) => r.state === 'done' && (r.method === 'cash' || r.kind === 'cashIn' || r.kind === 'cashOut')
 const drawer = (rs: Receipt[]) => sum(rs.filter(issuedCash).map((r) => drawerSign(r) * r.amount))
 
-export const drawerOf = (db: MoneyDb, companyId: string) => drawer(db.money.receipts.filter((r) => r.companyId === companyId))
+export const drawerOf = (db: MoneyDb, t: Till) => drawer(db.money.receipts.filter(inTill(t)))
 
 export function shiftTotals(db: MoneyDb, s: Shift): ShiftTotals {
   const own = db.money.receipts.filter((r) => r.shiftId === s.id && r.state === 'done')
   const of = (f: (r: Receipt) => boolean) => sum(own.filter(f).map((r) => r.amount))
   const end = s.closed?.at ?? '9'
-  const failed = s.closed ? [] : db.money.receipts.filter((r) => r.companyId === s.companyId && r.state === 'error')
+  const failed = s.closed ? [] : db.money.receipts.filter(inTill(s)).filter((r) => r.state === 'error')
   return {
     count: own.filter((r) => r.kind === 'sale' || r.kind === 'return').length,
     cashIn: of((r) => r.kind === 'cashIn'),
@@ -256,16 +260,16 @@ export function shiftTotals(db: MoneyDb, s: Shift): ShiftTotals {
     card: of((r) => r.kind === 'sale' && r.method !== 'cash'),
     returned: of((r) => r.kind === 'return'),
     // the money stays in the drawer when a shift is closed
-    drawer: drawer(db.money.receipts.filter((r) => r.companyId === s.companyId && r.at <= end)),
+    drawer: drawer(db.money.receipts.filter(inTill(s)).filter((r) => r.at <= end)),
     failed: failed.length,
     failedSum: sum(failed.map((r) => r.amount)),
   }
 }
 
-export function closeShift(db: MoneyDb, companyId: string, at: Date, who: Actor): Result<Shift> {
-  const s = openShift(db, companyId)
+export function closeShift(db: MoneyDb, t: Till, at: Date, who: Actor): Result<Shift> {
+  const s = openShift(db, t)
   if (!s) return fail(409, 'Зміну вже закрито')
-  const down = registerProblem(db, companyId)
+  const down = registerProblem(db, t)
   if (down) return fail(409, `Каса недоступна: ${down.text}`)
   s.closed = posting(who, at)
   return ok(s)
@@ -273,8 +277,8 @@ export function closeShift(db: MoneyDb, companyId: string, at: Date, who: Actor)
 
 // ---------------------------------------------------------------- receipts
 
-function registerProblem(db: MoneyDb, companyId: string): ServiceError | null {
-  const c = connection(db, companyId, 'prro')
+function registerProblem(db: MoneyDb, t: Till): ServiceError | null {
+  const c = register(db, t)
   if (c.state === 'off') return { code: null, text: 'Касу компанії не підключено' }
   return c.state === 'error' ? (c.error ?? { code: null, text: 'Каса не відповідає' }) : null
 }
@@ -283,20 +287,20 @@ const nextFiscalNo = (db: MoneyDb) => String(Math.max(4_001_000_000, ...db.money
 
 /** one request to the cash register: a failed receipt keeps its tag, so a repeat never issues a second one */
 function send(db: MoneyDb, r: Receipt, at: Date, who: Actor): boolean {
-  const error = registerProblem(db, r.companyId)
+  const error = registerProblem(db, r)
   r.attempts.unshift({ at: at.toISOString(), author: who.name, ok: !error })
   r.error = error
   if (error) return false
   r.state = 'done'
   r.number = nextFiscalNo(db)
-  r.shiftId = shiftFor(db, r.companyId, at).id
+  r.shiftId = shiftFor(db, r, at).id
   r.at = at.toISOString()
   return true
 }
 
-function newReceipt(b: { key?: string; kind: ReceiptKind; companyId: string; orderId?: string; method: PayWay; amount: number; sourceId?: string; comment?: string; reason?: string }, at: Date, who: Actor): Receipt {
+function newReceipt(b: { key?: string; kind: ReceiptKind; till: Till; orderId?: string; method: PayWay; amount: number; sourceId?: string; comment?: string; reason?: string }, at: Date, who: Actor): Receipt {
   const id = crypto.randomUUID()
-  return { id, key: b.key, tag: `xprnt-${id}`, number: null, kind: b.kind, state: 'error', companyId: b.companyId, shiftId: null, orderId: b.orderId ?? null, method: b.method, amount: cents(b.amount), at: at.toISOString(), posting: posting(who, at, b.reason), error: null, attempts: [], sourceId: b.sourceId ?? null, comment: b.comment?.trim() || undefined, sentAt: null }
+  return { id, key: b.key, tag: `xprnt-${id}`, number: null, kind: b.kind, state: 'error', companyId: b.till.companyId, branchId: b.till.branchId, shiftId: null, orderId: b.orderId ?? null, method: b.method, amount: cents(b.amount), at: at.toISOString(), posting: posting(who, at, b.reason), error: null, attempts: [], sourceId: b.sourceId ?? null, comment: b.comment?.trim() || undefined, sentAt: null }
 }
 
 function logReceipt(db: MoneyDb, r: Receipt, at: Date, who: Actor) {
@@ -340,7 +344,7 @@ export function issueSale(db: MoneyDb, o: Order, b: NewSale, at: Date, who: Acto
   if (no) return no
   if (!needsReceipt(b.method)) return fail(422, 'Переказ на рахунок чека не потребує')
   const failed = failedSale(db, o.id)
-  const r = failed ?? newReceipt({ key: b.key, kind: 'sale', companyId: o.company_id, orderId: o.id, method: b.method, amount: b.amount }, at, who)
+  const r = failed ?? newReceipt({ key: b.key, kind: 'sale', till: tillOf(o), orderId: o.id, method: b.method, amount: b.amount }, at, who)
   if (failed) {
     // another content is another request
     if (r.amount !== cents(b.amount) || r.method !== b.method) r.tag = `xprnt-${crypto.randomUUID()}`
@@ -363,11 +367,11 @@ export function recordOutside(db: MoneyDb, o: Order, b: { key?: string; number: 
   if (b.at > at) return fail(422, 'Дата чека ще не настала')
   const failed = failedSale(db, o.id)
   const method = failed?.method ?? paymentsOf(db, o.id).findLast((p) => !p.canceled && needsReceipt(p.method))?.method ?? 'cash'
-  const r = failed ?? newReceipt({ kind: 'sale', companyId: o.company_id, orderId: o.id, method, amount: known.value.amount }, at, who)
+  const r = failed ?? newReceipt({ kind: 'sale', till: tillOf(o), orderId: o.id, method, amount: known.value.amount }, at, who)
   if (!failed) db.money.receipts.push(r)
   Object.assign(r, { key: b.key, number, amount: known.value.amount, state: 'done', outside: true, error: null, at: b.at.toISOString(), posting: posting(who, at, b.reason) })
   // it belongs to the shift of its day
-  r.shiftId = (db.money.shifts.find((s) => s.companyId === r.companyId && s.openedAt <= r.at && (s.closed?.at ?? '9') >= r.at) ?? shiftFor(db, r.companyId, at)).id
+  r.shiftId = (db.money.shifts.filter(inTill(r)).find((s) => s.openedAt <= r.at && (s.closed?.at ?? '9') >= r.at) ?? shiftFor(db, r, at)).id
   logReceipt(db, r, at, who)
   return ok(r)
 }
@@ -444,7 +448,7 @@ export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, 
 
   const plan = returnParts(base, total).filter((s) => s.part > 0).map((s) => ({ ...s, amount: s.part }))
   const cash = sum(plan.filter((x) => x.method === 'cash').map((x) => x.amount))
-  const inDrawer = drawerOf(db, o.company_id)
+  const inDrawer = drawerOf(db, tillOf(o))
   if (cash > inDrawer) return fail(409, `У касі лише ${formatMoney(inDrawer)}`)
 
   const receipts = plan.flatMap(({ id, method, amount, baf }) => {
@@ -454,7 +458,7 @@ export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, 
     else refundPayments(db, o, method, amount, b.reason, at, who)
     if (!receipt) return []
     const sale = baf ? undefined : db.money.receipts.find((r) => r.id === id)!
-    const r = newReceipt({ key: b.key, kind: 'return', companyId: sale?.companyId ?? o.company_id, orderId: o.id, method, amount, sourceId: sale?.id, comment: b.comment, reason: b.reason }, at, who)
+    const r = newReceipt({ key: b.key, kind: 'return', till: sale ?? tillOf(o), orderId: o.id, method, amount, sourceId: sale?.id, comment: b.comment, reason: b.reason }, at, who)
     r.returned = returned
     if (baf) r.baf = o.baf!.number
     db.money.receipts.push(r)
@@ -493,15 +497,15 @@ function refundPayments(db: MoneyDb, o: Order, method: PayWay, amount: number, r
   }
 }
 
-export function moveCash(db: MoneyDb, companyId: string, b: { key?: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }, at: Date, who: Actor): Result<Receipt> {
+export function moveCash(db: MoneyDb, t: Till, b: { key?: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }, at: Date, who: Actor): Result<Receipt> {
   const same = b.key && db.money.receipts.find((r) => r.key === b.key)
   if (same) return ok(same)
   if (!(b.amount > 0)) return fail(422, 'Вкажіть суму')
-  const has = drawerOf(db, companyId)
+  const has = drawerOf(db, t)
   if (b.kind === 'cashOut' && b.amount > has) return fail(422, `У касі лише ${formatMoney(has)}`)
-  const down = registerProblem(db, companyId)
+  const down = registerProblem(db, t)
   if (down) return fail(409, `Каса недоступна: ${down.text}`)
-  const r = newReceipt({ key: b.key, kind: b.kind, companyId, method: 'cash', amount: b.amount, comment: b.comment }, at, who)
+  const r = newReceipt({ key: b.key, kind: b.kind, till: t, method: 'cash', amount: b.amount, comment: b.comment }, at, who)
   db.money.receipts.push(r)
   send(db, r, at, who)
   return ok(r)

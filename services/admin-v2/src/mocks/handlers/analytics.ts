@@ -5,7 +5,8 @@ import { DEMO_NOW } from '@/lib/clock'
 import type { TopCategory, TopProduct } from '@/types'
 
 import { CATEGORY_PRODUCTS, REVENUE_PLAN_AMOUNT, SELLER_COMPANIES, TOP_CATEGORIES } from '../data/artboard'
-import { channels, finance, periodScale, revenueSeries, ymd } from '../data/series'
+import { channels, finance, periodScale, revenueSeries, split, ymd } from '../data/series'
+import { branchShare } from '../branchScope'
 import { db } from '../db'
 import { API, dateParam, error, handle } from './utils'
 
@@ -21,60 +22,69 @@ const SHARES = [0.34, 0.24, 0.18, 0.14, 0.1]
 export const analyticsHandlers = [
   http.get(
     `${API}/analytics/finance`,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const { from, to } = range(url)
-      return HttpResponse.json(finance(from, to))
+      const part = branchShare(ctx)
+      const f = finance(from, to)
+      if (part === 1) return HttpResponse.json(f)
+      return HttpResponse.json({ total: split(f.total, part), prev: split(f.prev, part), by_company: f.by_company.map((c) => ({ ...c, ...split(c, part) })) })
     }),
   ),
 
   // Report-Finance: revenue by month and seller company for a year (stacked bars) + unpaid per company
   http.get(
     `${API}/analytics/finance/monthly`,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const year = Number(url.searchParams.get('year') ?? DEMO_NOW.getFullYear())
+      const part = branchShare(ctx)
       const months = Array.from({ length: DEMO_NOW.getFullYear() === year ? DEMO_NOW.getMonth() + 1 : 12 }, (_, m) => {
         const from = new Date(year, m, 1)
         const to = m === DEMO_NOW.getMonth() && year === DEMO_NOW.getFullYear() ? DEMO_NOW : new Date(year, m + 1, 0)
         const f = finance(from, to)
-        return { month: `${year}-${String(m + 1).padStart(2, '0')}`, by_company: f.by_company.map((c) => ({ company_id: c.company_id, name: c.name, revenue: c.revenue })) }
+        return { month: `${year}-${String(m + 1).padStart(2, '0')}`, by_company: f.by_company.map((c) => ({ company_id: c.company_id, name: c.name, revenue: Math.round(c.revenue * part) })) }
       })
-      const unpaid = Object.fromEntries(SELLER_COMPANIES.map((c, i) => [c.id, [61400, 18200, 6800][i] ?? 0]))
+      const unpaid = Object.fromEntries(SELLER_COMPANIES.map((c, i) => [c.id, Math.round(([61400, 18200, 6800][i] ?? 0) * part)]))
       return HttpResponse.json({ months, unpaid })
     }),
   ),
 
   http.get(
     `${API}/analytics/revenue/daily`,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const { from, to } = range(url)
       const group = (url.searchParams.get('group') ?? 'day') as 'hour' | 'day' | 'month'
-      return HttpResponse.json(revenueSeries(from, to, group))
+      const part = branchShare(ctx)
+      return HttpResponse.json(revenueSeries(from, to, group).map((p) => ({ ...p, revenue: Math.round(p.revenue * part), orders: Math.round(p.orders * part) })))
     }),
   ),
 
   http.get(
     `${API}/analytics/plan`,
-    handle(({ url }) => {
-      const month = url.searchParams.get('month') ?? ymd(startOfMonth(DEMO_NOW)).slice(0, 7)
-      return HttpResponse.json({ month, amount: REVENUE_PLAN_AMOUNT, distribution: 'even' })
+    handle((ctx) => {
+      const month = ctx.url.searchParams.get('month') ?? ymd(startOfMonth(DEMO_NOW)).slice(0, 7)
+      return HttpResponse.json({ month, amount: Math.round(REVENUE_PLAN_AMOUNT * branchShare(ctx)), distribution: 'even' })
     }),
   ),
 
   http.get(
     `${API}/analytics/categories/top`,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const { from, to } = range(url)
       const metric = url.searchParams.get('metric') === 'qty' ? 'qty' : 'revenue'
       const limit = Number(url.searchParams.get('limit') ?? 5)
-      const k = periodScale(from, to)
+      const k = periodScale(from, to) * branchShare(ctx)
       const rows: TopCategory[] = TOP_CATEGORIES.map((c) => ({
         id: db.categories.find((x) => x.name === c.name)?.id ?? c.name,
         name: c.name,
@@ -98,14 +108,15 @@ export const analyticsHandlers = [
 
   http.get(
     `${API}/analytics/categories/:id/products/top`,
-    handle(({ url, params, user }) => {
+    handle((ctx) => {
+      const { url, params, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const category = db.categories.find((c) => c.id === params.id)
       if (!category) return error(404, 'Категорію не знайдено')
       const base = TOP_CATEGORIES.find((c) => c.name === category.name)!
       const { from, to } = range(url)
-      const k = periodScale(from, to)
+      const k = periodScale(from, to) * branchShare(ctx)
       const limit = Number(url.searchParams.get('limit') ?? 5)
       const names = CATEGORY_PRODUCTS[category.name] ?? []
       const rows: TopProduct[] = names.slice(0, limit).map((name, i) => ({
@@ -121,30 +132,33 @@ export const analyticsHandlers = [
   // Report-Channels: orders per week by channel (last 8 weeks) + comparison extras
   http.get(
     `${API}/analytics/channels/weekly`,
-    handle(({ user }) => {
-      const denied = adminOnly(user.role.role)
+    handle((ctx) => {
+      const denied = adminOnly(ctx.user.role.role)
       if (denied) return denied
       const monday = new Date(DEMO_NOW)
       monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+      const part = branchShare(ctx)
       const base = { site: 38, telegram: 28, viber: 15, email: 9 }
       const weeks = Array.from({ length: 8 }, (_, i) => {
         const d = new Date(monday)
         d.setDate(d.getDate() - (7 - i) * 7)
-        const k = i === 7 ? 0.62 : 0.85 + ((i * 37) % 30) / 100
+        const k = (i === 7 ? 0.62 : 0.85 + ((i * 37) % 30) / 100) * part
         return { week: ymd(d), site: Math.round(base.site * k), telegram: Math.round(base.telegram * k), viber: Math.round(base.viber * k), email: Math.round(base.email * k) }
       })
-      const extra = { site: { new_clients: 41, conversion: null, delta: 6.1 }, telegram: { new_clients: 37, conversion: 58, delta: 14.8 }, viber: { new_clients: 12, conversion: 64, delta: -3.2 }, email: { new_clients: 6, conversion: 71, delta: 1.0 } }
+      const extra = { site: { new_clients: Math.round(41 * part), conversion: null, delta: 6.1 }, telegram: { new_clients: Math.round(37 * part), conversion: 58, delta: 14.8 }, viber: { new_clients: Math.round(12 * part), conversion: 64, delta: -3.2 }, email: { new_clients: Math.round(6 * part), conversion: 71, delta: 1.0 } }
       return HttpResponse.json({ weeks, extra })
     }),
   ),
 
   http.get(
     `${API}/analytics/channels`,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url, user } = ctx
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const { from, to } = range(url)
-      return HttpResponse.json(channels(from, to))
+      const part = branchShare(ctx)
+      return HttpResponse.json(channels(from, to).map((c) => ({ ...c, orders: Math.round(c.orders * part), revenue: Math.round(c.revenue * part) })))
     }),
   ),
 ]

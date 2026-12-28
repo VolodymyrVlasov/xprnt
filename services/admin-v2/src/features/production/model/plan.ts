@@ -42,6 +42,8 @@ export interface PlanInput {
   ops: WorkOp[]
   people: Employee[]
   calendar: Calendar
+  /** the plan of one branch: only its shifts count */
+  branchId?: string
   settings: PlanSettings
   pins?: Record<string, TaskPin>
   /** already started or done: keep their time and are not planned again */
@@ -69,7 +71,7 @@ export class Planner {
       for (let i = 0; i <= HORIZON_DAYS; i++) {
         const day = ymd(addDays(input.now, i))
         const at = parseISO(day)
-        for (const [a, b] of workIntervals(e, day, input.calendar)) {
+        for (const [a, b] of workIntervals(e, day, input.calendar, input.branchId)) {
           const x = Math.max(addMinutes(at, a).getTime(), this.from)
           const y = addMinutes(at, b).getTime()
           if (y > x) list.push([x, y])
@@ -150,9 +152,9 @@ export class Planner {
       }
       const minutes = opMinutes(op, qty)
       const pin = pins?.[id]
-      const got = op.broken ? null : this.assign(op, minutes, after, pin)
+      const got = op.broken || op.absent ? null : this.assign(op, minutes, after, pin)
       if (!got) {
-        blocked.push({ order: order.number, item: itemName, opName: op.name, reason: op.broken ? `${op.machineName} у ремонті` : 'Немає виконавця' })
+        blocked.push({ order: order.number, item: itemName, opName: op.name, reason: op.absent ? 'Немає обладнання у філії' : op.broken ? `${op.machineName} у ремонті` : 'Немає виконавця' })
         return null
       }
       this.take(got.who, op.machineId, got.parts)

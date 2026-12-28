@@ -42,7 +42,7 @@ export const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: tr
 
 export function deriveStatus(events: EquipmentEvent[], equipmentId: string): EquipmentStatus {
   let last: EquipmentEvent | undefined
-  for (const e of events) if (e.equipmentId === equipmentId && (!last || e.at >= last.at)) last = e
+  for (const e of events) if (e.equipmentId === equipmentId && e.type !== 'moved' && (!last || e.at >= last.at)) last = e
   return last?.type === 'breakdown' ? 'repair' : 'working'
 }
 
@@ -60,7 +60,7 @@ export function addEvent(state: EquipmentState, input: Omit<EquipmentEvent, 'id'
   if (input.comment.length > 1000) return { ok: false, status: 422, detail: 'Не більше 1000 символів' }
   if (input.repairCost !== undefined && !(input.repairCost >= 0)) return { ok: false, status: 422, detail: 'Вартість ремонту не може бути відʼємною' }
   const current = deriveStatus(state.events, item.id)
-  const conflict: Record<EquipmentEventType, EquipmentStatus> = { breakdown: 'repair', restored: 'working' }
+  const conflict: Record<EquipmentEventType, EquipmentStatus | null> = { breakdown: 'repair', restored: 'working', moved: null }
   if (current === conflict[input.type])
     return { ok: false, status: 409, detail: input.type === 'breakdown' ? 'Обладнання вже в ремонті' : 'Обладнання вже працює' }
   const event: EquipmentEvent = { ...input, id: `ev-${crypto.randomUUID()}` }
@@ -98,12 +98,14 @@ export function deleteFolder(state: EquipmentState, id: string): boolean {
 // ---------------------------------------------------------------- nomenclature view
 
 /** GET /equipment for nomenclature: the same machines, options → modes. */
-export function nomenclatureEquipment(state: EquipmentState): NomEquipment[] {
+export function nomenclatureEquipment(state: EquipmentState, branchName: (id: string) => string = () => ''): NomEquipment[] {
+  // the same model in two branches: the name of the branch tells them apart
+  const twin = (i: EquipmentState['items'][number]) => state.items.some((x) => x.id !== i.id && x.name === i.name && x.branchId !== i.branchId)
   return [...state.items]
     .sort((a, b) => byName(a.name, b.name))
     .map((i) => ({
       id: i.id,
-      name: i.name,
+      name: twin(i) ? `${i.name} · ${branchName(i.branchId)}` : i.name,
       short: i.shortName,
       modes: i.options.map((o) => ({ id: o.id, name: o.name, required: o.required, toggleable: o.toggleable })),
     }))

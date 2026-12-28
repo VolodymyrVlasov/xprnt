@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Printer, ReceiptText, RefreshCw, Search, Send, Undo2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Building2, Printer, ReceiptText, RefreshCw, Search, Send, Undo2 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { chooseBranch, useBranchScope } from '@/features/branches/scope'
 import { CashDialog } from '@/features/cash/dialogs'
 import { parseAmount } from '@/features/merged/model'
 import { KeyValue } from '@/features/merged/parts'
@@ -41,8 +42,27 @@ interface PayForm {
 }
 const freshForm = (): PayForm => ({ key: crypto.randomUUID(), method: 'cash', given: '', confirmed: false, send: true })
 
-/** «РМК» (/pos, Pos-*): one screen for a client at the counter — payment with a receipt, return, cash in and out */
+/** the money goes to the drawer of one branch: with «Усі філії» in the header a branch is chosen first */
 export function PosPage() {
+  const { showBranch, branches, branchId } = useBranchScope()
+  if (!showBranch) return <Counter key={branchId} />
+  return (
+    <section className="grid min-h-0 flex-1 place-items-center rounded-lg border bg-card">
+      <StateBlock icon={<Building2 />} title="Виберіть філію">
+        <span className="flex flex-wrap justify-center gap-2">
+          {branches.map((b) => (
+            <Button key={b.id} variant="outline" onClick={() => chooseBranch(b.id)}>
+              {b.name}
+            </Button>
+          ))}
+        </span>
+      </StateBlock>
+    </section>
+  )
+}
+
+/** «РМК» (/pos, Pos-*): one screen for a client at the counter — payment with a receipt, return, cash in and out */
+function Counter() {
   const [params, setParams] = useSearchParams()
   const number = params.get('order')
   const [tab, setTab] = useState<PosTab>('pay')

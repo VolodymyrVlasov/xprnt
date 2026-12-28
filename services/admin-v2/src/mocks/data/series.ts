@@ -54,7 +54,7 @@ function totals(from: Date, to: Date): FinanceTotals {
   }
 }
 
-function split(t: FinanceTotals, share: number): FinanceTotals {
+export function split(t: FinanceTotals, share: number): FinanceTotals {
   const revenue = Math.round(t.revenue * share)
   const orders = Math.round(t.orders * share)
   return { revenue, orders, avg_check: orders ? Math.round(revenue / orders) : 0, quote_requests: Math.round(t.quote_requests * share) }

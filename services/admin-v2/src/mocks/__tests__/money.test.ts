@@ -159,7 +159,7 @@ describe('receipts', () => {
       d = fresh
       const again = failed()
       const o2 = d.orders.find((x) => x.id === again.orderId)!
-      d.money.settings.connections[again.companyId].prro!.state = 'on'
+      store.register(d, again).state = 'on'
       must(store.issueSale(d, o2, { method: again.method, amount: again.amount }, at, iryna))
       expect([sales(o2).length, again.state, again.tag]).toEqual([1, 'done', tag])
     })
@@ -207,19 +207,19 @@ describe('receipts', () => {
     const o = order('W-2494')
     must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
     must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
-    must(store.moveCash(d, o.company_id, { kind: 'cashOut', amount: store.drawerOf(d, o.company_id) - 100, comment: '' }, at, iryna))
+    must(store.moveCash(d, store.tillOf(o), { kind: 'cashOut', amount: store.drawerOf(d, store.tillOf(o)) - 100, comment: '' }, at, iryna))
     expect(refused(back(o, { i1: 100 }))).toContain('У касі лише')
   })
   it('shift: opens with the first receipt, closes once, the money stays in the drawer', () => {
     const o = order('W-2494')
     must(store.addPayment(d, o, { method: 'cash', amount: 1480 }, at, iryna))
     must(store.issueSale(d, o, { method: 'cash', amount: 1480 }, at, iryna))
-    const s = store.openShift(d, o.company_id)!
+    const s = store.openShift(d, store.tillOf(o))!
     const { drawer } = store.shiftTotals(d, s)
     expect(drawer).toBeGreaterThanOrEqual(1480)
-    expect(refused(store.moveCash(d, o.company_id, { kind: 'cashOut', amount: drawer + 1, comment: '' }, at, iryna))).toContain('У касі лише')
-    must(store.closeShift(d, o.company_id, at, iryna))
-    expect(refused(store.closeShift(d, o.company_id, at, iryna))).toBe('Зміну вже закрито')
+    expect(refused(store.moveCash(d, store.tillOf(o), { kind: 'cashOut', amount: drawer + 1, comment: '' }, at, iryna))).toContain('У касі лише')
+    must(store.closeShift(d, store.tillOf(o), at, iryna))
+    expect(refused(store.closeShift(d, store.tillOf(o), at, iryna))).toBe('Зміну вже закрито')
     expect(store.shiftTotals(d, s).drawer).toBe(drawer)
   })
 })

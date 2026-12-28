@@ -39,7 +39,7 @@ export const printHandlers = [
       const docs: PrintDoc[] = s ? [store.mergedDoc(db, s, (o) => orderItemsOf(o.id))] : orders.map((o) => ({ ...store.orderDoc(db, o!, clientOf(o!), orderItemsOf(o!.id)), receipts: receiptsOf(o!) }))
       const all = prices(user)
       if (s && !all) return denied()
-      return HttpResponse.json({ sellers: all ? store.sellersOf(db) : [], branch: store.branchOf(), docs: all ? docs : docs.map(store.withoutPrices) } satisfies PrintPack)
+      return HttpResponse.json({ sellers: all ? store.sellersOf(db) : [], docs: all ? docs : docs.map(store.withoutPrices) } satisfies PrintPack)
     }),
   ),
   http.get(
@@ -49,7 +49,7 @@ export const printHandlers = [
       const r = db.money.receipts.find((x) => x.id === params.id)
       if (!r) return error(404, 'Чек не знайдено')
       if (r.state !== 'done') return error(409, 'Чек ще не фіскалізовано')
-      return HttpResponse.json({ sellers: store.sellersOf(db), branch: store.branchOf(), receipts: [receiptView(r)] } satisfies PrintReceipts)
+      return HttpResponse.json({ sellers: store.sellersOf(db), branch: store.branchOf(db, r.branchId), receipts: [receiptView(r)] } satisfies PrintReceipts)
     }),
   ),
   http.get(
@@ -66,7 +66,7 @@ export const printHandlers = [
       const companyId = q('companyId') || store.mainCompany(db, entries)
       const member = db.members.find((m) => m.company_id === clientId && m.is_main)
       const buyer = store.buyerOf(db, company ? { payer_company_id: clientId, contact_id: member?.contact_id ?? null } : { payer_company_id: null, contact_id: clientId }, '')
-      return HttpResponse.json({ sellers: store.sellersOf(db), branch: store.branchOf(), companyId, buyer, from, to, ...store.reconcile(entries, companyId, from, to) } satisfies Reconciliation)
+      return HttpResponse.json({ sellers: store.sellersOf(db), branch: store.branchOf(db), companyId, buyer, from, to, ...store.reconcile(entries, companyId, from, to) } satisfies Reconciliation)
     }),
   ),
   /** forms that were sent to the printer: writes the history and keeps the numbers */

@@ -12,6 +12,8 @@ export const ABSENCE_LABEL: Record<AbsenceType, string> = { vacation: 'Відп�
 
 const DAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд']
 export const fullName = (e: Pick<Employee, 'name' | 'lastname'>) => `${e.name} ${e.lastname}`.trim()
+/** «Основна філія» and «Також працює»; an admin may take a shift in any branch */
+export const canWorkAt = (e: Pick<Employee, 'branchId' | 'extraBranchIds' | 'role'>, branchId: string) => e.role === 'admin' || e.branchId === branchId || e.extraBranchIds.includes(branchId)
 export const initials = (e: Pick<Employee, 'name' | 'lastname'>) => `${e.name.charAt(0)}${e.lastname.charAt(0)}`
 
 /** «пн–пт 07:00–15:00», «пн, ср 10:00–14:00» */

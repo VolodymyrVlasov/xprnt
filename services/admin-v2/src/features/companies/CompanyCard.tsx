@@ -13,8 +13,9 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useBranchScope } from '@/features/branches/scope'
 import { useMoneySettings } from '@/features/money/api'
-import { SERVICE_LABEL, servicesOf } from '@/features/money/model'
+import { registerKey, SERVICE_LABEL, servicesOf } from '@/features/money/model'
 import { ConnectionBadge } from '@/features/money/parts'
 import { KV, NomCard } from '@/features/nomenclature/parts'
 import { ApiError } from '@/lib/api'
@@ -49,6 +50,7 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
   const navigate = useNavigate()
   const save = useSaveCompany()
   const money = useMoneySettings().data
+  const { branches } = useBranchScope()
   const [initial] = useState<OwnCompany>(company ?? BLANK)
   const [c, setC] = useState(initial)
   // an error is shown when the field is left, not while it is typed
@@ -154,7 +156,16 @@ function Form({ company, income }: { company: OwnCompany | null; income: number 
               {servicesOf(c).map((s) => (
                 <Link key={s} to="/system/settings/payments" className="flex h-11 items-center justify-between border-b px-4 text-sm text-foreground no-underline last:border-b-0 hover:bg-accent">
                   {SERVICE_LABEL[s]}
-                  {money && <ConnectionBadge c={money.connections[c.id]?.[s]} />}
+                  {money && s !== 'prro' && <ConnectionBadge c={money.connections[c.id]?.[s]} />}
+                  {money && s === 'prro' && (
+                    <span className="flex gap-1.5">
+                      {branches.map((b) => (
+                        <span key={b.id} title={b.name}>
+                          <ConnectionBadge c={money.registers[registerKey({ companyId: c.id, branchId: b.id })]} />
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </Link>
               ))}
             </NomCard>

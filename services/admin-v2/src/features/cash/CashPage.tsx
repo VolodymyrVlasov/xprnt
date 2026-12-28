@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useOrganizations } from '@/components/order/requisites/api'
+import { useBranchScope } from '@/features/branches/scope'
 import { type ReceiptCol, useCashStore, useFailedCount, useMoneyWrites, useReceipts } from '@/features/money/api'
 import { signed, WAY_LABEL } from '@/features/money/model'
 import { attempt, useOne } from '@/features/money/form'
@@ -26,6 +27,7 @@ import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format
 const COLS: Column<ReceiptRow, ReceiptCol>[] = [
   { id: 'number', label: 'Чек · час', width: 176, cell: (r) => <Two mono={Boolean(r.number)} a={r.number ? `ФН ${r.number}` : <span className="text-muted-foreground">Без номера</span>} b={formatDateTime(r.at)} /> },
   { id: 'company', label: 'Компанія', cell: (r) => <span className="block truncate">{r.companyName}</span> },
+  { id: 'branch', label: 'Філія', width: 128, cell: (r) => <span className="block truncate">{r.branchName}</span> },
   { id: 'order', label: 'Замовлення · клієнт', cell: (r) => (r.orderNumber ? <Two mono a={r.orderNumber} b={r.client} /> : '—') },
   { id: 'method', label: 'Спосіб оплати', width: 196, cell: (r) => <Way r={r} /> },
   { id: 'comment', label: 'Причина', width: 200, cell: (r) => <span className="block truncate">{r.posting.reason ?? r.comment ?? '—'}</span> },
@@ -83,7 +85,9 @@ export function CashPage() {
   const [panel, setPanel] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const [returning, setReturning] = useState<string | null>(null)
-  const cols = COLS.filter((c) => !hidden.includes(c.id))
+  const { showBranch } = useBranchScope()
+  const all = COLS.filter((c) => showBranch || c.id !== 'branch')
+  const cols = all.filter((c) => !hidden.includes(c.id))
   const active = [f.q, f.from || f.to, f.companies, f.methods, f.states, f.by].filter(Boolean).length
   const done = row?.state === 'done' && (row.kind === 'sale' || row.kind === 'return')
   const some = <T extends string>(v: T[] | null, name: (x: T) => string) => (v ? v.map(name).join(', ') || 'Нічого' : 'Усі')
@@ -160,7 +164,7 @@ export function CashPage() {
         <FilterSection value="by" title="Хто провів" summary={f.by ? some(f.by, (b) => (b === 'system' ? 'Система' : 'Вручну')) : 'Система й люди'} changed={f.by !== null}>
           <CheckList value={f.by} onChange={(by) => store.setFilters({ by })} options={[{ id: 'system', label: 'Система', count: first?.facets.by.system }, { id: 'manual', label: 'Вручну', count: first?.facets.by.manual }]} />
         </FilterSection>
-        <Columns cols={COLS} hidden={hidden} onToggle={store.toggleCol} />
+        <Columns cols={all} hidden={hidden} onToggle={store.toggleCol} />
       </FilterPanel>
 
       {issuing && <ReceiptDialog onClose={() => setIssuing(false)} />}

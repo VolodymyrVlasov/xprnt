@@ -68,6 +68,8 @@ export interface Equipment {
   /** ≤ 10 chars — chips in nomenclature, calculator, schedule */
   shortName: string
   description: string
+  /** the branch where it stands */
+  branchId: string
   folderId: string | null
   /** uploaded picture; replaces `icon` */
   imageId: string | null
@@ -102,7 +104,8 @@ export interface EquipmentFolder {
   count?: number
 }
 
-export type EquipmentEventType = 'breakdown' | 'restored'
+/** moved — to another branch, does not change the status */
+export type EquipmentEventType = 'breakdown' | 'restored' | 'moved'
 
 export interface EventPhoto {
   id: string
@@ -135,6 +138,7 @@ export interface EquipmentRow {
   shortName: string
   imageUrl: string | null
   icon: string | null
+  branchId: string
   folderId: string | null
   carrier: Carrier
   options: string[]

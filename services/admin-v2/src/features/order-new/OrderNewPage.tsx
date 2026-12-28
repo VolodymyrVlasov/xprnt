@@ -8,11 +8,12 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 
 import { ItemsCard } from '@/components/order/ItemsCard'
+import { BranchMega } from '@/components/order/requisites/BranchMega'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
 import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
-import { deliveryComplete, emptyDelivery, planItems } from '@/components/order/requisites/helpers'
+import { branchValue, deliveryComplete, emptyDelivery, planItems } from '@/components/order/requisites/helpers'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { getContact, useBranches, useOrganizations } from '@/components/order/requisites/api'
@@ -27,12 +28,14 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { useBranchScope } from '@/features/branches/scope'
 import { companyFor } from '@/features/companies/model'
 import { useDiscountLimits } from '@/features/settings/api'
 import { maxDiscount } from '@/features/settings/model'
 import { api, ApiError } from '@/lib/api'
 import type { BafOrderView } from '@/features/baf/types'
 import { useReady } from '@/features/production/api'
+import type { OrderBranches } from '@/features/production/types'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { CAPABILITIES } from '@/lib/permissions'
@@ -57,6 +60,10 @@ interface FormValues extends Requisites {
   items: OrderItem[]
   discount: Discount | null
   baf: BafSource | null
+  /** null — the chosen branch of the header or the main one of the manager */
+  branchId: string | null
+  /** null — the branch that hands over, or the first one with the needed machines */
+  productionBranchId: string | null
 }
 
 const DEFAULTS: FormValues = {
@@ -70,6 +77,8 @@ const DEFAULTS: FormValues = {
   items: [],
   discount: null,
   baf: null,
+  branchId: null,
+  productionBranchId: null,
 }
 
 // ---- Zod: what «Оформити» and «Зберегти як розрахунок» need (logic/08 «Щоб оформити») ----
@@ -129,7 +138,12 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
 
   // the deadline follows «Найближчий час готовності» until the manager sets another one
   const [ownDeadline, setOwnDeadline] = useState(false)
-  const readyAt = useReady(planItems(items)).data?.readyAt
+  const { home } = useBranchScope()
+  const branchId = v.branchId ?? home
+  const asked: OrderBranches = { branchId: branchId ?? undefined, productionBranchId: v.productionBranchId ?? undefined }
+  const ready = useReady(planItems(items), undefined, asked).data
+  const readyAt = ready?.readyAt
+  const productionBranchId = v.productionBranchId ?? (items.length ? ready?.productionBranchId : undefined) ?? branchId
   const nearest = readyAt && items.length ? new Date(readyAt).toISOString() : null
   useEffect(() => {
     if (!ownDeadline) form.setValue('deadline', nearest)
@@ -210,15 +224,16 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const deliveryValue = useMemo(() => {
     const d = v.delivery
     if (!d || !deliveryComplete(d)) return null
-    if (d.type === 'pickup') return `Самовивіз · ${branches?.find((b) => b.id === d.branchId)?.name ?? ''}`
+    if (d.type === 'pickup') return `Самовивіз · ${branches?.find((b) => b.id === branchId)?.name ?? ''}`
     if (d.type === 'taxi') return `Таксі · ${d.address}`
     return `НП · ${d.city}, ${d.warehouse?.split(' · ')[0].replace('Відділення ', 'відд. ')}`
-  }, [v.delivery, branches])
+  }, [v.delivery, branches, branchId])
 
   const cells: ReqCell[] = [
     { key: 'client', label: 'Контакт · Платник', flex: 2, value: v.client ? clientValue(v.client) : null },
     { key: 'payment', label: 'Оплата', flex: 1, value: v.payment ? PAYMENT_LABEL[v.payment] : null, danger: seller?.limit === 'over' },
     { key: 'delivery', label: 'Доставка', flex: 1, value: deliveryValue },
+    ...((branches?.length ?? 0) > 1 ? [{ key: 'branch' as const, label: 'Філія', flex: 1.2, value: branchValue(branches, branchId, productionBranchId) }] : []),
     { key: 'deadline', label: 'Дедлайн', flex: 1, value: v.deadline ? <span className="num">{format(new Date(v.deadline), 'dd.MM · HH:mm')}</span> : null, danger: overdue },
     { key: 'channel', label: 'Канал звернення', flex: 1, value: v.channel ? CHANNEL_REQ_LABEL[v.channel] : null },
   ]
@@ -258,14 +273,16 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         payer_company_id: values.client!.payerCompanyId,
         payment_method: values.payment ?? 'bank',
         organization_id: seller?.id,
+        branch_id: values.branchId ?? home ?? undefined,
+        production_branch_id: values.productionBranchId ?? undefined,
         delivery: values.delivery
           ? {
               type: values.delivery.type,
               ttn: null,
               city: values.delivery.type === 'np' ? values.delivery.city : 'Київ',
-              point: values.delivery.type === 'np' ? values.delivery.warehouse?.split(' · ')[0].replace('Відділення ', 'відд. ') : values.delivery.type === 'pickup' ? branches?.find((b) => b.id === values.delivery!.branchId)?.name : values.delivery.address,
+              point: values.delivery.type === 'np' ? values.delivery.warehouse?.split(' · ')[0].replace('Відділення ', 'відд. ') : values.delivery.type === 'pickup' ? null : values.delivery.address,
             }
-          : { type: 'pickup', ttn: null, city: 'Київ', point: branches?.find((b) => b.pickup)?.name ?? null },
+          : { type: 'pickup', ttn: null, city: 'Київ', point: null },
         deadline: values.deadline ?? new Date(now().getTime() + 3 * 86_400_000).toISOString(),
         deadline_has_time: true,
         channel: values.channel ? CHANNEL_TO_SALES[values.channel] : 'offline',
@@ -363,8 +380,9 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
               }}
             />
           )}
-          {open === 'delivery' && v.delivery && <DeliveryMega value={v.delivery} onChange={(d) => set('delivery', d)} total={total} orderNumber={null} editable />}
-          {open === 'deadline' && <DeadlineMega value={v.deadline} onChange={(iso) => (setOwnDeadline(iso !== nearest), set('deadline', iso))} items={items} statusLabel={null} editable />}
+          {open === 'delivery' && v.delivery && <DeliveryMega value={v.delivery} onChange={(d) => set('delivery', d)} total={total} orderNumber={null} editable branchId={branchId} productionBranchId={productionBranchId} />}
+          {open === 'branch' && branchId && productionBranchId && <BranchMega branchId={branchId} productionBranchId={productionBranchId} items={items} onBranch={(id) => set('branchId', id)} onProduction={(id) => set('productionBranchId', id)} />}
+          {open === 'deadline' && <DeadlineMega value={v.deadline} onChange={(iso) => (setOwnDeadline(iso !== nearest), set('deadline', iso))} items={items} branches={asked} statusLabel={null} editable />}
           {open === 'channel' && <ChannelMega value={v.channel} onChange={(c) => (set('channel', c), setOpen(null))} editable />}
         </MegaMenu>
 

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useReady } from '@/features/production/api'
 import { ymd } from '@/features/production/model/calendar'
+import type { OrderBranches } from '@/features/production/types'
 import { whenLabel } from '@/features/production/view'
 import { now } from '@/lib/clock'
 import { formatMinutes, plural } from '@/lib/format'
@@ -35,6 +36,7 @@ export function DeadlineMega({
   onChange,
   items,
   order,
+  branches,
   statusLabel,
   editable,
 }: {
@@ -43,6 +45,8 @@ export function DeadlineMega({
   items: OrderItem[]
   /** number of a saved order: it may already have its place in the plan of the workshop */
   order?: string
+  /** the time of the branch that makes it, with the way to the one that hands it over */
+  branches?: OrderBranches
   /** current order state for the overdue line («стан «Друк»»), null for a new order */
   statusLabel: string | null
   editable: boolean
@@ -69,7 +73,7 @@ export function DeadlineMega({
   const gridStart = startOfWeek(month, { weekStartsOn: 1 })
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i)).filter((d, i) => i < 35 || isSameMonth(d, month))
 
-  const ready = useReady(planItems(items), order).data
+  const ready = useReady(planItems(items), order, branches).data
   const today = ymd(at)
   const readyAt = ready?.readyAt ? new Date(ready.readyAt) : null
   const early = sel && readyAt && sel < readyAt

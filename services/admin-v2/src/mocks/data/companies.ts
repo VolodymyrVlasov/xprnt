@@ -30,5 +30,6 @@ export const SEED_BRANCHES: Branch[] = [
     workshop: true,
     shelf: 'Полиця видачі B-3',
     hours: { days: [1, 2, 3, 4, 5], start: '10:00', end: '19:00', lunchStart: '13:00', lunchMinutes: 40 },
+    transferHours: 0,
   },
 ]

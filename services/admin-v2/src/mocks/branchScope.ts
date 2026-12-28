@@ -29,6 +29,7 @@ export function myBranches(user: User): MyBranches {
   return {
     branches: db.branches.filter((b) => ids.includes(b.id)).map((b) => ({ id: b.id, name: b.name, address: b.address && fullAddress(b) })),
     all: ids.length === db.branches.length,
+    home: ids.includes(homeBranch(user)) ? homeBranch(user) : ids[0],
     initial: user.role.role === 'admin' ? ALL_BRANCHES : homeBranch(user),
   }
 }
@@ -50,3 +51,19 @@ export const oneBranch = (ctx: Parameters<typeof scopeOf>[0]): string | null => 
 
 /** an order belongs to the branch that hands it over and to the one that makes it */
 export const inBranches = (o: Pick<Order, 'branch_id' | 'production_branch_id'>, ids: string[]) => ids.includes(o.branch_id) || ids.includes(o.production_branch_id)
+
+export const visibleOrder = (o: Order, user: User) => inBranches(o, visibleBranches(user))
+
+/** an order of a branch the person does not work in: it opens from the card of the client, only to look at */
+export function foreignOrder(ref: string, user: User): boolean {
+  const o = db.orders.find((x) => x.id === ref || x.number === ref)
+  return Boolean(o && !visibleOrder(o, user))
+}
+
+/** part of the income the branches of the request bring; the generated series are of the whole company */
+export function branchShare(ctx: Parameters<typeof scopeOf>[0]): number {
+  const ids = scopeOf(ctx)
+  if (ids.length === db.branches.length) return 1
+  const sum = (list: Order[]) => list.filter((o) => !['canceled', 'returned'].includes(o.status)).reduce((n, o) => n + Number(o.total_price), 0)
+  return sum(db.orders.filter((o) => ids.includes(o.branch_id))) / (sum(db.orders) || 1)
+}

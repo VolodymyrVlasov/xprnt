@@ -1,7 +1,7 @@
 /** Rows of the day timeline: people or machines. */
 import { formatMinutes } from '@/lib/format'
 
-import type { PlanResponse, PlanTask, Segment, Ymd } from './types'
+import type { BranchPlan, PlanTask, Segment, Ymd } from './types'
 import { loadOf, minuteOf, percent, piecesOn, rowsOf } from './view'
 
 export interface TimelineRow {
@@ -13,14 +13,14 @@ export interface TimelineRow {
   tasks: PlanTask[]
 }
 
-export function peopleRows(plan: PlanResponse, day: Ymd): TimelineRow[] {
+export function peopleRows(plan: BranchPlan, day: Ymd): TimelineRow[] {
   return rowsOf(plan.people, plan.tasks, [day]).map((p) => {
     const { busy, work } = loadOf(p, plan.tasks, day)
     return { id: p.id, title: p.name, sub: work ? `${percent(busy, work)} % · вільно ${formatMinutes(Math.max(0, work - busy))}` : 'не працює', open: p.days[day] ?? [], tasks: plan.tasks.filter((t) => t.employeeId === p.id) }
   })
 }
 
-export function machineRows(plan: PlanResponse, day: Ymd): TimelineRow[] {
+export function machineRows(plan: BranchPlan, day: Ymd): TimelineRow[] {
   const rows = plan.machines.map((m) => ({ id: m.id, title: m.name, open: null, tasks: plan.tasks.filter((t) => t.machineId === m.id) }))
   return [...rows, { id: 'hands', title: 'Без машини', open: null, tasks: plan.tasks.filter((t) => t.machineId === null) }]
     .map((r) => ({ ...r, pieces: piecesOn(r.tasks, day) }))
