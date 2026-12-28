@@ -76,7 +76,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 14. Калькулятор виробу — мегаменю «Додати»: ① виріб → ② параметри → ③ макети · редагування · замовлення в роботі
 Логіка: [specs/14-calc.md](specs/14-calc.md)  
-[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Help-Calc](screens/Help-Calc.html)
+[Calc-Pick](screens/Calc-Pick.html) · [Calc-Params](screens/Calc-Params.html) · [Calc-Layout](screens/Calc-Layout.html) · [Calc-Edit](screens/Calc-Edit.html) · [Calc-Locked](screens/Calc-Locked.html) · [Calc-Runs](screens/Calc-Runs.html) · [Help-Calc](screens/Help-Calc.html)
 
 ### 15. Клієнти: журнал контактів і компаній · фільтри · нічого не знайдено · новий клієнт · контакт · усе згорнуто · компанія із замовлення · обʼєднання дублікатів
 Логіка: [specs/15-clients.md](specs/15-clients.md)  
@@ -176,7 +176,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 30. Вироби: калькулятори для швидкого розрахунку, кошик
 Логіка: [specs/30-products.md](specs/30-products.md)  
-[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
+[Products-List](screens/Products-List.html) · [Products-Search](screens/Products-Search.html) · [Products-Calc](screens/Products-Calc.html) · [Products-Runs](screens/Products-Runs.html) · [Products-Runs-Add](screens/Products-Runs-Add.html) · [Products-Cart](screens/Products-Cart.html) · [Products-Empty](screens/Products-Empty.html) · [Help-Products](screens/Help-Products.html)
 
 Реалізація: `services/admin-v2/src/features/products/`.
 
