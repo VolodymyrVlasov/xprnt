@@ -15,7 +15,7 @@ import { HelpSheet } from './HelpSheet'
 import { pageTitle } from './pageTitle'
 import { Sidebar } from './Sidebar'
 
-const FIT_ROUTES = ['/orders', '/orders/new', '/super-orders', '/cash', '/bank', '/catalog/products', '/catalog/constructor', '/catalog/nomenclature', '/workshop/equipment', '/clients', '/clients/new', '/chats', '/admin/purge']
+const FIT_ROUTES = ['/orders', '/orders/new', '/super-orders', '/pos', '/cash', '/bank', '/catalog/products', '/catalog/constructor', '/catalog/nomenclature', '/workshop/equipment', '/clients', '/clients/new', '/chats', '/admin/purge']
 const isFit = (path: string) =>
   FIT_ROUTES.includes(path) || /^\/catalog\/(products|constructor|constructor\/garments|nomenclature)\/[^/]+$/.test(path) || /^\/workshop\/equipment\/[^/]+$/.test(path) || /^\/(super-orders|cash|bank)\/[^/]+$/.test(path) || /^\/orders\/[^/]+(\/(history|documents))?$/.test(path) || /^\/(preflight|imposition)\/[^/]+$/.test(path) || /^\/clients\/(contacts|companies)\/[^/]+$/.test(path)
 
