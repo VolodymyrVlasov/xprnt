@@ -82,9 +82,6 @@ const quoteSchema = z.object({
   items: z.array(z.any()).min(1, 'items'),
 })
 
-/** Volume discount: 5,5 % from 5 000 ₴ (Order-New: 11 590 → −640). */
-const autoDiscount = (sum: number) => (sum >= 5000 ? Math.round((sum * 0.055) / 10) * 10 : 0)
-
 const CHANNEL_TO_SALES: Record<NonNullable<Requisites['channel']>, SalesChannel> = { viber: 'viber', telegram: 'telegram', email: 'email', phone: 'offline', office: 'offline' }
 
 /** Нове замовлення (screens/08-order-new, logic/08-order-new.md, mega-menus logic/09). */
@@ -117,9 +114,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const items = v.items ?? []
   const sum = items.reduce((s, i) => s + i.price, 0)
   const lineDiscounts = items.reduce((s, i) => s + i.discount, 0)
-  const auto = autoDiscount(sum)
-  const manual = v.discount ? (v.discount.kind === 'pct' ? Math.round(((sum - auto) * v.discount.value) / 100) : v.discount.value) + lineDiscounts : lineDiscounts
-  const total = Math.max(0, sum - auto - manual)
+  const manual = v.discount ? (v.discount.kind === 'pct' ? Math.round((sum * v.discount.value) / 100) : v.discount.value) + lineDiscounts : lineDiscounts
+  const total = Math.max(0, sum - manual)
   const dirty = form.formState.isDirty || items.length > 0
   const overdue = Boolean(v.deadline && new Date(v.deadline).getTime() <= now().getTime())
 
@@ -241,7 +237,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         channel: values.channel ? CHANNEL_TO_SALES[values.channel] : 'offline',
         urgent: values.urgent,
         as_quote: asQuote,
-        discount_auto: auto,
         discount: manual - lineDiscounts,
         // full lines (as the calculator produced them): the document shows materials, files and reopens the calculator
         items: values.items.map(({ id: _id, ...i }) => i),
@@ -364,12 +359,11 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           {canSeePrices && (
             <section aria-label="Підсумок" className="flex h-[76px] items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
               <Stat label="Сума" value={formatMoney(sum)} />
-              <Stat label="Автознижка" value={auto ? `−${formatMoney(auto)}` : formatMoney(0)} />
               <div className="flex flex-col">
                 <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">Ручна знижка</span>
                 <span className="flex items-center gap-1">
                   <span className="num">{manual ? `−${formatMoney(manual)}` : formatMoney(0)}</span>
-                  <DiscountPopover sum={sum} base={sum - auto} given={lineDiscounts} value={values.discount} onApply={(d) => set('discount', d)} />
+                  <DiscountPopover sum={sum} given={lineDiscounts} value={values.discount} onApply={(d) => set('discount', d)} />
                 </span>
               </div>
               <div className="flex flex-col items-end">
@@ -431,7 +425,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Manual order discount: % or ₴ + required reason (manager / admin). */
-function DiscountPopover({ sum, base, given, value, onApply }: { /** of the positions, ₴ */ sum: number; /** what the percent is taken from */ base: number; /** discounts of the positions */ given: number; value: Discount | null; onApply: (d: Discount | null) => void }) {
+function DiscountPopover({ sum, given, value, onApply }: { /** of the positions, ₴ */ sum: number; /** discounts of the positions */ given: number; value: Discount | null; onApply: (d: Discount | null) => void }) {
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Discount['kind']>(value?.kind ?? 'pct')
   const [amount, setAmount] = useState(value ? String(value.value) : '')
@@ -440,8 +434,8 @@ function DiscountPopover({ sum, base, given, value, onApply }: { /** of the posi
   const { managerOrderPct } = useDiscountLimits()
   // together with the discounts of the positions
   const max = Math.max(0, maxDiscount(sum, managerOrderPct) - given)
-  const over = (kind === 'pct' ? Math.round((base * num) / 100) : num) > max + 0.01
-  const limit = kind === 'pct' ? `${String(base > 0 ? Math.floor((max / base) * 1000) / 10 : 0).replace('.', ',')} %` : formatMoney(max)
+  const over = (kind === 'pct' ? Math.round((sum * num) / 100) : num) > max + 0.01
+  const limit = kind === 'pct' ? `${String(sum > 0 ? Math.floor((max / sum) * 1000) / 10 : 0).replace('.', ',')} %` : formatMoney(max)
   const valid = num > 0 && !over && (kind === 'uah' || num <= 100) && reason.trim().length >= 3
   return (
     <Popover open={open} onOpenChange={setOpen}>

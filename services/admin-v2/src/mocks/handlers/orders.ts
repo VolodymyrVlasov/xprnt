@@ -223,8 +223,6 @@ interface CreateOrderBody {
   as_quote?: boolean
   /** the discount of the whole order, ₴; the lines have their own */
   discount?: number
-  /** the part of the total counted by the form itself */
-  discount_auto?: number
   items: Array<Omit<MockItem, 'id'>>
 }
 
@@ -359,7 +357,7 @@ export const orderHandlers = [
       const me = staffForUser(user)
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
-      const total = Math.max(0, sum - (b.discount ?? 0) - (b.discount_auto ?? 0))
+      const total = Math.max(0, sum - (b.discount ?? 0))
       const o: Order = {
         ...db.orders[0],
         company_id: seller.id,
@@ -376,7 +374,6 @@ export const orderHandlers = [
         payment_status: 'pending',
         payment_method: b.payment_method,
         total_price: total.toFixed(2),
-        discount_auto: b.discount_auto ?? 0,
         manager_id: me.id,
         manager_name: me.name,
         executor_ids: [],

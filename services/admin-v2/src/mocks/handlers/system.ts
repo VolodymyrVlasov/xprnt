@@ -1,11 +1,13 @@
 import { http, HttpResponse } from 'msw'
 
+import { canAccessPath } from '@/lib/permissions'
 import type { Role } from '@/types'
 
 import { NAV_COUNTERS } from '../data/artboard'
 import { chatStore } from '../chatStore'
 import { db, resetDb, saveDb, userByRole } from '../db'
 import { officeStore } from '../officeStore'
+import { openErrors } from '../prepressStore'
 import { settingsStore } from '../settingsStore'
 import { unreadChats } from './chats'
 import { createSiteOrder } from './orders'
@@ -13,7 +15,7 @@ import { API, error, handle, makeToken } from './utils'
 
 export const systemHandlers = [
   // Sidebar counters and the bell badge
-  http.get(`${API}/nav/counters`, handle(({ user }) => HttpResponse.json({ ...NAV_COUNTERS[user.role.role], chats: Object.values(unreadChats(user)).reduce((a, b) => a + b) }))),
+  http.get(`${API}/nav/counters`, handle(({ user }) => HttpResponse.json({ ...NAV_COUNTERS[user.role.role], preflight: canAccessPath(user.role.role, '/production/preflight') ? openErrors() : 0, chats: Object.values(unreadChats(user)).reduce((a, b) => a + b) }))),
 
   // ---- Prototype-only (Profile → Демо). Not affected by the error flag. ----
   http.post(

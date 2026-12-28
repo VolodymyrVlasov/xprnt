@@ -44,7 +44,7 @@ interface Journal<T, F, C> {
   reset: () => void
   toggleCol: (c: C) => void
 }
-function journal<T, F extends object, C>(name: string, tab: T, filters: () => F, hidden: C[]) {
+export function journal<T, F extends object, C>(name: string, tab: T, filters: () => F, hidden: C[]) {
   return create<Journal<T, F, C>>()(
     persist(
       (set) => ({

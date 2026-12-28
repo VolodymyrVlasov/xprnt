@@ -11,13 +11,14 @@ import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOpti
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
 import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderDoc'
 
-import { generateItems, historyFrame, impositionReport, preflightReport, relatedOf, synthesizeHistory } from '../data/orderDoc'
+import { generateItems, historyFrame, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { db, saveDb } from '../db'
 import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { officeStore } from '../officeStore'
 import { messageFor, quietNow } from '../orderMessages'
+import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
 import { notifyMentions } from './notifications'
 import { shortNameOf } from './companies'
@@ -52,6 +53,7 @@ function itemsOf(o: Order): DocItem[] {
     if (o.number === 'W-2481') soldStickers(db.items[o.id][0])
     saveDb()
   }
+  syncOrder(o, db.items[o.id])
   return db.items[o.id]
 }
 
@@ -88,7 +90,6 @@ export function buildDoc(o: Order): OrderDoc {
     items,
     comments: db.comments.filter((c) => c.order_id === o.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) as OrderComment[],
     client,
-    discount_auto: o.discount_auto ?? (o.number === 'W-2481' ? 220 : 0),
     reprint_of: o.reprint_of ?? null,
     on_contract: Boolean(payer?.contract && payer.contract.type !== 'offer'),
     merged: infoFor(db, o, now()),
@@ -184,7 +185,6 @@ export const orderDocHandlers = [
       // a confirmed quote of a payer with a contract joins the super-order
       if ((from === 'calculation' || from === 'remind') && !back) collect(o, user)
       if (b.status === 'successful') o.done_at = now().toISOString()
-      if (stageIndex(b.status) >= stageIndex('execution')) for (const it of itemsOf(o)) it.imposeOk = it.imposeOk || stageIndex(b.status) >= stageIndex('execution')
       if (back) {
         sysComment(o, user, `↩ Повернуто на «${ORDER_STATUS_LABEL[b.status]}»: ${b.reason}. ${b.comment}`)
         log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
@@ -280,7 +280,7 @@ export const orderDocHandlers = [
       if (refusal) return error(422, refusal)
       db.items[o.id] = nameLayouts(o.number, items)
       const total = items.reduce((s, i) => s + i.price - i.discount, 0)
-      o.total_price = Math.max(0, total - (o.discount_auto ?? 0)).toFixed(2)
+      o.total_price = total.toFixed(2)
       o.summary = items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; ')
       log(o, user, { group: 'production', text: 'Змінено склад виробів' })
       saveDb()
@@ -421,7 +421,6 @@ export const orderDocHandlers = [
         super_order_id: null,
         summary: lines.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
         reprint_of: { number: o.number, reason: b.reason, responsible: b.responsible, loss },
-        discount_auto: 0,
         manager_id: o.manager_id ?? user.id,
         manager_name: o.manager_name ?? nameOf(user),
       }
@@ -455,25 +454,6 @@ export const orderDocHandlers = [
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
       return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now()), db.shipments[o.id]?.createdAt))
-    }),
-  ),
-
-  http.get(
-    `${API}/preflight/:id`,
-    handle(({ params }) => {
-      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
-      const o = num ? findOrder(num) : undefined
-      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
-      return o && it ? HttpResponse.json(preflightReport(o, it, Number(n))) : error(404, 'Звіт не знайдено')
-    }),
-  ),
-  http.get(
-    `${API}/imposition/:id`,
-    handle(({ params }) => {
-      const [, num, n] = String(params.id).match(/^(.+)-(\d+)$/) ?? []
-      const o = num ? findOrder(num) : undefined
-      const it = o ? itemsOf(o)[Number(n) - 1] : undefined
-      return o && it && it.imposeOk ? HttpResponse.json(impositionReport(o, it, Number(n))) : error(404, 'Спуск ще не створено')
     }),
   ),
 ]

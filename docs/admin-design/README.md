@@ -216,6 +216,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/pos/`.
 
+### 41. Цех: Префлайт, Імпозинг
+Логіка: [specs/41-prepress.md](specs/41-prepress.md)  
+[Pre-List](screens/Pre-List.html) · [Pre-List-All](screens/Pre-List-All.html) · [Pre-List-Filters](screens/Pre-List-Filters.html) · [Pre-Approve](screens/Pre-Approve.html) · [Pre-Replace](screens/Pre-Replace.html) · [Pre-Profiles](screens/Pre-Profiles.html) · [Pre-Profile-Base](screens/Pre-Profile-Base.html) · [Report-Preflight](screens/Report-Preflight.html) · [Imp-List](screens/Imp-List.html) · [Imp-List-Filters](screens/Imp-List-Filters.html) · [Imp-Params](screens/Imp-Params.html) · [Report-Imposition](screens/Report-Imposition.html) · [Help-Preflight](screens/Help-Preflight.html) · [Help-Imposition](screens/Help-Imposition.html)
+
+Реалізація: `services/admin-v2/src/features/prepress/`, звіти — `features/order-doc/ReportPages.tsx`.
+
 ## Глобальні правила каркаса
 
 ```

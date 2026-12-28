@@ -5,8 +5,9 @@ import type { OrderMergedInfo, SuperOrder } from '@/features/merged/types'
 import type { OrderMoney, PayWay, Posting, Receipt } from '@/features/money/types'
 import { LIFECYCLE, ORDER_STATUS_LABEL, stageIndex } from '@/lib/status'
 import type { Order, OrderStatus } from '@/types'
-import type { DocItem, ImpositionReport, OrderEvent, OrderHistory, PreflightReport, RelatedDoc, RelatedResponse } from '@/types/orderDoc'
+import type { DocItem, OrderEvent, OrderHistory, RelatedDoc, RelatedResponse } from '@/types/orderDoc'
 import { stateOf } from '../shipmentStore'
+import { isError, seedFailed, seedFinding, seedHash, sheetMachine } from './prepress'
 
 /**
  * Synthetic document data for seeded orders (specs/21-detail, 11-odocs): line items from the order
@@ -32,7 +33,7 @@ function seedWork(name: string, qty: number, sheets: number): ItemWork {
   return { steps: [n.startsWith('візит') ? both : color, format], dryHours: 0 }
 }
 
-export const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7) >>> 0
+export const hash = seedHash
 const fmtQty = (n: number) => n.toLocaleString('uk-UA').replace(/ /g, ' ')
 
 const W2481: Array<Omit<DocItem, 'id' | 'layoutOk' | 'preflightOk' | 'imposeOk'>> = [
@@ -94,7 +95,13 @@ const W2481: Array<Omit<DocItem, 'id' | 'layoutOk' | 'preflightOk' | 'imposeOk'>
 /** Line items of a seeded order: from «Листівки А6 · 2 000 шт; Наліпки …» (prices split the total). */
 export function generateItems(o: Order): DocItem[] {
   const st = stageIndex(o.status)
-  const flags = (i: number) => ({ layoutOk: st >= 1 || i === 0, preflightOk: st >= 1 || i === 0, imposeOk: st >= stageIndex('execution') })
+  // an error found in the file stops the line before printing; later it has been accepted by a person
+  const flags = (i: number, work?: ItemWork) => {
+    const layoutOk = st >= 1 || i === 0
+    const stopped = st < stageIndex('printing') && isError(seedFinding(o.number, i + 1, Boolean(o.preflight_warning)))
+    const failed = o.status === 'execution' && Boolean(work && sheetMachine({ work } as DocItem)) && seedFailed(o.number, i + 1)
+    return { layoutOk, preflightOk: layoutOk && !stopped, imposeOk: st >= stageIndex('execution') && !stopped && !failed }
+  }
   if (o.number === 'W-2481') return W2481.map((x, i) => ({ ...x, work: seedWork(`${x.name} ${x.params}`, x.qty, [42, 21, 38][i]), id: `${o.id}-i${i + 1}`, ...flags(i) }))
   const pieces = o.summary
     .split(';')
@@ -113,7 +120,8 @@ export function generateItems(o: Order): DocItem[] {
     left -= price
     const sheets = Math.max(1, Math.ceil(qty / 24))
     const n = i + 1
-    const f = flags(i)
+    const work = seedWork(name, qty, sheets)
+    const f = flags(i, work)
     return {
       id: `${o.id}-i${n}`,
       name,
@@ -123,7 +131,7 @@ export function generateItems(o: Order): DocItem[] {
       price,
       discount: 0,
       minutes: 20 + (hash(o.number + n) % 60),
-      work: seedWork(name, qty, sheets),
+      work,
       materials: [
         { name: name.startsWith('Наліп') ? 'Плівка самоклеюча біла глянцева · Raflatac' : 'Папір крейдований 300 г/м² · SRA3', qty: `${fmtQty(sheets)} арк.` },
         { name: 'Друк 4+0 · цифровий', qty: `${fmtQty(sheets)} арк. SRA3` },
@@ -155,7 +163,7 @@ export function synthesizeHistory(o: Order, items: DocItem[], now: Date, paid: {
   const id = () => `${o.number}-h${i++}`
   ev.push({ id: id(), at: o.created_at, author: fromClient ? o.contact_name === 'приватна особа' ? o.customer_name : o.contact_name : (o.manager_name ?? 'Менеджер'), role: fromClient ? `Клієнт · ${CHANNEL_LABEL[o.channel] ?? 'сайт'}` : `Менеджер · ${CHANNEL_LABEL[o.channel] ?? 'офіс'}`, group: 'origin', text: fromClient ? `Створив замовлення на ${o.channel === 'site' ? 'сайті' : `каналі ${CHANNEL_LABEL[o.channel] ?? ''}`}` : `Створив замовлення за зверненням · ${CHANNEL_LABEL[o.channel] ?? 'офіс'}`, to: 'pending' })
   if (items.some((x) => x.preflightOk))
-    ev.push({ id: id(), at: new Date(created.getTime() + 2 * 60_000).toISOString(), author: 'Префлайт', system: true, group: 'production', text: `Префлайт · виконано під час завантаження макета · ${items.length} ${items.length === 1 ? 'файл' : 'файли'} · без помилок`, link: `/preflight/${o.number}-1` })
+    ev.push({ id: id(), at: new Date(created.getTime() + 2 * 60_000).toISOString(), author: 'Префлайт', system: true, group: 'production', text: `Префлайт · виконано під час завантаження макета · ${items.length} ${items.length === 1 ? 'файл' : 'файли'} · ${items.every((x) => x.preflightOk || !x.layoutOk) ? 'без помилок' : 'є помилки'}`, link: `/preflight/${o.number}-1` })
   if (o.manager_name && fromClient) ev.push({ id: id(), at: new Date(created.getTime() + 19 * 60_000).toISOString(), author: o.manager_name, role: 'Менеджер', group: 'status', text: 'Прийняв замовлення, призначив себе відповідальним' })
   let prev: OrderStatus = 'calculation'
   stages.forEach((s, k) => {
@@ -276,68 +284,4 @@ export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?
     })
   const { received, refunded, fiscalized } = money
   return { number: o.number, summary: { received, refunded, balance: cents(received - refunded), fiscalized }, tree }
-}
-
-export function preflightReport(o: Order, item: DocItem, n: number): PreflightReport {
-  const warn = hash(o.number + n) % 5 === 0
-  return {
-    id: `${o.number}-${n}`,
-    order: o.number,
-    item: item.name,
-    file: item.files.layout ?? `${o.number.toLowerCase()}_${n}.pdf`,
-    profile: 'Цифровий друк · CMYK',
-    started_by: 'Під час завантаження макета',
-    started_at: new Date(new Date(o.created_at).getTime() + 2 * 60_000).toISOString(),
-    duration_ms: 2400 + (hash(o.number) % 3000),
-    result: warn ? 'warn' : 'ok',
-    checks: [
-      { name: 'Роздільність зображень', expected: '≥ 300 dpi', actual: warn ? '240 dpi' : '300 dpi', status: warn ? 'warn' : 'ok' },
-      { name: 'Розмір сторінки', expected: `${item.params.split(' · ')[0]} + виліт 2 мм`, actual: item.params.split(' · ')[0].replace(/(\d+)\s*×\s*(\d+)/, (_, a: string, b: string) => `${Number(a) + 4} × ${Number(b) + 4}`), status: 'ok' },
-      { name: 'Колірна модель', expected: 'CMYK', actual: 'CMYK', status: 'ok' },
-      { name: 'Сумарне покриття фарбою', expected: '≤ 300 %', actual: '282 %', status: 'ok' },
-      { name: 'Шрифти', expected: 'вбудовані або в кривих', actual: 'вбудовано 2 з 2', status: 'ok' },
-      { name: 'Тонкі лінії', expected: '≥ 0,25 pt', actual: '0,5 pt', status: 'ok' },
-      { name: 'Текст біля краю', expected: '≥ 3 мм від лінії різу', actual: '3,5 мм', status: 'ok' },
-      { name: 'Прозорості', expected: 'сплощені', actual: 'немає', status: 'ok' },
-      ...(item.files.cutting !== undefined ? [{ name: 'Контур порізки', expected: 'шар CutContour', actual: 'є', status: 'ok' as const }] : []),
-    ],
-    log: ['[00.000] Відкрито файл', '[00.090] PDF 1.6, сторінок: 1', '[00.214] Профіль: Цифровий друк · CMYK', '[00.410] TrimBox / BleedBox знайдено', '[00.620] Вилети 2 мм з кожного боку', '[01.020] Перевірка зображень: 4', warn ? '[01.380] ! 1 зображення 240 dpi' : '[01.380] Зображення ≥ 300 dpi', '[01.640] Колірний простір: DeviceCMYK', '[01.870] TAC max 282 %', '[02.010] Шрифти: 2 вбудовано', '[02.150] Тонкі лінії ≥ 0,25 pt', '[02.260] Текст ≥ 3 мм від різу', '[02.330] Прозорості відсутні', '[02.400] Готово'],
-  }
-}
-
-export function impositionReport(o: Order, item: DocItem, n: number): ImpositionReport {
-  const m = item.params.match(/(\d+)\s*×\s*(\d+)/)
-  const d = item.params.match(/Ø\s*(\d+)/)
-  const w = m ? Number(m[1]) : d ? Number(d[1]) : 105
-  const h = m ? Number(m[2]) : d ? Number(d[1]) : 148
-  const printable = { w: 310, h: 440 }
-  const bleed = 2
-  const gap = d ? 3 : 0
-  const fit = (iw: number, ih: number) => ({ cols: Math.floor(printable.w / (iw + 2 * bleed + gap)), rows: Math.floor(printable.h / (ih + 2 * bleed + gap)) })
-  const straight = fit(w, h)
-  const turned = fit(h, w)
-  const rotated = turned.cols * turned.rows > straight.cols * straight.rows
-  const { cols, rows } = rotated ? turned : straight
-  const per = Math.max(1, cols * rows)
-  const sheets = Math.ceil(item.qty / per)
-  const overs = Math.max(2, Math.round(sheets * 0.04))
-  return {
-    id: `${o.number}-${n}`,
-    order: o.number,
-    item: item.name,
-    qty: item.qty,
-    sheet: { w: 320, h: 450, name: 'SRA3' },
-    printable,
-    item_size: rotated ? { w: h, h: w } : { w, h },
-    bleed,
-    gap,
-    layout: { cols, rows, rotated },
-    per_sheet: per,
-    sheets: sheets + overs,
-    overs,
-    utilization: Math.round(((per * (w + 2 * bleed) * (h + 2 * bleed)) / (310 * 440)) * 1000) / 10,
-    machine: 'Цифрова друкарська машина №1',
-    duplex: item.params.includes('4+4'),
-    log: [`Виріб ${w}×${h} мм, вилети ${bleed} мм`, `Розкладка ${cols} × ${rows} = ${per} шт на аркуш`, `Тираж ${item.qty} → ${sheets} арк. + запас ${overs}`, 'Мітки різу й приводки додано', 'PDF спуску збережено'],
-  }
 }
