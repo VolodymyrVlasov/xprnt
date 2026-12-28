@@ -2,10 +2,12 @@ import { delay, http, HttpResponse } from 'msw'
 
 import type { ClientFilter, ClientKind, ClientSearchResult, ClientTab, Company, CompanyRow, CompanyView, ClientOrderRow, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
 
+import { now } from '@/lib/clock'
 import { formatInt } from '@/lib/format'
 
 import { bafOrdersOf } from '../bafStore'
 import { mergeChats } from '../chatModel'
+import { debtOf, validOf } from '../contractStore'
 import { db, saveDb } from '../db'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -14,13 +16,16 @@ import { API, cursorPage, error, handle } from './utils'
 export const phoneOf = (c: Contact) => c.points.find((p) => p.kind === 'phone')?.value ?? null
 const digits = (s: string) => s.replace(/\D/g, '')
 
+/** under a contract the debt is counted from the orders — the same number as in the contract */
+const balanceOf = (c: { id: string; balance: number }) => (validOf(db, c.id, now()) ? -debtOf(db, c.id, now()) : c.balance)
+
 export function contactView(c: Contact): ContactView {
   const companies = db.members
     .filter((m) => m.contact_id === c.id && !m.until)
     .map((m) => ({ company: db.clientCompanies.find((co) => co.id === m.company_id)!, role: m.role, is_main: m.is_main }))
     .filter((x) => x.company)
     .sort((a, b) => Number(b.is_main) - Number(a.is_main))
-  return { ...c, companies }
+  return { ...c, balance: balanceOf(c), companies }
 }
 
 export function companyView(co: Company): CompanyView {
@@ -28,7 +33,7 @@ export function companyView(co: Company): CompanyView {
     .filter((m) => m.company_id === co.id && !m.until)
     .map((m) => ({ contact: db.contacts.find((c) => c.id === m.contact_id)!, role: m.role, is_main: m.is_main }))
     .filter((x) => x.contact)
-  return { ...co, members }
+  return { ...co, balance: balanceOf(co), members }
 }
 
 const contactHit = (c: Contact) => ({
@@ -96,7 +101,7 @@ function contactRow(c: Contact): ContactRow {
     telegram: c.points.find((p) => p.kind === 'telegram' && p.value.startsWith('@'))?.value ?? null,
     main_company: main?.name ?? null,
     companies_extra: Math.max(0, ms.length - 1),
-    balance: c.balance,
+    balance: balanceOf(c),
     orders_sum: c.orders_sum,
     orders_count: c.orders_count,
     last_order_at: c.last_order_at,
@@ -118,7 +123,7 @@ function companyRow(co: Company): CompanyRow {
     source: co.source ?? null,
     edo: co.edo,
     contract: co.contract ? (co.contract.type === 'offer' ? 'оферта' : `№ ${co.contract.number.replace(/^№\s*/u, '')}`) : null,
-    balance: co.balance,
+    balance: balanceOf(co),
     orders_sum: co.orders_sum,
     orders_count: co.orders_count,
     manager_name: co.manager_name,
@@ -250,7 +255,7 @@ clientsHandlers.push(
       if (contact) db.contacts.unshift(contact)
       let company: Company | null = null
       if (b.company?.name?.trim()) {
-        company = { ...db.clientCompanies[0], ...b.company, id: crypto.randomUUID(), name: b.company.name.trim(), balance: 0, orders_count: 0, orders_sum: 0, last_order_at: null, since, source: null, duplicate_of: null, archived: false, addresses: b.company.addresses ?? [], contract: { id: crypto.randomUUID(), type: 'standard', number: `№ ${String(db.clientCompanies.length + 9).padStart(2, '0')}/2026`, date: since, terms: 'відстрочка 5 днів', limit: 20000 } } as Company
+        company = { ...db.clientCompanies[0], ...b.company, id: crypto.randomUUID(), name: b.company.name.trim(), balance: 0, orders_count: 0, orders_sum: 0, last_order_at: null, since, source: null, duplicate_of: null, archived: false, addresses: b.company.addresses ?? [], contract: null } as Company
         db.clientCompanies.unshift(company)
       }
       const companyId = company?.id ?? b.link_company_id
@@ -339,6 +344,7 @@ clientsHandlers.push(
       keep.orders_sum += drop.orders_sum
       for (const m of db.members.filter((x) => x.contact_id === drop.id)) if (!db.members.some((x) => x.contact_id === keep.id && x.company_id === m.company_id)) m.contact_id = keep.id
       for (const o of db.orders) if (o.contact_id === drop.id) o.contact_id = keep.id
+      for (const x of db.contractBook.contracts) if (x.buyerId === drop.id) x.buyerId = keep.id
       for (const o of db.bafOrders) if (o.contactId === drop.id) o.contactId = keep.id
       if (drop.bafCodes) keep.bafCodes = [...new Set([...(keep.bafCodes ?? []), ...drop.bafCodes])]
       mergeChats(keep.id, drop.id)

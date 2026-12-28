@@ -69,3 +69,9 @@
   .pf, .pf.land { min-height: 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   .pf tr, .pf-sg, .pf-sum, .pf-p { break-inside: avoid; }
 }
+/* contracts and the public offer */
+.ct h2 { margin: 16px 0 4px; font: 700 13px/18px var(--font-sans); break-after: avoid; }
+.ct p { margin: 0 0 4px; }
+.ct-city { display: flex; justify-content: space-between; }
+.ct .ct-city { margin-bottom: 12px; }
+.ct-v { background: #e4e2fb; border-radius: 3px; padding: 0 3px; }
