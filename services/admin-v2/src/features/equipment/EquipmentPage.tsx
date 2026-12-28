@@ -10,12 +10,14 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, Con
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSelection } from '@/features/orders/useSelection'
+import { useBranchScope } from '@/features/branches/scope'
 import { ApiError } from '@/lib/api'
 import { formatInt, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { useEquipmentAccess } from './access'
 import { useDuplicateEquipment, useEquipmentList, useFolders, useMoveToFolder } from './api'
+import { DuplicateDialog } from './DuplicateDialog'
 import { EquipFiltersSidebar } from './EquipFiltersSidebar'
 import { EquipPicture } from './EquipIcon'
 import { EquipmentTable } from './EquipmentTable'
@@ -66,8 +68,11 @@ export function EquipmentPage() {
   const [dragId, setDragId] = useState<string | null>(null)
 
   const open = (r: EquipmentRow) => navigate(`/workshop/equipment/${r.id}`)
-  const dup = (r: EquipmentRow) =>
-    duplicate.mutate(r.id, {
+  const { multi } = useBranchScope()
+  const [copying, setCopying] = useState<EquipmentRow | null>(null)
+  const dup = (r: EquipmentRow) => (multi ? setCopying(r) : copy(r))
+  const copy = (r: EquipmentRow, branchId?: string) =>
+    duplicate.mutate({ id: r.id, branchId }, {
       onSuccess: (c) => {
         toast.success(`Створено копію «${r.name}»`)
         navigate(`/workshop/equipment/${c.id}`)
@@ -269,6 +274,7 @@ export function EquipmentPage() {
 
       <RailStack tabs={[{ label: 'Фільтри й налаштування', badge: nFilters || undefined, onClick: () => setPanelOpen(true) }]} />
       <EquipFiltersSidebar open={panelOpen} onOpenChange={setPanelOpen} total={first?.total} counts={first?.counts} />
+      <DuplicateDialog machine={copying} onClose={() => setCopying(null)} onPick={(id) => copying && copy(copying, id)} />
       <EventDialog kind={event?.kind ?? null} machine={event?.machine ?? null} onClose={() => setEvent(null)} />
       <HistorySheet machine={history} onClose={() => setHistory(null)} showCost={access.canSeeFinance} />
     </DndContext>

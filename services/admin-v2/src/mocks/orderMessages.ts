@@ -32,7 +32,7 @@ export function messageFor(o: Order, contactId: string | null, event: MessageEve
   const s = officeStore.get().messages
   const t = s.templates.find((x) => x.event === event)!
   const contact = db.contacts.find((c) => c.id === contactId)
-  const branch = db.branches.find((b) => b.name === o.delivery.point) ?? db.branches.find((b) => b.pickup)
+  const branch = db.branches.find((b) => b.id === o.branch_id) ?? db.branches[0]
   const hours = branch && hoursText(branch.hours)
   const values = {
     client: contact?.name.split(' ')[0],

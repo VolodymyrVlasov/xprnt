@@ -26,6 +26,8 @@ export function DeliveryMega({
   total,
   orderNumber,
   editable,
+  branchId,
+  productionBranchId,
   doc,
 }: {
   value: ReqDelivery
@@ -33,6 +35,9 @@ export function DeliveryMega({
   total: number
   orderNumber: string | null
   editable: boolean
+  /** the branch that hands the order over, and the one that makes it: they are chosen in «Філія» */
+  branchId: string | null
+  productionBranchId: string | null
   /** order document: ТТН, stage on the tracking strip; staff — the user works with ТТН */
   doc?: { ttn: string | null; stage: number; staff: boolean }
 }) {
@@ -43,9 +48,8 @@ export function DeliveryMega({
   const cities = useNpCities()
   const warehouses = useNpWarehouses(value.city)
   const branches = useBranches()
-  const pickup = (branches.data ?? []).filter((b) => b.pickup)
-  const workshop = branches.data?.find((b) => b.workshop)
-  const branch = branches.data?.find((b) => b.id === value.branchId)
+  const branch = branches.data?.find((b) => b.id === branchId)
+  const travels = Boolean(branchId && productionBranchId && branchId !== productionBranchId)
 
   const recipientView = (
     <div className="flex flex-col gap-1.5 text-[13px]">
@@ -107,7 +111,7 @@ export function DeliveryMega({
             <Segmented<DeliveryType>
               ariaLabel="Спосіб доставки"
               value={value.type}
-              onChange={(t) => editable && !doc?.ttn && onChange({ ...value, type: t, branchId: t === 'pickup' ? (value.branchId ?? pickup[0]?.id ?? null) : value.branchId })}
+              onChange={(t) => editable && !doc?.ttn && onChange({ ...value, type: t })}
               options={[
                 { value: 'pickup', label: (<><Store />Самовивіз</>) },
                 { value: 'np', label: (<><Truck />Нова Пошта</>) },
@@ -233,24 +237,11 @@ export function DeliveryMega({
             <div className="flex flex-col gap-2">
               <span className="text-xs leading-4 text-muted-foreground">Самовивіз · код видачі</span>
               <span className={cn('mono text-[22px] leading-8', !orderNumber && 'text-muted-foreground')}>{orderNumber ? `${orderNumber} · 4417` : 'після оформлення'}</span>
-              <Stages done={doc?.stage ?? 0} steps={[{ label: 'Готується' }, { label: 'Готово до видачі' }, { label: 'Видано' }]} />
+              <Stages done={doc?.stage ?? 0} steps={[{ label: 'Готується' }, ...(travels ? [{ label: 'Їде у філію' }] : []), { label: 'Готово до видачі' }, { label: 'Видано' }]} />
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<Building />}>Філія видачі</SecHead>
-              {!editable && doc && branch && <span className="font-medium">{branch.name}</span>}
-              <div className={cn('flex flex-wrap gap-1.5', !editable && doc && 'hidden')}>
-                {pickup.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    disabled={!editable}
-                    onClick={() => set({ branchId: b.id })}
-                    className={cn('h-7 cursor-pointer rounded-full border bg-background px-3 text-xs font-medium', value.branchId === b.id && 'border-primary bg-primary text-primary-foreground')}
-                  >
-                    {b.name}
-                  </button>
-                ))}
-              </div>
+              {branch && <span className="font-medium">{branch.name}</span>}
               {branch && (
                 <>
                   <Line icon={<MapPin />}>{branch.address}</Line>
@@ -280,7 +271,7 @@ export function DeliveryMega({
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<MapIcon />}>Маршрут</SecHead>
-              <Line icon={<Store />}>Звідки: {workshop?.address}</Line>
+              <Line icon={<Store />}>Звідки: {branch?.address}</Line>
               {!editable && doc ? (
                 <>
                   <Line icon={<MapIcon />}>Куди: {value.address ?? '—'}</Line>

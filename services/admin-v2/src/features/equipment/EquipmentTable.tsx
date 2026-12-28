@@ -6,6 +6,7 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useBranchScope } from '@/features/branches/scope'
 import { formatInt, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -82,6 +83,7 @@ function OptionChips({ names }: { names: string[] }) {
 }
 
 function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r: EquipmentRow; selected: boolean; dragging: boolean; canDrag: boolean; onClick: (e: React.MouseEvent) => void; onOpen: () => void; onContext: () => void }) {
+  const { showBranch, nameOf } = useBranchScope()
   const d = useDraggable({ id: `row:${r.id}`, disabled: !canDrag })
   return (
     <tr
@@ -110,6 +112,7 @@ function Row({ r, selected, dragging, canDrag, onClick, onOpen, onContext }: { r
       <td className="overflow-hidden">
         <OptionChips names={r.options} />
       </td>
+      {showBranch && <td className="truncate">{nameOf(r.branchId)}</td>}
       <td>
         <StatusChip status={r.status} />
       </td>
@@ -137,6 +140,7 @@ export function EquipmentTable(p: {
   onRowOpen: (r: EquipmentRow) => void
   onRowContext: (r: EquipmentRow) => void
 }) {
+  const { showBranch } = useBranchScope()
   const head = (key: 'name' | 'status', label: string) => {
     const active = p.sort.startsWith(key)
     const desc = p.sort.endsWith('desc')
@@ -162,6 +166,7 @@ export function EquipmentTable(p: {
             <col style={{ width: 72 }} />
             <col style={{ width: '30%' }} />
             <col />
+            {showBranch && <col style={{ width: 140 }} />}
             <col style={{ width: 108 }} />
           </colgroup>
           <thead>
@@ -171,6 +176,7 @@ export function EquipmentTable(p: {
                 {head('name', 'Назва')}
               </th>
               <th className={th}>Опції</th>
+              {showBranch && <th className={th}>Філія</th>}
               <th className={th} aria-sort={p.sort.startsWith('status') ? (p.sort.endsWith('desc') ? 'descending' : 'ascending') : undefined}>
                 {head('status', 'Стан')}
               </th>
@@ -189,6 +195,7 @@ export function EquipmentTable(p: {
                     <td>
                       <Skeleton className={cn('h-5 w-1/2', p.state !== 'loading' && 'animate-none')} />
                     </td>
+                    {showBranch && <td />}
                     <td>
                       <Skeleton className={cn('h-5 w-14', p.state !== 'loading' && 'animate-none')} />
                     </td>

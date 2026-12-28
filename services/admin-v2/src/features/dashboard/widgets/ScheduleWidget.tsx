@@ -52,11 +52,16 @@ export function ScheduleWidget({ w, edit, initialScope }: WidgetProps & { initia
         <WidgetSkeleton rows={4} height={36} />
       ) : (
         <>
-          {scope === 'day' ? (
-            <Timeline compact rows={peopleRows(q.data, today)} branch={q.data.branch} day={today} renderTask={(t) => <TaskCard task={t} people={q.data.people} canEdit={false} />} />
-          ) : (
-            <WeekLoad compact plan={q.data} days={daysBetween(monday, sunday).filter((d) => q.data.branch.days.includes(isoDay(d)))} />
-          )}
+          {q.data.plans.map((plan) => (
+            <section key={plan.branchId} className="flex flex-col gap-1.5">
+              {q.data.plans.length > 1 && <h3 className="m-0 text-xs leading-4 font-semibold">{plan.name}</h3>}
+              {scope === 'day' ? (
+                <Timeline compact rows={peopleRows(plan, today)} branch={plan.branch} day={today} renderTask={(t) => <TaskCard task={t} people={plan.people} canEdit={false} />} />
+              ) : (
+                <WeekLoad compact plan={plan} days={daysBetween(monday, sunday).filter((d) => plan.branch.days.includes(isoDay(d)))} />
+              )}
+            </section>
+          ))}
           <PlanLegend week={scope === 'week'} />
         </>
       )}

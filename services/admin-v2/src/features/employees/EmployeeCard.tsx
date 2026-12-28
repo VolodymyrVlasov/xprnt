@@ -7,12 +7,15 @@ import { DateInput } from '@/components/shared/DateInput'
 import { Segmented } from '@/components/shared/Segmented'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { BranchField } from '@/features/branches/BranchField'
+import { useBranchScope } from '@/features/branches/scope'
 import { NomCard } from '@/features/nomenclature/parts'
 import { ymd } from '@/features/production/model/calendar'
 import type { Absence, AbsenceType, Employee, PlanRole } from '@/features/production/types'
@@ -50,9 +53,10 @@ export function EmployeeCard() {
 }
 
 function Form({ data, employee }: { data: EmployeesState; employee: Employee | null }) {
+  const { multi, branchId } = useBranchScope()
   const navigate = useNavigate()
   const save = useSaveEmployee()
-  const [initial] = useState<Employee>(() => employee ?? { ...BLANK, scheduleId: data.schedules[0]?.id ?? null })
+  const [initial] = useState<Employee>(() => employee ?? { ...BLANK, scheduleId: data.schedules[0]?.id ?? null, branchId: branchId ?? '' })
   const [e, setE] = useState(initial)
   const [schedule, setSchedule] = useState<'new' | 'edit' | null>(null)
   const leaving = useRef(false)
@@ -60,7 +64,7 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
   usePageTitle(employee ? fullName(e) || null : null)
 
   const dirty = JSON.stringify(e) !== JSON.stringify(initial)
-  const ready = e.name.trim() !== '' && e.lastname.trim() !== '' && e.title.trim() !== ''
+  const ready = e.name.trim() !== '' && e.lastname.trim() !== '' && e.title.trim() !== '' && (!multi || e.branchId !== '')
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
   useEffect(() => {
     if (!dirty) return
@@ -126,6 +130,23 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
                 </Select>
               </Field>
             </NomCard>
+            {multi && (
+              <NomCard title="Філії">
+                <BranchField label="Основна філія" value={e.branchId} branches={data.branches} onChange={(id) => up({ branchId: id, extraBranchIds: e.extraBranchIds.filter((x) => x !== id) })} />
+                <Field label="Також працює" plain>
+                  <div className="flex flex-col gap-2">
+                    {data.branches
+                      .filter((b) => b.id !== e.branchId)
+                      .map((b) => (
+                        <label key={b.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                          <Checkbox checked={e.extraBranchIds.includes(b.id)} onCheckedChange={(on) => up({ extraBranchIds: on === true ? [...e.extraBranchIds, b.id] : e.extraBranchIds.filter((x) => x !== b.id) })} />
+                          {b.name}
+                        </label>
+                      ))}
+                  </div>
+                </Field>
+              </NomCard>
+            )}
             <Absences value={e.absences} onChange={(absences) => up({ absences })} />
           </div>
 

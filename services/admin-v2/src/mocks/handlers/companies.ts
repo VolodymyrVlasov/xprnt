@@ -1,14 +1,15 @@
 import { http, HttpResponse } from 'msw'
 
 import { branchError, fullAddress, hoursText } from '@/features/branches/model'
-import type { Branch } from '@/features/branches/types'
+import type { Branch, BranchRow } from '@/features/branches/types'
 import { cleanIban, companyErrors, firstError, incomeLimit, limitLeft, limitState, normalize, shortName, taxText } from '@/features/companies/model'
 import type { CompaniesState, Organization, OwnCompany } from '@/features/companies/types'
 import { now } from '@/lib/clock'
-import type { User } from '@/types'
+import type { OrderStatus, User } from '@/types'
 
 import { myBranches } from '../branchScope'
-import { db, saveDb } from '../db'
+import { db, planSettingsOf, saveDb } from '../db'
+import { equipmentState } from '../equipmentStore'
 import { incomeOf, openShift } from '../moneyStore'
 import { API, error, handle } from './utils'
 
@@ -49,7 +50,7 @@ export const companyHandlers = [
       const i = db.ownCompanies.findIndex((x) => x.id === c.id)
       if (!isNew && i < 0) return error(404, 'Компанію не знайдено')
       if (c.code && db.ownCompanies.some((x) => x.id !== c.id && x.code === c.code)) return error(409, 'Компанія з таким кодом уже є')
-      if (!c.retail && openShift(db, c.id)) return error(409, 'Спершу закрийте зміну в «Касі»')
+      if (!c.retail && db.branches.some((b) => openShift(db, { companyId: c.id, branchId: b.id }))) return error(409, 'Спершу закрийте зміну в «Касі»')
       if (!c.isDefault && !db.ownCompanies.some((x) => x.id !== c.id && x.isDefault)) return error(422, 'Одна компанія має бути за замовчуванням')
       if (c.isDefault) for (const x of db.ownCompanies) x.isDefault = false
       if (isNew) db.ownCompanies.push(c)
@@ -61,10 +62,20 @@ export const companyHandlers = [
   http.get(`${API}/references/organizations`, handle(({ user }) => HttpResponse.json(db.ownCompanies.map((c) => organization(c, user))))),
 ]
 
+/** the workshop still has work to do on these */
+const MAKING: OrderStatus[] = ['pending', 'paid', 'execution', 'printing', 'printed', 'postprint']
+
 export const branchHandlers = [
   // the branches the person sees: the choice in the header
   http.get(`${API}/branches/mine`, handle(({ user }) => HttpResponse.json(myBranches(user)), { failable: false })),
-  http.get(`${API}/branches`, handle(({ user }) => denied(user) ?? HttpResponse.json(db.branches))),
+  http.get(`${API}/branches`, handle(
+      ({ user }) =>
+        denied(user) ??
+        HttpResponse.json(
+          db.branches.map((b): BranchRow => ({ ...b, employees: db.employees.filter((e) => e.branchId === b.id).length, equipment: equipmentState.items.filter((m) => m.branchId === b.id).length })),
+        ),
+    ),
+  ),
   http.put(
     `${API}/branches/:id`,
     handle(async ({ params, request, user }) => {
@@ -76,8 +87,13 @@ export const branchHandlers = [
       if (wrong) return error(422, wrong)
       const i = db.branches.findIndex((x) => x.id === b.id)
       if (!isNew && i < 0) return error(404, 'Філію не знайдено')
+      if (!isNew && db.branches[i].workshop && !b.workshop) {
+        const machines = equipmentState.items.filter((m) => m.branchId === b.id).length
+        const work = db.orders.filter((o) => o.production_branch_id === b.id && MAKING.includes(o.status)).length
+        if (machines || work) return error(409, `Цех не можна вимкнути: ${[machines && `обладнання — ${machines}`, work && `незавершені замовлення — ${work}`].filter(Boolean).join(', ')}`)
+      }
       // «Готово о» of the plan has to stay inside of the working day
-      const ready = db.planSettings.standardReady
+      const ready = planSettingsOf(b.id).standardReady
       if (b.workshop && !(ready > b.hours.start && ready <= b.hours.end)) return error(422, `Замовлення готові о ${ready}: це поза робочим днем. Змініть «Готово о» в «Графіку робіт»`)
       if (isNew) db.branches.push(b)
       else {
@@ -93,6 +109,6 @@ export const branchHandlers = [
   // the branches as an order needs them
   http.get(
     `${API}/references/branches`,
-    handle(() => HttpResponse.json(db.branches.map((b) => ({ id: b.id, name: b.name, address: fullAddress(b), hours: hoursText(b.hours), phone: b.phone, shelf: b.shelf, pickup: b.pickup, workshop: b.workshop })))),
+    handle(() => HttpResponse.json(db.branches.map((b) => ({ id: b.id, name: b.name, address: b.address && fullAddress(b), hours: hoursText(b.hours), phone: b.phone, shelf: b.shelf, pickup: b.pickup, workshop: b.workshop })))),
   ),
 ]

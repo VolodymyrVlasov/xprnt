@@ -49,7 +49,13 @@ export interface ReturnedLine {
   sum: number
 }
 
-export interface Receipt {
+/** a cash register belongs to a company in a branch */
+export interface Till {
+  companyId: string
+  branchId: string
+}
+
+export interface Receipt extends Till {
   id: string
   key?: string
   /** unique tag of the request: Вчасно.Каса does not issue a second receipt for the same tag */
@@ -58,7 +64,6 @@ export interface Receipt {
   number: string | null
   kind: ReceiptKind
   state: ReceiptState
-  companyId: string
   shiftId: string | null
   orderId: string | null
   method: PayWay
@@ -84,9 +89,8 @@ export interface ServiceError {
   text: string
 }
 
-export interface Shift {
+export interface Shift extends Till {
   id: string
-  companyId: string
   number: number
   openedAt: string
   closed: Posting | null
@@ -107,10 +111,11 @@ export interface ShiftTotals {
 }
 export interface ShiftView extends Shift, ShiftTotals {
   companyName: string
+  branchName: string
 }
-export interface CompanyShift {
-  companyId: string
+export interface CompanyShift extends Till {
   companyName: string
+  branchName: string
   register: string
   /** money in the drawer: it stays there between the shifts */
   drawer: number
@@ -211,6 +216,7 @@ export interface Target {
 
 export interface ReceiptRow extends Receipt {
   companyName: string
+  branchName: string
   orderNumber: string | null
   client: string | null
 }
@@ -274,6 +280,8 @@ export interface OrderMoney {
 
 export type AcquiringId = 'liqpay' | 'monopay'
 export type ServiceId = 'prro' | AcquiringId | BankId
+/** connected once for the whole company; a cash register — in every branch */
+export type CompanyService = Exclude<ServiceId, 'prro'>
 export interface Connection {
   state: 'off' | 'on' | 'error'
   /** last characters of the key: the key itself never comes back from the server */
@@ -305,7 +313,9 @@ export interface MoneyRules {
 export interface MoneySettings {
   rules: MoneyRules
   /** company id → service */
-  connections: Record<string, Partial<Record<ServiceId, Connection>>>
+  connections: Record<string, Partial<Record<CompanyService, Connection>>>
+  /** Вчасно.Каса: a register of its own in every branch, by `registerKey` */
+  registers: Record<string, Connection>
 }
 
 /** everything the section stores */

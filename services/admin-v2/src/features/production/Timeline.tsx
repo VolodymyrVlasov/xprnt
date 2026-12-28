@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 import { lunchOf, toHHMM, toMin, ymd } from './model/calendar'
 import type { TimelineRow } from './rows'
-import type { BranchHours, PlanResponse, PlanTask, Segment, Ymd } from './types'
+import type { BranchHours, BranchPlan, PlanTask, Segment, Ymd } from './types'
 import { dayLabel, HATCH, KIND_COLOR, KIND_LABEL, KINDS, loadOf, minuteOf, percent, piecesOn, rowsOf } from './view'
 
 /** One day of the workshop: rows of people or machines, bars of operations (Report-Schedule, Widget-Schedule). */
@@ -95,7 +95,7 @@ function TaskBar({ task, segment, compact, style, children }: { task: PlanTask; 
 }
 
 /** Load of people by days (week scale). */
-export function WeekLoad({ plan, days, compact, onDay }: { plan: PlanResponse; days: Ymd[]; compact?: boolean; onDay?: (d: Ymd) => void }) {
+export function WeekLoad({ plan, days, compact, onDay }: { plan: BranchPlan; days: Ymd[]; compact?: boolean; onDay?: (d: Ymd) => void }) {
   const today = ymd(now())
   const grid = { gridTemplateColumns: `${compact ? 104 : 170}px repeat(${days.length}, minmax(0, 1fr))` }
   return (

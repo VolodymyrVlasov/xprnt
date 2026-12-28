@@ -54,7 +54,9 @@ describe('settings', () => {
     const wrong = { ...s, forms: { ...s.forms, receipt: { ...s.forms.receipt, printerId: 'pr-documents' } } }
     expect((await ask(admin, 'PUT', '/print-settings', wrong)).status).toBe(422)
     expect((await ask(admin, 'PUT', '/print-settings', { ...s, printers: s.printers.slice(1) })).status).toBe(422)
+    db.branches.push({ ...db.branches[0], id: 'lviv', name: 'Львів' })
     const other = (await ask<PrintSettings>(admin, 'GET', '/print-settings?branchId=lviv')).body
+    db.branches.pop()
     expect([s.branchId, other.branchId, other.printers.length]).toEqual(['podil', 'lviv', 0])
   })
   it('rates: prices follow, the history grows, the reset returns them', async () => {

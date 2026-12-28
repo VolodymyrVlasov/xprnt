@@ -1,12 +1,13 @@
 import { delay, http, HttpResponse } from 'msw'
 
 import { limitLeft } from '@/features/companies/model'
-import { BANK_LABEL, isAcquiring, operationLeft, operationState, SERVICE_LABEL, servicesOf, splitSum } from '@/features/money/model'
-import type { BankId, BankOperation, Connection, MoneyRules, NewConnection, OperationRow, OperationView, Payout, PayoutRow, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView } from '@/features/money/types'
+import { BANK_LABEL, isAcquiring, operationLeft, operationState, registerKey, SERVICE_LABEL, servicesOf, splitSum } from '@/features/money/model'
+import type { BankId, BankOperation, CompanyShift, Connection, MoneyRules, NewConnection, OperationRow, OperationView, Payout, PayoutRow, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView, Till } from '@/features/money/types'
 import { cents } from '@/features/merged/model'
 import { now } from '@/lib/clock'
 import type { Order, User } from '@/types'
 
+import { foreignOrder, scopeOf, visibleBranches } from '../branchScope'
 import { db, saveDb } from '../db'
 import { find as findMerged, type Result } from '../mergedStore'
 import * as store from '../moneyStore'
@@ -47,7 +48,7 @@ const onOrder = (f: (o: Order, c: Ctx) => Response | Promise<Response>) =>
 const onReceipt = (f: (r: Receipt, c: Ctx) => Response | Promise<Response>) =>
   staff((c) => {
     const r = db.money.receipts.find((x) => x.id === decodeURIComponent(String(c.params.id)))
-    return r ? f(r, c) : error(404, 'Чек не знайдено')
+    return r && visibleBranches(c.user).includes(r.branchId) ? f(r, c) : error(404, 'Чек не знайдено')
   })
 const onOperation = (f: (o: BankOperation, c: Ctx) => Response | Promise<Response>) =>
   admin((c) => {
@@ -64,9 +65,10 @@ const inPeriod = (url: URL, at: string) => {
 
 // ---------------------------------------------------------------- views
 
+const branchName = (id: string) => db.branches.find((b) => b.id === id)?.name ?? ''
 function receiptRow(r: Receipt): ReceiptRow {
   const o = r.orderId ? orderBy(r.orderId) : undefined
-  return { ...r, companyName: store.companyName(db, r.companyId), orderNumber: o?.number ?? null, client: o?.customer_name ?? null }
+  return { ...r, companyName: store.companyName(db, r.companyId), branchName: branchName(r.branchId), orderNumber: o?.number ?? null, client: o?.customer_name ?? null }
 }
 
 export function receiptView(r: Receipt): ReceiptView {
@@ -78,7 +80,7 @@ export function receiptView(r: Receipt): ReceiptView {
   const vat = db.ownCompanies.find((c) => c.id === r.companyId)?.vat
   return {
     ...receiptRow(r),
-    register: store.connection(db, r.companyId, 'prro').name || '—',
+    register: store.register(db, r).name || '—',
     shiftNumber: db.money.shifts.find((s) => s.id === r.shiftId)?.number ?? null,
     vat: vat && (r.kind === 'sale' || r.kind === 'return') ? cents(r.amount / 6) : null,
     lines: r.returned?.length
@@ -96,7 +98,7 @@ export function receiptView(r: Receipt): ReceiptView {
   }
 }
 
-const shiftView = (s: (typeof db.money.shifts)[number]): ShiftView => ({ ...s, ...store.shiftTotals(db, s), companyName: store.companyName(db, s.companyId) })
+const shiftView = (s: (typeof db.money.shifts)[number]): ShiftView => ({ ...s, ...store.shiftTotals(db, s), companyName: store.companyName(db, s.companyId), branchName: branchName(s.branchId) })
 
 function payoutRow(p: Payout | null): PayoutRow | null {
   if (!p) return null
@@ -118,14 +120,23 @@ function operationView(o: BankOperation): OperationView {
 
 const BY_METHOD = (r: Receipt): PayWay | 'service' => (r.kind === 'cashIn' || r.kind === 'cashOut' ? 'service' : r.method)
 
+/** a register of every company that takes cash and cards, in every branch of the request */
+const tills = (scope: string[]) => scope.flatMap((branchId) => db.ownCompanies.filter((c) => c.retail || store.openShift(db, { companyId: c.id, branchId })).map((c) => ({ c, companyId: c.id, branchId })))
+const tillAt = (params: Ctx['params'], user: User): Till | null => {
+  const till = { companyId: String(params.companyId), branchId: String(params.branchId) }
+  return visibleBranches(user).includes(till.branchId) && db.ownCompanies.some((c) => c.id === till.companyId) ? till : null
+}
+
 export const moneyHandlers = [
   // -------------------------------------------------------------- receipts
   http.get(
     `${API}/fiscal/receipts`,
-    staff(({ url }) => {
+    staff((ctx) => {
+      const { url } = ctx
+      const scope = scopeOf(ctx)
       const q = query(url)
       const [companies, methods, states, by] = ['companies', 'methods', 'states', 'by'].map((n) => list(url, n))
-      const period = db.money.receipts.filter((r) => (url.searchParams.get('tab') === 'errors' ? r.state === 'error' : inPeriod(url, r.at))).map(receiptRow)
+      const period = db.money.receipts.filter((r) => scope.includes(r.branchId)).filter((r) => (url.searchParams.get('tab') === 'errors' ? r.state === 'error' : inPeriod(url, r.at))).map(receiptRow)
       const all = period
         .filter((r) => !companies || companies.includes(r.companyId))
         .filter((r) => !methods || methods.includes(BY_METHOD(r)))
@@ -147,13 +158,14 @@ export const moneyHandlers = [
       return HttpResponse.json(page)
     }),
   ),
-  http.get(`${API}/fiscal/receipts/errors/count`, staff(() => HttpResponse.json({ count: db.money.receipts.filter((r) => r.state === 'error').length }))),
+  http.get(`${API}/fiscal/receipts/errors/count`, staff((ctx) => HttpResponse.json({ count: db.money.receipts.filter((r) => r.state === 'error' && scopeOf(ctx).includes(r.branchId)).length }))),
   /** orders for «Фіскалізувати чек»: those without a receipt first */
   http.get(
     `${API}/fiscal/orders`,
-    staff(({ url }) => {
-      const q = query(url)
-      const rows = db.orders.filter((o) => (o.payment_status === 'paid' || db.money.payments.some((p) => p.orderId === o.id && !p.canceled)) && (!q || has([o.number, o.customer_name, o.contact_name], q))).map((o) => store.moneyOf(db, o))
+    staff((ctx) => {
+      const q = query(ctx.url)
+      const scope = scopeOf(ctx)
+      const rows = db.orders.filter((o) => scope.includes(o.branch_id) && (o.payment_status === 'paid' || db.money.payments.some((p) => p.orderId === o.id && !p.canceled)) && (!q || has([o.number, o.customer_name, o.contact_name], q))).map((o) => store.moneyOf(db, o))
       return HttpResponse.json(rows.filter((m) => m.missing > 0 || (q && (m.fiscalized > 0 || (m.baf && m.baf.paid > m.baf.refunded)))).sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)).slice(0, 30))
     }),
   ),
@@ -163,7 +175,7 @@ export const moneyHandlers = [
     staff(async ({ request, user }) => {
       const b = (await request.json()) as store.NewSale & { orderId: string }
       const o = orderBy(b.orderId)
-      if (!o) return error(422, 'Виберіть замовлення')
+      if (!o || foreignOrder(o.id, user)) return error(422, 'Виберіть замовлення')
       await delay(500)
       return done(store.issueSale(db, o, b, now(), me(user)), receiptView, 201)
     }),
@@ -172,7 +184,7 @@ export const moneyHandlers = [
     `${API}/fiscal/lookup`,
     staff(({ url }) => {
       const o = orderBy(url.searchParams.get('orderId') ?? '')
-      return o ? done(store.lookupReceipt(db, o, url.searchParams.get('number') ?? ''), (v) => ({ ...v, register: store.connection(db, o.company_id, 'prro').name })) : error(422, 'Виберіть замовлення')
+      return o ? done(store.lookupReceipt(db, o, url.searchParams.get('number') ?? ''), (v) => ({ ...v, register: store.register(db, store.tillOf(o)).name })) : error(422, 'Виберіть замовлення')
     }),
   ),
   http.post(
@@ -180,7 +192,7 @@ export const moneyHandlers = [
     staff(async ({ request, user }) => {
       const b = (await request.json()) as { key?: string; orderId: string; number: string; at: string; reason: string }
       const o = orderBy(b.orderId)
-      return o ? done(store.recordOutside(db, o, { ...b, at: new Date(b.at) }, now(), me(user)), receiptView, 201) : error(422, 'Виберіть замовлення')
+      return o && !foreignOrder(o.id, user) ? done(store.recordOutside(db, o, { ...b, at: new Date(b.at) }, now(), me(user)), receiptView, 201) : error(422, 'Виберіть замовлення')
     }),
   ),
   http.post(`${API}/fiscal/receipts/:id/retry`, onReceipt(async (r, { user }) => (await delay(500), done(store.retryReceipt(db, r, now(), me(user)), receiptView)))),
@@ -197,28 +209,39 @@ export const moneyHandlers = [
   // -------------------------------------------------------------- shifts
   http.get(
     `${API}/fiscal/shifts`,
-    staff(({ user }) =>
+    staff((ctx) =>
       HttpResponse.json(
-        db.ownCompanies.filter((c) => c.retail || store.openShift(db, c.id)).map((c) => {
-          const s = store.openShift(db, c.id)
+        tills(scopeOf(ctx)).map(({ c, ...till }): CompanyShift => {
+          const s = store.openShift(db, till)
           const year = now().getFullYear()
-          return { companyId: c.id, companyName: store.companyName(db, c.id), register: store.connection(db, c.id, 'prro').name, drawer: store.drawerOf(db, c.id), ...(user.role.role === 'admin' && { limitLeft: limitLeft(c.tax, year, store.incomeOf(db, c, year)) }), shift: s ? shiftView(s) : null }
+          return { ...till, companyName: store.companyName(db, c.id), branchName: branchName(till.branchId), register: store.register(db, till).name, drawer: store.drawerOf(db, till), ...(ctx.user.role.role === 'admin' && { limitLeft: limitLeft(c.tax, year, store.incomeOf(db, c, year)) }), shift: s ? shiftView(s) : null }
         }),
       ),
     ),
   ),
-  http.get(`${API}/fiscal/shifts/closed`, staff(({ url }) => {
-    const page = cursorPage(url, db.money.shifts.filter((s) => s.closed).sort((a, b) => b.closed!.at.localeCompare(a.closed!.at)))
+  http.get(`${API}/fiscal/shifts/closed`, staff((ctx) => {
+    const scope = scopeOf(ctx)
+    const page = cursorPage(ctx.url, db.money.shifts.filter((s) => s.closed && scope.includes(s.branchId)).sort((a, b) => b.closed!.at.localeCompare(a.closed!.at)))
     return HttpResponse.json({ ...page, items: page.items.map(shiftView) })
   })),
   http.post(
-    `${API}/fiscal/shifts/:companyId/cash`,
+    `${API}/fiscal/shifts/:companyId/:branchId/cash`,
     staff(async ({ params, request, user }) => {
+      const till = tillAt(params, user)
+      if (!till) return error(404, 'Касу не знайдено')
       const b = (await request.json()) as { key?: string; kind: 'cashIn' | 'cashOut'; amount: number; comment: string }
-      return done(store.moveCash(db, String(params.companyId), b, now(), me(user)), receiptRow, 201)
+      return done(store.moveCash(db, till, b, now(), me(user)), receiptRow, 201)
     }),
   ),
-  http.post(`${API}/fiscal/shifts/:companyId/close`, staff(async ({ params, user }) => (await delay(500), done(store.closeShift(db, String(params.companyId), now(), me(user)), shiftView)))),
+  http.post(
+    `${API}/fiscal/shifts/:companyId/:branchId/close`,
+    staff(async ({ params, user }) => {
+      const till = tillAt(params, user)
+      if (!till) return error(404, 'Касу не знайдено')
+      await delay(500)
+      return done(store.closeShift(db, till, now(), me(user)), shiftView)
+    }),
+  ),
 
   // -------------------------------------------------------------- payments of an order
   http.get(`${API}/orders/:ref/money`, onOrder((o) => HttpResponse.json(store.moneyOf(db, o)))),
@@ -251,7 +274,7 @@ export const moneyHandlers = [
     staff(async ({ params, request, user }) => {
       const p = db.money.payments.find((x) => x.id === decodeURIComponent(String(params.id)))
       const { reason } = (await request.json()) as { reason: string }
-      return p ? done(store.cancelPayment(db, p, reason, now(), me(user))) : error(404, 'Оплату не знайдено')
+      return p && !foreignOrder(p.orderId, user) ? done(store.cancelPayment(db, p, reason, now(), me(user))) : error(404, 'Оплату не знайдено')
     }),
   ),
 
@@ -335,35 +358,51 @@ export const moneyHandlers = [
       return HttpResponse.json(db.money.settings)
     }),
   ),
-  http.post(`${API}/payment-settings/:companyId/:service/check`, admin(async ({ params, request }) => onService(params, async (companyId, service) => {
+  http.post(`${API}/payment-settings/:companyId/:service/check`, admin(async (c) => onService(c, async (at) => {
     await delay(500)
-    const b = (await request.json()) as NewConnection
-    return HttpResponse.json(probe(store.connection(db, companyId, service), b))
+    return HttpResponse.json(probe(at.read(), (await c.request.json()) as NewConnection))
   }))),
-  http.put(`${API}/payment-settings/:companyId/:service`, admin(async ({ params, request }) => onService(params, async (companyId, service) => {
-    const b = (await request.json()) as NewConnection
-    const was = store.connection(db, companyId, service)
+  http.put(`${API}/payment-settings/:companyId/:service`, admin(async (c) => onService(c, async ({ companyId, service, read, write }) => {
+    const b = (await c.request.json()) as NewConnection
+    const was = read()
     const e = probe(was, b)
     if (!e.ok) return error(422, e.text)
     if (isAcquiring(service) && (!b.account || store.connection(db, companyId, b.account).state === 'off')) return error(422, 'Виберіть рахунок для виплат')
-    db.money.settings.connections[companyId] = { ...db.money.settings.connections[companyId], [service]: { state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, account: isAcquiring(service) ? b.account : null, from: b.from, error: null } satisfies Connection }
+    write({ state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, account: isAcquiring(service) ? b.account : null, from: b.from, error: null })
     saveDb()
     return HttpResponse.json(db.money.settings)
   }))),
-  http.delete(`${API}/payment-settings/:companyId/:service`, admin(({ params }) => onService(params, (companyId, service) => {
-    if (service === 'prro' && store.openShift(db, companyId)) return error(409, 'Спершу закрийте зміну')
+  http.delete(`${API}/payment-settings/:companyId/:service`, admin((c) => onService(c, ({ companyId, service, branchId, write }) => {
+    if (service === 'prro' && store.openShift(db, { companyId, branchId })) return error(409, 'Спершу закрийте зміну')
     const tied = (['liqpay', 'monopay'] as const).find((s) => store.connection(db, companyId, s).account === service)
     if (tied) return error(409, `На рахунок ${BANK_LABEL[service as BankId]} приходять виплати ${SERVICE_LABEL[tied]}`)
-    delete db.money.settings.connections[companyId]?.[service]
+    write(null)
     saveDb()
     return HttpResponse.json(db.money.settings)
   }))),
 ]
 
-function onService(params: Ctx['params'], f: (companyId: string, service: ServiceId) => Response | Promise<Response>) {
+interface ServiceAt {
+  companyId: string
+  service: ServiceId
+  /** only a cash register belongs to a branch */
+  branchId: string
+  read: () => Connection
+  write: (c: Connection | null) => void
+}
+function onService({ params, url }: Ctx, f: (at: ServiceAt) => Response | Promise<Response>) {
   const c = db.ownCompanies.find((x) => x.id === params.companyId)
   const service = c && servicesOf(c).find((s) => s === params.service)
-  return service ? f(String(params.companyId), service) : error(404, 'Підключення не знайдено')
+  const branchId = url.searchParams.get('branchId') ?? db.branches[0].id
+  if (!c || !service || !db.branches.some((b) => b.id === branchId)) return error(404, 'Підключення не знайдено')
+  const { settings } = db.money
+  const at = { companyId: c.id, service, branchId }
+  if (service === 'prro') {
+    const key = registerKey(at)
+    return f({ ...at, read: () => store.register(db, at), write: (x) => (x ? (settings.registers[key] = x) : delete settings.registers[key]) })
+  }
+  const own = (settings.connections[c.id] ??= {})
+  return f({ ...at, read: () => store.connection(db, c.id, service), write: (x) => (x ? (own[service] = x) : delete own[service]) })
 }
 
 /** MOCK of the check: a new key works, the old one answers what it has answered before */

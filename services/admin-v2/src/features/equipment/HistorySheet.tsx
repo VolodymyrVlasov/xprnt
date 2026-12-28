@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { uk } from 'date-fns/locale'
-import { Check, CircleAlert, History, X } from 'lucide-react'
+import { ArrowRightLeft, Check, CircleAlert, History, X } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { Avatar } from '@/components/order/requisites/parts'
@@ -63,15 +63,16 @@ export function HistorySheet({ machine, onClose, showCost }: { machine: { id: st
 
 function EventRow({ e, showCost }: { e: EquipmentEvent; showCost: boolean }) {
   const breakdown = e.type === 'breakdown'
+  const moved = e.type === 'moved'
   return (
     <div className="flex items-start gap-3 border-b py-3 last:border-b-0">
       <span className="num w-11 flex-none pt-0.5 text-[13px] text-muted-foreground">{format(new Date(e.at), 'HH:mm')}</span>
       <Avatar name={e.author} />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-[13px]">
         <span className="flex flex-wrap items-center gap-2">
-          <span className={cn('inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-xs font-medium', breakdown ? 'bg-destructive-soft text-destructive' : 'bg-success-soft text-success')}>
-            {breakdown ? <CircleAlert className="size-3" /> : <Check className="size-3" />}
-            {breakdown ? 'Поломка' : 'Повернення в роботу'}
+          <span className={cn('inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-xs font-medium', moved ? 'bg-info-soft text-info' : breakdown ? 'bg-destructive-soft text-destructive' : 'bg-success-soft text-success')}>
+            {moved ? <ArrowRightLeft className="size-3" /> : breakdown ? <CircleAlert className="size-3" /> : <Check className="size-3" />}
+            {moved ? 'Інша філія' : breakdown ? 'Поломка' : 'Повернення в роботу'}
           </span>
           <b className="font-semibold">{e.author}</b>
         </span>

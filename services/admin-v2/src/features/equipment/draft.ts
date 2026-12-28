@@ -32,6 +32,8 @@ export interface EquipmentDraft {
   name: string
   shortName: string
   description: string
+  /** '' — not chosen yet */
+  branchId: string
   folderId: string | null
   imageId: string | null
   imageUrl: string | null
@@ -79,11 +81,12 @@ export function blankOption(): OptionDraft {
   }
 }
 
-export function blankDraft(folderId: string | null): EquipmentDraft {
+export function blankDraft(folderId: string | null, branchId: string): EquipmentDraft {
   return {
     name: '',
     shortName: '',
     description: '',
+    branchId,
     folderId,
     imageId: null,
     imageUrl: null,
@@ -111,6 +114,7 @@ export function toDraft(e: EquipmentDetail): EquipmentDraft {
     name: e.name,
     shortName: e.shortName,
     description: e.description,
+    branchId: e.branchId,
     folderId: e.folderId,
     imageId: e.imageId,
     imageUrl: e.imageUrl,
@@ -151,6 +155,7 @@ export function fromDraft(d: EquipmentDraft): Partial<Equipment> {
     name: d.name.trim(),
     shortName: d.shortName.trim(),
     description: d.description,
+    branchId: d.branchId,
     folderId: d.folderId,
     imageId: d.imageId,
     icon: d.imageId ? null : d.icon,

@@ -7,8 +7,10 @@ import { TimeInput } from '@/components/shared/TimeInput'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { isAbsent, isoDay, ruleHours, shiftOf, ymd } from '@/features/production/model/calendar'
-import type { Employee, Hours, Ymd } from '@/features/production/types'
+import { BranchField } from '@/features/branches/BranchField'
+import { useBranchScope } from '@/features/branches/scope'
+import { branchHours, isAbsent, isoDay, ruleHours, shiftOf, ymd } from '@/features/production/model/calendar'
+import type { Employee, Hours, ShiftHours, Ymd } from '@/features/production/types'
 import { dayLabel, HATCH } from '@/features/production/view'
 import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
@@ -18,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { type EmployeesState, useSetShift } from './api'
 import { DistributeDialog } from './DistributeDialog'
 import { hoursOf, mondayOf, plusDays, weekDays } from './hours'
-import { ABSENCE_LABEL, fullName, isWeekend, shortTime as short } from './view'
+import { ABSENCE_LABEL, canWorkAt, fullName, isWeekend, shortTime as short } from './view'
 
 const WEEKS = 2
 
@@ -28,6 +30,9 @@ export function ShiftsTab({ data, tabs }: { data: EmployeesState; tabs: React.Re
   const [from, setFrom] = useState(mondayOf(today))
   const [dialog, setDialog] = useState(false)
   const days = weekDays(from, WEEKS)
+  const { showBranch, branchId, nameOf } = useBranchScope()
+  // «Усі філії»: by the main branch
+  const groups = showBranch ? data.branches.map((b) => ({ id: b.id, people: data.employees.filter((e) => e.branchId === b.id) })).filter((g) => g.people.length) : [{ id: branchId, people: data.employees }]
   const grid = { gridTemplateColumns: `196px repeat(${days.length}, minmax(0, 1fr)) 76px` }
   return (
     <>
@@ -65,24 +70,30 @@ export function ShiftsTab({ data, tabs }: { data: EmployeesState; tabs: React.Re
               Разом
             </span>
           </div>
-          {data.employees.map((e) => (
+          {groups.map((g) => (
+            <div key={g.id} role="rowgroup" className="border-b last:border-b-0">
+              {showBranch && g.id && <div className="border-b bg-muted/50 px-4 py-2 text-[13px] leading-[18px] font-semibold">{nameOf(g.id)}</div>}
+          {g.people.map((e) => (
             <div key={e.id} role="row" className="grid items-stretch border-b last:border-b-0" style={grid}>
               <div role="rowheader" className="flex min-w-0 flex-col justify-center py-2.5 pr-2 pl-4">
                 <span className="truncate text-sm leading-5 font-medium">{fullName(e)}</span>
                 <span className="truncate text-xs leading-4 text-muted-foreground">{e.title}</span>
               </div>
               {days.map((d) => (
-                <DayCell key={d} e={e} day={d} data={data} />
+                <DayCell key={d} e={e} day={d} data={data} here={g.id ?? e.branchId} />
               ))}
               <span role="cell" className="num self-center pr-4 text-right text-[13px] font-semibold">
                 {formatMinutes(days.reduce((s, d) => s + hoursOf(e, d, data), 0))}
               </span>
             </div>
           ))}
+            </div>
+          ))}
         </div>
         <footer className="flex min-h-12 flex-none flex-wrap items-center gap-x-4 gap-y-1 border-t px-4 text-xs text-muted-foreground">
           <Mark className="bg-success-soft">зміна в цеху</Mark>
           <Mark className="bg-info-soft">змінено вручну або розподілом</Mark>
+          {data.branches.length > 1 && <Mark className="bg-muted">зміна в іншій філії</Mark>}
           <Mark style={{ background: HATCH }}>інша робота</Mark>
           <Mark className="bg-warning-soft">відсутність</Mark>
         </footer>
@@ -99,13 +110,15 @@ const Mark = ({ children, className, style }: { children: string; className?: st
   </span>
 )
 
-function DayCell({ e, day, data }: { e: Employee; day: Ymd; data: EmployeesState }) {
+/** `here` — the branch of the table: a shift in another one is grey */
+function DayCell({ e, day, data, here }: { e: Employee; day: Ymd; data: EmployeesState; here: string }) {
   const [open, setOpen] = useState(false)
   const absent = isAbsent(e, day)
   const shift = shiftOf(e, day, data)
+  const away = shift && shift.branchId !== here ? (data.branches.find((b) => b.id === shift.branchId)?.name ?? '') : null
   const manual = data.shifts[e.id]?.[day] !== undefined
   const other = e.otherJob && ruleHours(e.otherJob.rule, day)
-  const title = [dayLabel(day), absent ? ABSENCE_LABEL[absent.type] : shift ? `${shift.start}–${shift.end}` : 'не працює', other && `інша робота ${other.start}–${other.end}`].filter(Boolean).join(' · ')
+  const title = [dayLabel(day), absent ? ABSENCE_LABEL[absent.type] : shift ? `${shift.start}–${shift.end}` : 'не працює', away, other && `інша робота ${other.start}–${other.end}`].filter(Boolean).join(' · ')
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <div role="cell" className={cn('border-l p-0.5', isWeekend(day) && 'bg-muted/50')}>
@@ -114,8 +127,9 @@ function DayCell({ e, day, data }: { e: Employee; day: Ymd; data: EmployeesState
             {absent ? (
               <span className="truncate rounded-[3px] bg-warning-soft px-0.5 py-1 text-[11px] text-warning">{ABSENCE_LABEL[absent.type]}</span>
             ) : shift ? (
-              <span className={cn('rounded-[3px] py-1 font-semibold whitespace-nowrap', manual ? 'bg-info-soft' : 'bg-success-soft')}>
+              <span className={cn('rounded-[3px] py-1 font-semibold whitespace-nowrap', away !== null ? 'bg-muted text-muted-foreground' : manual ? 'bg-info-soft' : 'bg-success-soft')}>
                 {short(shift.start)}–{short(shift.end)}
+                {away && <span className="block truncate px-0.5 text-[11px] leading-[14px] font-normal">{away}</span>}
               </span>
             ) : (
               !other && <span className="text-muted-foreground">—</span>
@@ -129,16 +143,25 @@ function DayCell({ e, day, data }: { e: Employee; day: Ymd; data: EmployeesState
         </PopoverTrigger>
       </div>
       <PopoverContent className="w-[270px]" style={{ '--field-bg': 'var(--popover)' } as React.CSSProperties}>
-        <DayForm e={e} day={day} shift={shift} other={other ?? null} manual={manual} branch={data.branch} onDone={() => setOpen(false)} />
+        <DayForm e={e} day={day} shift={shift} other={other ?? null} manual={manual} data={data} onDone={() => setOpen(false)} />
       </PopoverContent>
     </Popover>
   )
 }
 
-function DayForm({ e, day, shift, other, manual, branch, onDone }: { e: Employee; day: Ymd; shift: Hours | null; other: Hours | null; manual: boolean; branch: EmployeesState['branch']; onDone: () => void }) {
-  const [h, setH] = useState<Hours>(shift ?? { start: branch.start, end: branch.end })
+function DayForm({ e, day, shift, other, manual, data, onDone }: { e: Employee; day: Ymd; shift: Required<ShiftHours> | null; other: Hours | null; manual: boolean; data: EmployeesState; onDone: () => void }) {
+  const whole = (branchId: string) => ({ start: branchHours(data, branchId).start, end: branchHours(data, branchId).end, branchId })
+  const [h, setH] = useState(shift ?? whole(e.branchId))
+  const branch = branchHours(data, h.branchId)
+  const places = data.branches.filter((b) => canWorkAt(e, b.id))
   const set = useSetShift()
-  const save = (hours: Hours | null | undefined) => set.mutate({ id: e.id, day, hours }, { onSuccess: onDone, onError: (x) => toast.error('Зміну не збережено', { description: x instanceof ApiError ? x.detail : undefined }) })
+  const save = (hours: ShiftHours | null | undefined) =>
+    set.mutate({ id: e.id, day, hours }, {
+      onSuccess: ({ unpinned }) => {
+        if (unpinned) toast.warning('Закріплені вручну роботи знято', { description: `${fullName(e)}, ${dayLabel(day)}: ${unpinned}. Графік перераховано` })
+        onDone()
+      },
+      onError: (x) => toast.error('Зміну не збережено', { description: x instanceof ApiError ? x.detail : undefined }) })
   const clash = other && h.start < other.end && other.start < h.end
   return (
     <div className="flex flex-col gap-3">
@@ -150,6 +173,7 @@ function DayForm({ e, day, shift, other, manual, branch, onDone }: { e: Employee
           {!branch.days.includes(isoDay(day)) && ' · філія не працює'}
         </div>
       </div>
+      {places.length > 1 && <BranchField value={h.branchId} branches={places} onChange={(id) => setH(whole(id))} />}
       <div className="grid grid-cols-2 gap-2.5">
         <Field label="Початок">
           <TimeInput value={h.start} onChange={(start) => setH({ ...h, start })} />

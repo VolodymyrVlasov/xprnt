@@ -14,7 +14,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, r
 const people = seedEmployees()
 const sasha = people.find((e) => e.id === ID.sasha)!
 const BRANCH = SEED_BRANCHES[0].hours
-const calendar = { branch: BRANCH, schedules: SCHEDULES, shifts: {} }
+const calendar = { branches: SEED_BRANCHES, schedules: SCHEDULES, shifts: {} }
 const op = (key: string, kind: WorkOp['kind'], who: WorkOp['people'], more: Partial<WorkOp> = {}): WorkOp => ({ key, kind, name: key, machineId: null, machineName: null, broken: false, unit: 'арк', setupMin: 0, perHour: 60, isDefault: false, people: who, ...more })
 const order = (number: string, steps: [string, number][], more: Partial<PlanOrder> = {}, dryHours = 0): PlanOrder => ({ number, client: '', deadline: '2026-12-01T18:00:00', createdAt: number, urgent: false, items: [{ id: number, name: number, steps: steps.map(([o, qty]) => ({ op: o, qty })), dryHours }], ...more })
 const S = { [ID.sasha]: 'main' } as const
@@ -58,7 +58,7 @@ describe('the promised time', () => {
 })
 
 describe('equal shifts', () => {
-  const input = { ids: [ID.pavlo, ID.volodymyr], from: '2026-11-30', to: '2026-12-25', minShiftMin: 180, maxWeekMin: null, equalDays: true }
+  const input = { branchId: SEED_BRANCHES[0].id, ids: [ID.pavlo, ID.volodymyr], from: '2026-11-30', to: '2026-12-25', minShiftMin: 180, maxWeekMin: null, equalDays: true }
   it('equal hours and days, only when free from the other job, one person at a time', () => {
     const r = distribute(people, BRANCH, input)
     const [a, b] = input.ids.map((id) => r.totals[id])
@@ -147,7 +147,7 @@ describe('the seed', () => {
   })
   it('every operation of the seeded orders has a norm and a person', () => {
     expect(m.workOps().filter((o) => o.isDefault).map((o) => o.key)).toEqual([])
-    const p = m.currentPlan()
+    const p = m.currentPlan(SEED_BRANCHES[0].id)
     expect(p.blocked).toEqual([])
     // nobody does two things at once
     for (const id of [ID.sasha, ID.diana]) {

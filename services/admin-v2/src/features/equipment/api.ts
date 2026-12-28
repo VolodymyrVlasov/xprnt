@@ -22,6 +22,9 @@ function useInvalidate() {
     void qc.invalidateQueries({ queryKey: eqKeys.all })
     void qc.invalidateQueries({ queryKey: ['equipment'] })
     void qc.invalidateQueries({ queryKey: nomKeys.all })
+    // the machines decide what a branch can make
+    void qc.invalidateQueries({ queryKey: ['production'] })
+    void qc.invalidateQueries({ queryKey: ['branches'] })
   }
 }
 
@@ -60,14 +63,14 @@ export const fetchUsage = (equipmentId: string, optionId: string) => api.get<Opt
 export function useSaveEquipment() {
   const inv = useInvalidate()
   return useMutation({
-    mutationFn: ({ id, body }: { id: string | null; body: Partial<Equipment> }) => (id ? api.put<EquipmentDetail>(`/equipment/items/${id}`, body) : api.post<EquipmentDetail>('/equipment/items', body)),
+    mutationFn: ({ id, body, move }: { id: string | null; body: Partial<Equipment>; move?: boolean }) => (id ? api.put<EquipmentDetail>(`/equipment/items/${id}${move ? '?move=1' : ''}`, body) : api.post<EquipmentDetail>('/equipment/items', body)),
     onSuccess: inv,
   })
 }
 
 export function useDuplicateEquipment() {
   const inv = useInvalidate()
-  return useMutation({ mutationFn: (id: string) => api.post<EquipmentDetail>(`/equipment/items/${id}/duplicate`), onSuccess: inv })
+  return useMutation({ mutationFn: ({ id, branchId }: { id: string; branchId?: string }) => api.post<EquipmentDetail>(`/equipment/items/${id}/duplicate`, { branchId }), onSuccess: inv })
 }
 
 export function useMoveToFolder() {

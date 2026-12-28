@@ -39,7 +39,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 40
+const VERSION = 42
 const SEED = 20261125
 
 export interface MockCategory {
@@ -101,7 +101,8 @@ export interface MockDb {
   /** shifts set by hand or by the distribution: employee → day */
   shifts: ShiftMap
   workNorms: Record<string, OpNorm>
-  planSettings: PlanSettings
+  /** by branches */
+  planSettings: Record<string, PlanSettings>
   workPins: Record<string, TaskPin>
   /** started and finished operations; seeded on first read */
   workLog?: PlanTask[]
@@ -525,7 +526,7 @@ function seed(): MockDb {
     schedules: structuredClone(SCHEDULES),
     shifts: seedShifts(),
     workNorms: seedNorms(),
-    planSettings: { ...PLAN_SETTINGS },
+    planSettings: { [SEED_BRANCHES[0].id]: { ...PLAN_SETTINGS } },
     workPins: {},
   }
 }
@@ -567,6 +568,10 @@ export function resetDb() {
 }
 
 /** the branch where the orders are printed: its hours are the frame of the plan */
+/** rules of the ready time of a branch; a new one starts with the rules of the first */
+export const planSettingsOf = (branchId: string): PlanSettings => db.planSettings[branchId] ?? Object.values(db.planSettings)[0]
+
+/** the first branch with a workshop: words of the chats and forms that do not know the branch of an order */
 export const workshop = (): Branch => db.branches.find((b) => b.workshop) ?? db.branches[0]
 
 export function findUser(id: string): User | undefined {

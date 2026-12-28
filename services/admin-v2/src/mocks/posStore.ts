@@ -19,11 +19,12 @@ const digits = (s: string) => s.replace(/\D/g, '')
 /** «067 412» finds «+38067412…»; a number of an order is not a phone */
 export const phoneHas = (phone: string | null, q: string) => /^[\d\s()+-]{4,}$/.test(q) && digits(phone ?? '').includes(digits(q).replace(/^38(?=0)/, ''))
 
-export function posOrders(db: MoneyDb, b: { tab: PosTab; q: string }, at: Date): PosRow[] {
+export function posOrders(db: MoneyDb, b: { tab: PosTab; q: string; /** the branch of the cashier; none — all */ branches?: string[] }, at: Date): PosRow[] {
   const q = b.q.trim().toLowerCase()
+  const orders = db.orders.filter((o) => b.branches?.includes(o.branch_id) ?? true)
   const row = (o: Order, amount: number): PosRow => ({ id: o.id, number: o.number, client: o.customer_name, amount })
   if (q) {
-    return db.orders
+    return orders
       .filter((o) => [o.number, o.customer_name, o.contact_name].some((v) => v.toLowerCase().includes(q)) || phoneHas(phoneOf(db, o), q))
       .sort((x, y) => y.created_at.localeCompare(x.created_at))
       .map((o) => {
@@ -35,12 +36,12 @@ export function posOrders(db: MoneyDb, b: { tab: PosTab; q: string }, at: Date):
     const day = at.toDateString()
     const last = new Map<string, string>()
     for (const r of db.money.receipts) if (r.orderId && r.state === 'done' && new Date(r.at).toDateString() === day && r.at > (last.get(r.orderId) ?? '')) last.set(r.orderId, r.at)
-    return db.orders
+    return orders
       .filter((o) => last.has(o.id))
       .sort((x, y) => last.get(y.id)!.localeCompare(last.get(x.id)!))
       .map((o) => row(o, moneyOf(db, o).total))
   }
-  return db.orders
+  return orders
     .flatMap((o) => {
       const m = moneyOf(db, o)
       if (m.missing > 0) return [{ o, amount: m.missing, first: true }]

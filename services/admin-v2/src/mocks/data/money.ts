@@ -6,12 +6,13 @@ import { addDays, addMinutes, format, setHours, setMinutes, startOfDay, subMinut
 
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { needsReceipt, PAID_BY, SYSTEM } from '@/features/money/model'
-import type { BankId, BankOperation, Connection, MoneyData, Payment, PayWay, Posting, Receipt, ReturnedLine, ServiceId, Shift } from '@/features/money/types'
+import { needsReceipt, PAID_BY, registerKey, SYSTEM } from '@/features/money/model'
+import type { BankId, BankOperation, CompanyService, Connection, MoneyData, Payment, PayWay, Posting, Receipt, ReturnedLine, Shift } from '@/features/money/types'
 import { DEMO_NOW } from '@/lib/clock'
 import type { Order } from '@/types'
 
 import { SELLER_COMPANIES } from './artboard'
+import { SEED_BRANCHES } from './companies'
 import { generateItems, hash } from './orderDoc'
 
 const [TOV, VLASOV, SMOLOV] = SELLER_COMPANIES.map((c) => c.id)
@@ -19,10 +20,11 @@ const ADMIN = 'Володимир Власов'
 const NO_KEY = { code: 1019, text: 'Ключ підпису не зареєстровано в податковій' }
 const on = (keyEnd: string, name: string, more: Partial<Connection> = {}): Connection => ({ state: 'on', keyEnd, name, test: false, account: null, from: null, error: null, ...more })
 
-const connections = (): Record<string, Partial<Record<ServiceId, Connection>>> => ({
-  [VLASOV]: { prro: on('4e7b', 'Каса №1'), liqpay: on('f3a1', '', { account: 'privat' }), monopay: on('90be', '', { account: 'mono' }), privat: on('77c2', '1164', { from: '2026-09-01' }), mono: on('02d8', '5590', { from: '2026-09-01' }) },
-  // the failed receipt of the seed: it is repeated once the key is changed in the settings
-  [SMOLOV]: { prro: on('a913', 'Каса №2', { state: 'error', error: NO_KEY }), liqpay: on('7c20', '', { account: 'privat' }), monopay: on('14d8', '', { account: 'mono' }), privat: on('5e16', '2208', { from: '2026-09-01' }), mono: on('3c71', '6612', { from: '2026-09-01' }) },
+/** the seed is one branch */
+const BRANCH = SEED_BRANCHES[0].id
+const connections = (): Record<string, Partial<Record<CompanyService, Connection>>> => ({
+  [VLASOV]: { liqpay: on('f3a1', '', { account: 'privat' }), monopay: on('90be', '', { account: 'mono' }), privat: on('77c2', '1164', { from: '2026-09-01' }), mono: on('02d8', '5590', { from: '2026-09-01' }) },
+  [SMOLOV]: { liqpay: on('7c20', '', { account: 'privat' }), monopay: on('14d8', '', { account: 'mono' }), privat: on('5e16', '2208', { from: '2026-09-01' }), mono: on('3c71', '6612', { from: '2026-09-01' }) },
   // takes no cash and no cards
   [TOV]: { privat: on('9a40', '7031', { from: '2026-09-01' }), mono: on('6b3e', '4417', { from: '2026-09-01' }) },
 })
@@ -71,6 +73,7 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
     kind: 'sale',
     state: 'done',
     companyId: o.company_id,
+    branchId: o.branch_id,
     shiftId: null,
     orderId: o.id,
     method: p.method,
@@ -197,11 +200,17 @@ export function seedMoney({ orders, superOrders }: { orders: Order[]; superOrder
     settings: {
       rules: { receiptAfterLiqpay: true, receiptAfterMonopay: true, sendReceipt: true, closeShift: true, closeAt: '23:50', allocateByNumber: true, notifyUnknown: true, pollMinutes: 5 },
       connections: conn,
+      registers: {
+        [registerKey({ companyId: VLASOV, branchId: BRANCH })]: on('4e7b', 'Каса №1'),
+        // the failed receipt of the seed: it is repeated once the key is changed in the settings
+        [registerKey({ companyId: SMOLOV, branchId: BRANCH })]: on('a913', 'Каса №2', { state: 'error', error: NO_KEY }),
+      },
     },
     gateway,
     incoming,
   }
 }
+
 
 /** a shift per company and day; big money is taken out of the drawer in the evening */
 function seedShifts(receipts: Receipt[]): Shift[] {
@@ -214,7 +223,7 @@ function seedShifts(receipts: Receipt[]): Shift[] {
     days.forEach((day, i) => {
       const of = own.filter((r) => format(new Date(r.at), 'yyyy-MM-dd') === day)
       const start = new Date(`${day}T00:00:00`)
-      const s: Shift = { id: `shift-${companyId.slice(-1)}-${i + 1}`, companyId, number: i + 1, openedAt: of[0].at, closed: day === today ? null : by(SYSTEM, setMinutes(setHours(start, 23), 50)) }
+      const s: Shift = { id: `shift-${companyId.slice(-1)}-${i + 1}`, companyId, branchId: BRANCH, number: i + 1, openedAt: of[0].at, closed: day === today ? null : by(SYSTEM, setMinutes(setHours(start, 23), 50)) }
       shifts.push(s)
       for (const r of of) {
         r.shiftId = s.id
@@ -225,7 +234,7 @@ function seedShifts(receipts: Receipt[]): Shift[] {
       drawer -= take
       const at = setMinutes(setHours(start, 23), 40)
       const id = `${s.id}-out`
-      receipts.push({ id, tag: `xprnt-${id}`, number: fiscalNo(id), kind: 'cashOut', state: 'done', companyId, shiftId: s.id, orderId: null, method: 'cash', amount: take, at: at.toISOString(), posting: by(ADMIN, at), error: null, attempts: [{ at: at.toISOString(), author: ADMIN, ok: true }], sourceId: null, comment: 'Інкасація', sentAt: null })
+      receipts.push({ id, tag: `xprnt-${id}`, number: fiscalNo(id), kind: 'cashOut', state: 'done', companyId, branchId: BRANCH, shiftId: s.id, orderId: null, method: 'cash', amount: take, at: at.toISOString(), posting: by(ADMIN, at), error: null, attempts: [{ at: at.toISOString(), author: ADMIN, ok: true }], sourceId: null, comment: 'Інкасація', sentAt: null })
     })
   }
   return shifts

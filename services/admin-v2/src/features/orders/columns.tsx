@@ -2,7 +2,7 @@ import { columnOrderingFeature, columnVisibilityFeature, createColumnHelper, tab
 
 import type { Order, OrderColumnId } from '@/types'
 
-import { ChannelCell, ClientCell, DeliveryCell, NumberCell, PaymentIcon, StatusCell, SumCell } from './cells'
+import { BranchCell, ChannelCell, ClientCell, DeliveryCell, NumberCell, PaymentIcon, StatusCell, SumCell } from './cells'
 
 export const journalFeatures = tableFeatures({ columnVisibilityFeature, columnOrderingFeature })
 
@@ -24,12 +24,17 @@ export const COLUMN_META: Record<OrderColumnId, ColumnMeta> = {
   client: { label: 'Клієнт / компанія', width: null },
   sum: { label: 'Сума', width: 128, align: 'right', price: true },
   status: { label: 'Стан', width: 156, locked: true },
+  // shown by itself with «Усі філії» in the header
+  branch: { label: 'Філія', width: 148 },
   delivery: { label: 'Доставка (ТТН)', width: 180 },
   deadline: { label: 'Дедлайн', width: 232 },
   manager: { label: 'Менеджер', width: 150 },
   executor: { label: 'Виконавець', width: 170 },
   channel: { label: 'Канал', width: 104 },
 }
+
+/** with «Філія» the client has to keep its place: the others give a little */
+export const WIDTH_WITH_BRANCH: Partial<Record<OrderColumnId, number>> = { number: 168, sum: 116, status: 138, branch: 128, delivery: 152, deadline: 188 }
 
 const helper = createColumnHelper<typeof journalFeatures, Order>()
 
@@ -40,6 +45,7 @@ export const journalColumns = helper.columns([
   helper.display({ id: 'client', header: 'Клієнт / компанія', cell: ({ row }) => <ClientCell order={row.original} /> }),
   helper.display({ id: 'sum', header: 'Сума', cell: ({ row }) => <SumCell order={row.original} /> }),
   helper.display({ id: 'status', header: 'Стан', cell: ({ row }) => <StatusCell order={row.original} /> }),
+  helper.display({ id: 'branch', header: 'Філія', cell: ({ row }) => <BranchCell order={row.original} /> }),
   helper.display({ id: 'delivery', header: 'Доставка', cell: ({ row }) => <DeliveryCell order={row.original} /> }),
   helper.display({ id: 'deadline', header: 'Дедлайн', cell: () => null }),
   helper.display({ id: 'manager', header: 'Менеджер', cell: ({ row }) => <span className="truncate">{row.original.manager_name ?? '—'}</span> }),

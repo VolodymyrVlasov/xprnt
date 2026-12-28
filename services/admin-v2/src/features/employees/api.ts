@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { planKey } from '@/features/production/api'
-import type { BranchHours, DistributeInput, DistributeResult, Employee, Hours, ShiftMap, WorkOp, WorkSchedule, Ymd } from '@/features/production/types'
+import type { Calendar } from '@/features/production/model/calendar'
+import type { DistributeInput, DistributeResult, Employee, ShiftHours, WorkOp, WorkSchedule, Ymd } from '@/features/production/types'
 import { api } from '@/lib/api'
 
-export interface EmployeesState {
+export interface EmployeesState extends Calendar {
   employees: Employee[]
-  schedules: WorkSchedule[]
-  branch: BranchHours
-  shifts: ShiftMap
 }
 export type OpNormInput = Pick<WorkOp, 'key' | 'setupMin' | 'perHour' | 'people'>
 
@@ -33,7 +31,7 @@ export const useSaveEmployee = () => useChange(({ id, body }: { id: string; body
 export const useSaveSchedule = () => useChange((s: WorkSchedule) => api.put<WorkSchedule>(`/work-schedules/${s.id || 'new'}`, s))
 export const useDeleteSchedule = () => useChange((id: string) => api.delete<void>(`/work-schedules/${id}`))
 /** hours of a day; null — a day off, undefined — back to the schedule */
-export const useSetShift = () => useChange(({ id, day, hours }: { id: string; day: Ymd; hours: Hours | null | undefined }) => api.put<EmployeesState>(`/shifts/${id}/${day}`, { hours }))
+export const useSetShift = () => useChange(({ id, day, hours }: { id: string; day: Ymd; hours: ShiftHours | null | undefined }) => api.put<{ unpinned: number }>(`/shifts/${id}/${day}`, { hours }))
 export const useApplyShifts = () => useChange((input: DistributeInput) => api.post<DistributeResult>('/shifts/distribute', { ...input, apply: true }))
 export const useShiftPreview = (input: DistributeInput, enabled: boolean) =>
   useQuery({ queryKey: [...key, 'distribute', input], queryFn: () => api.post<DistributeResult>('/shifts/distribute', input), enabled: enabled && input.ids.length > 0 && input.to >= input.from, retry: false })

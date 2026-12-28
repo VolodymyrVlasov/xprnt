@@ -21,15 +21,16 @@ import type {
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
 import { NP_CITIES } from '../data/journal'
 import { carriedPayment } from '../bafStore'
-import { homeBranch, oneBranch } from '../branchScope'
+import { homeBranch, inBranches, foreignOrder, oneBranch, scopeOf, visibleBranches, visibleOrder } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
+import { missingAt, planItemsOf, productionBranch } from '../production'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
 import { discountRefusal } from './office'
-import { autoMessage, collect, logDocument } from './orderDoc'
+import { atBranch, autoMessage, collect, logDocument } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -88,7 +89,11 @@ function matches(o: Order, f: Filters, skip?: 'status'): boolean {
 }
 
 const isNew = (o: Order) => !o.manager_id
-const received = () => db.orders.filter((o) => !isNew(o))
+/** the orders of the branches of the request */
+const ordersIn = (ctx: Parameters<typeof scopeOf>[0]) => {
+  const ids = scopeOf(ctx)
+  return db.orders.filter((o) => inBranches(o, ids))
+}
 
 /** Default user tab on the artboards (Orders-Tab-Add): «У виробництві» — 4 production states. */
 export const DEFAULT_ORDER_TABS: OrderTab[] = [{ id: 'tab-production', name: 'У виробництві', statuses: ['execution', 'printing', 'printed', 'postprint'], show_count: true, order: 0 }]
@@ -99,15 +104,17 @@ const userTabs = (userId: string) => db.orderTabs[userId] ?? DEFAULT_ORDER_TABS
  * orders, the status filter does not apply; «all» — accepted, statuses from the filter; a user tab —
  * accepted, statuses = the tab's states.
  */
-function tabOrders(url: URL, userId: string, skip?: 'status') {
+function tabOrders(ctx: Parameters<typeof scopeOf>[0], skip?: 'status') {
+  const { url, user } = ctx
+  const orders = ordersIn(ctx)
   const f = parseFilters(url)
   const tab = url.searchParams.get('tab') ?? 'all'
-  if (tab === 'pending') return { items: db.orders.filter((o) => isNew(o) && matches(o, { ...f, statuses: [] })), statuses: [] as OrderStatus[] }
-  const custom = tab !== 'all' ? userTabs(userId).find((t) => t.id === tab) : undefined
+  if (tab === 'pending') return { items: orders.filter((o) => isNew(o) && matches(o, { ...f, statuses: [] })), statuses: [] as OrderStatus[] }
+  const custom = tab !== 'all' ? userTabs(user.id).find((t) => t.id === tab) : undefined
   const statuses = custom ? custom.statuses : f.statuses
   const over = url.searchParams.get('statuses_override')
   const st = over !== null ? (over.split(',').filter(Boolean) as OrderStatus[]) : statuses
-  return { items: received().filter((o) => matches(o, { ...f, statuses: st }, skip)), statuses: st }
+  return { items: orders.filter((o) => !isNew(o) && matches(o, { ...f, statuses: st }, skip)), statuses: st }
 }
 
 function sortOrders(items: Order[], sort: string): Order[] {
@@ -186,7 +193,20 @@ export function createSiteOrder(): Order {
 
 // ---------------------------------------------------------------- handlers
 
-function participantsSearch(q: string, scope: string): ParticipantHit[] {
+/** widgets with ready rows: only of the orders of these branches */
+function inScope<T extends { order_number: string }>(ctx: Parameters<typeof scopeOf>[0], rows: T[]): T[] {
+  const numbers = new Set(ordersIn(ctx).map((o) => o.number))
+  // an order the seed does not have belongs to the first branch
+  return rows.filter((r) => numbers.has(r.order_number) || (!findOrder(r.order_number) && scopeOf(ctx).includes(db.branches[0].id)))
+}
+
+/** colleagues of the branches the person sees */
+const isColleague = (id: string, user: User) => {
+  const e = db.employees.find((x) => x.id === id)
+  return !e || [e.branchId, ...e.extraBranchIds].some((b) => visibleBranches(user).includes(b))
+}
+
+function participantsSearch(q: string, scope: string, user: User): ParticipantHit[] {
   const s = q.toLowerCase()
   const hits: ParticipantHit[] = []
   if (scope === 'all' || scope === 'client') {
@@ -201,7 +221,7 @@ function participantsSearch(q: string, scope: string): ParticipantHit[] {
     if (scope !== 'all' && scope !== role) continue
     hits.push(
       ...db.staff
-        .filter((x) => x.role === role && x.name.toLowerCase().includes(s))
+        .filter((x) => x.role === role && x.name.toLowerCase().includes(s) && isColleague(x.id, user))
         .slice(0, 8)
         .map((x) => ({ id: x.id, role, name: x.name, sub: x.title })),
     )
@@ -241,26 +261,29 @@ const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.ro
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
-  http.get(`${API}/dashboard/attention`, handle(() => HttpResponse.json({ total: ATTENTION.length, items: ATTENTION }))),
+  http.get(`${API}/dashboard/attention`, handle((ctx) => {
+    const items = inScope(ctx, ATTENTION)
+    return HttpResponse.json({ total: items.length, items })
+  })),
 
   // «Готові до видачі» (Orders widget)
   http.get(
     `${API}/orders/ready-for-pickup`,
-    handle(({ user }) =>
-      user.role.role === 'prepress' || user.role.role === 'postpress'
-        ? error(403, 'Недоступно для ролі')
-        : HttpResponse.json({ total: READY_ORDERS.length, items: READY_ORDERS }),
-    ),
+    handle((ctx) => {
+      if (ctx.user.role.role === 'prepress' || ctx.user.role.role === 'postpress') return error(403, 'Недоступно для ролі')
+      const items = inScope(ctx, READY_ORDERS)
+      return HttpResponse.json({ total: items.length, items })
+    }),
   ),
 
   // Tab counter (Orders-Tab-*): orders of `tab` under the sidebar filters; `statuses_override` — preview in «Нова вкладка»
-  http.get(`${API}/orders/count`, handle(({ url, user }) => HttpResponse.json({ count: tabOrders(url, user.id).items.length }))),
+  http.get(`${API}/orders/count`, handle((ctx) => HttpResponse.json({ count: tabOrders(ctx).items.length }))),
 
   // Faceted counts: status counts under all OTHER filters + total under all filters
   http.get(
     `${API}/orders/facets`,
-    handle(({ url, user }) => {
-      const { items: base, statuses } = tabOrders(url, user.id, 'status')
+    handle((ctx) => {
+      const { items: base, statuses } = tabOrders(ctx, 'status')
       const status = Object.fromEntries(ORDER_STATUSES.map((s) => [s, base.filter((o) => o.status === s).length]))
       return HttpResponse.json({ status, total: base.filter((o) => !statuses.length || statuses.includes(o.status)).length })
     }),
@@ -270,7 +293,7 @@ export const orderHandlers = [
     `${API}/orders/transitions`,
     handle(({ url, user }) => {
       const ids = list(url, 'ids')
-      const sel = db.orders.filter((o) => ids.includes(o.id))
+      const sel = db.orders.filter((o) => ids.includes(o.id) && visibleOrder(o, user))
       return HttpResponse.json(
         ORDER_STATUSES.map((status) => ({ status, allowed: sel.filter((o) => canMove(user, o, status)).map((o) => o.id) })),
       )
@@ -279,10 +302,10 @@ export const orderHandlers = [
 
   http.get(
     `${API}/orders/participants/search`,
-    handle(({ url }) => {
+    handle(({ url, user }) => {
       const q = (url.searchParams.get('q') ?? '').trim()
       if (q.length < 2) return HttpResponse.json([])
-      return HttpResponse.json(participantsSearch(q, url.searchParams.get('scope') ?? 'all'))
+      return HttpResponse.json(participantsSearch(q, url.searchParams.get('scope') ?? 'all', user))
     }),
   ),
 
@@ -294,7 +317,7 @@ export const orderHandlers = [
       const changed: string[] = []
       const skipped: string[] = []
       for (const o of db.orders.filter((x) => ids.includes(x.id))) {
-        if (canMove(user, o, status)) {
+        if (visibleOrder(o, user) && canMove(user, o, status)) {
           const confirmed = o.status === 'calculation' || o.status === 'remind'
           o.status = status
           if (confirmed) collect(o, user)
@@ -316,6 +339,7 @@ export const orderHandlers = [
       if (text.length > 2000) return error(422, 'До 2 000 символів')
       await delay(500)
       const at = now().toISOString()
+      if (order_ids.some((id) => foreignOrder(id, user))) return error(403, 'Замовлення іншої філії можна лише переглядати')
       for (const id of order_ids) db.comments.push({ id: crypto.randomUUID(), order_id: id, author: `${user.name} ${user.lastname ?? ''}`.trim(), text, created_at: at })
       saveDb()
       return HttpResponse.json({ added: order_ids.length })
@@ -325,13 +349,14 @@ export const orderHandlers = [
   // Journal. group=new → all unaccepted site orders; otherwise accepted ones with filters, sort, paging.
   ...[`${API}/orders/`, `${API}/orders`].map((path) => http.get(
     path,
-    handle(({ url, user }) => {
+    handle((ctx) => {
+      const { url } = ctx
       if (url.searchParams.get('group') === 'new') {
-        const items = sortOrders(db.orders.filter(isNew), 'created_desc')
+        const items = sortOrders(ordersIn(ctx).filter(isNew), 'created_desc')
         return HttpResponse.json({ total: items.length, items })
       }
-      const items = sortOrders(tabOrders(url, user.id).items, url.searchParams.get('sort') ?? 'created_desc')
-      return HttpResponse.json({ ...cursorPage(url, items), all_total: received().length })
+      const items = sortOrders(tabOrders(ctx).items, url.searchParams.get('sort') ?? 'created_desc')
+      return HttpResponse.json({ ...cursorPage(url, items), all_total: ordersIn(ctx).filter((o) => !isNew(o)).length })
     }),
   )),
 
@@ -378,10 +403,15 @@ export const orderHandlers = [
       const paid = old ? carriedPayment(old) : 0
       const covered = paid > 0 && paid >= total
       const settled = covered && !b.as_quote
+      if (!db.branches.some((x) => x.id === branch)) return error(422, 'Виберіть філію')
+      const plan = planItemsOf(b.items)
+      const made = b.production_branch_id ?? productionBranch(branch, plan)
+      const lacks = b.production_branch_id ? missingAt(made, plan) : []
+      if (lacks.length) return error(422, `Філія не може виготовити замовлення, немає обладнання: ${lacks.join(', ')}`)
       const o: Order = {
         ...db.orders[0],
         branch_id: branch,
-        production_branch_id: b.production_branch_id ?? branch,
+        production_branch_id: made,
         baf: old ? { id: old.id, number: old.number, paid, method: old.method, discount: b.discount ?? 0 } : null,
         company_id: seller.id,
         id: crypto.randomUUID(),
@@ -403,7 +433,7 @@ export const orderHandlers = [
         executor_names: [],
         channel: b.channel,
         summary: b.items.map((i) => `${i.name} · ${i.qty} ${i.unit}`).join('; '),
-        delivery: b.delivery,
+        delivery: atBranch(b.delivery, branch),
         finish_at: b.deadline,
         deadline_has_time: b.deadline_has_time ?? true,
         created_at: now().toISOString(),

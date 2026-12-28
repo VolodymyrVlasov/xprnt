@@ -42,6 +42,8 @@ export interface OrderDoc extends Order {
   on_contract: boolean
   /** the order is in a super-order: one invoice and payment there */
   merged: OrderMergedInfo | null
+  /** an order of a branch the person does not work in */
+  view_only: boolean
 }
 
 export type HistoryGroup = 'status' | 'payment' | 'documents' | 'production' | 'comments' | 'delivery'

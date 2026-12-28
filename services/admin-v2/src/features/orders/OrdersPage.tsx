@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useBranchScope } from '@/features/branches/scope'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { runBusy } from '@/lib/busy'
 import { formatMoney, plural } from '@/lib/format'
@@ -86,14 +87,15 @@ export function OrdersPage() {
 
   // ---- columns (table settings + role) ----
   const settings = useTableSettings()
+  const { showBranch } = useBranchScope()
   const columns = useMemo<OrderColumnId[]>(
     () =>
       (settings.data?.columns ?? DEFAULT_COLUMNS)
         .slice()
         .sort((a, b) => a.order - b.order)
         .filter((c) => c.visible && (caps.canSeePrices || !COLUMN_META[c.id].price))
-        .map((c) => c.id),
-    [settings.data, caps.canSeePrices],
+        .flatMap((c): OrderColumnId[] => (c.id === 'status' && showBranch ? ['status', 'branch'] : [c.id])),
+    [settings.data, caps.canSeePrices, showBranch],
   )
 
   // ---- rows on screen + selection ----

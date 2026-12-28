@@ -2,9 +2,10 @@ import { http, HttpResponse } from 'msw'
 
 import type { Tech } from '@/features/constructor/types'
 import type { ImpositionPage, ImpositionParams, PreflightPage, PrepressItem } from '@/features/prepress/types'
-import type { User } from '@/types'
+import type { Order, User } from '@/types'
 
 import { findingOfFile, SHEETS } from '../data/prepress'
+import { scopeOf, visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
 import { approve, currentFinding, findLine, impositionReport, impositionRow, impositionRows, isOpen, type Line, onSheets, openErrors, preflightReport, preflightRow, preflightRows, preview, setCheck, setParams, setupOf } from '../prepressStore'
 import { logProduction, orderItemsOf } from './orderDoc'
@@ -25,12 +26,17 @@ function inDays(url: URL, iso: string | null) {
   return (!from || day >= from) && (!to || day <= to)
 }
 const staff = (resolver: Parameters<typeof handle>[0]) => handle((ctx) => (['prepress', 'admin'].includes(ctx.user.role.role) ? resolver(ctx) : error(403, 'Недостатньо прав')))
+/** files and sheets are prepared where the order is made */
+const madeHere = (ctx: Parameters<typeof scopeOf>[0]) => {
+  const ids = scopeOf(ctx)
+  return (o: Order) => ids.includes(o.production_branch_id)
+}
 /** a write works with a stored line of an order that is not printed yet */
 const write = (resolver: (l: Line, ctx: { request: Request; user: User }) => Response | Promise<Response>) =>
   staff(async ({ params, request, user }) => {
     const id = decodeURIComponent(String(params.id))
     const l = findLine(id)
-    if (!l) return error(404, 'Виріб не знайдено')
+    if (!l || !visibleOrder(l.order, user)) return error(404, 'Виріб не знайдено')
     if (!isOpen(l.order)) return error(409, 'Замовлення вже друкується')
     const item = orderItemsOf(l.order.id)[l.n - 1]
     const res = await resolver({ ...l, item }, { request, user })
@@ -41,8 +47,9 @@ const write = (resolver: (l: Line, ctx: { request: Request; user: User }) => Res
 export const prepressHandlers = [
   http.get(
     `${API}/preflight`,
-    staff(({ url }) => {
-      const all = preflightRows()
+    staff((ctx) => {
+      const { url } = ctx
+      const all = preflightRows(madeHere(ctx))
       const tab = url.searchParams.get('tab')
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const [names, results] = [list(url, 'profiles'), list(url, 'results')]
@@ -106,8 +113,9 @@ export const prepressHandlers = [
 
   http.get(
     `${API}/imposition`,
-    staff(({ url }) => {
-      const all = impositionRows()
+    staff((ctx) => {
+      const { url } = ctx
+      const all = impositionRows(madeHere(ctx))
       const tab = url.searchParams.get('tab')
       const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
       const [sheets, machines, states] = [list(url, 'sheets'), list(url, 'machines'), list(url, 'states')]

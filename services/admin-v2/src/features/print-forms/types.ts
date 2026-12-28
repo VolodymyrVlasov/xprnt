@@ -75,6 +75,8 @@ export interface IssuedForm {
 }
 
 export interface PrintDoc {
+  /** who hands the goods over */
+  branch: PrintBranch
   /** number of the order or the super-order */
   ref: string
   merged: boolean
@@ -94,7 +96,6 @@ export interface PrintDoc {
 
 export interface PrintPack {
   sellers: PrintSeller[]
-  branch: PrintBranch
   docs: PrintDoc[]
 }
 

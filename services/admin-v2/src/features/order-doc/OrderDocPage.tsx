@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, Eye, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { ItemsCard } from '@/components/order/ItemsCard'
 import { getContact, useBranches } from '@/components/order/requisites/api'
+import { BranchMega } from '@/components/order/requisites/BranchMega'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
 import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
 import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
+import { branchValue } from '@/components/order/requisites/helpers'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
 import { PaymentPaid, Payments } from '@/components/order/requisites/PaymentPaid'
@@ -97,10 +99,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const location = useLocation()
   const user = useCurrentUser()
   const role = user.role.role
-  const caps = CAPABILITIES[role]
+  // an order of another branch opens from the card of the client, only to look at
+  const caps = doc.view_only ? { ...CAPABILITIES[role], canEditOrder: false } : CAPABILITIES[role]
   const me = `${user.name} ${user.lastname ?? ''}`.trim()
   const writes = useDocWrites(doc.number)
-  const executor = role === 'prepress' || role === 'postpress'
+  const executor = !doc.view_only && (role === 'prepress' || role === 'postpress')
   const accepted = Boolean(doc.manager_id)
   const canEdit = caps.canEditOrder && EDITABLE_STATUSES.includes(doc.status) && accepted
   const inWork = stageIndex(doc.status) >= stageIndex('execution')
@@ -131,7 +134,6 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       type: doc.delivery.type,
       city: doc.delivery.type === 'np' ? doc.delivery.city : null,
       warehouse: doc.delivery.type === 'np' ? doc.delivery.point : null,
-      branchId: doc.delivery.type === 'pickup' ? (branches?.find((b) => b.name === doc.delivery.point)?.id ?? null) : null,
       address: doc.delivery.type === 'taxi' ? doc.delivery.point : null,
       time: null,
       payer: 'recipient',
@@ -139,7 +141,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       phone: phone ?? '',
       comment: '',
     }),
-    [doc.delivery, doc.contact_name, doc.customer_name, phone, branches],
+    [doc.delivery, doc.contact_name, doc.customer_name, phone],
   )
   const overdue = Boolean(doc.finish_at && new Date(doc.finish_at).getTime() <= now().getTime() && !['successful', 'canceled', 'returned', 'shipped'].includes(doc.status))
   // paid through the super-order: one invoice there, nothing to choose here
@@ -153,6 +155,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       flex: 1,
       value: doc.delivery.type === 'np' ? `Нова Пошта · ${doc.delivery.city}, ${doc.delivery.point}` : doc.delivery.type === 'pickup' ? `Самовивіз · ${doc.delivery.point}` : `Таксі · ${doc.delivery.point}`,
     },
+    ...((branches?.length ?? 0) > 1 ? [{ key: 'branch' as const, label: 'Філія', flex: 1.2, value: branchValue(branches, doc.branch_id, doc.production_branch_id) }] : []),
     { key: 'deadline', label: 'Дедлайн', flex: 1, value: doc.finish_at ? <span className="num">{format(new Date(doc.finish_at), doc.deadline_has_time ? 'dd.MM · HH:mm' : 'dd.MM')}</span> : null, danger: overdue },
     { key: 'channel', label: 'Канал звернення', flex: 1, value: doc.channel === 'site' ? 'Сайт' : SALES_TO_REQ[doc.channel] ? CHANNEL_REQ_LABEL[SALES_TO_REQ[doc.channel]!] : doc.channel },
   ]
@@ -279,6 +282,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
             <UserCheck />
             Прийняти замовлення
           </Button>
+        ) : doc.view_only ? (
+          <span className="inline-flex h-9 flex-none items-center gap-2 rounded-md bg-muted px-3 text-[13px] text-muted-foreground">
+            <Eye className="size-4" />
+            Лише перегляд · {branchValue(branches, doc.branch_id, doc.production_branch_id)}
+          </span>
         ) : (
           <StateButtons
             back={opts.back}
@@ -297,9 +305,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
           </span>
         )}
         <div className="flex flex-none items-center gap-1" aria-label="Дії із замовленням">
-          <DropdownMenu open={basisOpen} onOpenChange={setBasisOpen}>
+          <DropdownMenu open={basisOpen && !doc.view_only} onOpenChange={setBasisOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Створити на підставі · F9" title="Створити на підставі · F9">
+              <Button variant="ghost" size="icon" disabled={doc.view_only} aria-label="Створити на підставі · F9" title="Створити на підставі · F9">
                 <FilePlus2 />
               </Button>
             </DropdownMenuTrigger>
@@ -414,9 +422,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               total={total}
               orderNumber={doc.number}
               editable={canEdit}
+              branchId={doc.branch_id}
+              productionBranchId={doc.production_branch_id}
               doc={{
                 ttn: doc.delivery.ttn,
-                stage: deliveryStage(doc),
+                stage: deliveryStage(doc, allReady),
                 staff: caps.canEditOrder,
               }}
               onChange={(d) =>
@@ -425,10 +435,20 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                     type: d.type,
                     ttn: doc.delivery.ttn,
                     city: d.type === 'np' ? d.city : 'Київ',
-                    point: d.type === 'np' ? d.warehouse : d.type === 'pickup' ? (branches?.find((b) => b.id === d.branchId)?.name ?? null) : d.address,
+                    point: d.type === 'np' ? d.warehouse : d.type === 'pickup' ? null : d.address,
                   },
                 })
               }
+            />
+          )}
+          {open === 'branch' && (
+            <BranchMega
+              branchId={doc.branch_id}
+              productionBranchId={doc.production_branch_id}
+              items={doc.items}
+              order={doc.number}
+              onBranch={canEdit ? (id) => void save({ branch_id: id }) : undefined}
+              onProduction={caps.canEditOrder && accepted && stageIndex(doc.status) >= 0 && stageIndex(doc.status) < stageIndex('printing') ? (id) => void save({ production_branch_id: id }) : undefined}
             />
           )}
           {open === 'deadline' && (
@@ -437,6 +457,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               onChange={(iso) => void save({ finish_at: iso })}
               items={doc.items}
               order={doc.number}
+              branches={{ branchId: doc.branch_id, productionBranchId: doc.production_branch_id }}
               statusLabel={ORDER_STATUS_LABEL[doc.status]}
               editable={caps.canEditOrder && accepted && !['successful', 'canceled', 'returned'].includes(doc.status)}
             />
@@ -566,9 +587,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
 }
 
 /** tracking strip position of the delivery (NP: created → … → received; pickup / taxi: 3 steps) */
-function deliveryStage(doc: OrderDoc) {
+function deliveryStage(doc: OrderDoc, allReady: boolean) {
   const st = stageIndex(doc.status)
   if (doc.delivery.type === 'np') return !doc.delivery.ttn ? 0 : doc.status === 'successful' ? 5 : doc.status === 'shipped' ? 3 : 1
+  // made in another branch: «Їде у філію» once the workshop has finished every item
+  if (doc.delivery.type === 'pickup' && doc.branch_id !== doc.production_branch_id) return doc.status === 'successful' ? 4 : st >= stageIndex('done') ? 3 : allReady ? 2 : 1
   return doc.status === 'successful' ? 3 : st >= stageIndex('done') ? 2 : 1
 }
 

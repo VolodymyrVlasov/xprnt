@@ -1,7 +1,7 @@
 /** Working time of people: schedules, shifts, absences, the other job. Plain TS, minutes from midnight. */
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 
-import type { BranchHours, Employee, Hours, ShiftMap, WorkRule, WorkSchedule, Ymd } from '../types'
+import type { BranchHours, CalendarBranch, Employee, Hours, ShiftHours, ShiftMap, WorkRule, WorkSchedule, Ymd } from '../types'
 
 export type Interval = [from: number, to: number]
 
@@ -38,27 +38,32 @@ export const lunchOf = (b: BranchHours): Interval => [toMin(b.lunchStart), toMin
 export const isAbsent = (e: Employee, day: Ymd) => e.absences.find((x) => x.from <= day && day <= x.to) ?? null
 
 export interface Calendar {
-  branch: BranchHours
+  /** every branch: a person may have a shift in another one */
+  branches: CalendarBranch[]
   schedules: WorkSchedule[]
   shifts: ShiftMap
 }
 
-/** the shift of a person: set by hand, else by the schedule; none on days off of the branch, unless set by hand */
-export function shiftOf(e: Employee, day: Ymd, c: Calendar): Hours | null {
+export const branchHours = (c: Calendar, id: string): BranchHours => (c.branches.find((b) => b.id === id) ?? c.branches[0]).hours
+
+/** the shift of a person: set by hand, else by the schedule in the main branch; none on its days off, unless set by hand */
+export function shiftOf(e: Employee, day: Ymd, c: Calendar): Required<ShiftHours> | null {
   if (isAbsent(e, day)) return null
   const own = c.shifts[e.id]?.[day]
-  if (own !== undefined) return own
+  if (own !== undefined) return own && { ...own, branchId: own.branchId ?? e.branchId }
   const rule = c.schedules.find((s) => s.id === e.scheduleId)?.rule
-  return rule && c.branch.days.includes(isoDay(day)) ? ruleHours(rule, day) : null
+  const h = rule && branchHours(c, e.branchId).days.includes(isoDay(day)) ? ruleHours(rule, day) : null
+  return h && { ...h, branchId: e.branchId }
 }
 
-/** working intervals of a day: the shift inside the hours of the branch, without lunch */
-export function workIntervals(e: Employee, day: Ymd, c: Calendar): Interval[] {
+/** working intervals of a day: the shift inside the hours of its branch, without lunch. With `branchId` — only in that branch */
+export function workIntervals(e: Employee, day: Ymd, c: Calendar, branchId?: string): Interval[] {
   const h = shiftOf(e, day, c)
-  if (!h) return []
-  const a = Math.max(toMin(h.start), toMin(c.branch.start))
-  const b = Math.min(toMin(h.end), toMin(c.branch.end))
-  return b > a ? subtract([[a, b]], lunchOf(c.branch)) : []
+  if (!h || (branchId && h.branchId !== branchId)) return []
+  const branch = branchHours(c, h.branchId)
+  const a = Math.max(toMin(h.start), toMin(branch.start))
+  const b = Math.min(toMin(h.end), toMin(branch.end))
+  return b > a ? subtract([[a, b]], lunchOf(branch)) : []
 }
 
 /** when a person could work here: the hours of the branch minus the other job with the way. The longest piece */

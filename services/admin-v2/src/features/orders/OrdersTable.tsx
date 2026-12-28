@@ -15,7 +15,7 @@ import { JournalFooter } from '@/components/shared/JournalFooter'
 
 import { DeadlineCell } from './cells'
 import { deadlineInfo } from './deadline'
-import { COLUMN_META, journalColumns, journalFeatures } from './columns'
+import { COLUMN_META, journalColumns, journalFeatures, WIDTH_WITH_BRANCH } from './columns'
 import type { JournalSort } from './filters'
 import { ROW_MIN, THEAD } from './useJournalLayout'
 
@@ -94,7 +94,8 @@ export function OrdersTable(p: OrdersTableProps) {
   const colgroup = (
     <colgroup>
       {leaf.map((c) => {
-        const w = COLUMN_META[c.id as OrderColumnId].width
+        const id = c.id as OrderColumnId
+        const w = (p.columns.includes('branch') && WIDTH_WITH_BRANCH[id]) || COLUMN_META[id].width
         return <col key={c.id} style={w ? { width: w } : undefined} />
       })}
     </colgroup>

@@ -1,11 +1,16 @@
+import { parseISO } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 
 import type { Equipment, EquipmentDetail, EquipmentEvent, EquipmentFolder, EquipmentPage, EquipmentRow, Currency } from '@/features/equipment/types'
 import { TIERS } from '@/features/nomenclature/types'
 import { now } from '@/lib/clock'
+import { plural } from '@/lib/format'
 
+import { oneBranch, scopeOf, visibleBranches } from '../branchScope'
 import { FX } from '../data/nomenclature'
+import { db } from '../db'
 import { addEvent, byName, deleteFolder, equipmentState as st, folderAndDescendants, nomenclatureEquipment, withStatus, type StoredFile } from '../equipmentStore'
+import { currentPlan, workshops } from '../production'
 import { nomOptionUsage, nomRemoveOption } from './nomenclature'
 import { notifyBreakdown } from './notifications'
 import { logProduction, orderItemsOf } from './orderDoc'
@@ -43,6 +48,7 @@ function row(i: Omit<Equipment, 'status'>): EquipmentRow {
     shortName: i.shortName,
     imageUrl: fileUrl(i.imageId),
     icon: i.icon,
+    branchId: i.branchId,
     folderId: i.folderId,
     carrier: i.carrier,
     options: i.options.map((o) => o.name),
@@ -50,9 +56,9 @@ function row(i: Omit<Equipment, 'status'>): EquipmentRow {
   }
 }
 
-function folderCount(id: string) {
+function folderCount(id: string, scope: string[]) {
   const ids = folderAndDescendants(st.folders, id)
-  return st.items.filter((i) => i.folderId && ids.has(i.folderId)).length
+  return st.items.filter((i) => scope.includes(i.branchId) && i.folderId && ids.has(i.folderId)).length
 }
 
 // ---------------------------------------------------------------- validation (the same rules as the card)
@@ -85,6 +91,7 @@ function normalize(b: Partial<Equipment>, base?: Omit<Equipment, 'status'>): Omi
     name: b.name!.trim(),
     shortName: (b.shortName ?? '').trim().slice(0, 10),
     description: (b.description ?? '').slice(0, 1000),
+    branchId: b.branchId || base!.branchId,
     folderId: base ? base.folderId : (b.folderId ?? null),
     imageId: b.imageId ?? null,
     icon: b.imageId ? null : (b.icon ?? 'printer'),
@@ -108,9 +115,9 @@ function normalize(b: Partial<Equipment>, base?: Omit<Equipment, 'status'>): Omi
 }
 
 // ---------------------------------------------------------------- list
-function list(url: URL) {
+function list(url: URL, scope: string[]) {
   const p = url.searchParams
-  let items = [...st.items]
+  let items = st.items.filter((i) => scope.includes(i.branchId))
   const folderId = p.get('folderId')
   if (folderId) {
     const ids = folderAndDescendants(st.folders, folderId)
@@ -143,15 +150,16 @@ function list(url: URL) {
 
 export const equipmentHandlers = [
   // nomenclature's view of the same machines (options → modes)
-  http.get(E, handle(() => HttpResponse.json(nomenclatureEquipment(st)))),
+  http.get(E, handle(() => HttpResponse.json(nomenclatureEquipment(st, (id) => db.branches.find((b) => b.id === id)?.name ?? '')))),
 
-  http.get(`${E}/items`, handle(({ url }) => HttpResponse.json(list(url)))),
+  http.get(`${E}/items`, handle((ctx) => HttpResponse.json(list(ctx.url, scopeOf(ctx))))),
 
   http.post(
     `${E}/items`,
-    handle(async ({ request }) => {
-      const b = (await request.json()) as Partial<Equipment>
-      const err = validate(b)
+    handle(async (ctx) => {
+      const b = (await ctx.request.json()) as Partial<Equipment>
+      b.branchId ||= oneBranch(ctx) ?? ''
+      const err = validate(b) ?? (db.branches.some((x) => x.id === b.branchId) ? null : 'Виберіть філію')
       if (err) return error(422, err)
       const item = normalize(b)
       if (item.folderId && !st.folders.some((f) => f.id === item.folderId)) item.folderId = null
@@ -162,22 +170,30 @@ export const equipmentHandlers = [
 
   http.get(
     `${E}/items/:id`,
-    handle(({ params }) => {
+    handle(({ params, user }) => {
       const i = itemOf(String(params.id))
-      return i ? HttpResponse.json(detail(i)) : error(404, 'Обладнання не знайдено')
+      return i && visibleBranches(user).includes(i.branchId) ? HttpResponse.json(detail(i)) : error(404, 'Обладнання не знайдено')
     }),
   ),
 
   // status is read-only: whatever the body says, it is derived from events
   http.put(
     `${E}/items/:id`,
-    handle(async ({ params, request }) => {
+    handle(async ({ params, request, url, user }) => {
       const i = itemOf(String(params.id))
       if (!i) return error(404, 'Обладнання не знайдено')
       const b = (await request.json()) as Partial<Equipment>
       const err = validate(b)
       if (err) return error(422, err)
       const next = normalize(b, i)
+      if (next.branchId !== i.branchId) {
+        const to = db.branches.find((x) => x.id === next.branchId)
+        if (!to) return error(422, 'Філію не знайдено')
+        // unfinished work stays in the old branch without a machine: asked once, then `?move=1`
+        const left = workshops().includes(i.branchId) ? currentPlan(i.branchId).tasks.filter((t) => t.machineId === i.id && parseISO(t.segments.at(-1)!.end) > now()).length : 0
+        if (left && !url.searchParams.get('move')) return HttpResponse.json({ detail: `На машині ще ${left} ${plural(left, ['робота', 'роботи', 'робіт'])}`, left }, { status: 409 })
+        st.events.push({ id: `ev-${crypto.randomUUID()}`, equipmentId: i.id, type: 'moved', comment: `${db.branches.find((x) => x.id === i.branchId)?.name ?? ''} → ${to.name}`, photos: [], at: now().toISOString(), author: nameOf(user) })
+      }
       // a deleted option disappears from nomenclature bindings
       for (const o of i.options) if (!next.options.some((x) => x.id === o.id)) nomRemoveOption(i.id, o.id)
       Object.assign(i, next)
@@ -187,10 +203,12 @@ export const equipmentHandlers = [
 
   http.post(
     `${E}/items/:id/duplicate`,
-    handle(({ params }) => {
+    handle(async ({ params, request }) => {
       const src = itemOf(String(params.id))
       if (!src) return error(404, 'Обладнання не знайдено')
-      const copy = { ...structuredClone(src), id: `eq-${crypto.randomUUID().slice(0, 8)}`, name: `${src.name} (копія)` }
+      const { branchId = src.branchId } = (await request.json().catch(() => ({}))) as { branchId?: string }
+      if (!db.branches.some((x) => x.id === branchId)) return error(422, 'Філію не знайдено')
+      const copy = { ...structuredClone(src), branchId, id: `eq-${crypto.randomUUID().slice(0, 8)}`, name: branchId === src.branchId ? `${src.name} (копія)` : src.name }
       st.items.push(copy)
       return HttpResponse.json(detail(copy), { status: 201 })
     }),
@@ -209,7 +227,7 @@ export const equipmentHandlers = [
   ),
 
   // ---- folders
-  http.get(`${E}/folders`, handle(() => HttpResponse.json([...st.folders].sort((a, b) => a.order - b.order).map((f) => ({ ...f, count: folderCount(f.id) })) satisfies EquipmentFolder[]))),
+  http.get(`${E}/folders`, handle((ctx) => HttpResponse.json([...st.folders].sort((a, b) => a.order - b.order).map((f) => ({ ...f, count: folderCount(f.id, scopeOf(ctx)) })) satisfies EquipmentFolder[]))),
 
   http.post(
     `${E}/folders`,

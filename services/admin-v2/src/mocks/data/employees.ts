@@ -12,7 +12,7 @@ export const PLAN_SETTINGS: PlanSettings = { bufferMin: 60, cutoff: '12:00', sta
 
 /** the free hours of the reserve, already divided equally for the first four weeks of the demo */
 export const seedShifts = (): ShiftMap =>
-  distribute(seedEmployees(), SEED_BRANCHES[0].hours, { ids: [EMPLOYEE_ID.pavlo, EMPLOYEE_ID.volodymyr], from: '2026-11-23', to: '2026-12-20', minShiftMin: 180, maxWeekMin: null, equalDays: true }).shifts
+  distribute(seedEmployees(), SEED_BRANCHES[0].hours, { branchId: SEED_BRANCHES[0].id, ids: [EMPLOYEE_ID.pavlo, EMPLOYEE_ID.volodymyr], from: '2026-11-23', to: '2026-12-20', minShiftMin: 180, maxWeekMin: null, equalDays: true }).shifts
 
 const MF = [1, 2, 3, 4, 5]
 const week = (days: number[], start: string, end: string) => Object.fromEntries(days.map((d) => [d, { start, end }]))
