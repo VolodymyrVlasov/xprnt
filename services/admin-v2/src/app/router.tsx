@@ -7,7 +7,7 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
-  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightListPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
+  BafImportPage, BafOrderPage, DeliverySettingsPage, IntegrationsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightListPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -28,6 +28,8 @@ export const router = createBrowserRouter([
               { path: '/orders/new', element: <OrderNewPage /> },
               // :id is the order number (W-2481), resolved by the API
               { path: '/orders/:id', element: <OrderDetailPage /> },
+              // an order imported from BAF, read only
+              { path: '/orders/baf/:id', element: <BafOrderPage /> },
               { path: '/orders/:id/history', element: <OrderHistoryPage /> },
               { path: '/orders/:id/documents', element: <OrderRelatedPage /> },
               { path: '/preflight/:id', element: <PreflightPage /> },
@@ -54,6 +56,8 @@ export const router = createBrowserRouter([
               { path: '/system/settings/designer', element: <DesignerSettingsPage /> },
               { path: '/system/settings/modules', element: <ModulesPage /> },
               { path: '/system/settings/delivery', element: <DeliverySettingsPage /> },
+              { path: '/system/settings/integrations', element: <IntegrationsPage /> },
+              { path: '/system/settings/import-baf', element: <BafImportPage /> },
               { path: '/system/settings/payments', element: <PaymentSettingsPage /> },
               // ?order= is the number of the opened order
               { path: '/pos', element: <PosPage /> },

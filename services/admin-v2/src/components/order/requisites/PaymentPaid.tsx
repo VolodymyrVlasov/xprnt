@@ -1,4 +1,4 @@
-import { Banknote, ChevronRight, CreditCard, FileText, Folder, Hash, Landmark, Mail, Printer, ReceiptText, RefreshCw, Send, Trash2, TriangleAlert, UserRound, Wallet } from 'lucide-react'
+import { Banknote, ChevronRight, CreditCard, FileText, Folder, Hash, History, Landmark, Mail, Printer, ReceiptText, RefreshCw, Send, Trash2, TriangleAlert, UserRound, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -107,6 +107,18 @@ export function Payments({ money, editable }: { money: OrderMoney; editable: boo
   const [canceling, setCanceling] = useState<Payment | null>(null)
   return (
     <>
+      {money.baf && (
+        <div className="border-b pb-1.5 last:border-b-0">
+          <Line icon={<History />}>
+            <span className="num font-medium">
+              BAF · {formatMoney(money.baf.paid)}
+            </span>
+          </Line>
+          <Line icon={<Hash />}>
+            <span className="num">{money.baf.number}</span>
+          </Line>
+        </div>
+      )}
       {money.payments
         .filter((p) => !p.canceled)
         .map((p) => (

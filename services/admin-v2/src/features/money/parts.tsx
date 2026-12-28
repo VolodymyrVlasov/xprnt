@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatInt } from '@/lib/format'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { cn } from '@/lib/utils'
 
@@ -104,7 +104,7 @@ export function Tabs<T extends string>({ label, value, onChange, items }: { labe
           className={cn('inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground', value === t.id ? 'bg-background text-foreground shadow-xs' : 'bg-transparent hover:text-foreground')}
         >
           {t.label}
-          {Boolean(t.count) && <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] text-muted-foreground">{t.count}</span>}
+          {Boolean(t.count) && <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] text-muted-foreground">{formatInt(t.count!)}</span>}
         </button>
       ))}
     </div>

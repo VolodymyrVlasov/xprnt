@@ -66,7 +66,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const q = useProduct(productId ?? 'new')
   const product = productId && q.data?.id === productId ? q.data : undefined
   // until the manager changes anything, the values are the defaults of the product
-  const defaults = useMemo(() => (product && ix ? defaultValues(product, ix) : null), [product, ix])
+  const defaults = useMemo(() => (product && ix ? { ...defaultValues(product, ix), ...(ctx.quantity ? { quantity: ctx.quantity } : {}) } : null), [product, ix, ctx.quantity])
   const values = product && ix ? (edited ?? defaults) : null
   const live = useCalculation(productId ?? '', values, 'admin')
   // an order in production shows the prices it was sold for, not today's ones

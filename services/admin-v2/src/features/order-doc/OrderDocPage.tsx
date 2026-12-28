@@ -484,7 +484,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         {caps.canSeePrices && (
           <section aria-label="Підсумок" className="flex h-[76px] flex-none items-center justify-between gap-6 rounded-lg border bg-card px-5 py-3">
             <Stat label="Сума" value={formatMoney(total + doc.discount_auto + lineDiscounts)} />
-            <Stat label="Автознижка" value={doc.discount_auto ? `−${formatMoney(doc.discount_auto)}` : formatMoney(0)} />
+            <Stat label={doc.baf ? 'Ціна з BAF' : 'Автознижка'} value={doc.discount_auto ? `−${formatMoney(doc.discount_auto)}` : formatMoney(0)} />
             <Stat label="Ручна знижка" value={lineDiscounts ? `−${formatMoney(lineDiscounts)}` : formatMoney(0)} />
             <div className="flex flex-col items-end">
               <span className={cn('flex items-center gap-1 text-xs leading-4', payTag === 'Оплачено' ? 'text-success' : 'text-muted-foreground')}>

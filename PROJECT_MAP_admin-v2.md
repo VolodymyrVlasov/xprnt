@@ -12,7 +12,7 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-itqb3m (Префл
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 246 екранів: 240 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 28 файлів, 399 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 30 файлів, 425 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -67,6 +67,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/designer | Product Designer: редактор дизайну футболки, чашки, полотна — див. «Product Designer module» |
 | features/modules | Модулі, які підключаються: обробка зображення, префлайт, імпозинг — див. «Modules» |
 | features/import | Спільна частина імпорту з файлів: читання CSV і XLSX, відповідність колонок, кроки — див. «Import» |
+| features/baf | Імпорт з BAF і перегляд старого замовлення — див. «BAF import» |
 | features/garments | Лекала футболок: мірки за розмірами, плоский малюнок (SVG) і 3D (WebGL) — див. «Garments module» |
 | features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб (частини вибору — `pickParts.tsx`, спільні з «Виробами») → ② `CalcView` конструктора → `StepLayouts` ③ макети; `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
@@ -75,7 +76,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 33; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 34; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -98,6 +99,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/constructor | Журнал виробів (лише admin) |
 | /catalog/constructor/new, /catalog/constructor/:id `?tab=main\|params\|calc\|tech`, `?validate=1` | Редактор виробу (лише admin) |
 | /catalog/constructor/garments/import | Імпорт лекал із CSV або XLSX, чотири кроки (лише admin) |
+| /system/settings/integrations, /system/settings/import-baf | Інтеграції; імпорт з BAF, чотири кроки (admin) |
+| /orders/baf/:id, /orders/new?baf=:id | Старе замовлення з BAF; нове на його основі (admin, manager) |
 | /catalog/constructor/garments, /garments/:id, /garments/new `?from=`, `?group=&Модель=&Стать=` | Лекала: перелік і редактор мірок (лише admin) |
 | /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin) |
 | /workshop/equipment, /workshop/equipment/:id (`new`, `?folderId=`) | Обладнання: усі ролі; редагує admin, решта — перегляд, події й матеріали для навчання |
@@ -128,6 +131,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | products.ts | GET /product-templates · GET /products (q, template, category, status, calculator, from, to, sort, cursor), /products/facets, /products/sources · POST /products/files · POST /products · GET/PUT /products/:id → `{product, validation}` · PUT /products/:id/status (422 `{detail, errors, warnings}`) · POST /products/:id/calculate `{values, audience, product?}` → CalculateResponse (кількість, сума, за шт, схеми аркушів, помилки; для `audience: site` без рядків і собівартості) · GET /products?calculator=on додає `fromPrice` · POST /products/:id/duplicate, /:id/validate, /:id/calculation/preview. Зміни — лише admin; менеджер читає увімкнені вироби, джерела й рахує | catalog + calculator-service (той самий інтерпретатор) |
 | designs.ts | GET /designs/settings, /designs/files · POST /designs/files (multipart), /designs/files/:id/remove-background → `{url}`, /designs/files/:id/preflight → `{ok, colorModel, pages, warnings}` · GET/PUT /designs/:id `{sides}` | design-service (таблиця fpd_designs є, маршрутів немає) |
 | garments.ts | GET/POST /garment-templates · POST /garment-templates/import (усе або нічого) · PUT/DELETE /garment-templates/:id (зміни — admin; 409 на ту саму назву або пару модель + стать) | новий (catalog) |
+| baf.ts | GET /baf/index, /baf/orders?open=1, /baf/orders/:id · POST /baf/import; `baf_order_id` у POST /orders (409 на друге перетворення) | новий |
 | catalog.ts | GET /catalog/categories · POST /products/:id/preflight `{fileName, sizeBytes, bleedSize, cut}` — швидка перевірка макета | catalog, design-service |
 | nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /suppliers | catalog + calculator-service (нові таблиці) |
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
@@ -190,6 +194,13 @@ npm run lint · npx tsc -b · npm test · npm run build
 ## Import (28.12.2026)
 - `features/import/`: `file.ts` — `openFile` (CSV: кодування й роздільник визначаються самі; XLSX: усі аркуші, без бібліотек; до 20 МБ), `withCsv`, `withSheet`, `toCsv`; `columns.ts` — `guessMapping`, `missingFields`, `records`, памʼять відповідності (localStorage `xprnt.import.columns`); `ImportSteps`, `FilesCard`, `ColumnsStep`, `PlainSelect` — екрани кроків.
 - Розділ дає перелік полів (`ImportField`: назва, псевдоніми, обовʼязковість) і власні кроки «Перевірка» та «Звіт». Зразок — `features/garments/import/`.
+
+## BAF import (28.12.2026)
+- `features/baf/`: `fields.ts` (поля й псевдоніми колонок, `guessKind`), `values.ts` (розбір сум, дат, телефонів, розмірів, пачок), `model.ts` (`draftsOf` → `checkAll` → `bodyOf`), `checks.tsx` і `CheckCard.tsx` (віртуалізована таблиця), `BafImportPage`, `BafOrderPage`, `OpenOrders`.
+- Запис — `mocks/bafStore.ts`: упізнавання за кодом BAF, далі за ЄДРПОУ й телефоном; змінене вручну не перезаписується. Старі замовлення — `db.bafOrders`, окремо від `db.orders`.
+- Перетворення: `features/order-new/baf.ts`. `Order.baf.paid` рахується як отримане без чека, каси й ліміту доходу.
+- Обмеження: великий імпорт переповнює localStorage моків і тримається до перезавантаження; номенклатура — завжди до перезавантаження; повернення грошей, сплачених у BAF, немає.
+- Дизайн: docs/admin-design/specs/39-baf-import.md, screens/Baf-*.
 
 ## Merged orders module (28.12.2026)
 - `mocks/mergedStore.ts` — усі правила чистими функціями (тести `mocks/__tests__/merged.test.ts`): склад, автозбір замовлень за договором (`autoCollect`), рахунок, часткова оплата від найстаршого замовлення, стан і залишок. Має переїхати на бекенд.
@@ -279,4 +290,4 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/production | Норми часу умовні; початок і кінець операцій виводяться зі стану замовлення, у цеху їх не відмічають; людина вважається зайнятою весь час роботи машини |
 
 ## What is NOT implemented
-Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; CSV-імпорт (⛔ за рішенням 07.12.2026); кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; файли для друку з редактора; вигляд калькулятора широкоформату; мобільна версія.
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; файли для друку з редактора; вигляд калькулятора широкоформату; мобільна версія.

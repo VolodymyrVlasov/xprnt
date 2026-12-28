@@ -107,6 +107,8 @@ export interface Order {
   payer_company_id?: string | null
   /** auto discount included in total_price, ₴ (document summary) */
   discount_auto?: number
+  /** made from an old order: what was paid there counts as received, without a receipt */
+  baf?: { id: string; number: string; paid: number } | null
   /** reprint (брак): the original and why */
   reprint_of?: { number: string; reason: string; responsible: string; loss: number } | null
 }

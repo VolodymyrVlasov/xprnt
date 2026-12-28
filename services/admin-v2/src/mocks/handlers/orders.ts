@@ -3,6 +3,7 @@ import { delay, http, HttpResponse } from 'msw'
 
 import { companyFor, takes } from '@/features/companies/model'
 import { now } from '@/lib/clock'
+import { formatMoney } from '@/lib/format'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
   Order,
@@ -18,13 +19,14 @@ import type {
 
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
 import { NP_CITIES } from '../data/journal'
+import { carriedPayment } from '../bafStore'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
-import { collect } from './orderDoc'
+import { collect, logDocument } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -220,6 +222,8 @@ interface CreateOrderBody {
   urgent: boolean
   as_quote?: boolean
   discount?: number
+  /** made from an old order (/baf/orders) */
+  baf_order_id?: string
   items: Array<Omit<MockItem, 'id'>>
 }
 
@@ -346,13 +350,22 @@ export const orderHandlers = [
       if (!b.items?.length) return error(422, 'Додайте хоча б один виріб')
       const seller = db.ownCompanies.find((c) => c.id === b.organization_id) ?? companyFor(db.ownCompanies, undefined, b.payment_method)
       if (!seller || !takes(seller, b.payment_method)) return error(422, 'Ця організація приймає лише оплату на рахунок')
+      const old = b.baf_order_id ? db.bafOrders.find((x) => x.id === b.baf_order_id) : undefined
+      if (b.baf_order_id && !old) return error(404, 'Замовлення BAF не знайдено')
+      const twin = old?.orderId ? db.orders.find((x) => x.id === old.orderId) : undefined
+      if (twin) return error(409, `Замовлення BAF ${old!.number} вже перетворено: ${twin.number}`)
       await delay(400)
       const me = staffForUser(user)
       const num = nextO()
       const sum = b.items.reduce((s, i) => s + i.price - (i.discount ?? 0), 0)
       const total = Math.max(0, sum - (b.discount ?? 0))
+      const paid = old ? carriedPayment(old) : 0
+      const covered = paid > 0 && paid >= total
+      const settled = covered && !b.as_quote
       const o: Order = {
         ...db.orders[0],
+        baf: old ? { id: old.id, number: old.number, paid } : null,
+        ...(old ? { discount_auto: b.discount ?? 0 } : {}),
         company_id: seller.id,
         id: crypto.randomUUID(),
         order_number_id: num,
@@ -363,8 +376,8 @@ export const orderHandlers = [
         contact_name: payer ? contact.name : 'приватна особа',
         contact_id: contact.id,
         payer_company_id: payer?.id ?? null,
-        status: b.as_quote ? 'calculation' : 'pending',
-        payment_status: 'pending',
+        status: b.as_quote ? 'calculation' : settled ? 'paid' : 'pending',
+        payment_status: covered ? 'paid' : 'pending',
         payment_method: b.payment_method,
         total_price: total.toFixed(2),
         manager_id: me.id,
@@ -386,6 +399,12 @@ export const orderHandlers = [
       }
       db.orders.unshift(o)
       collect(o, user)
+      if (old) {
+        old.orderId = o.id
+        logDocument(o, user, `Створено із замовлення BAF ${old.number}`)
+        if (b.discount) logDocument(o, user, `Знижка ${formatMoney(b.discount)} · Ціна з BAF`)
+        if (paid) logDocument(o, user, `Зараховано оплату з BAF · ${formatMoney(paid)} · без чека`)
+      }
       db.items[o.id] = nameLayouts(o.number, b.items.map((i) => ({ ...i, id: crypto.randomUUID() })))
       contact.orders_count++
       contact.orders_sum += total

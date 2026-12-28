@@ -52,3 +52,6 @@ export const PosPage = lazy(() => import('@/features/pos/PosPage').then((m) => (
 export const OperationPage = lazy(() => import('@/features/bank/OperationPage').then((m) => ({ default: m.OperationPage })))
 export const DeliverySettingsPage = lazy(() => import('@/features/shipments/DeliverySettingsPage').then((m) => ({ default: m.DeliverySettingsPage })))
 export const PaymentSettingsPage = lazy(() => import('@/features/payment-settings/PaymentSettingsPage').then((m) => ({ default: m.PaymentSettingsPage })))
+export const BafImportPage = lazy(() => import('@/features/baf/BafImportPage').then((m) => ({ default: m.BafImportPage })))
+export const BafOrderPage = lazy(() => import('@/features/baf/BafOrderPage').then((m) => ({ default: m.BafOrderPage })))
+export const IntegrationsPage = lazy(() => import('@/features/system/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
