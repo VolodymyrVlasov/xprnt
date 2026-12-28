@@ -20,6 +20,7 @@ import type { GarmentTemplate } from '@/features/garments/types'
 import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
 import type { MoneyData } from '@/features/money/types'
+import type { DeliverySettings } from '@/features/shipments/types'
 import type { Branch } from '@/features/branches/types'
 import type { OwnCompany } from '@/features/companies/types'
 
@@ -31,9 +32,10 @@ import { seedSuperOrders } from './data/merged'
 import { seedMoney } from './data/money'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
+import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 28
+const VERSION = 29
 const SEED = 20261125
 
 export interface MockCategory {
@@ -104,6 +106,9 @@ export interface MockDb {
   superOrderNo: number
   /** payments, receipts, shifts and statements (specs/33-cash-bank.md) */
   money: MoneyData
+  /** ТТН by order id, and the settings of Nova Poshta (specs/36-shipments.md) */
+  shipments: Record<string, StoredShipment>
+  delivery: DeliverySettings
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -496,6 +501,9 @@ function seed(): MockDb {
     ...merged,
     // after the super-orders: they take their orders and change how those are paid
     money: seedMoney({ orders, ...merged }),
+    shipments: {},
+    // «ФОП Смолов» is left without a connection to show that state
+    delivery: seedDelivery([SELLER_COMPANIES[1].id, SELLER_COMPANIES[0].id]),
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
     employees: seedEmployees(),

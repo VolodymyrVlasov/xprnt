@@ -198,6 +198,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/money/`, `features/cash/`, `features/bank/`, `features/payment-settings/`.
 
+### 36. ТТН Нової Пошти
+Логіка: [specs/36-shipments.md](specs/36-shipments.md)  
+[Ttn-New](screens/Ttn-New.html) · [Ttn-Text](screens/Ttn-Text.html) · [Ttn-Address](screens/Ttn-Address.html) · [Ttn-Locker](screens/Ttn-Locker.html) · [Ttn-Edit](screens/Ttn-Edit.html) · [Ttn-Delete](screens/Ttn-Delete.html) · [Ttn-Label](screens/Ttn-Label.html) · [Ttn-Set](screens/Ttn-Set.html) · [Ttn-Set-Np](screens/Ttn-Set-Np.html)
+
+Реалізація: `services/admin-v2/src/features/shipments/`.
+
 ## Глобальні правила каркаса
 
 ```

@@ -1,24 +1,33 @@
-import { Banknote, Building2, CircleAlert, Clock4, Copy, MapPin, Package, PencilLine, Phone, Plus, Sparkles, UserRound, Wallet } from 'lucide-react'
+import { Banknote, CircleAlert, Copy, MapPin, Package, PencilLine, Phone, Plus, RefreshCw, Sparkles, Truck, UserRound, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { formatMoney } from '@/lib/format'
+import { Skeleton } from '@/components/ui/skeleton'
+import { attempt } from '@/features/money/form'
+import { Note } from '@/features/money/parts'
+import { useFetchPoints, useQuote, useShipment, useShipmentDialog, useShipmentWrites } from '@/features/shipments/api'
+import { check, KIND_LABEL, merge, PAYER_LABEL, placeOf, pointText, recognize, ttnText, valid } from '@/features/shipments/model'
+import type { Seat, ShipmentInput } from '@/features/shipments/types'
+import { formatDate, formatMoney, plural } from '@/lib/format'
+import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 
+import { useNpCities } from './api'
 import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
 
-const phoneFmt = (p: string) => p.replace(/^\+?380(\d{2})(\d{3})(\d{2})(\d{2})$/, '+380 $1 $2 $3 $4')
-const ttnFmt = (t: string) => t.replace(/^(\d{5})(\d{4})(\d+)$/, '$1 $2 $3')
+const dec = (n: number) => String(n).replace('.', ',')
+const seatText = (s: Seat) => `${dec(s.weight)} кг · ${[s.length, s.width, s.height].map(dec).join(' × ')} см`
 
-/** TTN created (Order-Detail-Delivery): number with copy, tracking, address and recipient — read only. */
-export function NpTtnView({ ttn, city, point, recipient, phone, payer, total, stage }: { ttn: string; city: string; point: string; recipient: string; phone: string; payer: string; total: number; stage: number }) {
+/** ТТН created (Order-Detail-Delivery): number with copy, tracking, address and recipient — read only. */
+export function NpTtnView({ order, ttn, stage, staff, place }: { order: string; ttn: string; stage: number; staff: boolean; place: string }) {
+  const s = useShipment(staff ? order : null).data?.shipment
   return (
     <>
       <div className="flex flex-col gap-2">
         <span className="text-xs leading-4 text-muted-foreground">ТТН Нової Пошти</span>
         <span className="flex items-center gap-2">
-          <span className="mono text-[26px] leading-8 font-semibold tracking-wide">{ttnFmt(ttn)}</span>
+          <span className="mono text-[26px] leading-8 font-semibold tracking-wide">{ttnText(ttn)}</span>
           <Button
             variant="ghost"
             size="icon-sm"
@@ -35,89 +44,88 @@ export function NpTtnView({ ttn, city, point, recipient, phone, payer, total, st
       </div>
       <div className="flex flex-col gap-1.5">
         <SecHead icon={<MapPin />}>Адреса</SecHead>
-        <span className="text-[13px] font-medium">{point.replace(/^відд\./u, 'Відділення')}</span>
-        <Line icon={<Building2 />}>{city}, вул. Хрещатик, 22</Line>
-        <Line icon={<Clock4 />}>Пн–Нд 8:00–21:00</Line>
-        <Line icon={<Package />}>1 місце · 1,2 кг · 30 × 20 × 10 см</Line>
+        {s ? (
+          <>
+            <span className="text-[13px] font-medium">
+              {s.city}, {placeOf(s)}
+            </span>
+            {s.seats.map((x, i) => (
+              <Line key={i} icon={<Package />}>
+                {s.seats.length > 1 ? `Місце ${i + 1} · ` : '1 місце · '}
+                {seatText(x)}
+              </Line>
+            ))}
+            <Line icon={<Truck />}>
+              Відправка {formatDate(`${s.date}T00:00:00`)} · {s.senderCity}, {pointText(s.senderPoint)}
+            </Line>
+          </>
+        ) : (
+          <span className="text-[13px] font-medium">{place}</span>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <SecHead icon={<UserRound />}>Отримувач</SecHead>
-        <span className="flex items-center gap-2 text-[13px]">
-          <Avatar name={recipient} />
-          {recipient}
-        </span>
-        <Line icon={<Phone />} copy={phone}>
-          <span className="num">{phoneFmt(phone)}</span>
-        </Line>
-        <Line icon={<Wallet />}>Оплата доставки — {payer}</Line>
-        <Line icon={<Banknote />}>Оголошена вартість {formatMoney(total, 0)}</Line>
+        {s && (
+          <>
+            <span className="flex items-center gap-2 text-[13px]">
+              <Avatar name={s.recipient} />
+              {s.recipient}
+            </span>
+            {s.phone && (
+              <Line icon={<Phone />} copy={s.phone}>
+                <span className="num">{formatPhone(s.phone)}</span>
+              </Line>
+            )}
+            <Line icon={<Wallet />}>
+              Оплата доставки — {PAYER_LABEL[s.payer].toLowerCase()} · ≈ {formatMoney(s.cost, 0)}
+            </Line>
+            <Line icon={<Banknote />}>Оголошена вартість {formatMoney(s.declared, 0)}</Line>
+          </>
+        )}
       </div>
     </>
   )
 }
 
-interface Parsed {
-  recipient: string | null
-  phone: string | null
-  city: string | null
-  warehouse: string | null
-  weight: string | null
-  places: number | null
-  dims: string | null
-}
-
-/** «Розпізнати»: stands in for the AI extraction (nova-local) — regexes over pasted text. */
-function parse(text: string): Parsed {
-  const phone = text.match(/(\+?38)?0\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/)?.[0]?.replace(/[\s-]/g, '') ?? null
-  const name = text.match(/([А-ЯІЇЄҐ][а-яіїєґʼ’']+\s[А-ЯІЇЄҐ][а-яіїєґʼ’']+)/u)?.[1] ?? null
-  const city = text.match(/\b(Київ|Львів|Харків|Одеса|Дніпро|Вінниця|Полтава)/u)?.[1] ?? null
-  const wh = text.match(/(?:відділення|відд\.?|НП)\s*№?\s*(\d{1,4})/iu)?.[1]
-  const kg = text.match(/(\d+[.,]?\d*)\s*кг/u)?.[1]
-  const pl = text.match(/(\d+)\s*(?:коробк|місц|пакет)/u)?.[1]
-  const dims = text.match(/(\d+)\s*[×x*]\s*(\d+)\s*[×x*]\s*(\d+)/u)
-  return {
-    recipient: name,
-    phone: phone ? (phone.startsWith('+') ? phone : `+38${phone.replace(/^38/, '')}`) : null,
-    city,
-    warehouse: wh ? `відд. №${wh}` : null,
-    weight: kg ? kg.replace('.', ',') : null,
-    places: pl ? Number(pl) : null,
-    dims: dims ? `${dims[1]}×${dims[2]}×${dims[3]}` : null,
-  }
-}
-
 /**
- * TTN not created yet (Order-Detail-Delivery-New): paste any text → «Розпізнати» → recognised fields
- * (✓ sure / ! missing — default substituted) → «Створити ТТН» (or «Заповнити вручну»).
+ * ТТН not created yet (Order-Detail-Delivery-New): the data of the order, a pasted text changes them.
+ * «Створити ТТН» works when everything is filled; the rest is done in the window.
  */
-export function NpTtnNew({
-  defaults,
-  total,
-  sender,
-  onCreate,
-  onManual,
-  canCreate,
-}: {
-  defaults: { recipient: string; phone: string; city: string | null; warehouse: string | null; payer: string }
-  total: number
-  sender: string
-  onCreate: (b: { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }) => Promise<unknown>
-  onManual: () => void
-  canCreate: boolean
-}) {
-  const [text, setText] = useState(`${defaults.recipient}, ${defaults.phone}\n${defaults.city ?? 'Київ'}, НП ${defaults.warehouse ?? 'відділення 12'}\nоплата доставки за мій рахунок, 1 коробка ~1,2 кг`)
-  const [p, setP] = useState<Parsed | null>(null)
-  const [busy, setBusy] = useState<'parse' | 'create' | null>(null)
-  const field = (label: string, value: string | null, fallback: string) => (
-    <div className="flex flex-col">
+export function NpTtnNew({ order, staff, onRequisites }: { order: string; staff: boolean; onRequisites?: () => void }) {
+  const view = useShipment(staff ? order : null).data
+  const writes = useShipmentWrites(order)
+  const open = useShipmentDialog((s) => s.open)
+  const cities = (useNpCities().data ?? []).map((c) => c.name)
+  const fetchPoints = useFetchPoints()
+  const [text, setText] = useState('')
+  const [read, setRead] = useState<ShipmentInput | null>(null)
+  const [busy, setBusy] = useState(false)
+  const f = read ?? view?.draft
+  const errors = f && check(f)
+  const ok = Boolean(errors && valid(errors))
+  const quote = useQuote(f && ok ? { city: f.city, kind: f.kind, seats: f.seats, declared: f.declared, date: f.date } : null).data
+
+  if (!staff) return <span className="text-[13px] text-muted-foreground">ТТН ще не створено</span>
+  if (!view || !f || !errors) return <Skeleton className="col-span-3 h-32" />
+
+  const run = async (failed: string, p: Promise<void>) => {
+    setBusy(true)
+    await attempt(failed)(p, () => undefined)
+    setBusy(false)
+  }
+  const field = (label: string, value: string, good: boolean) => (
+    <div className="flex min-w-0 flex-col">
       <span className="text-xs leading-4 text-muted-foreground">{label}</span>
-      <span className={cn('flex items-center gap-1 text-[13px]', !value && 'text-destructive')}>
-        {value ?? `не вказано · ${fallback}`}
-        {value ? <span className="text-success">✓</span> : <CircleAlert className="size-3.5" />}
+      <span className={cn('num flex min-w-0 items-center gap-1 text-[13px]', !good && 'text-destructive')}>
+        <span className="truncate" title={value}>
+          {value || 'не вказано'}
+        </span>
+        {good ? <span className="text-success">✓</span> : <CircleAlert className="size-3.5 flex-none" />}
       </span>
     </div>
   )
-  const r = p ?? null
+  const has = (...keys: string[]) => !keys.some((k) => errors.missing.has(k))
+  const seatsOk = errors.seats.every((s) => !Object.keys(s).length) && ![...errors.missing].some((k) => /^\d/.test(k))
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -126,7 +134,6 @@ export function NpTtnNew({
             <Sparkles />
           </IcoTile>
           Текст для ТТН
-          <span className="text-xs font-normal text-muted-foreground">вставте з чату, листа чи нотатки</span>
         </span>
         <textarea
           value={text}
@@ -134,80 +141,81 @@ export function NpTtnNew({
           aria-label="Текст для ТТН"
           className="min-h-[88px] w-full resize-none rounded-md border border-input-soft bg-background px-3 py-2 text-[13px] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs leading-4 text-muted-foreground">ШІ розпізнає отримувача, телефон, місто, відділення, вагу й платника</span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!text.trim() || busy !== null}
-            onClick={() => {
-              setBusy('parse')
-              window.setTimeout(() => {
-                setP(parse(text))
-                setBusy(null)
-              }, 700)
-            }}
-          >
-            <Sparkles />
-            Розпізнати
-          </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-end"
+          disabled={!text.trim() || busy}
+          onClick={() =>
+            void run(
+              'Не розпізнано',
+              (async () => {
+                const r = recognize(text, cities)
+                setRead(merge(f, r, await fetchPoints(r.city ?? f.city)))
+              })(),
+            )
+          }
+        >
+          <RefreshCw />
+          Розпізнати
+        </Button>
+      </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-start justify-between">
+          <SecHead icon={<Package />}>{read ? 'Розпізнано' : 'Із замовлення'}</SecHead>
+          {onRequisites && (
+            <Button variant="ghost" size="icon-sm" aria-label="Змінити місто й відділення замовлення" title="Змінити місто й відділення замовлення" onClick={onRequisites}>
+              <PencilLine />
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-x-3 gap-y-2">
+          {field('Отримувач', f.recipient, has('recipient'))}
+          {field('Телефон', formatPhone(f.phone), has('phone') && !errors.phone)}
+          {field('Місто', f.city, has('city'))}
+          {field(KIND_LABEL[f.kind], f.kind === 'address' ? (f.street ? placeOf(f) : '') : pointText(f.point), has('point', 'street', 'house'))}
+          {field('Вага / місця', `${dec(Math.round(f.seats.reduce((n, s) => n + s.weight, 0) * 100) / 100)} кг · ${f.seats.length} ${plural(f.seats.length, ['місце', 'місця', 'місць'])}`, seatsOk)}
+          {field('Платник доставки', PAYER_LABEL[f.payer], true)}
+          {field('Габарити', `${[f.seats[0].length, f.seats[0].width, f.seats[0].height].map(dec).join(' × ')} см`, seatsOk)}
+          {field('Оголошена вартість', formatMoney(f.declared, 0), has('declared') && !errors.declared)}
         </div>
       </div>
-      <div className="flex flex-col gap-2">
-        <SecHead icon={<Sparkles />}>Розпізнано</SecHead>
-        {r ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-            {field('Отримувач', r.recipient, defaults.recipient)}
-            {field('Телефон', r.phone ? phoneFmt(r.phone) : null, defaults.phone)}
-            {field('Місто', r.city, defaults.city ?? 'Київ')}
-            {field('Відділення', r.warehouse, defaults.warehouse ?? '—')}
-            {field('Вага / місця', r.weight ? `${r.weight} кг · ${r.places ?? 1} місце` : null, '1 кг · 1 місце')}
-            {field('Платник доставки', defaults.payer, defaults.payer)}
-            {field('Габарити', r.dims, '30×20×10')}
-            {field('Оголошена вартість', formatMoney(total, 0), '—')}
-          </div>
-        ) : (
-          <span className="text-[13px] text-muted-foreground">Вставте текст і натисніть «Розпізнати»</span>
-        )}
-      </div>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 text-[13px]">
         <SecHead icon={<Plus />}>Створення</SecHead>
-        <span className="text-[13px]">
-          <span className="text-muted-foreground">Відправник </span>
-          {sender}
-        </span>
-        <span className="text-[13px]">
-          <span className="text-muted-foreground">Дата відправки </span>
-          <span className="num">27.11.2026</span>
-        </span>
-        <span className="text-[13px]">
-          <span className="text-muted-foreground">Вартість доставки </span>≈ 85 ₴
-        </span>
+        {view.blocked ? (
+          <Note tone="bad">{view.blocked}</Note>
+        ) : (
+          <>
+            <span>
+              <span className="text-muted-foreground">Відправник </span>
+              {view.companyName} · {f.senderCity}, {pointText(f.senderPoint)}
+            </span>
+            <span className="num">
+              <span className="text-muted-foreground">Дата відправки </span>
+              {formatDate(`${f.date}T00:00:00`)}
+            </span>
+            <span className="num">
+              <span className="text-muted-foreground">Вартість доставки </span>
+              {ok && quote ? `≈ ${formatMoney(quote.cost, 0)}` : '—'}
+            </span>
+            {view.unpaid && <Note tone="warn">Замовлення не оплачено</Note>}
+          </>
+        )}
         <Button
           className="mt-1"
-          disabled={!r || !canCreate || busy !== null}
-          aria-busy={busy === 'create' || undefined}
-          onClick={async () => {
-            if (!r) return
-            setBusy('create')
-            try {
-              await onCreate({
-                recipient: r.recipient ?? defaults.recipient,
-                phone: r.phone ?? defaults.phone,
-                city: r.city ?? defaults.city ?? 'Київ',
-                warehouse: r.warehouse ?? defaults.warehouse ?? 'відд. №1',
-                weight: Number((r.weight ?? '1').replace(',', '.')),
-                places: r.places ?? 1,
-              })
-            } finally {
-              setBusy(null)
-            }
-          }}
+          disabled={!ok || busy || Boolean(view.blocked)}
+          aria-busy={busy || undefined}
+          onClick={() =>
+            void run(
+              'ТТН не створено',
+              writes.create(f).then((v) => void toast.success(`ТТН ${ttnText(v.shipment!.ttn)} створено`)),
+            )
+          }
         >
           <Plus />
           Створити ТТН
         </Button>
-        <Button variant="ghost" size="sm" onClick={onManual}>
+        <Button variant="ghost" size="sm" disabled={busy || Boolean(view.blocked)} onClick={() => open({ type: 'form', order, draft: read ?? undefined })}>
           <PencilLine />
           Заповнити вручну
         </Button>

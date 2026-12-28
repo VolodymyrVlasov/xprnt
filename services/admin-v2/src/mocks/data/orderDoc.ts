@@ -1,3 +1,4 @@
+import { STATE_LABEL } from '@/features/shipments/model'
 import type { ItemWork } from '@/features/production/types'
 import { cents, MERGED_STATE_LABEL } from '@/features/merged/model'
 import type { OrderMergedInfo, SuperOrder } from '@/features/merged/types'
@@ -5,6 +6,7 @@ import type { OrderMoney, PayWay, Posting, Receipt } from '@/features/money/type
 import { LIFECYCLE, ORDER_STATUS_LABEL, stageIndex } from '@/lib/status'
 import type { Order, OrderStatus } from '@/types'
 import type { DocItem, ImpositionReport, OrderEvent, OrderHistory, PreflightReport, RelatedDoc, RelatedResponse } from '@/types/orderDoc'
+import { stateOf } from '../shipmentStore'
 
 /**
  * Synthetic document data for seeded orders (specs/21-detail, 11-odocs): line items from the order
@@ -192,7 +194,6 @@ export function historyFrame(o: Order, events: OrderEvent[], now: Date): Omit<Or
 
 /** Related documents (payments, fiscal checks, TTN, repeats / reprints) — direct links only. */
 const W2481_RELATED: RelatedDoc[] = [
-  { id: 'r4', type: 'ttn', number: '20450987654321', datetime: '2026-11-25T09:20:00', amount: null, state: 'Очікує відправлення', source: 'Нова Пошта', url: '/orders', children: [] },
   { id: 'r5', type: 'repeat', number: 'W-2512', datetime: '2026-11-25T12:10:00', amount: 4860, state: 'Очікує', source: 'xprnt', url: '/orders/W-2512', note: 'Без змін', children: [] },
   { id: 'r6', type: 'repeat', number: 'W-2515', datetime: '2026-11-25T13:02:00', amount: 6120, state: 'Оплачено', source: 'xprnt', url: '/orders/W-2515', note: 'Зі змінами: наліпки 1 000 → 1 500 шт, без листівок', children: [] },
 ]
@@ -252,14 +253,14 @@ function moneyNodes(m: OrderMoney): RelatedDoc[] {
   ]
 }
 
-export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?: SuperOrder, info?: OrderMergedInfo | null): RelatedResponse {
+export function relatedOf(o: Order, derived: Order[], money: OrderMoney, merged?: SuperOrder, info?: OrderMergedInfo | null, ttnAt?: string): RelatedResponse {
   const tree: RelatedDoc[] = []
   const created = new Date(o.created_at).getTime()
   const t = (min: number) => new Date(created + min * 60_000).toISOString()
   if (merged && info) tree.push(mergedNode(o, merged, info))
   tree.push(...moneyNodes(money))
+  if (o.delivery.ttn) tree.push({ id: `${o.id}-ttn`, type: 'ttn', number: o.delivery.ttn, datetime: ttnAt ?? t(6), amount: null, state: STATE_LABEL[stateOf(o.status)], source: 'Нова Пошта', url: `/orders/${o.number}`, children: [] })
   if (o.number === 'W-2481') tree.push(...W2481_RELATED)
-  else if (o.delivery.ttn) tree.push({ id: `${o.id}-ttn`, type: 'ttn', number: o.delivery.ttn, datetime: t(4000), amount: null, state: o.status === 'successful' ? 'Отримано' : 'У дорозі', source: 'Нова Пошта', url: '/orders', children: [] })
   for (const d of derived)
     tree.push({
       id: d.id,

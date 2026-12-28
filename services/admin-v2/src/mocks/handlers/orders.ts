@@ -17,11 +17,12 @@ import type {
 } from '@/types'
 
 import { ATTENTION, READY_ORDERS } from '../data/artboard'
-import { NP_CITIES, NP_WAREHOUSES } from '../data/journal'
+import { NP_CITIES } from '../data/journal'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
+import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
 import { collect } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
@@ -457,8 +458,11 @@ export const orderHandlers = [
     `${API}/references/np-warehouses`,
     handle(({ url }) => {
       const city = url.searchParams.get('city') ?? ''
-      const items = NP_WAREHOUSES[city] ?? [1, 2, 3, 4].map((n) => `Відділення №${n} · центр`)
-      return HttpResponse.json(items.map((w) => ({ id: w, name: w })))
+      return HttpResponse.json(pointsOf(city).map((w) => ({ id: w, name: w })))
     }),
+  ),
+  http.get(
+    `${API}/references/np-streets`,
+    handle(() => HttpResponse.json(['вул. Велика Васильківська', 'вул. Шевченка', 'вул. Грушевського', 'вул. Соборна', 'просп. Незалежності', 'вул. Лесі Українки'].map((s) => ({ id: s, name: s })))),
   ),
 ]

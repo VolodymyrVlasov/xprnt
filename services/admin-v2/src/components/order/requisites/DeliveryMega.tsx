@@ -1,4 +1,4 @@
-import { Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, MessageSquareText, PencilLine, Phone, Printer, Sparkles, Store, Truck, UserRound } from 'lucide-react'
+import { ArrowLeft, Banknote, Building, Clock4, Copy, Map as MapIcon, MapPin, MessageSquareText, PencilLine, Phone, Printer, Sparkles, Store, Trash2, Truck, UserRound } from 'lucide-react'
 import { useState } from 'react'
 
 import { Segmented } from '@/components/shared/Segmented'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useShipmentDialog } from '@/features/shipments/api'
 import { formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
@@ -32,10 +33,11 @@ export function DeliveryMega({
   total: number
   orderNumber: string | null
   editable: boolean
-  /** order document: TTN state, stage on the tracking strip, sender, «Створити ТТН» */
-  doc?: { ttn: string | null; stage: number; sender: string; canCreateTtn: boolean; onCreateTtn: (b: { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }) => Promise<unknown> }
+  /** order document: ТТН, stage on the tracking strip; staff — the user works with ТТН */
+  doc?: { ttn: string | null; stage: number; staff: boolean }
 }) {
   const [manual, setManual] = useState(false)
+  const openShipment = useShipmentDialog((s) => s.open)
   const set = (p: Partial<ReqDelivery>) => onChange({ ...value, ...p })
   const payerText = value.type === 'taxi' ? (value.payer === 'sender' ? 'друкарня' : 'клієнт') : value.payer === 'sender' ? 'відправник' : 'отримувач'
   const cities = useNpCities()
@@ -105,7 +107,7 @@ export function DeliveryMega({
             <Segmented<DeliveryType>
               ariaLabel="Спосіб доставки"
               value={value.type}
-              onChange={(t) => editable && onChange({ ...value, type: t, branchId: t === 'pickup' ? (value.branchId ?? pickup[0]?.id ?? null) : value.branchId })}
+              onChange={(t) => editable && !doc?.ttn && onChange({ ...value, type: t, branchId: t === 'pickup' ? (value.branchId ?? pickup[0]?.id ?? null) : value.branchId })}
               options={[
                 { value: 'pickup', label: (<><Store />Самовивіз</>) },
                 { value: 'np', label: (<><Truck />Нова Пошта</>) },
@@ -117,11 +119,18 @@ export function DeliveryMega({
         right={
           doc && value.type === 'np' && doc.ttn ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => notImplemented('Редагувати відправлення (InternetDocument.update)')}>
-                <PencilLine />
-                Редагувати відправлення
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => notImplemented('Друк маркування')}>
+              {doc.staff && doc.stage <= 1 && (
+                <Button variant="ghost" size="icon-sm" aria-label="Видалити ТТН" title="Видалити ТТН" onClick={() => openShipment({ type: 'delete', order: orderNumber! })}>
+                  <Trash2 />
+                </Button>
+              )}
+              {doc.staff && (
+                <Button variant="ghost" size="sm" onClick={() => openShipment({ type: 'form', order: orderNumber! })}>
+                  <PencilLine />
+                  Редагувати ТТН
+                </Button>
+              )}
+              <Button variant="outline" size="sm" disabled={!doc.staff} onClick={() => openShipment({ type: 'labels', orders: [orderNumber!] })}>
                 <Printer />
                 Друкувати маркування
               </Button>
@@ -152,17 +161,10 @@ export function DeliveryMega({
       />
       <MegaGrid3 cols="grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]">
         {value.type === 'np' && doc && doc.ttn && (
-          <NpTtnView ttn={doc.ttn} city={value.city ?? 'Київ'} point={value.warehouse ?? ''} recipient={value.recipient} phone={value.phone} payer={payerText} total={total} stage={doc.stage} />
+          <NpTtnView order={orderNumber!} ttn={doc.ttn} stage={doc.stage} staff={doc.staff} place={`${value.city ?? ''}, ${value.warehouse ?? ''}`} />
         )}
         {value.type === 'np' && doc && !doc.ttn && !manual && (
-          <NpTtnNew
-            defaults={{ recipient: value.recipient, phone: value.phone, city: value.city, warehouse: value.warehouse, payer: payerText }}
-            total={total}
-            sender={doc.sender}
-            canCreate={doc.canCreateTtn}
-            onCreate={doc.onCreateTtn}
-            onManual={() => setManual(true)}
-          />
+          <NpTtnNew order={orderNumber!} staff={doc.staff} onRequisites={editable ? () => setManual(true) : undefined} />
         )}
         {value.type === 'np' && (!doc || (!doc.ttn && manual)) && (
           <>
@@ -170,6 +172,12 @@ export function DeliveryMega({
               <span className="text-xs leading-4 text-muted-foreground">ТТН Нової Пошти</span>
               <span className="text-[19px] leading-7 font-semibold text-muted-foreground">ТТН ще не створено</span>
               <Stages steps={[{ label: 'Створено' }, { label: 'Відправлено' }, { label: 'У дорозі' }, { label: 'Прибуло' }, { label: 'Отримано' }]} />
+              {doc ? (
+                <Button variant="outline" size="sm" className="mt-2 self-start" disabled={!value.city || !value.warehouse} onClick={() => setManual(false)}>
+                  <ArrowLeft />
+                  До ТТН
+                </Button>
+              ) : (
               <div className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3">
                 <span className="flex items-center gap-2 text-[13px]">
                   <IcoTile tone="primary">
@@ -182,6 +190,7 @@ export function DeliveryMega({
                   Розпізнати
                 </Button>
               </div>
+              )}
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<MapPin />}>Адреса</SecHead>
