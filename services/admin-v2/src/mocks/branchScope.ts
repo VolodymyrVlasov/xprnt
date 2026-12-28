@@ -1,5 +1,5 @@
 /** Which branches a person sees (specs/42-branches-split.md). The real server does the same on every request. */
-import { ALL_BRANCHES, type MyBranches } from '@/features/branches/scope'
+import { ALL_BRANCHES, type MyBranches, seesAllByDefault } from '@/features/branches/scope'
 import { fullAddress } from '@/features/branches/model'
 import type { Order, User } from '@/types'
 
@@ -16,10 +16,14 @@ export function homeBranch(user: User): string {
   return db.branches.some((b) => b.id === id) ? id! : db.branches[0].id
 }
 
+/** the admin always, the others by «Права доступу» */
+function seesAll({ role: { role } }: User): boolean {
+  return role === 'admin' || (db.permissions?.[`${BRANCHES_KEY}:${role}`] ?? seesAllByDefault(role))
+}
+
 export function visibleBranches(user: User): string[] {
   const all = db.branches.map((b) => b.id)
-  const role = user.role.role
-  if (role === 'admin' || db.permissions?.[`${BRANCHES_KEY}:${role}`]) return all
+  if (seesAll(user)) return all
   const own = new Set([homeBranch(user), ...(employeeOf(user)?.extraBranchIds ?? [])])
   return all.filter((id) => own.has(id))
 }
@@ -30,7 +34,7 @@ export function myBranches(user: User): MyBranches {
     branches: db.branches.filter((b) => ids.includes(b.id)).map((b) => ({ id: b.id, name: b.name, address: b.address && fullAddress(b) })),
     all: ids.length === db.branches.length,
     home: ids.includes(homeBranch(user)) ? homeBranch(user) : ids[0],
-    initial: user.role.role === 'admin' ? ALL_BRANCHES : homeBranch(user),
+    initial: seesAll(user) ? ALL_BRANCHES : homeBranch(user),
   }
 }
 

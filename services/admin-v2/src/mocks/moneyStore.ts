@@ -7,7 +7,7 @@ import { otherIncome, shortName, takes } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
-import { feeIn, needsReceipt, numbersIn, operationLeft, PAID_BY, registerKey, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
+import { feeIn, madeState, materialsMax, needsReceipt, numbersIn, operationLeft, PAID_BY, piecesSum, registerKey, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
 import type { AcquiringId, Allocation, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
@@ -394,7 +394,7 @@ export function retryReceipt(db: MoneyDb, r: Receipt, at: Date, who: Actor): Res
 
 export const returnable = (db: MoneyDb, r: Receipt) => (r.kind === 'sale' && r.state === 'done' ? cents(r.amount - sum(db.money.receipts.filter((x) => x.sourceId === r.id).map((x) => x.amount))) : 0)
 
-type Item = Pick<DocItem, 'id' | 'name' | 'unit' | 'qty' | 'price' | 'discount'>
+type Item = Pick<DocItem, 'id' | 'name' | 'unit' | 'qty' | 'price' | 'discount' | 'ready'>
 
 /** what of the order may be returned: its receipts are split by the items, a discount of the order falls on all of them */
 export function orderReturn(db: MoneyDb, o: Order, items: Item[]): OrderReturn {
@@ -409,14 +409,20 @@ export function orderReturn(db: MoneyDb, o: Order, items: Item[]): OrderReturn {
     orderId: o.id,
     number: o.number,
     left: sum(sources.map((r) => r.left)),
-    lines: items.map((i, n) => ({ id: i.id, name: i.name, unit: i.unit, quantity: i.qty, left: Math.max(0, i.qty - back.filter((l) => l.itemId === i.id).reduce((k, l) => k + l.quantity, 0)), value: values[n] })),
+    lines: items.map((i, n) => {
+      const mine = back.filter((l) => l.itemId === i.id)
+      const left = Math.max(0, i.qty - mine.reduce((k, l) => k + l.quantity, 0))
+      const rest = Math.max(0, (values[n] * left) / i.qty - sum(mine.filter((l) => l.materials).map((l) => l.sum)))
+      return { id: i.id, name: i.name, unit: i.unit, quantity: i.qty, left, value: values[n], rest, made: madeState(o.canceled_from ?? o.status, i.ready) }
+    }),
     sources: sources.filter((r) => r.left > 0),
   }
 }
 
 export interface NewReturn {
   key?: string
-  items: Array<{ id: string; quantity: number }>
+  /** `materials` — ₴ for the materials not used on a started item, besides its pieces */
+  items: Array<{ id: string; quantity: number; materials?: number }>
   reason: string
   comment?: string
 }
@@ -431,20 +437,29 @@ export function returnOrder(db: MoneyDb, o: Order, items: Item[], b: NewReturn, 
   const base = orderReturn(db, o, items)
   if (base.left <= 0) return fail(409, o.baf?.refunds?.length || receiptsOf(db, o.id).some((r) => r.kind === 'sale' && r.state === 'done') ? 'Чек уже повернено' : 'Чека продажу немає')
   const picked: Record<string, number> = {}
+  const materials: Record<string, number> = {}
   for (const i of b.items) {
     const l = base.lines.find((x) => x.id === i.id)
     if (!l) return fail(422, 'Виробу немає в замовленні')
-    if (!Number.isInteger(i.quantity) || i.quantity <= 0 || picked[i.id]) return fail(422, `${l.name}: вкажіть кількість`)
+    if (!Number.isInteger(i.quantity) || i.quantity < 0 || !(i.quantity || i.materials) || i.id in picked) return fail(422, `${l.name}: вкажіть кількість`)
     if (i.quantity > l.left) return fail(422, l.left ? `${l.name}: повернути можна до ${formatInt(l.left)} ${l.unit}` : `${l.name}: уже повернено`)
     picked[i.id] = i.quantity
+    if (i.materials === undefined) continue
+    if (l.made !== 'started') return fail(422, `${l.name}: матеріали повертаються лише за розпочатий виріб`)
+    const max = materialsMax(l, i.quantity)
+    if (!(i.materials > 0 && i.materials <= max) || cents(i.materials) !== i.materials) return fail(422, `${l.name}: за матеріали можна повернути до ${formatMoney(max)}`)
+    materials[i.id] = i.materials
   }
   if (!b.items.length) return fail(422, 'Виберіть вироби')
   if (!b.reason.trim()) return fail(422, 'Вкажіть причину')
-  const total = returnSum(base, picked)
+  const total = returnSum(base, picked, materials)
   if (!(total > 0)) return fail(422, 'Вибрані вироби нічого не коштують')
-  const chosen = base.lines.filter((l) => picked[l.id])
-  const parts = splitSum(total, chosen.map((l) => (l.value * picked[l.id]) / l.quantity))
-  const lines = chosen.map((l, i) => ({ itemId: l.id, name: l.name, quantity: picked[l.id], sum: parts[i] }))
+  const chosen = base.lines.flatMap((l): ReturnedLine[] => [
+    ...(picked[l.id] ? [{ itemId: l.id, name: l.name, quantity: picked[l.id], sum: piecesSum(l, picked[l.id]) }] : []),
+    ...(materials[l.id] ? [{ itemId: l.id, name: `${l.name}, невикористані матеріали`, quantity: 0, sum: materials[l.id], materials: true as const }] : []),
+  ])
+  const parts = splitSum(total, chosen.map((l) => l.sum))
+  const lines = chosen.map((l, i) => ({ ...l, sum: parts[i] }))
 
   const plan = returnParts(base, total).filter((s) => s.part > 0).map((s) => ({ ...s, amount: s.part }))
   const cash = sum(plan.filter((x) => x.method === 'cash').map((x) => x.amount))

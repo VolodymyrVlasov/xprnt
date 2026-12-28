@@ -1,17 +1,18 @@
 import { format } from 'date-fns'
-import { FileText, Receipt } from 'lucide-react'
+import { FileText, Receipt, Scale, Tag, Truck } from 'lucide-react'
 
 import { HistorySheet } from '@/components/shared/HistorySheet'
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator } from '@/components/ui/context-menu'
+import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { openPrint } from '@/features/print-forms/api'
 import { FORM_LABEL } from '@/features/print-forms/model'
-import { formatMoney } from '@/lib/format'
+import { formatInt, formatMoney } from '@/lib/format'
 import { ORDER_STATUS_CLASS } from '@/lib/status'
 import { cn } from '@/lib/utils'
 
 import { useMergedHistory } from './api'
 import { MERGED_STATE_LABEL } from './model'
-import type { MergedState } from './types'
+import type { MergedRow, MergedState } from './types'
 
 const STATE_CLASS: Record<MergedState, string> = {
   open: ORDER_STATUS_CLASS.execution,
@@ -66,18 +67,48 @@ export function Collected({ total, rule, ruleEndsAt, ready }: { total: number; r
   )
 }
 
-/** «Друковані форми» of the document: one invoice and one waybill for all its orders */
-export function PrintForms({ number, hasInvoice }: { number: string; hasInvoice: boolean }) {
+const PRIMS = {
+  dropdown: { Item: DropdownMenuItem, Label: DropdownMenuLabel, Separator: DropdownMenuSeparator },
+  context: { Item: ContextMenuItem, Label: ContextMenuLabel, Separator: ContextMenuSeparator },
+}
+
+/** «Друковані форми»: one invoice and one waybill for all; the orders are delivered apart, so each has its own 1-ТН and labels */
+export function PrintForms({ kind, doc }: { kind: keyof typeof PRIMS; doc: Pick<MergedRow, 'number' | 'payerId' | 'payerName' | 'invoice' | 'orderNumbers'> }) {
+  const P = PRIMS[kind]
+  const refs = doc.orderNumbers
+  const n = refs.length
+  const label = 'text-xs font-medium text-muted-foreground'
+  const count = <span className="num ml-auto text-xs text-muted-foreground">{formatInt(n)}</span>
   return (
     <>
-      <DropdownMenuItem disabled={!hasInvoice} onSelect={() => openPrint({ type: 'merged', form: 'invoice', ref: number })}>
+      <P.Label className={label}>Для {doc.number}</P.Label>
+      <P.Item disabled={!doc.invoice} onSelect={() => openPrint({ type: 'merged', form: 'invoice', ref: doc.number })}>
         <Receipt />
-        {FORM_LABEL.invoice}
-      </DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => openPrint({ type: 'merged', form: 'waybill', ref: number })}>
+        <span className="flex flex-col">
+          {FORM_LABEL.invoice}
+          {!doc.invoice && <span className="text-xs text-muted-foreground">рахунок ще не виставлено</span>}
+        </span>
+      </P.Item>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'merged', form: 'waybill', ref: doc.number })}>
         <FileText />
         {FORM_LABEL.waybill}
-      </DropdownMenuItem>
+      </P.Item>
+      <P.Item onSelect={() => openPrint({ type: 'client', clientId: doc.payerId, name: doc.payerName })}>
+        <Scale />
+        {FORM_LABEL.reconciliation}
+      </P.Item>
+      <P.Separator />
+      <P.Label className={label}>Для кожного замовлення</P.Label>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'orders', form: 'ttn', refs })}>
+        <Truck />
+        {FORM_LABEL.ttn}
+        {count}
+      </P.Item>
+      <P.Item disabled={!n} onSelect={() => openPrint({ type: 'orders', form: 'label', refs })}>
+        <Tag />
+        {FORM_LABEL.label}
+        {count}
+      </P.Item>
     </>
   )
 }

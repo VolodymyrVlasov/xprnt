@@ -10,7 +10,7 @@ import { plural } from '@/lib/format'
 
 import { useCompanies } from './api'
 import { IncomeBar } from './IncomeBar'
-import { codeLabel, FORM_LABEL, incomeLimit, missing, TAX_LABEL } from './model'
+import { codeLabel, FORM_LABEL, incomeLimit, isTestCompany, missing, TAX_LABEL } from './model'
 import type { OwnCompany } from './types'
 
 const th = 'sticky top-0 z-[1] h-10 border-b bg-muted px-3 text-left text-[13px] leading-[18px] font-medium whitespace-nowrap text-muted-foreground'
@@ -87,7 +87,7 @@ export function CompaniesPage() {
                       <IncomeBar income={income[c.id] ?? 0} limit={incomeLimit(c.tax, year)} />
                     </td>
                     <td className="truncate" title={lacks.join(', ')}>
-                      {lacks.length ? <span className="text-warning">Бракує: {lacks.join(', ')}</span> : 'Заповнено'}
+                      {lacks.length ? <span className="text-warning">Бракує: {lacks.join(', ')}</span> : isTestCompany(c) ? <span className="text-warning">Тестові</span> : 'Заповнено'}
                     </td>
                   </tr>
                 )

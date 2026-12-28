@@ -29,6 +29,8 @@ beforeEach(() => {
   resetDb()
   removeDemoBranch()
   addDemoBranch()
+  // «Свої»: a manager who sees one branch; by default managers see all of them
+  store.db.permissions = { 'branches_all:manager': false }
 })
 
 describe('orders by branches', () => {
@@ -40,6 +42,20 @@ describe('orders by branches', () => {
     expect(own.data.total).toBeLessThan(all.data.total)
     expect(own.data.items.every((o) => o.branch_id === DEMO_BRANCH_ID || o.production_branch_id === DEMO_BRANCH_ID)).toBe(true)
     expect(chosen.data.items.map((o) => o.id)).toEqual(own.data.items.map((o) => o.id))
+  })
+
+  it('by default a manager sees every branch, filters them and says who makes an order', async () => {
+    store.db.permissions = {}
+    const all = (await call<Page>(manager(), '/orders?limit=500')).data
+    expect(all.total).toBe((await call<Page>(userByRole('admin'), '/orders?limit=500')).data.total)
+    const made = (await call<Page>(manager(), '/orders?limit=500&production=podil')).data
+    const both = (await call<Page>(manager(), `/orders?limit=500&production=podil&branch=${DEMO_BRANCH_ID}`)).data
+    expect(made.items.every((o) => o.production_branch_id === 'podil')).toBe(true)
+    expect([both.total > 0, both.total < made.total, made.total < all.total]).toEqual([true, true, true])
+    expect(both.items.every((o) => o.branch_id === DEMO_BRANCH_ID)).toBe(true)
+    expect((await call<Page>(manager(), '/orders?limit=500&production=gone')).data.total).toBe(all.total)
+    const o = orders().find((x) => x.branch_id === 'podil' && x.production_branch_id === 'podil' && ['paid', 'execution'].includes(x.status) && !missingAt(DEMO_BRANCH_ID, planItemsOf(orderItemsOf(x.id))).length)!
+    expect((await call<OrderDoc>(manager(), `/orders/${o.number}`, { production_branch_id: DEMO_BRANCH_ID }, 'PUT')).status).toBe(200)
   })
 
   it('an order of another branch opens, but nothing in it changes', async () => {

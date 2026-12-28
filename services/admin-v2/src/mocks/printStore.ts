@@ -87,6 +87,7 @@ export function orderDoc(db: PrintDb, o: Order, client: ClientRef, items: DocIte
   return {
     ref: o.number,
     merged: false,
+    superOrder: o.super_order_id ?? null,
     branch: branchOf(db, o.branch_id),
     companyId: sellerIdOf(db, o),
     buyer,
@@ -110,6 +111,7 @@ export function mergedDoc(db: PrintDb, s: SuperOrder, itemsOf: (o: Order) => Doc
   return {
     ref: s.number,
     merged: true,
+    superOrder: null,
     branch: branchOf(db, orders[0]?.branch_id),
     companyId: s.invoice?.companyId ?? orders[0]?.company_id ?? '',
     buyer,

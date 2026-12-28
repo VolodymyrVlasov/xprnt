@@ -9,7 +9,7 @@ import { JournalFooter } from '@/components/shared/JournalFooter'
 import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -120,8 +120,8 @@ export function MergedPage() {
                 <Printer />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-              {one && <PrintForms number={one.number} hasInvoice={one.invoice !== null} />}
+            <DropdownMenuContent align="end" className="w-72">
+              {one && <PrintForms kind="dropdown" doc={one} />}
             </DropdownMenuContent>
           </DropdownMenu>
           <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={!one} onClick={() => setHistoryOf(one)}>
@@ -236,6 +236,13 @@ export function MergedPage() {
             <ReceiptText />
             Виставити рахунок…
           </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger disabled={!one}>
+              <Printer />
+              Друковані форми
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-72">{one && <PrintForms kind="context" doc={one} />}</ContextMenuSubContent>
+          </ContextMenuSub>
           <ContextMenuItem disabled={!one} onSelect={() => setHistoryOf(one)}>
             <RotateCcw />
             Хронологія змін

@@ -2,7 +2,7 @@ import { getResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { attachments, feedChannel, offeredChannel, replyState, workMinutes } from '@/features/chats/rules'
-import type { ChatRow, ChatView, IdentityView, ReachView, RoomRow } from '@/features/chats/types'
+import type { ChatRow, ChatView, IdentityView, ReachView, RoomMessage, RoomRow } from '@/features/chats/types'
 import type { AppNotification } from '@/types/notifications'
 
 const BASE = 'http://localhost'
@@ -204,5 +204,21 @@ describe('media, files and links', () => {
     expect(a.files.map((m) => m.channel)).toEqual(['email', 'email', 'email'])
     // the full stop after a link is not a part of it
     expect(a.links.map((x) => x.link)).toEqual(['https://example.com/kava-guild/brandbook', 'https://example.com/vymohy-do-maketu'])
+  })
+  it('colleagues send files too; a file alone is a message', async () => {
+    type Room = { messages: RoomMessage[] }
+    const file = { name: 'zrazok.jpg', size: 1000 }
+    await call('manager', 'POST', '/chats/internal/shop/messages', { file })
+    expect((await raw('manager', 'POST', '/chats/internal/shop/messages', { text: ' ' })).status).toBe(422)
+    const a = attachments((await call<Room>('prepress', 'GET', '/chats/internal/shop/messages')).messages)
+    expect(a.media.map((m) => m.file!.name)).toEqual(['zrazok.jpg', 'nalipka_na_paketi.jpg'])
+    expect((await call<RoomRow[]>('prepress', 'GET', '/chats/internal')).find((r) => r.id === 'shop')!.lastText).toMatch(/: zrazok\.jpg$/)
+  })
+  it('a file in the talk of an order is in its comments', async () => {
+    const file = { name: 'kontur.pdf', size: 2000 }
+    await call('manager', 'POST', '/orders/W-2481/comments', { text: '', file })
+    const room = await call<{ messages: RoomMessage[] }>('admin', 'GET', `/chats/internal/${encodeURIComponent('order:W-2481')}/messages`)
+    expect(attachments(room.messages).files.map((m) => m.file)).toEqual([file])
+    expect((await raw('manager', 'POST', '/orders/W-2481/comments', { text: '' })).status).toBe(422)
   })
 })

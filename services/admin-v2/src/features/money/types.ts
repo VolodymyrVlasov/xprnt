@@ -47,7 +47,12 @@ export interface ReturnedLine {
   name: string
   quantity: number
   sum: number
+  /** not pieces but the materials not used on a started item */
+  materials?: true
 }
+
+/** how far the making of an item has gone: what is made is given back only by an explicit choice */
+export type MadeState = 'new' | 'started' | 'made'
 
 /** a cash register belongs to a company in a branch */
 export interface Till {
@@ -244,8 +249,8 @@ export interface OrderReturn {
   number: string
   /** money of the issued receipts that has not been returned */
   left: number
-  /** `value` — how much of the receipts falls on the whole item, `left` — pieces not returned yet */
-  lines: Array<{ id: string; name: string; unit: string; quantity: number; left: number; value: number }>
+  /** `value` — how much of the receipts falls on the whole item, `left` — pieces not returned yet, `rest` — money for them */
+  lines: Array<{ id: string; name: string; unit: string; quantity: number; left: number; value: number; rest: number; made: MadeState }>
   /** where the money goes back to, in this order */
   sources: Array<{ id: string; number: string | null; method: PayWay; left: number; /** paid in BAF */ baf?: true }>
 }

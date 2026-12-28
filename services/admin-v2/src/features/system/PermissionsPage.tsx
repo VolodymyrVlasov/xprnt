@@ -8,7 +8,7 @@ import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { useBranchScope } from '@/features/branches/scope'
+import { seesAllByDefault, useBranchScope } from '@/features/branches/scope'
 import { WIDGETS, WIDGET_ORDER } from '@/features/dashboard/widgetRegistry'
 import { api } from '@/lib/api'
 import { CAPABILITIES, NAV_ACCESS, NAV_ITEMS, type NavKey } from '@/lib/permissions'
@@ -87,7 +87,7 @@ function Permissions() {
   const groups = useMemo<Array<{ title: string; rows: Row[] }>>(
     () => [
       // main branch and those where the person also works, or every branch of the system
-      ...(multi ? [{ title: '', rows: [{ key: 'branches_all', label: 'Філії, які видно', options: ['Свої', 'Усі'] as [string, string], def: () => false }] }] : []),
+      ...(multi ? [{ title: '', rows: [{ key: 'branches_all', label: 'Філії, які видно', options: ['Свої', 'Усі'] as [string, string], def: seesAllByDefault }] }] : []),
       { title: 'Розділи', rows: NAV_ITEMS.map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
       {
         title: 'Віджети дашборду',

@@ -1,4 +1,4 @@
-import type { Channel, ChatFile, ChatMessage, ReachView, ReplyState, ReplyTemplate } from './types'
+import type { Channel, ChatFile, ChatMessage, ReachView, ReplyState, ReplyTemplate, RoomMessage } from './types'
 
 /** Rules of the channels, checked in their documentation on 27.12.2026 (specs/10-notif.md). The server decides; the screen only shows. */
 export const HOUR = 3_600_000
@@ -61,14 +61,16 @@ const LINK = /((?:https?:\/\/|www\.)[^\s<>«»"]*[^\s<>«»".,:;!?)\]])/i
 export const splitLinks = (text: string) => text.split(new RegExp(LINK, 'gi'))
 export const linkHref = (link: string) => (/^http/i.test(link) ? link : `https://${link}`)
 
+/** a message of a client or of a colleague */
+export type SentMessage = Pick<ChatMessage, 'id' | 'at' | 'text' | 'file' | 'author'> & { channel?: Channel; direction?: ChatMessage['direction']; kind?: RoomMessage['kind'] }
 export interface Attachments {
-  media: ChatMessage[]
-  files: ChatMessage[]
-  links: { message: ChatMessage; link: string }[]
+  media: SentMessage[]
+  files: SentMessage[]
+  links: { message: SentMessage; link: string }[]
 }
 /** Everything sent in a conversation, the newest first. */
-export function attachments(messages: ChatMessage[]): Attachments {
-  const sent = messages.filter((m) => m.direction !== 'system').toReversed()
+export function attachments(messages: SentMessage[]): Attachments {
+  const sent = messages.filter((m) => m.direction !== 'system' && m.kind !== 'system').toReversed()
   return {
     media: sent.filter((m) => m.file && isMedia(m.file)),
     files: sent.filter((m) => m.file && !isMedia(m.file)),

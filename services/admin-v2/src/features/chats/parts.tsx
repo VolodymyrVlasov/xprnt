@@ -1,8 +1,9 @@
 import { isSameDay } from 'date-fns'
-import { FileText, Search, UserRound } from 'lucide-react'
+import { FileText, Paperclip, Search, UserRound, X } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 
 import { Avatar } from '@/components/order/requisites/parts'
+import { Button } from '@/components/ui/button'
 import { fileSize } from '@/lib/format'
 import { inputClass } from '@/lib/fieldStyles'
 import { cn } from '@/lib/utils'
@@ -66,12 +67,44 @@ export const LinkedText = ({ text }: { text: string }) =>
   )
 
 export const FileTile = ({ file }: { file: ChatFile }) => file.preview ? <img src={file.preview} alt={file.name} title={file.name} className="max-h-[220px] max-w-[260px] rounded-md border object-cover" /> : (
-  <span className="flex items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-foreground">
+  <span className="flex max-w-full min-w-0 items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-foreground">
     <FileText className="size-4 flex-none" />
     <span className="flex min-w-0 flex-col">
       <span className="truncate text-[13px]">{file.name}</span>
       <span className="num text-xs text-muted-foreground">{fileSize(file.size)}</span>
     </span>
+  </span>
+)
+
+/** The clip: one file for the next message. */
+export function AttachButton({ onPick, className }: { onPick: (f: ChatFile) => void; className?: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label="Файл"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) onPick({ name: f.name, size: f.size })
+          e.target.value = ''
+        }}
+      />
+      <Button variant="ghost" size="icon" className={className} aria-label="Додати файл" title="Додати файл" onClick={() => input.current?.click()}>
+        <Paperclip />
+      </Button>
+    </>
+  )
+}
+/** The file that goes with the next message. */
+export const PickedFile = ({ file, onRemove }: { file: ChatFile; onRemove: () => void }) => (
+  <span className="flex max-w-full min-w-0 items-center gap-2 self-start">
+    <FileTile file={file} />
+    <Button variant="ghost" size="icon-sm" aria-label="Прибрати файл" title="Прибрати файл" onClick={onRemove}>
+      <X />
+    </Button>
   </span>
 )
 

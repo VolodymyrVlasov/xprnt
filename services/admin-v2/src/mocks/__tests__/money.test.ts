@@ -183,6 +183,27 @@ describe('receipts', () => {
     expect(must(back(o, { i0: 75, i2: 100 }))[0].amount).toBe(900)
     expect([o.payment_status, refused(back(o, { i0: 1 }))]).toEqual(['refunded', 'Чек уже повернено'])
   })
+  it('return: once the making has started, the materials not used on a started item', () => {
+    const o = order('W-2494')
+    must(store.addPayment(d, o, { method: 'card', amount: 1480 }, at, iryna))
+    must(store.issueSale(d, o, { method: 'card', amount: 1480 }, at, iryna))
+    const give = (id: string, quantity: number, materials: number) => store.returnOrder(d, o, list, { items: [{ id, quantity, materials }], reason: 'Клієнт відмовився' }, at, iryna)
+    const list = items(o).map((i, n) => ({ ...i, ready: n === 0 }))
+    o.status = 'paid'
+    expect(store.orderReturn(d, o, list).lines.map((l) => l.made)).toEqual(['new', 'new', 'new'])
+    expect(refused(give('i1', 0, 50))).toContain('лише за розпочатий виріб')
+    Object.assign(o, { status: 'canceled', canceled_from: 'printing' })
+    expect(store.orderReturn(d, o, list).lines.map((l) => l.made)).toEqual(['made', 'started', 'started'])
+    expect(refused(give('i1', 50, 240.01))).toContain('до 240,00')
+    expect(refused(give('i1', 0, 0))).toContain('вкажіть кількість')
+    const [r] = must(give('i1', 50, 100))
+    expect([r.amount, r.returned!.map((l) => [l.quantity, l.sum, l.materials])]).toEqual([340, [[50, 240, undefined], [0, 100, true]]])
+    // the pieces that are left cost less by the materials already returned
+    expect(store.orderReturn(d, o, list).lines[1]).toMatchObject({ left: 50, rest: 140 })
+    expect(refused(give('i1', 0, 141))).toContain('до 140,00')
+    expect(must(back(o, { i1: 50 }))[0].amount).toBe(140)
+    expect(must(back(o, { i0: 100, i2: 100 }))[0].amount).toBe(1000)
+  })
   it('return: a discount of the order falls on every item, the kopecks meet', () => {
     const o = order('W-2494')
     o.total_price = '1000'

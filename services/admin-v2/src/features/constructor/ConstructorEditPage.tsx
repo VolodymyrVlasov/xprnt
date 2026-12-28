@@ -9,9 +9,9 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MultiRunDialog } from '@/features/calculator/MultiRunDialog'
 import { ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
@@ -26,6 +26,7 @@ import { defaultValues } from './model/inputs'
 import { getParam } from './model/params'
 import { replaceParam } from './model/params'
 import type { SourceIndex } from './model/sources'
+import { ProductHistory } from './ProductHistory'
 import { StatusPill } from './StatusPill'
 import type { Audience, CalcValues, Category, EditorTab, Issue, Param, ParamType, Product, ProductDetail, ProductTemplate, TemplateKey, ValidationResult } from './types'
 import { CalcView } from './view/CalcView'
@@ -108,6 +109,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
   const [validation, setValidation] = useState<ValidationResult | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [history, setHistory] = useState(false)
   const [openParam, setOpenParam] = useState<ParamType | null>(null)
   const [highlight, setHighlight] = useState<ParamType | null>(null)
   const [gotoLine, setGotoLine] = useState<{ line: number; n: number } | null>(null)
@@ -299,7 +301,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
           <Button variant="ghost" size="icon" aria-label="Дублювати виріб" title="Дублювати виріб" disabled={isNew || busy} onClick={duplicate}>
             <Copy />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" onClick={() => notImplemented('Хронологія змін виробу')}>
+          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={isNew} onClick={() => setHistory(true)}>
             <History />
           </Button>
         </div>
@@ -394,6 +396,8 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         onClose={() => setOpenParam(null)}
       />
 
+      <ProductHistory product={history ? base : null} onClose={() => setHistory(false)} />
+
       <Dialog open={askTemplate !== null} onOpenChange={(v) => !v && setAskTemplate(null)}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Замінити параметри й код?</DialogTitle>
@@ -450,9 +454,10 @@ function ModeButton({ on = false, icon: Icon, label, title, disabled, onClick }:
   )
 }
 
-/** Cnst-Desk*: the calculator of the unsaved product; its buttons do nothing here */
+/** Cnst-Desk*: the calculator of the unsaved product; the cart and order buttons do nothing here */
 function DesktopView({ product, ix, audience, values, onChange }: { product: ProductDetail; ix: SourceIndex; audience: Audience; values: CalcValues; onChange: (v: CalcValues) => void }) {
   const calc = useCalculation(product.id, values, audience, product)
+  const [runsOpen, setRunsOpen] = useState(false)
   const goods = product.templateKey === 'tshirt' || product.templateKey === 'cup' || product.templateKey === 'canvas'
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -466,6 +471,7 @@ function DesktopView({ product, ix, audience, values, onChange }: { product: Pro
           pending={calc.pending}
           error={calc.isError ? 'Не вдалося порахувати' : null}
           audience={audience}
+          onMultiRun={() => setRunsOpen(true)}
           cart={
             <Button type="button" aria-disabled title="Працює на сайті">
               Додати в кошик
@@ -486,6 +492,7 @@ function DesktopView({ product, ix, audience, values, onChange }: { product: Pro
           }
         />
       </section>
+      <MultiRunDialog key={audience} open={runsOpen} onOpenChange={setRunsOpen} product={product} ix={ix} values={values} onPick={onChange} audience={audience} unsaved />
     </div>
   )
 }
