@@ -26,18 +26,20 @@ describe('branches', () => {
     expect(store.db.orders.every((o) => o.branch_id === 'podil' && o.production_branch_id === 'podil')).toBe(true)
   })
 
-  it('the admin sees all, the others their own', () => {
+  it('the admin and a manager see all, the others their own', () => {
     addDemoBranch()
     expect(visibleBranches(userByRole('admin'))).toEqual(['podil', DEMO_BRANCH_ID])
-    expect(visibleBranches(userByRole('manager'))).toEqual(['podil'])
-    expect(visibleBranches(userByRole('postpress'))).toEqual(['podil', DEMO_BRANCH_ID])
-    expect(visibleBranches(findUser(DEMO_MANAGER_ID)!)).toEqual([DEMO_BRANCH_ID])
-    store.db.permissions = { [`${BRANCHES_KEY}:manager`]: true }
     expect(visibleBranches(userByRole('manager'))).toHaveLength(2)
+    expect(visibleBranches(userByRole('postpress'))).toEqual(['podil', DEMO_BRANCH_ID])
+    expect(scopeOf(ask(userByRole('manager')))).toHaveLength(2)
+    store.db.permissions = { [`${BRANCHES_KEY}:manager`]: false }
+    expect(visibleBranches(userByRole('manager'))).toEqual(['podil'])
+    expect(visibleBranches(findUser(DEMO_MANAGER_ID)!)).toEqual([DEMO_BRANCH_ID])
   })
 
   it('a request never gets a branch the person may not see', () => {
     addDemoBranch()
+    store.db.permissions = { [`${BRANCHES_KEY}:manager`]: false }
     const manager = userByRole('manager')
     expect(scopeOf(ask(manager, DEMO_BRANCH_ID))).toEqual(['podil'])
     expect(scopeOf(ask(manager, 'all'))).toEqual(['podil'])

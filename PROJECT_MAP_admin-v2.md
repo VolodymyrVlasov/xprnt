@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (split by branches; based on develop 0869e58)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-5a3j90 (branches: a manager sees all; based on develop 29353b9)_
 
 ## Service overview
 | Item | Value |
@@ -272,7 +272,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - Каса = `Till {companyId, branchId}`, `settings.registers[registerKey(till)]`; РМК працює в одній філії.
 - `mocks/production.ts` планує кожну філію окремо: лише її люди (філія дня зміни) й машини. Працівник: `branchId`, `extraBranchIds`; машина: `branchId`.
 - `mocks/demoBranch.ts` — друга філія-приклад «Оболонь» («Профіль» → «Демо»), вмикається й прибирається.
-- Права: ключ `branches_all:<роль>`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.
+- Права: ключ `branches_all:<роль>`; без нього діє `seesAllByDefault` (адміністратор і менеджер бачать усі філії). Фільтр журналу «Філія»: `branch`, `production`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.
 - Тести: `mocks/__tests__/branches.test.ts`, `branchOrders.test.ts`. Дизайн: docs/admin-design/specs/42-branches-split.md, screens/Br-*.
 
 ## Cash and bank module
