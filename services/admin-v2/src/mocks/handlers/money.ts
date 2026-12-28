@@ -29,9 +29,9 @@ const watchPaid = (f: Resolver): Resolver => async (c) => {
   if (paid.length) saveDb()
   return r
 }
-/** the register: admin and manager */
-const staff = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? watchPaid(f)(c) : error(403, 'Немає доступу до каси')))
-/** the accounts and the keys: admin only */
+/** the register and the bank: admin and manager */
+const staff = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' || c.user.role.role === 'manager' ? watchPaid(f)(c) : error(403, 'Немає доступу до каси й банку')))
+/** the keys: admin only */
 const admin = (f: Resolver) => handle((c) => (c.user.role.role === 'admin' ? watchPaid(f)(c) : error(403, 'Доступно лише адміністратору')))
 
 function done<T>(r: Result<T>, view: (v: T) => unknown = (v) => v, status = 200) {
@@ -51,7 +51,7 @@ const onReceipt = (f: (r: Receipt, c: Ctx) => Response | Promise<Response>) =>
     return r && visibleBranches(c.user).includes(r.branchId) ? f(r, c) : error(404, 'Чек не знайдено')
   })
 const onOperation = (f: (o: BankOperation, c: Ctx) => Response | Promise<Response>) =>
-  admin((c) => {
+  staff((c) => {
     const o = db.money.operations.find((x) => x.id === decodeURIComponent(String(c.params.id)))
     return o ? f(o, c) : error(404, 'Операцію не знайдено')
   })
@@ -281,7 +281,7 @@ export const moneyHandlers = [
   // -------------------------------------------------------------- bank
   http.get(
     `${API}/bank/operations`,
-    admin(({ url }) => {
+    staff(({ url }) => {
       const q = query(url)
       const tab = url.searchParams.get('tab')
       const [accounts, states, by] = ['accounts', 'states', 'by'].map((n) => list(url, n))
@@ -303,24 +303,26 @@ export const moneyHandlers = [
       return HttpResponse.json({ ...page, items: page.items.map((o) => operationRow(o)) })
     }),
   ),
-  http.get(`${API}/bank/operations/new/count`, admin(() => HttpResponse.json({ count: db.money.operations.filter((o) => ['new', 'over'].includes(operationState(o))).length }))),
+  // balances are the admin's: the server leaves them out for a manager
+  http.get(`${API}/bank/accounts`, staff(({ user }) => HttpResponse.json(store.bankAccounts(db, now(), user.role.role === 'admin')))),
+  http.get(`${API}/bank/operations/new/count`, staff(() => HttpResponse.json({ count: db.money.operations.filter((o) => ['new', 'over'].includes(operationState(o))).length }))),
   http.get(
     `${API}/bank/targets`,
-    admin(({ url }) => {
+    staff(({ url }) => {
       const op = db.money.operations.find((o) => o.id === url.searchParams.get('operationId')) ?? null
       return HttpResponse.json(store.targets(db, op, url.searchParams.get('q') ?? '', now()).slice(0, 30))
     }),
   ),
   http.post(
     `${API}/bank/operations`,
-    admin(async ({ request, user }) => {
+    staff(async ({ request, user }) => {
       const b = (await request.json()) as Omit<Parameters<typeof store.addIncome>[1], 'at'> & { at: string }
       return done(store.addIncome(db, { ...b, at: new Date(b.at) }, now(), me(user)), operationView, 201)
     }),
   ),
   http.post(
     `${API}/bank/sync`,
-    admin(async () => {
+    staff(async () => {
       await delay(700)
       const at = now()
       // MOCK: the statement now has the transfers entered by hand, and once — two new ones

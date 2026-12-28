@@ -9,6 +9,7 @@ import { RailStack } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { useRole } from '@/features/auth/authStore'
 import { Columns, Period } from '@/features/cash/CashPage'
 import { parseAmount } from '@/features/merged/model'
 import { type BankCol, type BankTab, useAccounts, useBankStore, useMoneyWrites, useNewCount, useOperations } from '@/features/money/api'
@@ -21,11 +22,12 @@ import { formatDate, formatInt, formatMoney } from '@/lib/format'
 import { type BankAction, BankDialog, IncomeDialog } from './dialogs'
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
-const TABS: Array<{ id: BankTab; label: string }> = [
+const TABS: Array<{ id: BankTab | 'accounts'; label: string }> = [
   { id: 'new', label: 'Нерозпізнані' },
   { id: 'in', label: 'Надходження' },
   { id: 'out', label: 'Списання' },
   { id: 'all', label: 'Усі' },
+  { id: 'accounts', label: 'Рахунки' },
 ]
 const EMPTY: Record<BankTab, string> = { new: 'Усі оплати рознесено', in: 'Надходжень ще немає', out: 'Списань ще немає', all: 'Операцій ще немає' }
 const STATES: OperationState[] = ['new', 'done', 'over', 'payout', 'expense', 'refund']
@@ -81,14 +83,33 @@ const columns = (onConfirm: (o: OperationRow) => void): Column<OperationRow, Ban
   },
 ]
 
+/** tabs of the section; «Рахунки» is a page of its own, for the admin only */
+export function BankTabs({ value }: { value: BankTab | 'accounts' }) {
+  const navigate = useNavigate()
+  const setTab = useBankStore((s) => s.setTab)
+  const fresh = useNewCount()
+  const isAdmin = useRole() === 'admin'
+  return (
+    <Tabs
+      label="Банк"
+      value={value}
+      onChange={(v) => {
+        if (v === 'accounts') return void navigate('/bank/accounts')
+        setTab(v)
+        if (value === 'accounts') void navigate('/bank')
+      }}
+      items={TABS.filter((t) => isAdmin || t.id !== 'accounts').map((t) => (t.id === 'new' ? { ...t, count: fresh } : t))}
+    />
+  )
+}
+
 /** «Банк» (/bank, Bank-List, Bank-List-All, Bank-List-Filters) */
 export function BankPage() {
   const navigate = useNavigate()
   const store = useBankStore()
   const { tab, filters: f, hidden } = store
   const writes = useMoneyWrites()
-  const accounts = useAccounts()
-  const fresh = useNewCount()
+  const accounts = useAccounts().data ?? []
   const q = useOperations(tab, f, parseAmount(f.min), parseAmount(f.max))
   const rows = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
   const total = q.data?.pages[0].total ?? 0
@@ -120,7 +141,7 @@ export function BankPage() {
           <Plus />
           Внести надходження
         </Button>
-        <Tabs label="Банк" value={tab} onChange={store.setTab} items={TABS.map((t) => (t.id === 'new' ? { ...t, count: fresh } : t))} />
+        <BankTabs value={tab} />
         <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з операцією">
           <Button variant="ghost" size="icon" aria-label="Відкрити" title="Відкрити" disabled={!row} onClick={() => navigate(`/bank/${row!.id}`)}>
             <ExternalLink />

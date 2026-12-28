@@ -47,8 +47,8 @@ const COLS: Column<ReceiptRow, ReceiptCol>[] = [
 ]
 const METHODS: Array<PayWay | 'service'> = ['cash', 'card', 'liqpay', 'monopay', 'service']
 
-/** tabs of the section; «Зміни» is a page of its own */
-export function CashTabs({ value }: { value: 'all' | 'errors' | 'shifts' }) {
+/** tabs of the section; «Оплата» and «Зміни» are pages of their own */
+export function CashTabs({ value }: { value: 'pay' | 'all' | 'errors' | 'shifts' }) {
   const navigate = useNavigate()
   const setTab = useCashStore((s) => s.setTab)
   const failed = useFailedCount()
@@ -57,11 +57,13 @@ export function CashTabs({ value }: { value: 'all' | 'errors' | 'shifts' }) {
       label="Каса"
       value={value}
       onChange={(v) => {
+        if (v === 'pay') return void navigate('/cash')
         if (v === 'shifts') return void navigate('/cash/shifts')
         setTab(v)
-        if (value === 'shifts') void navigate('/cash')
+        if (value === 'pay' || value === 'shifts') void navigate('/cash/receipts')
       }}
       items={[
+        { id: 'pay', label: 'Оплата' },
         { id: 'all', label: 'Чеки' },
         { id: 'errors', label: 'Помилки', count: failed },
         { id: 'shifts', label: 'Зміни' },
@@ -70,7 +72,7 @@ export function CashTabs({ value }: { value: 'all' | 'errors' | 'shifts' }) {
   )
 }
 
-/** «Каса» (/cash, Cash-List, Cash-Errors, Cash-List-Filters) */
+/** «Каса» → «Чеки» and «Помилки» (/cash/receipts, Cash-List, Cash-Errors, Cash-List-Filters) */
 export function CashPage() {
   const navigate = useNavigate()
   const store = useCashStore()

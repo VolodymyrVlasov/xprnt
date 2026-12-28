@@ -61,10 +61,10 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/settings | «Налаштування»: друк, повідомлення, знижки, курси валют, довідники — див. «Settings module» |
 | features/profile | «Профіль»: свої дані, пароль, сеанси, графік, тема |
 | features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
-| features/pos | «РМК»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
+| features/pos | «Каса» → «Оплата»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
 | features/print-forms | Друковані форми: вікно друку, аркуші A4, наліпки, чек 58 мм — див. «Print forms module» |
-| features/cash | «Каса»: чеки, помилки, зміни |
-| features/bank | «Банк»: виписки й рознесення |
+| features/cash | «Каса»: вкладки розділу, чеки, помилки, зміни |
+| features/bank | «Банк»: виписки й рознесення; рахунки із залишками (admin) |
 | features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
 | features/notifications | Дзвіночок і тости подій (`meta.ts` → `notifLink`: розмова, замовлення або машина) |
 | features/constructor | Конструктор виробів (розділ 16) — див. «Constructor module» |
@@ -101,9 +101,10 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
 | /production/preflight, /production/imposition | Журнали префлайту й імпозингу (admin, prepress) |
-| /pos (?order=) | РМК (admin, manager) |
-| /cash, /cash/shifts, /cash/:id | Каса (admin, manager) |
-| /bank, /bank/:id, /system/settings/payments | Банк, підключення (admin) |
+| /cash (?order=) | Каса → Оплата (admin, manager); /pos перенаправляє сюди |
+| /cash/receipts, /cash/shifts, /cash/:id | Каса (admin, manager) |
+| /bank, /bank/:id | Банк (admin, manager) |
+| /bank/accounts, /system/settings/payments | Залишки рахунків, підключення (admin) |
 | /catalog/constructor | Журнал виробів (лише admin) |
 | /catalog/constructor/new, /catalog/constructor/:id `?tab=main\|params\|calc\|tech`, `?validate=1` | Редактор виробу (лише admin) |
 | /catalog/constructor/garments/import | Імпорт лекал із CSV або XLSX, чотири кроки (лише admin) |
@@ -156,7 +157,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | stock.ts | GET /stock/{balances, groups, documents, documents/:id, receipts/:id, receipts/duplicate, counts/open, counts/:id, transfers/:id, orders/:ref/materials} · POST /stock/{receipts, receipts/scan, receipts/:id/merge, writeoffs, counts, transfers} · PUT /stock/{receipts/:id, transfers/:id, counts/:id/lines/:line} · POST /stock/documents/:id/cancel, counts/:id/{post, cancel}, transfers/:id/{accept, cancel} · DELETE /stock/documents/:id; скасування замовлення з «Друку» вимагає `writeOff: [{balanceId, qty}]` |
 | prepress.ts | GET /preflight, /preflight/:id, /preflight/profiles · PUT /preflight/profiles/base · POST /preflight/:id/{check, approve, file} · GET /imposition, /imposition/:id, /imposition/:id/setup · POST /imposition/:id/{preview, run} · PUT /imposition/:id/params; логіка в mocks/prepressStore.ts і data/prepress.ts | design-service, order-service |
 | pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
-| money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
+| money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/accounts (sums — лише admin), /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | print.ts | GET /print-forms/documents, /print-forms/receipts/:id, /print-forms/reconciliation · POST /print-forms/issued | новий |
 | companies.ts | GET /own-companies, /branches, /branches/mine, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
@@ -273,7 +274,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 - `features/branches/scope.ts` — `useBranchScope()` (список, вибір, `home`, `showBranch`, `nameOf`) і `chooseBranch`; вибір у шапці — `BranchSwitch`. Клієнт додає `X-Branch-Id` до кожного запиту. Поки доступна одна філія, вибору й колонок «Філія» немає.
 - `mocks/branchScope.ts` — доступ на «сервері»: `scopeOf(ctx)`, `oneBranch`, `visibleBranches(user)`, `visibleOrder`, `foreignOrder`, `branchShare`. `handle()` у `handlers/utils.ts` відмовляє (403) у зміні чужого замовлення; `OrderDoc.view_only` вмикає перегляд.
 - Замовлення: `branch_id` приймає й видає, `production_branch_id` виготовляє (графік, префлайт, імпозинг ідуть за нею). Вибір — `components/order/requisites/BranchMega.tsx`; немає машини — 422; після чека або ТТН `branch_id` не змінюється.
-- Каса = `Till {companyId, branchId}`, `settings.registers[registerKey(till)]`; РМК працює в одній філії.
+- Каса = `Till {companyId, branchId}`, `settings.registers[registerKey(till)]`; «Оплата» працює в одній філії.
 - `mocks/production.ts` планує кожну філію окремо: лише її люди (філія дня зміни) й машини. Працівник: `branchId`, `extraBranchIds`; машина: `branchId`.
 - `mocks/demoBranch.ts` — друга філія-приклад «Оболонь» («Профіль» → «Демо»), вмикається й прибирається.
 - Права: ключ `branches_all:<роль>`; без нього діє `seesAllByDefault` (адміністратор і менеджер бачать усі філії). Фільтр журналу «Філія»: `branch`, `production`. Спільне для філій: клієнти, чати, номенклатура, зведені замовлення.

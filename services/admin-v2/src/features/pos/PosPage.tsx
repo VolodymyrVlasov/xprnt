@@ -12,6 +12,7 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { chooseBranch, useBranchScope } from '@/features/branches/scope'
+import { CashTabs } from '@/features/cash/CashPage'
 import { CashDialog } from '@/features/cash/dialogs'
 import { parseAmount } from '@/features/merged/model'
 import { KeyValue } from '@/features/merged/parts'
@@ -47,21 +48,26 @@ export function PosPage() {
   const { showBranch, branches, branchId } = useBranchScope()
   if (!showBranch) return <Counter key={branchId} />
   return (
-    <section className="grid min-h-0 flex-1 place-items-center rounded-lg border bg-card">
-      <StateBlock icon={<Building2 />} title="Виберіть філію">
-        <span className="flex flex-wrap justify-center gap-2">
-          {branches.map((b) => (
-            <Button key={b.id} variant="outline" onClick={() => chooseBranch(b.id)}>
-              {b.name}
-            </Button>
-          ))}
-        </span>
-      </StateBlock>
-    </section>
+    <>
+      <div className="flex min-h-9 flex-none items-center gap-2">
+        <CashTabs value="pay" />
+      </div>
+      <section className="grid min-h-0 flex-1 place-items-center rounded-lg border bg-card">
+        <StateBlock icon={<Building2 />} title="Виберіть філію">
+          <span className="flex flex-wrap justify-center gap-2">
+            {branches.map((b) => (
+              <Button key={b.id} variant="outline" onClick={() => chooseBranch(b.id)}>
+                {b.name}
+              </Button>
+            ))}
+          </span>
+        </StateBlock>
+      </section>
+    </>
   )
 }
 
-/** «РМК» (/pos, Pos-*): one screen for a client at the counter — payment with a receipt, return, cash in and out */
+/** «Каса» → «Оплата» (/cash, Pos-*): one screen for a client at the counter — payment with a receipt, return, cash in and out */
 function Counter() {
   const [params, setParams] = useSearchParams()
   const number = params.get('order')
@@ -133,6 +139,8 @@ function Counter() {
             Фіскалізувати
           </Button>
         )}
+        <CashTabs value="pay" />
+        <span className="flex-1" />
         <Button variant="outline" disabled={!money || (money.fiscalized <= 0 && !(money.baf && money.baf.paid > money.baf.refunded))} onClick={() => setDialog('return')}>
           <Undo2 />
           Повернення
@@ -145,7 +153,7 @@ function Counter() {
           <ArrowUpFromLine />
           Видача готівки
         </Button>
-        <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з чеком">
+        <div className="flex items-center gap-1" role="group" aria-label="Дії з чеком">
           <Button variant="ghost" size="icon" aria-label="Друкувати чек" title="Друкувати чек" disabled={!sale} onClick={() => printReceipt(sale!.id)}>
             <Printer />
           </Button>
@@ -246,7 +254,7 @@ function OrderList({ tab, onTab, selected, onOpen }: { tab: PosTab; onTab: (t: P
           className="w-full [&>button]:flex-1 [&>button]:justify-center"
           options={[
             { value: 'pay', label: 'До оплати' },
-            { value: 'receipts', label: 'Чеки' },
+            { value: 'receipts', label: 'Оплачені' },
           ]}
         />
       </div>

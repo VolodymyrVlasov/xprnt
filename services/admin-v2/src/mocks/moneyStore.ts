@@ -8,7 +8,7 @@ import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
 import { feeIn, madeState, materialsMax, needsReceipt, numbersIn, operationLeft, PAID_BY, piecesSum, registerKey, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
-import type { AcquiringId, Allocation, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
+import type { AcquiringId, Allocation, BankAccount, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
 import type { Order } from '@/types'
@@ -671,6 +671,24 @@ export function addIncome(db: MoneyDb, b: { key?: string; companyId: string; ser
   if (!r.ok) return r
   db.money.operations.push(op)
   return ok(op)
+}
+
+/** connected accounts of all companies; `sums` (today in and out, the balance) only when they are asked for */
+export function bankAccounts(db: MoneyDb, at: Date, withSums: boolean): BankAccount[] {
+  const day = at.toDateString()
+  return db.ownCompanies.flatMap((c) =>
+    (['privat', 'mono'] as const).flatMap((bank): BankAccount[] => {
+      const conn = connection(db, c.id, bank)
+      if (conn.state === 'off') return []
+      const account = { id: `${c.id}:${bank}`, companyId: c.id, company: shortName(c), bank, account: conn.name }
+      if (!withSums) return [account]
+      const amounts = db.money.operations.filter((o) => o.companyId === c.id && o.bank === bank).map((o) => ({ amount: o.amount, today: new Date(o.at).toDateString() === day }))
+      const sum = (of: typeof amounts) => cents(of.reduce((n, o) => n + o.amount, 0))
+      const today = amounts.filter((o) => o.today)
+      // MOCK: the balance before the first operation of the statement; a real one comes from the bank
+      return [{ ...account, sums: { in: sum(today.filter((o) => o.amount > 0)), out: sum(today.filter((o) => o.amount < 0)), balance: cents(20_000 + sum(amounts)) } }]
+    }),
+  )
 }
 
 /** operations from the bank. Known ones are skipped, those entered by hand are confirmed, the numbers find their orders */
