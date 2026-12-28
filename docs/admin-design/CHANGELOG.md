@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 28.12.2026 · Чати: спільна стрічка каналів · Змінено
+- **Борди:** Chat-Clients
+- **Що змінено:** У розмові з клієнтом повідомлення з усіх каналів ідуть однією стрічкою за часом; над нею вибір «Усі канали» або один канал.
+- **Для коду:** `features/chats/rules.ts` → `feedChannel`; новий борд не потрібен, API не змінюється
+
 ## 28.12.2026 · Каса і Банк · Додано
 - **Борди:** Cash-List, Cash-Errors, Cash-List-Filters, Cash-Receipt, Cash-Receipt-Error, Cash-Return, Cash-Shifts, Cash-Withdraw, Cash-Close, Cash-Fiscal, Cash-Manual, Cash-Manual-Done, Cash-Manual-Exists, Cash-Pay-Manual, Cash-Order-Part, Bank-List, Bank-List-All, Bank-List-Filters, Bank-Match, Bank-Split, Bank-Over, Bank-Refund, Bank-Income, Bank-Op, Cash-Set, Cash-Set-Prro, Cash-Set-Bank, Help-Cash, Help-Bank
 - **Що змінено:** Журнал чеків із помилками, зміни кас, повернення. Виписки ПриватБанку й monobank, рознесення на кілька замовлень, переплата, повернення платежу. Підключення для кожної компанії. Оплату й чек проводить система або людина; другого чека чи оплати не буває; видно, хто й коли провів

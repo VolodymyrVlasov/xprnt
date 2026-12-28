@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { type ClientFilter, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
 import { ChannelMark, Empty, Feed, FileTile, PersonAvatar, SearchField, SystemLine, Unread } from './parts'
-import { canWrite, fillTemplate } from './rules'
+import { canWrite, feedChannel, type FeedView, fillTemplate } from './rules'
 import type { Channel, ChatContext, ChatFile, ChatView } from './types'
 import { blanks, bubble, CHANNEL_LABEL, CHANNELS, hm, onEnter, reach, replyNote, rowClass, shortTime, textareaClass } from './view'
 
@@ -118,6 +118,10 @@ export function ClientChats({ ctx, active, onOpen }: { ctx: ChatContext; active:
 
 function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
   const patch = usePatchChat(chat.id)
+  const [view, setView] = useState<FeedView | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const only = feedChannel(chat.messages, view)
+  const used = CHANNELS.filter((c) => chat.messages.some((m) => m.channel === c && m.direction !== 'system'))
   return (
     <div className="flex min-h-0 min-w-0 flex-col">
       <header className="flex h-16 flex-none items-center gap-3 border-b px-5">
@@ -146,7 +150,32 @@ function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
           </Select>
         )}
       </header>
-      <Feed items={chat.messages}>
+      {used.length > 1 && (
+        <div className="flex flex-none border-b px-5 py-2">
+          <Segmented<Channel | typeof NONE>
+            ariaLabel="Канали стрічки"
+            value={only ?? NONE}
+            onChange={(v) => {
+              setView(v === NONE ? null : { channel: v, seen: chat.messages.length })
+              setPicked(null)
+            }}
+            options={[
+              { value: NONE, label: 'Усі канали' },
+              ...used.map((c) => ({
+                value: c,
+                ariaLabel: CHANNEL_LABEL[c],
+                label: (
+                  <>
+                    <ChannelMark channel={c} size={16} />
+                    {used.length <= 3 && CHANNEL_LABEL[c]}
+                  </>
+                ),
+              })),
+            ]}
+          />
+        </div>
+      )}
+      <Feed key={only ?? NONE} items={only ? chat.messages.filter((m) => m.channel === only || m.direction === 'system') : chat.messages}>
         {(m) => {
           if (m.direction === 'system') return <SystemLine text={m.text} at={m.at} />
           const mine = m.direction === 'out'
@@ -162,16 +191,15 @@ function Thread({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
           )
         }}
       </Feed>
-      {chat.canReply && <Composer chat={chat} ctx={ctx} />}
+      {chat.canReply && <Composer chat={chat} ctx={ctx} channel={only ?? chat.channel} picked={picked} onPick={setPicked} />}
     </div>
   )
 }
 
-function Composer({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
-  // the answer goes where the client wrote last, until the manager picks another channel
-  const [picked, setPicked] = useState<string | null>(null)
+/** `channel`: where the client wrote last or the channel shown in the feed; the answer goes there until the manager picks another. */
+function Composer({ chat, ctx, channel, picked, onPick }: { chat: ChatView; ctx: ChatContext; channel: Channel; picked: string | null; onPick: (key: string) => void }) {
   const key = (i: { channel: Channel; address: string }) => `${i.channel} ${i.address}`
-  const to = chat.identities.find((i) => key(i) === picked) ?? chat.identities.find((i) => i.channel === chat.channel) ?? chat.identities[0]
+  const to = chat.identities.find((i) => key(i) === picked) ?? chat.identities.find((i) => i.channel === channel) ?? chat.identities[0]
   const [text, setText] = useState('')
   const [file, setFile] = useState<ChatFile | null>(null)
   const [templateId, setTemplateId] = useState<string | null>(null)
@@ -201,7 +229,7 @@ function Composer({ chat, ctx }: { chat: ChatView; ctx: ChatContext }) {
   return (
     <div className="flex flex-none flex-col gap-3 border-t px-5 py-4">
       <div className="flex items-center gap-3">
-        <Select value={key(to)} onValueChange={setPicked}>
+        <Select value={key(to)} onValueChange={onPick}>
           <SelectTrigger aria-label="Канал відповіді" className="w-[170px] flex-none">
             <SelectValue />
           </SelectTrigger>
