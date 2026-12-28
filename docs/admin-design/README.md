@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v57** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії 28.12.2026)
+**Пакет від 28.12.2026, xprnt.css v58** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії, чати 28.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -58,9 +58,9 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 Логіка: [specs/09-orders.md](specs/09-orders.md)  
 [Orders-Table](screens/Orders-Table.html) · [Orders-Tab-Pending](screens/Orders-Tab-Pending.html) · [Orders-Tab-Add](screens/Orders-Tab-Add.html) · [Orders-Panel](screens/Orders-Panel.html) · [Orders-Multi](screens/Orders-Multi.html) · [Orders-Print](screens/Orders-Print.html) · [Orders-BulkStatus](screens/Orders-BulkStatus.html) · [Orders-Merge](screens/Orders-Merge.html) · [Orders-Merge-Busy](screens/Orders-Merge-Busy.html) · [Orders-Comment](screens/Orders-Comment.html) · [Orders-Busy](screens/Orders-Busy.html) · [Orders-Busy-Tray](screens/Orders-Busy-Tray.html) · [Orders-States](screens/Orders-States.html) · [Orders-Loading](screens/Orders-Loading.html) · [Orders-Error](screens/Orders-Error.html) · [Orders-Basis](screens/Orders-Basis.html) · [Orders-Basis-Equip](screens/Orders-Basis-Equip.html) · [Orders-Breakdown](screens/Orders-Breakdown.html) · [Orders-Context](screens/Orders-Context.html) · [Orders-Shortcuts](screens/Orders-Shortcuts.html) · [Help-Orders](screens/Help-Orders.html)
 
-### 10. Сповіщення: дзвіночок, спливаючі, сторінка-месенджер
+### 10. Чати: клієнти й колеги, дзвіночок, спливаючі
 Логіка: [specs/10-notif.md](specs/10-notif.md)  
-[Notif-Toasts](screens/Notif-Toasts.html) · [Notif-Popover](screens/Notif-Popover.html) · [Notif-Page](screens/Notif-Page.html) · [Help-Notif](screens/Help-Notif.html)
+[Chat-Clients-New](screens/Chat-Clients-New.html) · [Chat-Clients-Window](screens/Chat-Clients-Window.html) · [Chat-Clients](screens/Chat-Clients.html) · [Chat-Internal](screens/Chat-Internal.html) · [Chat-Link](screens/Chat-Link.html) · [Chat-Merge](screens/Chat-Merge.html) · [Chat-Set-Access](screens/Chat-Set-Access.html) · [Chat-Set-Channels](screens/Chat-Set-Channels.html) · [Chat-Set-Connect](screens/Chat-Set-Connect.html) · [Chat-Set-Events](screens/Chat-Set-Events.html) · [Chat-Set-Replies](screens/Chat-Set-Replies.html) · [Chat-Start](screens/Chat-Start.html) · [Chat-Workshop](screens/Chat-Workshop.html) · [Help-Chat](screens/Help-Chat.html) · [Notif-Popover](screens/Notif-Popover.html) · [Notif-Toasts](screens/Notif-Toasts.html)
 
 ### 11. Замовлення → Повʼязані документи, Хронологія змін, звіти префлайту й імпозингу
 Логіка: [specs/11-odocs.md](specs/11-odocs.md)  
@@ -203,7 +203,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 - БЕЗ ПОЯСНЮВАЛЬНИХ ПІДКАЗОК: інтерфейс сам показує логіку — жодних підписів на кшталт «видно 1–12», «прокрутка · підвантажується по 50», «↑↓ — вибір», «картки лише для перегляду». Стан передають елементи: кнопка «Завантажити ще» є / немає, неактивні кнопки, іконки, підсвітка.
 - ЖУРНАЛ ЗМІН ДИЗАЙНУ: з 02.12.2026 кожна правка дизайну записується в борд «Журнал змін дизайну» (останній ряд полотна) і в жовту нотатку «Журнал змін» біля ряду: дата · борди · тип · що змінено · що зробити в коді. Базова версія 02.12.2026 = прототип агента.
 - Платформа: поки ЛИШЕ десктоп (ширина 1280–1920 px, макети 1440 × 900). Планшетних макетів немає; мобільна версія — окремим етапом пізніше.
-- Меню ліворуч (Sidebar, 240 / 48 px): групи Робота (з пунктом «Сповіщення»), Аналітика, Каталоги, Цех, Система; пункти за матрицею доступу ролі. Згортання запамʼятовується.
+- Меню ліворуч (Sidebar, 240 / 48 px): групи Робота (з пунктом «Чати»), Аналітика, Каталоги, Цех, Система; пункти за матрицею доступу ролі. Згортання запамʼятовується.
 - Шапка застосунку (App Header, 56 px), зліва направо: заголовок сторінки (text-xl, 600) · порожнє місце · пошук (іконка, розгортається в поле) · сповіщення (дзвіночок з лічильником, див. «Сповіщення») · перемикач теми · Довідка (?) · профіль (аватар, імʼя, роль) · вихід. Breadcrumb немає.
 - Під шапкою — рядок дій сторінки. ПРАВИЛО ГОЛОВНОЇ КНОПКИ: головна дія (журнал — «+ Нове …»; форма — «Оформити / Зберегти»; документ — «Змінити стан») завжди крайня ліва кнопка рядка дій, в одній і тій самій позиції на всіх сторінках. Далі другорядні кнопки / чипи фільтрів, праворуч — іконки дій.
 - Права панель відкривається вертикальною кнопкою «<» біля правого краю контенту (див. «Права панель (глобально)»).
