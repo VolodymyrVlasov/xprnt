@@ -37,7 +37,10 @@ const ordersOf = (db: MergedDb, s: SuperOrder) => db.orders.filter((o) => o.supe
 const realContract = (c: Contract | null | undefined) => (c && c.type !== 'offer' ? c : null)
 
 /** the payer works under a contract: only then an order may be paid later or in parts */
-export const onContract = (db: MergedDb, payerId: string) => Boolean(payerOf(db, payerId)?.contract)
+export function onContract(db: MergedDb, payerId: string) {
+  const contract = payerOf(db, payerId)?.contract
+  return Boolean(contract) && contract?.pay?.kind !== 'prepay'
+}
 
 export function payerOf(db: MergedDb, id: string) {
   const company = db.clientCompanies.find((c) => c.id === id)
@@ -114,6 +117,8 @@ export function viewOf(db: MergedDb, s: SuperOrder, at: Date): MergedView {
     orders,
     payments: [...s.payments].reverse(),
     contract: payer?.contract?.number ?? null,
+    sellerId: payer?.contract?.sellerId ?? null,
+    payDays: payer?.contract?.billing ? (payer.contract.pay?.days ?? null) : null,
     changedTo: s.invoice && s.invoice.amount !== m.billed ? m.billed : null,
     channels: [
       ...(email ? [{ id: 'email' as const, address: email }] : []),
@@ -260,7 +265,8 @@ export function disband(db: MergedDb, s: SuperOrder): Result<null> {
  */
 export function autoCollect(db: MergedDb, o: Order, at: Date): SuperOrder | null {
   const payer = payerOf(db, o.customer_id)
-  if (!payer?.contract || o.payment_status === 'paid' || sumOf(o) <= 0 || joinProblem(o)) return null
+  // the other terms are paid order by order
+  if (!payer?.contract?.billing || o.payment_status === 'paid' || sumOf(o) <= 0 || joinProblem(o)) return null
   const note = ` · за договором ${payer.contract.number}`
   const open = db.superOrders.filter((s) => s.payerId === payer.id && !s.invoice).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
   const r = open ? addOrders(db, open, [o.id], at, SYSTEM, note) : create(db, { payerId: payer.id, title: null, managerName: o.manager_name ?? '—', orderIds: [o.id] }, at, SYSTEM, `Створено${note}`)
