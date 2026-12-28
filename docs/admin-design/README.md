@@ -2,7 +2,7 @@
 
 _Експорт з полотна «xprnt admin — адмін-панель» (Claude Design)_
 
-**Пакет від 28.12.2026, xprnt.css v62** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії, чати 28.12.2026)
+**Пакет від 28.12.2026, xprnt.css v63** (основний пакет 07.12.2026 + номенклатура 16.12.2026 + обладнання 22.12.2026 + конструктор 23.12.2026 + калькулятори й опції груп 26.12.2026 + чашки, футболки, полотна й Product Designer, лекала футболок і 3D 27.12.2026, зведені замовлення, графік робіт і працівники, компанії та філії, чати 28.12.2026)
 
 26.12.2026 експортовано лише борди калькуляторів (Calc-*, Cnst-Desk*), Cnst-P-Post*, Nom-Group-Options і Help-Calc. PNG решти бордів зняті з попередньою xprnt.css: картки й таблиці на них ще без правил v46. 27.12.2026 додано Cnst-Desk-Cup*, -Shirt*, -Canvas*, оновлено Help-Calc і Help-Constructor. Додано Pd-* (Product Designer для футболки, секції pd-*); екрани для чашок і полотен ще не намальовані. Макети через редактор менеджера: Pd-Admin-Shirt-File, -Low, Calc-Layout-Shirt, Order-Detail-Shirt (секція v50). Лекала футболок і 3D: Tpl-*, Pd-Shirt-3D, нова футболка в Pd-Shirt* і Pd-Zone (секція v51). Лекала в групі номенклатури: Nom-Group-Garments (секція v52). Мобільний режим і редактор блоків — у роботі, не реалізовувати за цим пакетом.
 
@@ -239,6 +239,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Br-Card](screens/Br-Card.html) · [Br-Cash](screens/Br-Cash.html) · [Br-Emp-Card](screens/Br-Emp-Card.html) · [Br-Emp-List](screens/Br-Emp-List.html) · [Br-Emp-Shifts-Day](screens/Br-Emp-Shifts-Day.html) · [Br-Emp-Shifts](screens/Br-Emp-Shifts.html) · [Br-Equip-Card](screens/Br-Equip-Card.html) · [Br-Equip-List](screens/Br-Equip-List.html) · [Br-List](screens/Br-List.html) · [Br-Order](screens/Br-Order.html) · [Br-Orders-One](screens/Br-Orders-One.html) · [Br-Orders](screens/Br-Orders.html) · [Br-Perm](screens/Br-Perm.html) · [Br-Schedule](screens/Br-Schedule.html)
 
 Реалізація: `services/admin-v2/src/features/branches/scope.ts`, `src/mocks/branchScope.ts`; правки в розділах замовлень, каси, цеху, працівників і обладнання.
+
+### 43. Договори з клієнтами, публічна оферта
+Логіка: [specs/43-contracts-offer.md](specs/43-contracts-offer.md)  
+[Contr-List](screens/Contr-List.html) · [Contr-New](screens/Contr-New.html) · [Contr-Draft](screens/Contr-Draft.html) · [Contr-Send](screens/Contr-Send.html) · [Contr-Sign](screens/Contr-Sign.html) · [Contr-Signed](screens/Contr-Signed.html) · [Contr-Amend](screens/Contr-Amend.html) · [Contr-End](screens/Contr-End.html) · [Offer-Accepted](screens/Offer-Accepted.html) · [Contr-Set](screens/Contr-Set.html) · [Offer-Edit](screens/Offer-Edit.html) · [Offer-Publish](screens/Offer-Publish.html) · [Help-Contracts](screens/Help-Contracts.html)
+
+Реалізація: `services/admin-v2/src/features/contracts/`.
 
 ## Глобальні правила каркаса
 

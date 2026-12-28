@@ -27,6 +27,7 @@ import type { Branch } from '@/features/branches/types'
 import type { OwnCompany } from '@/features/companies/types'
 
 import { buildClientModel } from './data/clients'
+import { seedContracts } from './data/contracts'
 import { SEED_BRANCHES, seedOwnCompanies } from './data/companies'
 import { EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seedNorms, seedShifts } from './data/employees'
 import { seedGarments } from './data/garments'
@@ -35,11 +36,12 @@ import { seedMoney } from './data/money'
 import { baseTech } from './data/prepress'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
+import type { ContractBook } from './contractStore'
 import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 42
+const VERSION = 44
 const SEED = 20261125
 
 export interface MockCategory {
@@ -118,6 +120,8 @@ export interface MockDb {
   bafOrders: BafOrder[]
   /** printed forms with their numbers (specs/34-print-forms.md) */
   printForms: IssuedForm[]
+  /** contracts with clients and the public offer (specs/43-contracts-offer.md) */
+  contractBook: ContractBook
   /** results of preflight and imposition over the seed (specs/41-prepress.md) */
   prepress: PrepressData
 }
@@ -516,6 +520,7 @@ function seed(): MockDb {
     money: seedMoney({ orders, ...merged }),
     shipments: {},
     printForms: [],
+    contractBook: seedContracts(model),
     // «ФОП Смолов» is left without a connection to show that state
     delivery: seedDelivery(SELLER_COMPANIES[1].id),
     bafOrders: [],

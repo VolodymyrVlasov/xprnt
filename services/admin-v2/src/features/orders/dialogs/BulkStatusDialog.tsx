@@ -93,7 +93,7 @@ export function BulkStatusDialog({
           <div className="flex items-start gap-2.5 rounded-lg bg-warning-soft px-4 py-3 text-warning">
             <TriangleAlert className="mt-0.5 size-4 flex-none" />
             <span>
-              Не оплачено: {unpaid.map((o, i) => <span key={o.id}>{i > 0 && ', '}<Mono>{o.number}</Mono></span>)}. У роботу без оплати — лише для клієнтів за договором.
+              Не оплачено: {unpaid.map((o, i) => <span key={o.id}>{i > 0 && ', '}<Mono>{o.number}</Mono></span>)}. У роботу без оплати — лише за договором і в межах ліміту.
             </span>
           </div>
         )}

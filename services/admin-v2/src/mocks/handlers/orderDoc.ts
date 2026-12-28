@@ -14,7 +14,8 @@ import type { DocItem, OrderComment, OrderDoc, OrderEvent } from '@/types/orderD
 import { generateItems, historyFrame, relatedOf, synthesizeHistory } from '../data/orderDoc'
 import { visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
-import { autoCollect, find as findMerged, infoFor, removeOrder } from '../mergedStore'
+import { startBlock } from '../contractStore'
+import { autoCollect, find as findMerged, infoFor, onContract, removeOrder } from '../mergedStore'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { officeStore } from '../officeStore'
@@ -86,14 +87,14 @@ export function buildDoc(o: Order, user?: User): OrderDoc {
   seedComments(o)
   const items = itemsOf(o)
   const client = clientOf(o)
-  const payer = client.payer_company_id ? db.clientCompanies.find((c) => c.id === client.payer_company_id) : null
   return {
     ...o,
     items,
     comments: db.comments.filter((c) => c.order_id === o.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) as OrderComment[],
     client,
     reprint_of: o.reprint_of ?? null,
-    on_contract: Boolean(payer?.contract && payer.contract.type !== 'offer'),
+    on_contract: onContract(db, o.customer_id),
+    start_block: startBlock(db, o, now()),
     merged: infoFor(db, o, now()),
     view_only: Boolean(user && !visibleOrder(o, user)),
   }
@@ -197,7 +198,7 @@ export const orderDocHandlers = [
         return HttpResponse.json(buildDoc(o, user))
       }
       const doc = buildDoc(o)
-      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
+      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
       const opt = [...opts.back, ...opts.forward].find((x) => x.status === b.status)
       if (!opt) return error(409, 'Перехід недоступний')
       if (opt.disabled) return error(409, opt.disabled)

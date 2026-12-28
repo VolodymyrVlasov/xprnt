@@ -24,6 +24,7 @@ import { carriedPayment } from '../bafStore'
 import { homeBranch, inBranches, foreignOrder, oneBranch, scopeOf, visibleBranches, visibleOrder } from '../branchScope'
 import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
+import { startBlock } from '../contractStore'
 import { paidThroughMerged } from '../mergedStore'
 import { payByStatus } from '../moneyStore'
 import { missingAt, planItemsOf, productionBranch } from '../production'
@@ -256,8 +257,13 @@ interface CreateOrderBody {
   production_branch_id?: string
 }
 
+/** an unpaid order starts only under a contract and within its limit */
+function startStopped(user: User, o: Order, to: OrderStatus) {
+  const block = to === 'execution' ? startBlock(db, o, now()) : null
+  return block !== null && !(block.adminMay && user.role.role === 'admin')
+}
 /** orders of a super-order become paid only through its invoice */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o))
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !startStopped(user, o, to)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid

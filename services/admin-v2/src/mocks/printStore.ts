@@ -3,19 +3,21 @@ import { format } from 'date-fns'
 import { fullAddress } from '@/features/branches/model'
 import { codeLabel, missing, shortName } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
+import { bareNumber } from '@/features/contracts/model'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
 import { splitSum } from '@/features/money/model'
 import { goodsName, labelName } from '@/features/print-forms/model'
 import type { IssuedForm, PrintBranch, PrintBuyer, PrintDoc, PrintLine, PrintSeller, ReconRow } from '@/features/print-forms/types'
 import type { Order, PaymentMethod } from '@/types'
+import type { Contract } from '@/types/clients'
 import type { DocItem } from '@/types/orderDoc'
 
 import { workshop, type MockDb } from './db'
 
 // «Друковані форми» (docs/admin-design/specs/34-print-forms.md): what the sheets are filled with.
 
-export type PrintDb = Pick<MockDb, 'orders' | 'superOrders' | 'ownCompanies' | 'clientCompanies' | 'contacts' | 'members' | 'money' | 'printForms' | 'branches'>
+export type PrintDb = Pick<MockDb, 'orders' | 'superOrders' | 'ownCompanies' | 'clientCompanies' | 'contacts' | 'members' | 'money' | 'printForms' | 'branches' | 'contractBook'>
 export interface ClientRef {
   contact_id: string | null
   payer_company_id: string | null
@@ -31,7 +33,7 @@ export function branchOf(db: Pick<PrintDb, 'branches'>, id?: string): PrintBranc
   return { name: b.name, city: b.city, address: `м. ${fullAddress(b)}`, phone: b.phone }
 }
 
-export function sellerOf(c: OwnCompany): PrintSeller {
+export function sellerOf(c: OwnCompany, offer: string[]): PrintSeller {
   const fop = c.form === 'fop'
   return {
     id: c.id,
@@ -46,21 +48,25 @@ export function sellerOf(c: OwnCompany): PrintSeller {
     phone: workshop().phone,
     signerPost: fop ? 'ФОП' : 'Директор',
     signer: fop ? c.name.split(/\s+/).slice(0, 2).reverse().join(' ') : c.director,
+    offer: offer.includes(c.id),
     accounts: [...c.accounts].sort((a, b) => Number(b.isMain) - Number(a.isMain)).map((a) => a.iban),
     missing: missing(c),
   }
 }
-export const sellersOf = (db: PrintDb) => db.ownCompanies.map(sellerOf)
+export const sellersOf = (db: PrintDb) => db.ownCompanies.map((c) => sellerOf(c, db.contractBook.settings.offerSellers))
 
-const realContract = (c: { type: string; number: string } | null | undefined) => (c && c.type !== 'offer' ? c.number.replace(/^№\s*/, '') : null)
+function contractOf(c: Contract | null | undefined): Pick<PrintBuyer, 'contract' | 'contractSeller'> {
+  if (!c || c.type === 'offer') return { contract: null, contractSeller: null }
+  return { contract: `${bareNumber(c.number)}${c.sellerId ? ` від ${c.date}` : ''}`, contractSeller: c.sellerId ?? null }
+}
 
 export function buyerOf(db: PrintDb, client: ClientRef, fallback: string): PrintBuyer {
   const company = db.clientCompanies.find((c) => c.id === client.payer_company_id)
   const contact = db.contacts.find((c) => c.id === client.contact_id)
   const phone = contact?.points.find((p) => p.kind === 'phone')?.value ?? null
-  if (company) return { name: company.full_name || company.name, shortName: company.name, code: company.code, address: company.address, phone: company.phone ?? phone, contract: realContract(company.contract) }
+  if (company) return { name: company.full_name || company.name, shortName: company.name, code: company.code, address: company.address, phone: company.phone ?? phone, ...contractOf(company.contract) }
   const name = contact?.name ?? fallback
-  return { name, shortName: name, code: null, address: null, phone, contract: realContract(contact?.contract) }
+  return { name, shortName: name, code: null, address: null, phone, ...contractOf(contact?.contract) }
 }
 
 /** the lines add up to the total: discounts of the order are spread over them */
@@ -118,7 +124,7 @@ export function mergedDoc(db: PrintDb, s: SuperOrder, itemsOf: (o: Order) => Doc
 }
 
 /** workers print only labels: no money and no client for them */
-export const withoutPrices = (d: PrintDoc): PrintDoc => ({ ...d, total: null, receipts: [], issued: [], invoice: null, lines: d.lines.map((l) => ({ ...l, sum: null })), buyer: { name: '', shortName: '', code: null, address: null, phone: null, contract: null } })
+export const withoutPrices = (d: PrintDoc): PrintDoc => ({ ...d, total: null, receipts: [], issued: [], invoice: null, lines: d.lines.map((l) => ({ ...l, sum: null })), buyer: { name: '', shortName: '', code: null, address: null, phone: null, contract: null, contractSeller: null } })
 
 // ---------------------------------------------------------------- act of reconciliation
 

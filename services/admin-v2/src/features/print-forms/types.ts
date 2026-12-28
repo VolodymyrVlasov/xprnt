@@ -25,6 +25,8 @@ export interface PrintSeller {
   /** who signs: a ФОП or the director of a ТОВ */
   signerPost: string
   signer: string
+  /** sells by the public offer */
+  offer: boolean
   /** the main one first */
   accounts: string[]
   /** requisites that are not filled in */
@@ -44,8 +46,10 @@ export interface PrintBuyer {
   code: string | null
   address: string | null
   phone: string | null
-  /** number of the contract; a public offer is not one */
+  /** «08/2025 від 15.09.2025»; a public offer is not a contract */
   contract: string | null
+  /** the company that has signed it */
+  contractSeller: string | null
 }
 
 export interface PrintLine {

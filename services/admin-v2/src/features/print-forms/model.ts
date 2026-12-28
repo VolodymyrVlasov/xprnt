@@ -1,7 +1,7 @@
 import { cents } from '@/features/merged/model'
 import { plural } from '@/lib/format'
 
-import type { FormKind, IssuedForm, PrintDoc, PrintLine } from './types'
+import type { FormKind, IssuedForm, PrintBuyer, PrintDoc, PrintLine, PrintSeller } from './types'
 
 export const FORM_LABEL: Record<FormKind, string> = {
   invoice: 'Рахунок-фактура',
@@ -101,9 +101,12 @@ export const lastIssued = (d: Pick<PrintDoc, 'issued'>, kind: FormKind): IssuedF
 const dmy = (iso: string) => iso.split('-').reverse().join('.')
 export const dayText = dmy
 
-/** «Договір № 08/2025, рахунок-фактура № W-2481 від 25.11.2026» */
-export function basisOf(d: PrintDoc, kind: FormKind): string {
-  const contract = d.buyer.contract && `Договір № ${d.buyer.contract}`
+/** a contract is with one company; the others of ours do not sell by it */
+export const contractWith = (b: PrintBuyer, sellerId: string) => (!b.contractSeller || b.contractSeller === sellerId ? b.contract : null)
+/** «Договір № 08/2025 від 15.09.2025, рахунок-фактура № W-2481 від 25.11.2026», «Публічна оферта, замовлення W-2481» */
+export function basisOf(d: PrintDoc, kind: FormKind, seller: Pick<PrintSeller, 'id' | 'offer'>): string {
+  const number = contractWith(d.buyer, seller.id)
+  const contract = number ? `Договір № ${number}` : seller.offer && 'Публічна оферта'
   const invoice = d.invoice ?? lastIssued(d, 'invoice')
   const document = kind !== 'invoice' && invoice ? `рахунок-фактура № ${invoice.number} від ${dmy(invoice.date)}` : `${d.merged ? 'зведене замовлення' : 'замовлення'} ${d.ref}`
   return contract ? `${contract}, ${document}` : document[0].toUpperCase() + document.slice(1)

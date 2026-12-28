@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowRight, Building2, ExternalLink, Merge, Plus, RefreshCw, RotateCcw, SearchX, Trash2, UserRoundPlus } from 'lucide-react'
+import { Archive, ArrowRight, Building2, ExternalLink, Merge, Plus, RefreshCw, RotateCcw, SearchX, UserRoundPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -13,7 +13,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useSelection } from '@/features/orders/useSelection'
@@ -21,9 +20,10 @@ import { formatInt, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { cn } from '@/lib/utils'
-import type { ClientKind, ClientTab, CompanyRow, ContactRow } from '@/types/clients'
+import type { ClientKind, CompanyRow, ContactRow } from '@/types/clients'
 
-import { archiveClient, type CompanyCol, type ContactCol, defaultClientFilters, useClientCounts, useClientList, useClientsStore, useClientTabs, useSaveClientTabs } from './api'
+import { archiveClient, type CompanyCol, type ContactCol, useClientList, useClientsStore, useClientTabs } from './api'
+import { ClientTabs } from './ClientTabs'
 import { MergeContactsDialog } from './MergeContactsDialog'
 import { ClientAvatar, Messengers } from './parts'
 
@@ -64,12 +64,10 @@ export function ClientsPage() {
   const store = useClientsStore()
   const { tab, filters, hidden } = store
   const tabsQ = useClientTabs()
-  const saveTabs = useSaveClientTabs()
   const custom = tabsQ.data ?? []
   const current = custom.find((t) => t.id === tab)
   const kind: ClientKind = tab === 'companies' ? 'companies' : tab === 'contacts' ? 'contacts' : (current?.kind ?? 'contacts')
   const q = useClientList(kind, tab, filters)
-  const counts = useClientCounts(['contacts', 'companies', ...custom.map((t) => t.id)], filters)
   const items = useMemo(() => q.data?.pages.flatMap((p) => p.items) ?? [], [q.data])
   const total = q.data?.pages[0]?.total ?? 0
   const ids = useMemo(() => items.map((x) => x.id), [items])
@@ -109,19 +107,7 @@ export function ClientsPage() {
           {kind === 'companies' ? <UserRoundPlus /> : <Building2 />}
           {kind === 'companies' ? 'Новий контакт' : 'Нова компанія'}
         </Button>
-        <div role="tablist" aria-label="Вкладки клієнтів" className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
-          {[{ id: 'contacts', name: 'Контакти' }, { id: 'companies', name: 'Компанії' }, ...custom].map((t) => (
-            <TabButton
-              key={t.id}
-              label={t.name}
-              count={counts[t.id]}
-              on={tab === t.id}
-              onClick={() => store.setTab(t.id)}
-              onDelete={'kind' in t ? () => saveTabs.mutate(custom.filter((x) => x.id !== t.id)) : undefined}
-            />
-          ))}
-          <NewTabButton onCreate={(t) => (saveTabs.mutate([...custom, t]), store.setTab(t.id))} />
-        </div>
+        <ClientTabs value={tab} />
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" aria-label="Обʼєднати дублікати" title={canMerge ? 'Обʼєднати дублікати' : 'Виберіть 2 контакти'} disabled={!canMerge} onClick={() => setMerge([selected[0].id, selected[1].id])}>
             <Merge />
@@ -401,75 +387,4 @@ function CompanyCell({ row, col }: { row: CompanyRow; col: CompanyCol }) {
     case 'manager':
       return <span className="truncate">{row.manager_name ?? '—'}</span>
   }
-}
-
-function TabButton({ label, count, on, onClick, onDelete }: { label: string; count?: number; on: boolean; onClick: () => void; onDelete?: () => void }) {
-  const btn = (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      onClick={onClick}
-      className={cn('inline-flex h-[30px] cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground', on ? 'bg-background text-foreground shadow-xs' : 'bg-transparent hover:text-foreground')}
-    >
-      {label}
-      <span className="num inline-flex h-[18px] min-w-[22px] items-center justify-center rounded-full bg-foreground/8 px-1.5 text-[11px] text-muted-foreground">{count === undefined ? '…' : formatInt(count)}</span>
-    </button>
-  )
-  if (!onDelete) return btn
-  return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{btn}</ContextMenuTrigger>
-      <ContextMenuContent className="w-48">
-        <ContextMenuItem variant="destructive" onSelect={onDelete}>
-          <Trash2 />
-          Видалити вкладку
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
-  )
-}
-
-/** «+» → a saved filter as a tab (e.g. «З боргом»). */
-function NewTabButton({ onCreate }: { onCreate: (t: ClientTab) => void }) {
-  const [open, setOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [kind, setKind] = useState<ClientKind>('contacts')
-  const [balance, setBalance] = useState<'all' | 'debt' | 'overpaid'>('debt')
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" aria-label="Нова вкладка" className="grid size-[30px] cursor-pointer place-items-center rounded-md border-none bg-transparent text-muted-foreground hover:text-foreground">
-          <Plus className="size-4" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-3 p-4">
-        <span className="text-base font-semibold">Нова вкладка</span>
-        <Field label="Назва">
-          <Input autoFocus maxLength={24} value={name} onChange={(e) => setName(e.target.value)} aria-label="Назва вкладки" />
-        </Field>
-        <Field label="Записи" plain>
-          <Segmented ariaLabel="Записи" value={kind} onChange={setKind} options={[{ value: 'contacts', label: 'Контакти' }, { value: 'companies', label: 'Компанії' }]} />
-        </Field>
-        <Field label="Баланс" plain>
-          <Segmented ariaLabel="Баланс вкладки" value={balance} onChange={setBalance} options={[{ value: 'all', label: 'Усі' }, { value: 'debt', label: 'Борг' }, { value: 'overpaid', label: 'Переплата' }]} />
-        </Field>
-        <div className="flex gap-2">
-          <Button
-            disabled={!name.trim()}
-            onClick={() => {
-              onCreate({ id: `ctab-${Date.now().toString(36)}`, name: name.trim(), kind, filter: { ...defaultClientFilters(), balance }, order: 99 })
-              setOpen(false)
-              setName('')
-            }}
-          >
-            Створити
-          </Button>
-          <Button variant="ghost" onClick={() => setOpen(false)}>
-            Скасувати
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
 }

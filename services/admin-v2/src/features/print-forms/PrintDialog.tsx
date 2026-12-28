@@ -180,7 +180,7 @@ function fieldsOf(d: PrintDoc, form: OrderForm, sellers: PrintSeller[], e: Edit)
       number: d.ref,
       dueDate: iso(addDays(new Date(`${date}T00:00:00`), 3)),
       iban: seller?.accounts[0] ?? '',
-      basis: basisOf(d, form),
+      basis: basisOf(d, form, seller),
       carrier: seller?.shortName ?? '',
       car: '',
       trailer: '',
