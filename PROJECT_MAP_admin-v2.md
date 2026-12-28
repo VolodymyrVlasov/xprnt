@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-28 · updated in claude/project-thread-6p2yo5 (імпорт лекал, спільна частина імпорту; based on develop fc66a84)_
+_Last updated: 2026-12-28 · updated in claude/project-thread-6p2yo5 (імпорт лекал, спільна частина імпорту; based on develop 800cffe)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-28 · updated in claude/project-thread-6p2yo5 (імпор
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 246 екранів: 240 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 27 файлів, 393 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 28 файлів, 399 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈372 файли у git, ≈54 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -57,6 +57,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
+| features/pos | «РМК»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
 | features/cash | «Каса»: чеки, помилки, зміни |
 | features/bank | «Банк»: виписки й рознесення |
 | features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
@@ -89,6 +90,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
 | /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
+| /pos (?order=) | РМК (admin, manager) |
 | /cash, /cash/shifts, /cash/:id | Каса (admin, manager) |
 | /bank, /bank/:id, /system/settings/payments | Банк, підключення (admin) |
 | /catalog/constructor | Журнал виробів (лише admin) |
@@ -131,6 +133,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
+| pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | companies.ts | GET /own-companies, /branches, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
 | employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cents, parseAmount } from '@/features/merged/model'
 import { KeyValue } from '@/features/merged/parts'
 import { useMoneyWrites } from '@/features/money/api'
@@ -13,10 +14,13 @@ import { Note } from '@/features/money/parts'
 import type { CompanyShift, ShiftView } from '@/features/money/types'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 
-/** «Внесення готівки» / «Видача готівки» (Cash-Withdraw) */
-export function CashDialog({ shift, kind, onClose }: { shift: Pick<CompanyShift, 'companyId' | 'companyName' | 'drawer'>; kind: 'cashIn' | 'cashOut'; onClose: () => void }) {
+type Drawer = Pick<CompanyShift, 'companyId' | 'companyName' | 'drawer'>
+/** «Внесення готівки» / «Видача готівки» (Cash-Withdraw, Pos-In, Pos-Out) */
+export function CashDialog({ shift: start, drawers = [], kind, onClose }: { shift: Drawer; /** the company may be changed to one of these */ drawers?: Drawer[]; kind: 'cashIn' | 'cashOut'; onClose: () => void }) {
   const writes = useMoneyWrites()
   const key = useFormKey()
+  const [companyId, setCompanyId] = useState(start.companyId)
+  const shift = drawers.find((d) => d.companyId === companyId) ?? start
   const [text, setText] = useState('')
   const [comment, setComment] = useState(kind === 'cashOut' ? 'Інкасація' : 'Розмінна готівка')
   const amount = parseAmount(text)
@@ -38,7 +42,24 @@ export function CashDialog({ shift, kind, onClose }: { shift: Pick<CompanyShift,
           }),
       }}
     >
-      <KeyValue label="Компанія">{shift.companyName}</KeyValue>
+      {drawers.length > 1 ? (
+        <Field label="Компанія">
+          <Select value={companyId} onValueChange={setCompanyId}>
+            <SelectTrigger className="w-full" aria-label="Компанія">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {drawers.map((d) => (
+                <SelectItem key={d.companyId} value={d.companyId}>
+                  {d.companyName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      ) : (
+        <KeyValue label="Компанія">{shift.companyName}</KeyValue>
+      )}
       <KeyValue label="Готівка в касі">{formatMoney(shift.drawer)}</KeyValue>
       <Field label="Сума" error={tooMuch && 'Стільки в касі немає'}>
         <InputWithUnit autoFocus unit="₴" aria-label="Сума" aria-invalid={tooMuch || undefined} value={text} onChange={(e) => setText(e.target.value)} />
@@ -46,7 +67,7 @@ export function CashDialog({ shift, kind, onClose }: { shift: Pick<CompanyShift,
       <Field label="Коментар">
         <Input aria-label="Коментар" value={comment} onChange={(e) => setComment(e.target.value)} />
       </Field>
-      <KeyValue label="Залишиться" strong>
+      <KeyValue label={out ? 'Залишиться' : 'Стане в касі'} strong>
         {formatMoney(cents(shift.drawer + (out ? -1 : 1) * (amount ?? 0)))}
       </KeyValue>
     </FormDialog>
