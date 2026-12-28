@@ -29,6 +29,7 @@ import {
   EquipmentCardPage,
   EquipmentPage,
   GarmentEditPage,
+  GarmentImportPage,
   GarmentListPage,
   ImpositionPage,
   MergedDocPage,
@@ -45,6 +46,7 @@ import {
   OrdersPage,
   PaymentSettingsPage,
   PermissionsPage,
+  PosPage,
   PreflightPage,
   PricePage,
   PrintSettingsPage,
@@ -87,6 +89,7 @@ export const router = createBrowserRouter([
               { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/garments', element: <GarmentListPage /> },
+              { path: '/catalog/constructor/garments/import', element: <GarmentImportPage /> },
               // :id is the template id or «new» (?from= copies another one)
               { path: '/catalog/constructor/garments/:id', element: <GarmentEditPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
@@ -113,6 +116,8 @@ export const router = createBrowserRouter([
               { path: '/system/settings/rates', element: <RatesPage /> },
               { path: '/system/settings/dictionaries', element: <DictionariesPage /> },
               { path: '/profile', element: <ProfilePage /> },
+              // ?order= is the number of the opened order
+              { path: '/pos', element: <PosPage /> },
               { path: '/cash', element: <CashPage /> },
               { path: '/cash/shifts', element: <ShiftsPage /> },
               { path: '/cash/:id', element: <ReceiptPage /> },

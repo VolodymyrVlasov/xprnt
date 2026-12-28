@@ -13,6 +13,7 @@ export function pageTitle(pathname: string): string {
   if (report) return `${report[1] === 'preflight' ? 'Звіт префлайту' : 'Звіт імпозингу'} · ${decodeURIComponent(report[2])}`
   if (pathname === '/catalog/constructor/new') return 'Новий виріб'
   if (pathname === '/catalog/constructor/garments') return 'Конструктор виробів'
+  if (pathname === '/catalog/constructor/garments/import') return 'Імпорт лекал'
   if (/^\/catalog\/constructor\/garments\/[^/]+$/.test(pathname)) return 'Лекало'
   if (/^\/catalog\/constructor\/[^/]+$/.test(pathname)) return 'Редактор виробу'
   if (pathname === '/workshop/equipment/new') return 'Нове обладнання'
