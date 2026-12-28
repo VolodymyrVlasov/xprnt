@@ -1,6 +1,7 @@
 import { STATE_LABEL } from '@/features/shipments/model'
 import type { BafOrder } from '@/features/baf/types'
 import type { ItemWork } from '@/features/production/types'
+import type { Consumption } from '@/features/stock/types'
 import { cents, MERGED_STATE_LABEL } from '@/features/merged/model'
 import type { OrderMergedInfo, SuperOrder } from '@/features/merged/types'
 import type { OrderMoney, PayWay, Posting, Receipt } from '@/features/money/types'
@@ -15,6 +16,16 @@ import { isError, seedFailed, seedFinding, seedHash, sheetMachine } from './prep
  * summary (W-2481 exactly as on Order-Detail), the past history, related documents and reports.
  * Deterministic per order number.
  */
+
+/** materials of the seeded items by their names — mock, a calculated item brings its own */
+const SEED_MATERIAL = { sheet: 1806, sticker: 1828, lamination: 1853, poster: 2210, banner: 1833 }
+function seedConsumption(name: string, qty: number, sheets: number): Consumption[] {
+  const n = name.toLowerCase()
+  if (n.startsWith('наліп') || n.startsWith('стікер')) return [{ itemId: SEED_MATERIAL.sticker, qty: sheets }]
+  if (n.startsWith('банер') || n.startsWith('roll') || n.startsWith('x-')) return [{ itemId: SEED_MATERIAL.banner, qty: Math.min(10, qty) * 2 }]
+  if (n.startsWith('постер') || n.includes('плакат')) return [{ itemId: SEED_MATERIAL.poster, qty: Math.min(10, qty) * 0.25 }]
+  return [{ itemId: SEED_MATERIAL.sheet, qty: sheets }, ...(/ламінац|софт|soft/.test(n) ? [{ itemId: SEED_MATERIAL.lamination, qty: sheets }] : [])]
+}
 
 /** operations of the seeded items by their names — mock, a calculated item brings its own (CalculateResponse.work) */
 function seedWork(name: string, qty: number, sheets: number): ItemWork {
@@ -103,7 +114,7 @@ export function generateItems(o: Order): DocItem[] {
     const failed = o.status === 'execution' && Boolean(work && sheetMachine({ work } as DocItem)) && seedFailed(o.number, i + 1)
     return { layoutOk, preflightOk: layoutOk && !stopped, imposeOk: st >= stageIndex('execution') && !stopped && !failed }
   }
-  if (o.number === 'W-2481') return W2481.map((x, i) => ({ ...x, work: seedWork(`${x.name} ${x.params}`, x.qty, [42, 21, 38][i]), id: `${o.id}-i${i + 1}`, ...flags(i) }))
+  if (o.number === 'W-2481') return W2481.map((x, i) => ({ ...x, work: seedWork(`${x.name} ${x.params}`, x.qty, [42, 21, 38][i]), consumption: seedConsumption(`${x.name} ${x.params}`, x.qty, [42, 21, 38][i]), id: `${o.id}-i${i + 1}`, ...flags(i) }))
   const pieces = o.summary
     .split(';')
     .map((s) => s.trim())
@@ -133,6 +144,7 @@ export function generateItems(o: Order): DocItem[] {
       discount: 0,
       minutes: 20 + (hash(o.number + n) % 60),
       work,
+      consumption: seedConsumption(name, qty, sheets),
       materials: [
         { name: name.startsWith('Наліп') ? 'Плівка самоклеюча біла глянцева · Raflatac' : 'Папір крейдований 300 г/м² · SRA3', qty: `${fmtQty(sheets)} арк.` },
         { name: 'Друк 4+0 · цифровий', qty: `${fmtQty(sheets)} арк. SRA3` },

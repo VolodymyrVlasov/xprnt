@@ -22,6 +22,7 @@ import { officeStore } from '../officeStore'
 import { messageFor, quietNow } from '../orderMessages'
 import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
+import { materialsToAsk, writeOffCanceled } from '../stockStore'
 import { notifyMentions } from './notifications'
 import { shortNameOf } from './companies'
 import { discountRefusal } from './office'
@@ -165,10 +166,14 @@ export const orderDocHandlers = [
     handle(async ({ params, request, user }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      const b = (await request.json()) as { status: OrderStatus; reason?: string; comment?: string; notify?: string[] }
+      const b = (await request.json()) as { status: OrderStatus; reason?: string; comment?: string; notify?: string[]; writeOff?: Array<{ balanceId: string; qty: number }> }
       const from = o.status
       if (b.status === 'canceled') {
         if (!b.reason) return error(422, 'Вкажіть причину скасування')
+        const asked = materialsToAsk(o)
+        if (asked.length && !b.writeOff) return error(422, 'Вкажіть, скільки матеріалу списати')
+        const written = writeOffCanceled(o, b.writeOff ?? [])
+        if (!written.ok) return error(written.status, written.detail)
         o.status = 'canceled'
         sysComment(o, user, `✕ Замовлення скасовано: ${b.reason}${b.comment ? `. ${b.comment}` : ''}`)
         log(o, user, { group: 'status', text: `Замовлення скасовано · ${b.reason}`, from, to: 'canceled' })

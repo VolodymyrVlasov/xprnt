@@ -14,11 +14,14 @@ import { FX } from './data/nomenclature'
 import { TEMPLATE_NAME } from './data/products'
 import { db, saveDb } from './db'
 import { equipmentState, withStatus } from './equipmentStore'
-import { nomState } from './nomenclatureStore'
+import { liveRolls, nomState } from './nomenclatureStore'
+import { reserveByItem, settle } from './stockStore'
 
 const round2 = (x: number) => Math.round(x * 100) / 100
 
 export function productSources(): Sources {
+  settle()
+  const reserved = reserveByItem()
   const s = nomState
   const folders = s.nodes.filter((n) => n.kind === 'folder')
   const path = (folderId: string) => {
@@ -35,7 +38,7 @@ export function productSources(): Sources {
     .filter((i) => groupOf(i.groupId))
     .map((i) => {
       const g = groupOf(i.groupId)!
-      const rolls = (s.rolls[i.id] ?? []).filter((r) => r.status !== 'closed')
+      const rolls = liveRolls(i.id)
       const stock = i.carrier === 'roll' ? round2(rolls.reduce((a, r) => a + r.restMp, 0)) : i.sizes.reduce((a, x) => a + x.stock, 0)
       return {
         id: i.id,
@@ -45,8 +48,7 @@ export function productSources(): Sources {
         sizes: i.sizes.filter((x) => x.w > 0 && x.h > 0).map((x) => ({ w: x.w, h: x.h })),
         rollWidths: i.rollWidths.map((w) => ({ width: w.width, lengthM: w.lengthM })),
         stock,
-        // reserve of orders «Очікує» and later — orders do not reserve stock in the prototype yet
-        reserve: 0,
+        reserve: reserved.get(i.id) ?? 0,
         thickness: i.thickness ?? null,
         attributes: i.attributes ?? {},
         cup: i.cup ?? null,

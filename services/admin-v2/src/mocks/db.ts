@@ -41,7 +41,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 41
+const VERSION = 43
 const SEED = 20261125
 
 export interface MockCategory {

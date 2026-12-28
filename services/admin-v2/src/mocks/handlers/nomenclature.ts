@@ -2,13 +2,14 @@ import { http, HttpResponse } from 'msw'
 
 import { optionErrors } from '@/features/nomenclature/options'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
-import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, Movement, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
+import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
 
 import { FX, PRICE_HISTORY_STEPS, SUPPLIERS } from '../data/nomenclature'
 import { db } from '../db'
 import { equipmentState, nomenclatureEquipment, optionUsage, removeOptionEverywhere } from '../equipmentStore'
-import { nomState } from '../nomenclatureStore'
+import { liveRolls, nomState } from '../nomenclatureStore'
 import { productModeUsage, productsRemoveOption } from '../products'
+import { closeRoll, movementsOf, settle } from '../stockStore'
 import { API, cursorPage, error, handle } from './utils'
 
 // Номенклатура (docs/admin-design, specs/25-nomenclature.md). In-memory: edits live until the page is reloaded.
@@ -54,7 +55,7 @@ function rollsOf(id: number): Roll[] {
 
 function withRest(i: Item): Item {
   if (i.carrier !== 'roll') return i
-  const rolls = rollsOf(i.id).filter((r) => r.status !== 'closed')
+  const rolls = liveRolls(i.id)
   return { ...i, rollWidths: i.rollWidths.map((w) => ({ ...w, restMp: round2(rolls.filter((r) => r.width === w.width).reduce((a, r) => a + r.restMp, 0)) })) }
 }
 
@@ -374,6 +375,7 @@ export const nomenclatureHandlers = [
   http.get(
     `${N}/items`,
     handle(({ url }) => {
+      settle()
       const { list, base } = filterItems(url)
       const counts = {
         all: base.length,
@@ -407,7 +409,7 @@ export const nomenclatureHandlers = [
         // opening stock of a new item → one «new» roll per width
         s.rolls[id] = created.rollWidths
           .filter((w) => w.restMp > 0)
-          .map((w, k) => ({ id: `r-${id}-${k}`, no: `R-${String(500 + k + (id % 100)).padStart(4, '0')}`, width: w.width, lengthM: w.lengthM, restMp: w.restMp, openedAt: null, status: 'new' }))
+          .map((w, k) => ({ id: `r-${id}-${k}`, branchId: db.branches[0].id, no: `R-${String(500 + k + (id % 100)).padStart(4, '0')}`, width: w.width, lengthM: w.lengthM, restMp: w.restMp, openedAt: null, status: 'new' }))
       }
       s.items.push(created)
       return HttpResponse.json(withRest(created), { status: 201 })
@@ -453,38 +455,15 @@ export const nomenclatureHandlers = [
   ),
 
   http.get(`${N}/items/:id/rolls`, handle(({ params }) => HttpResponse.json(rollsOf(Number(params.id))))),
-  http.get(`${N}/items/:id/movements`, handle(({ params }) => HttpResponse.json(s.movements[Number(params.id)] ?? []))),
+  http.get(`${N}/items/:id/movements`, handle(({ params }) => HttpResponse.json(movementsOf(Number(params.id))))),
 
   http.post(
     `${N}/rolls/:id/close`,
     handle(async ({ params, request, user }) => {
       const b = (await request.json()) as { actualCoreMm: number }
       if (!(b.actualCoreMm >= 0)) return error(422, 'Вкажіть фактичний залишок на гільзі')
-      for (const [itemId, rolls] of Object.entries(s.rolls)) {
-        const r = rolls.find((x) => x.id === params.id)
-        if (!r) continue
-        if (r.status !== 'open') return error(409, 'Закрити можна лише відкритий рулон')
-        const written = r.restMp
-        r.restMp = 0
-        r.status = 'closed'
-        const at = now()
-        const mv: Movement = {
-          id: `m-${Date.now()}`,
-          at: at.toISOString(),
-          kind: 'close',
-          doc: 'Закриття рулону',
-          orderNo: null,
-          note: `відхід рулону · на гільзі ${b.actualCoreMm} мм`,
-          rollNo: r.no,
-          deltaMp: -written,
-          rollRestMp: 0,
-          who: `${user.name} ${user.lastname ?? ''}`.trim(),
-        }
-        const key = Number(itemId)
-        s.movements[key] = [mv, ...(s.movements[key] ?? [])]
-        return HttpResponse.json(r)
-      }
-      return error(404, 'Рулон не знайдено')
+      const r = closeRoll(String(params.id), b.actualCoreMm, `${user.name} ${user.lastname ?? ''}`.trim())
+      return r.ok ? HttpResponse.json(r.value) : error(r.status, r.detail)
     }),
   ),
 ]

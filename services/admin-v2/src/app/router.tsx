@@ -68,6 +68,10 @@ import {
   SchedulePage,
   SearchPage,
   ShiftsPage,
+  StockCountPage,
+  StockPage,
+  StockReceiptPage,
+  StockTransferPage,
 } from './lazyPages'
 
 export const router = createBrowserRouter([
@@ -156,6 +160,11 @@ export const router = createBrowserRouter([
               { path: '/workshop/equipment', element: <EquipmentPage /> },
               // :id is the machine id or «new» (?folderId=)
               { path: '/workshop/equipment/:id', element: <EquipmentCardPage /> },
+              { path: '/stock', element: <StockPage /> },
+              // :id is the number of the document or «new»
+              { path: '/stock/receipts/:id', element: <StockReceiptPage /> },
+              { path: '/stock/transfers/:id', element: <StockTransferPage /> },
+              { path: '/stock/counts/:id', element: <StockCountPage /> },
               { path: '/super-orders', element: <MergedPage /> },
               { path: '/super-orders/:id', element: <MergedDocPage /> },
               { path: '/clients', element: <ClientsPage /> },
