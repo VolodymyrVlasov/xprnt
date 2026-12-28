@@ -107,6 +107,12 @@ export const needsVdp = (p: P, v: CalcValues) => Boolean(v.custom?.some((w) => g
 /** a line saved by the calculator of the constructor model; older lines have other parameters and start from the defaults */
 export const storedConfig = (item: OrderItem | null | undefined): ItemCalcConfig | null => (item?.config && 'values' in item.config ? (item.config as unknown as ItemCalcConfig) : null)
 
+/** «Наліпки круглі, вініл білий глянцевий» */
+export function itemName(product: Pick<Product, 'name'>, values: CalcValues, ix: SourceIndex): string {
+  const material = mainMaterial(values, ix)
+  return material ? `${product.name}, ${/^[А-ЯІЇЄҐ][а-яіїєґ]/.test(material) ? material.charAt(0).toLowerCase() + material.slice(1) : material}` : product.name
+}
+
 /** the calculated product as a line of the order or of the cart, with a snapshot of its price */
 export function makeItem({ product, ix, values, calc, id, discount = { value: 0, reason: '' }, files = [], vdpFile = null }: { product: Product; ix: SourceIndex; values: CalcValues; calc: CalculateResponse; id?: string; discount?: Discount; files?: LayoutFile[]; vdpFile?: VdpFile | null }): OrderItem {
   const total = calc.total ?? 0
@@ -114,12 +120,10 @@ export function makeItem({ product, ix, values, calc, id, discount = { value: 0,
   const sides = files.length ? null : designLayouts(product, values, ix)
   const used = sides ? [] : files
   const sold: CalcValues = values.design ? { ...values, design: { ...values.design, scene: designScene(product, values, ix) ?? values.design.scene } } : values
-  const material = mainMaterial(values, ix)
   const cut = product.templateKey === 'sticker' && cutTypeOf(product, values, ix) !== ''
   return {
     id: id ?? crypto.randomUUID(),
-    // «Наліпки круглі, вініл білий глянцевий»
-    name: material ? `${product.name}, ${/^[А-ЯІЇЄҐ][а-яіїєґ]/.test(material) ? material.charAt(0).toLowerCase() + material.slice(1) : material}` : product.name,
+    name: itemName(product, values, ix),
     params: itemParams(product, values, ix),
     qty: itemQty(product, values, calc),
     unit: 'шт',
