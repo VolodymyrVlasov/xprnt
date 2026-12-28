@@ -32,7 +32,6 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
       '',
       ...lines,
       '',
-      ...(doc.discount_auto ? [`Знижка за обсягом: −${formatMoney(doc.discount_auto)}`] : []),
       `Разом: ${formatMoney(total)}`,
       '',
       'Товар готовий за 2 робочі дні після погодження макетів.',
@@ -82,12 +81,6 @@ export function QuoteDialog({ doc, contactName, open, onOpenChange }: { doc: Ord
                 <span className="num">{formatMoney(i.price - i.discount)}</span>
               </div>
             ))}
-            {doc.discount_auto > 0 && (
-              <div className="flex justify-between py-1.5 text-muted-foreground">
-                <span>Знижка за обсягом</span>
-                <span className="num">−{formatMoney(doc.discount_auto)}</span>
-              </div>
-            )}
             <div className="flex justify-between py-2 font-semibold">
               <span>Разом</span>
               <span className="num">{formatMoney(total)}</span>

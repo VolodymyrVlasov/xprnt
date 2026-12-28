@@ -2,15 +2,24 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
+import { usePrintSettings } from '@/features/settings/api'
+import type { FormKey } from '@/features/settings/types'
 import { api } from '@/lib/api'
 
-import type { LabelSize } from './model'
+import { COPIES, type LabelSize } from './model'
 import type { IssuedForm, PrintPack, PrintReceipts, PrintTarget, Reconciliation } from './types'
 
 /** the window lives in the layout, so any menu may open it */
 export const usePrintTarget = create<{ target: PrintTarget | null }>()(() => ({ target: null }))
 export const openPrint = (target: PrintTarget) => usePrintTarget.setState({ target })
 export const closePrint = () => usePrintTarget.setState({ target: null })
+
+/** «Налаштування → Друк»: how many copies are offered first; null until it is known */
+export function useCopies(): ((form: FormKey) => number) | null {
+  const q = usePrintSettings()
+  if (q.isPending) return null
+  return (form) => q.data?.forms[form].copies ?? (form === 'marking100' ? 1 : COPIES[form])
+}
 
 /** what is the same from one print to another; kept on this computer */
 export interface PrintMemory {
