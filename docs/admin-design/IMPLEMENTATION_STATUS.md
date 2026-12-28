@@ -465,7 +465,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Contr-New, -Draft, -Signed, -Amend, -End | `/clients/contracts/:id` | ✅ ×5 | «від імені якого діє» замість «в особі» |
 | Contr-Send, -Sign | вікна договору й додаткової угоди | ✅ ×2 | лист і Вчасно.ЕДО — за бекендом, PDF робить вікно друку |
 | Contr-Set | `/system/settings/contracts` | ✅ | додано «Адреса сайту» й «Перевірив» |
-| Offer-Edit, -Publish | `/system/settings/contracts/offer` | ✅ ×2 | п. 8.2 (повернення передоплати) відкритий |
+| Offer-Edit, -Publish | `/system/settings/contracts/offer` | ✅ ×2 | — |
 | Offer-Accepted | картка контакта | ✅ | прийняття виводиться з оплачених замовлень |
 | Help-Contracts | «Довідка» | ✅ | — |
 
