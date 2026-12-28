@@ -38,6 +38,8 @@ export interface ShipmentInput {
 
 export interface Shipment extends ShipmentInput {
   ttn: string
+  /** the own company it was made for */
+  senderName: string
   state: ShipmentState
   createdAt: string
   cost: number
@@ -47,7 +49,9 @@ export interface Shipment extends ShipmentInput {
 
 export interface ShipmentView {
   orderNumber: string
-  companyName: string
+  senderName: string
+  /** the points parcels usually go from, the default one first */
+  senderPoints: string[]
   shipment: Shipment | null
   /** a new ТТН, filled from the order and the settings */
   draft: ShipmentInput
@@ -64,7 +68,6 @@ export interface Quote {
 
 export interface ShipmentLabel {
   orderNumber: string
-  companyName: string
   shipment: Shipment
 }
 
@@ -75,11 +78,15 @@ export interface NpConnection {
   phone: string
   city: string
   point: string
+  /** a parcel locker to send from; empty — none */
+  locker: string
 }
 
 export type NewNpConnection = Omit<NpConnection, 'keyEnd'> & { key: string }
 
 export interface ShipmentDefaults extends Seat {
+  /** own company that sends the parcels of all orders */
+  senderId: string
   payer: Payer
   description: string
 }

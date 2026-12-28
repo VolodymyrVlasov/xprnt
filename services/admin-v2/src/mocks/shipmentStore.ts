@@ -8,15 +8,15 @@ import { NP_CITIES, NP_WAREHOUSES } from './data/journal'
 import type { MockDb } from './db'
 import type { Result } from './mergedStore'
 
-// ТТН of Nova Poshta. MOCK: the cost, the day of arrival, the keys and the points are invented; the backend asks the API of Nova Poshta.
+// ТТН of Nova Poshta. MOCK: the cost, the day of arrival and the keys are invented; the backend asks the API of Nova Poshta.
 
 /** a stored ТТН; `issued` — made in the prototype, its events are in the log of the order */
 export type StoredShipment = Omit<Shipment, 'state'> & { issued: boolean }
 
-/** the ids of the own companies are the ones of «Компанії»; keys are invented */
-export const seedDelivery = (companyIds: string[]): DeliverySettings => ({
-  connections: Object.fromEntries(companyIds.map((id, i): [string, NpConnection] => [id, { keyEnd: ['51ca', 'a07e'][i] ?? '0000', contact: 'Ірина Кардаш', phone: '+380730472212', city: 'Київ', point: 'Відділення №45' }])),
-  defaults: { payer: 'recipient', description: 'Поліграфічна продукція', length: 30, width: 20, height: 10, weight: 1 },
+/** Володимир, 28.12.2026: parcels of all orders go from his ФОП, branch 57 or locker 26373; the key is invented */
+export const seedDelivery = (senderId: string): DeliverySettings => ({
+  connections: { [senderId]: { keyEnd: '51ca', contact: 'Володимир Власов', phone: '+380730472212', city: 'Київ', point: 'Відділення №57 · вул. Костянтинівська, 24', locker: 'Поштомат №26373' } },
+  defaults: { senderId, payer: 'recipient', description: 'Поліграфічна продукція', length: 30, width: 20, height: 10, weight: 1 },
 })
 
 const FALLBACK = ['Відділення №1 · центр', 'Відділення №2 · центр', 'Відділення №3 · центр', 'Відділення №4 · центр', 'Поштомат №5001 · центр']
@@ -45,6 +45,7 @@ interface Client {
 
 function draftOf(db: MockDb, o: Order, client: Client, at: Date): ShipmentInput {
   const d = db.delivery.defaults
+  const sender = db.delivery.connections[d.senderId]
   const np = o.delivery.type === 'np'
   const kind = np ? kindOf(o.delivery.point) : 'branch'
   const n = o.delivery.point?.match(/№\s*\d+/)?.[0]
@@ -63,8 +64,8 @@ function draftOf(db: MockDb, o: Order, client: Client, at: Date): ShipmentInput 
     declared: Math.max(1, Math.ceil(Number(o.total_price))),
     payer: d.payer,
     description: d.description,
-    senderCity: db.delivery.connections[o.company_id]?.city ?? '',
-    senderPoint: db.delivery.connections[o.company_id]?.point ?? '',
+    senderCity: sender?.city ?? '',
+    senderPoint: sender?.point ?? '',
     date: day(at),
   }
 }
@@ -76,7 +77,7 @@ export function shipmentOf(db: MockDb, o: Order, client: Client): Shipment | nul
   if (stored) return { ...stored, state: stateOf(o.status) }
   const created = new Date(o.created_at)
   const input = draftOf(db, o, client, created)
-  return { ...input, ...quote(input), ttn: o.delivery.ttn, createdAt: o.created_at, state: stateOf(o.status) }
+  return { ...input, ...quote(input), ttn: o.delivery.ttn, senderName: senderOf(db), createdAt: o.created_at, state: stateOf(o.status) }
 }
 
 function blockedOf(db: MockDb, o: Order): string | null {
@@ -85,19 +86,21 @@ function blockedOf(db: MockDb, o: Order): string | null {
   if (o.status === 'returned') return 'Замовлення повернено'
   if (o.status === 'calculation' || o.status === 'remind') return 'Спершу оформіть замовлення'
   if (o.status === 'shipped' || o.status === 'successful') return 'Замовлення вже відправлено'
-  if (!db.delivery.connections[o.company_id]) return `Нову Пошту для ${nameOf(db, o.company_id)} не підключено`
+  if (!db.delivery.connections[db.delivery.defaults.senderId]) return `Нову Пошту для ${senderOf(db)} не підключено`
   return null
 }
-const nameOf = (db: MockDb, id: string) => {
-  const c = db.ownCompanies.find((x) => x.id === id)
+const senderOf = (db: MockDb) => {
+  const c = db.ownCompanies.find((x) => x.id === db.delivery.defaults.senderId)
   return c ? shortName(c) : '—'
 }
 
 export function viewOf(db: MockDb, o: Order, client: Client, at: Date): ShipmentView {
   const shipment = shipmentOf(db, o, client)
+  const from = db.delivery.connections[db.delivery.defaults.senderId]
   return {
     orderNumber: o.number,
-    companyName: nameOf(db, o.company_id),
+    senderName: shipment?.senderName ?? senderOf(db),
+    senderPoints: from ? [from.point, from.locker].filter(Boolean) : [],
     shipment,
     draft: draftOf(db, o, client, at),
     blocked: shipment ? null : blockedOf(db, o),
@@ -123,7 +126,7 @@ export function create(db: MockDb, o: Order, input: ShipmentInput, at: Date): Re
   let n = 20450000000000 + (at.getTime() % 9_999_999_999)
   while (used.has(String(n))) n++
   const b = clean(input)
-  put(db, o, { ...b, ...quote(b), ttn: String(n), createdAt: at.toISOString(), issued: true })
+  put(db, o, { ...b, ...quote(b), ttn: String(n), senderName: senderOf(db), createdAt: at.toISOString(), issued: true })
   return { ok: true, value: String(n) }
 }
 
@@ -135,7 +138,7 @@ export function update(db: MockDb, o: Order, client: Client, input: ShipmentInpu
   const { recipient, phone, kind, city, point, street, house, flat, payer } = input
   const b = clean(scope === 'all' ? input : { ...was, recipient, phone, kind, city, point, street, house, flat, payer })
   if (!valid(check(b))) return fail(422, 'Перевірте дані ТТН')
-  put(db, o, { ...b, ...quote(b), ttn: was.ttn, createdAt: was.createdAt, issued: db.shipments[o.id]?.issued ?? false })
+  put(db, o, { ...b, ...quote(b), ttn: was.ttn, senderName: was.senderName, createdAt: was.createdAt, issued: db.shipments[o.id]?.issued ?? false })
   return { ok: true, value: was.ttn }
 }
 

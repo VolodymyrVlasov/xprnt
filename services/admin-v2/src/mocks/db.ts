@@ -35,7 +35,7 @@ import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/jo
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 29
+const VERSION = 30
 const SEED = 20261125
 
 export interface MockCategory {
@@ -503,7 +503,7 @@ function seed(): MockDb {
     money: seedMoney({ orders, ...merged }),
     shipments: {},
     // «ФОП Смолов» is left without a connection to show that state
-    delivery: seedDelivery([SELLER_COMPANIES[1].id, SELLER_COMPANIES[0].id]),
+    delivery: seedDelivery(SELLER_COMPANIES[1].id),
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
     employees: seedEmployees(),

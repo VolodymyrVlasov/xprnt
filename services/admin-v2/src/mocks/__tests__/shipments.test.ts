@@ -30,7 +30,7 @@ const input = (p: Partial<ShipmentInput> = {}): ShipmentInput => ({
   payer: 'recipient',
   description: 'Поліграфічна продукція',
   senderCity: 'Київ',
-  senderPoint: 'Відділення №45',
+  senderPoint: 'Відділення №57 · вул. Костянтинівська, 24',
   date: '2026-11-27',
   ...p,
 })
@@ -104,6 +104,16 @@ describe('ТТН of an order', () => {
     expect(refused(store.create(d, o, input(), at))).toBe('Спершу оформіть замовлення')
     o.status = 'canceled'
     expect(refused(store.create(d, o, input(), at))).toBe('Замовлення скасовано')
+  })
+  it('goes from the ФОП Власов whatever company the order is for; a locker to send from has its limits', () => {
+    const o = fresh()
+    for (const c of d.ownCompanies) {
+      o.company_id = c.id
+      expect(store.viewOf(d, o, client, at)).toMatchObject({ senderName: 'ФОП Власов В. Є.', senderPoints: ['Відділення №57 · вул. Костянтинівська, 24', 'Поштомат №26373'], blocked: null })
+    }
+    const heavy = { senderPoint: 'Поштомат №26373', seats: [{ ...seat, weight: 21 }] }
+    expect(check(input(heavy)).seats[0].weight).toBe('До 20 кг')
+    expect(refused(store.create(d, o, input(heavy), at))).toBe('Перевірте дані ТТН')
   })
   it('after dispatch only the recipient, the place and the payer change, the number stays', () => {
     const o = fresh()

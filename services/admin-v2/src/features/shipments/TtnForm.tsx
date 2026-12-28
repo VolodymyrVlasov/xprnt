@@ -238,13 +238,12 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
             <Input aria-label="Опис" aria-invalid={miss('description') || undefined} disabled={!all} value={f.description} onChange={(e) => set({ description: e.target.value })} />
           </Field>
           <Field label="Відправник">
-            <Input aria-label="Відправник" disabled value={view.companyName} />
+            <Input aria-label="Відправник" disabled value={view.senderName} />
           </Field>
           <SearchPick
-            label="Відділення відправки"
+            label="Звідки"
             value={f.senderPoint}
-            text={(p) => (p ? `${f.senderCity}, ${pointText(p)}` : '')}
-            options={(senderPoints.data ?? []).map((p) => p.name).filter((p) => p.startsWith(KIND_LABEL.branch))}
+            options={[...new Set([...view.senderPoints, ...(senderPoints.data ?? []).map((p) => p.name)])]}
             disabled={!all || !f.senderCity}
             invalid={miss('senderPoint')}
             onPick={(senderPoint) => set({ senderPoint })}
