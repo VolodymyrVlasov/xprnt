@@ -52,9 +52,9 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useRole } from '@/features/auth/authStore'
 import { api, ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { CAPABILITIES } from '@/lib/permissions'
 import { ORDER_STATUSES } from '@/lib/status'
 import type { Order, OrderStatus, TransitionInfo } from '@/types'
@@ -294,6 +294,7 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
   const navigate = useNavigate()
   const m = selected.length
   const openShipment = useShipmentDialog((s) => s.open)
+  const admin = useRole() === 'admin'
   const money = CAPABILITIES[useCurrentUser().role.role].canSeePrices
   const live = selected.filter((o) => !['canceled', 'returned'].includes(o.status) && Number(o.total_price) > 0)
   const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
@@ -331,10 +332,12 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
         <RotateCcw />
         Хронологія змін
       </P.Item>
-      <P.Item onSelect={() => notImplemented('Налаштування друку')}>
-        <Settings />
-        Налаштування друку
-      </P.Item>
+      {admin && (
+        <P.Item onSelect={() => navigate('/system/settings/print')}>
+          <Settings />
+          Налаштування друку
+        </P.Item>
+      )}
     </>
   )
 }

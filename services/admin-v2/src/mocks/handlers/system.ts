@@ -6,6 +6,7 @@ import type { Role } from '@/types'
 import { NAV_COUNTERS } from '../data/artboard'
 import { chatStore } from '../chatStore'
 import { db, resetDb, saveDb, userByRole } from '../db'
+import { officeStore } from '../officeStore'
 import { openErrors } from '../prepressStore'
 import { settingsStore } from '../settingsStore'
 import { unreadChats } from './chats'
@@ -41,6 +42,7 @@ export const systemHandlers = [
       () => {
         resetDb()
         settingsStore.reset()
+        officeStore.reset()
         chatStore.reset()
         return new HttpResponse(null, { status: 204 })
       },

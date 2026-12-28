@@ -105,8 +105,6 @@ export interface Order {
   /** orders from the new form: customer contact and payer company (null = personally) */
   contact_id?: string | null
   payer_company_id?: string | null
-  /** auto discount included in total_price, ₴ (document summary) */
-  discount_auto?: number
   /** reprint (брак): the original and why */
   reprint_of?: { number: string; reason: string; responsible: string; loss: number } | null
 }
