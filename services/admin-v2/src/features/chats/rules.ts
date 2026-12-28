@@ -1,4 +1,4 @@
-import type { Channel, ChatMessage, ReplyState, ReplyTemplate } from './types'
+import type { Channel, ChatFile, ChatMessage, ReachView, ReplyState, ReplyTemplate } from './types'
 
 /** Rules of the channels, checked in their documentation on 27.12.2026 (specs/10-notif.md). The server decides; the screen only shows. */
 export const HOUR = 3_600_000
@@ -43,6 +43,38 @@ export interface FeedView {
 /** A later message in another channel brings the whole feed back: it must not arrive unseen. */
 export const feedChannel = (messages: Pick<ChatMessage, 'channel' | 'direction'>[], view: FeedView | null): Channel | null =>
   view && !messages.slice(view.seen).some((m) => m.direction !== 'system' && m.channel !== view.channel) ? view.channel : null
+
+/**
+ * «Написати клієнту» offers the channel of the last contact. When nothing can be sent there now, the one before it;
+ * nobody has written yet: free text first, a template last.
+ */
+export function offeredChannel(items: ReachView[]): ReachView | undefined {
+  const usable = items.filter((i) => i.address && i.reply.mode !== 'closed')
+  const last = usable.filter((i) => i.lastAt).sort((a, b) => b.lastAt!.localeCompare(a.lastAt!))[0]
+  return last ?? usable.find((i) => i.reply.mode === 'free') ?? usable.find((i) => canWrite(i.reply)) ?? usable[0]
+}
+
+const MEDIA = /\.(jpe?g|png|webp|gif|heic|mp4|mov|webm)$/i
+export const isMedia = (f: ChatFile) => MEDIA.test(f.name)
+const LINK = /((?:https?:\/\/|www\.)[^\s<>«»"]*[^\s<>«»".,:;!?)\]])/i
+/** Pieces of a text: links at the odd places. */
+export const splitLinks = (text: string) => text.split(new RegExp(LINK, 'gi'))
+export const linkHref = (link: string) => (/^http/i.test(link) ? link : `https://${link}`)
+
+export interface Attachments {
+  media: ChatMessage[]
+  files: ChatMessage[]
+  links: { message: ChatMessage; link: string }[]
+}
+/** Everything sent in a conversation, the newest first. */
+export function attachments(messages: ChatMessage[]): Attachments {
+  const sent = messages.filter((m) => m.direction !== 'system').toReversed()
+  return {
+    media: sent.filter((m) => m.file && isMedia(m.file)),
+    files: sent.filter((m) => m.file && !isMedia(m.file)),
+    links: sent.flatMap((message) => splitLinks(message.text).flatMap((link, i) => (i % 2 ? [{ message, link }] : []))),
+  }
+}
 
 export const phoneKey = (x: string) => {
   const d = x.replace(/\D/g, '')

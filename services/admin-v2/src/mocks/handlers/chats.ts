@@ -252,7 +252,12 @@ export const chatHandlers = [
       const c = store().chats.find((x) => x.contactId === contact.id)
       const phone = contactOption(contact).phone
       const address = (ch: Channel) => c?.identities.find((i) => i.channel === ch)?.address ?? contact.points.find((p) => p.kind === ch)?.value ?? (ch === 'whatsapp' ? (phone ?? '') : '')
-      return HttpResponse.json(store().settings.channels.map(({ channel }) => ({ channel, address: address(channel), reply: address(channel) || channel !== 'email' ? replyOf(c, channel) : { mode: 'closed', until: null, reason: 'neverWrote' } })))
+      return HttpResponse.json(store().settings.channels.map(({ channel }) => ({
+          channel,
+          address: address(channel),
+          reply: address(channel) || channel !== 'email' ? replyOf(c, channel) : { mode: 'closed', until: null, reason: 'neverWrote' },
+          lastAt: c?.messages.findLast((m) => m.channel === channel && m.direction !== 'system' && !m.auto)?.at ?? null,
+        })))
     }),
   ),
   http.get(

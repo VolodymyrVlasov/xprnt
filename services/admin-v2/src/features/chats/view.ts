@@ -29,6 +29,11 @@ export function dayTitle(iso: string) {
   const day = isSameDay(d, now()) ? 'Сьогодні' : isSameDay(d, subDays(now(), 1)) ? 'Вчора' : format(d, 'EEEE', { locale: uk })
   return `${day}, ${format(d, 'dd.MM.yyyy')}`
 }
+/** «Листопад 2026» */
+export function monthTitle(iso: string) {
+  const m = format(new Date(iso), 'LLLL yyyy', { locale: uk })
+  return m[0].toUpperCase() + m.slice(1)
+}
 const left = (until: string) => {
   const min = Math.max(1, Math.ceil((new Date(until).getTime() - now().getTime()) / 60_000))
   const d = Math.floor(min / 1440)

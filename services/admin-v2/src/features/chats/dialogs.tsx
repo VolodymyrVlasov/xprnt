@@ -14,9 +14,9 @@ import { useCurrentUser } from '@/features/auth/authStore'
 
 import { useContactSearch, useLinkChat, useNewRoom, useReach, useStartChat } from './api'
 import { ChannelMark, PersonAvatar, SearchField } from './parts'
-import { canWrite, fillTemplate } from './rules'
+import { canWrite, fillTemplate, offeredChannel } from './rules'
 import type { Channel, ChatContext, ChatPerson, ChatView, ContactOption } from './types'
-import { CHANNEL_LABEL, reach, textareaClass } from './view'
+import { CHANNEL_LABEL, reach, shortTime, textareaClass } from './view'
 
 const failed = (e: unknown) => toast.error((e as Error).message)
 
@@ -156,8 +156,8 @@ export function StartDialog({ ctx, onClose, onDone }: { ctx: ChatContext; onClos
   const channels = useReach(contact?.id ?? null)
   const start = useStartChat()
   const usable = (channels.data ?? []).filter((i) => i.address && i.reply.mode !== 'closed')
-  // free first, a template last
-  const to = usable.find((i) => i.channel === picked) ?? usable.find((i) => i.reply.mode === 'free') ?? usable.find((i) => canWrite(i.reply)) ?? usable[0]
+  const to = usable.find((i) => i.channel === picked) ?? offeredChannel(usable)
+  const last = channels.data?.reduce<string | null>((x, i) => (i.lastAt && i.lastAt > (x ?? '') ? i.lastAt : x), null)
   // a template about an order is sent from the conversation, where the order is chosen
   const templates = ctx.templates.filter((t) => t.whatsapp === 'approved')
   const byTemplate = to?.reply.mode === 'template'
@@ -200,7 +200,7 @@ export function StartDialog({ ctx, onClose, onDone }: { ctx: ChatContext; onClos
           <div className="flex items-center gap-3">
             <PersonAvatar name={contact.name} />
             <span className="min-w-0 flex-1 truncate text-sm">{[contact.name, contact.company].filter(Boolean).join(' · ')}</span>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setContact(null)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => (setContact(null), setPicked(null))}>
               Змінити
             </Button>
           </div>
@@ -210,7 +210,10 @@ export function StartDialog({ ctx, onClose, onDone }: { ctx: ChatContext; onClos
                 <input type="radio" name="channel" checked={i === to} disabled={!usable.includes(i)} onChange={() => setPicked(i.channel)} className="accent-[var(--primary)]" />
                 <ChannelMark channel={i.channel} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[13px] font-medium">{CHANNEL_LABEL[i.channel]}</span>
+                  <span className="flex items-baseline gap-2 text-[13px] font-medium">
+                    {CHANNEL_LABEL[i.channel]}
+                    {last && i.lastAt === last && <span className="num text-xs font-normal text-primary">останній звʼязок {shortTime(last)}</span>}
+                  </span>
                   {i.address && <span className="num truncate text-xs text-muted-foreground">{formatPhone(i.address)}</span>}
                 </span>
                 <span className="num text-xs text-muted-foreground">{reach(i.channel, i.reply).text}</span>

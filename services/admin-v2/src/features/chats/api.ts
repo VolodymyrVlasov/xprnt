@@ -3,7 +3,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
 
-import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, IdentityView, IncomingMessage, RoomMessage, RoomRow } from './types'
+import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, ReachView, IncomingMessage, RoomMessage, RoomRow } from './types'
 
 const enc = encodeURIComponent
 const LIVE = 10_000 // stands in for the chats.message WebSocket
@@ -35,7 +35,7 @@ export const useClientChats = (f: { tab: ClientFilter; channel: Channel | null; 
 export const useChat = (id: string | null) => useQuery({ queryKey: ['chats', 'one', id], queryFn: ({ signal }) => api.get<ChatView>(`/chats/${enc(id!)}`, undefined, signal), enabled: Boolean(id), refetchInterval: LIVE })
 export const useContactSearch = (q: string) => useQuery({ queryKey: ['chats', 'contacts', q], queryFn: ({ signal }) => api.get<ContactOption[]>('/chats/contacts', { q: q || undefined }, signal), placeholderData: keepPreviousData })
 export const useReach = (contactId: string | null) =>
-  useQuery({ queryKey: ['chats', 'reach', contactId], queryFn: ({ signal }) => api.get<IdentityView[]>('/chats/reach', { contactId: contactId! }, signal), enabled: Boolean(contactId) })
+  useQuery({ queryKey: ['chats', 'reach', contactId], queryFn: ({ signal }) => api.get<ReachView[]>('/chats/reach', { contactId: contactId! }, signal), enabled: Boolean(contactId) })
 
 export interface Outgoing {
   channel: Channel
