@@ -238,7 +238,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 ## Products module (28.12.2026)
 - `ProductsPage.tsx` (пошук за виробом або категорією, «Недавні», плитки за категоріями), `ProductCalcPage.tsx` (`CalcView` конструктора, audience `admin`, без макетів), `CartRail.tsx` (вкладка й панель «Кошик»), `copy.ts` (текст для клієнта в буфер).
 - `cart.ts`: zustand persist `xprnt-cart`, `carts[userId]` = `OrderItem[]` з ціною на мить додавання. «Створити замовлення» → `startOrderWith`; рядки зникають з кошика після `POST /orders` (замовлення або розрахунок) за тими самими id.
-- `features/calculator/MultiRunDialog.tsx` + `multiRun.ts`: вікно «Кілька тиражів» (замовлення й «Вироби»): тиражі з `multiRun.presets`, запит `/products/:id/calculate` на кожен (`calculationQuery`), текст для клієнта. У буклеті тираж — `sets`.
+- `features/calculator/MultiRunDialog.tsx` + `multiRun.ts`: вікно «Кілька тиражів» (замовлення й «Вироби»): тиражі з `multiRun.presets`, запит `/products/:id/calculate` на кожен (`calculationQuery`), текст для клієнта. У буклеті тираж — `sets`. У «Десктопі» конструктора — з `unsaved`: ціни незбереженого виробу (`draftOf`).
 - `features/calculator/orderItem.ts`: `makeItem` (розрахунок → рядок) і `storedConfig` — спільні для калькулятора замовлення й «Виробів».
 - Дизайн: docs/admin-design/specs/30-products.md, screens/Products-*, Help-Products.
 

@@ -9,6 +9,7 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MultiRunDialog } from '@/features/calculator/MultiRunDialog'
 import { ApiError } from '@/lib/api'
 import { plural } from '@/lib/format'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -453,9 +454,10 @@ function ModeButton({ on = false, icon: Icon, label, title, disabled, onClick }:
   )
 }
 
-/** Cnst-Desk*: the calculator of the unsaved product; its buttons do nothing here */
+/** Cnst-Desk*: the calculator of the unsaved product; the cart and order buttons do nothing here */
 function DesktopView({ product, ix, audience, values, onChange }: { product: ProductDetail; ix: SourceIndex; audience: Audience; values: CalcValues; onChange: (v: CalcValues) => void }) {
   const calc = useCalculation(product.id, values, audience, product)
+  const [runsOpen, setRunsOpen] = useState(false)
   const goods = product.templateKey === 'tshirt' || product.templateKey === 'cup' || product.templateKey === 'canvas'
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -469,6 +471,7 @@ function DesktopView({ product, ix, audience, values, onChange }: { product: Pro
           pending={calc.pending}
           error={calc.isError ? 'Не вдалося порахувати' : null}
           audience={audience}
+          onMultiRun={() => setRunsOpen(true)}
           cart={
             <Button type="button" aria-disabled title="Працює на сайті">
               Додати в кошик
@@ -489,6 +492,7 @@ function DesktopView({ product, ix, audience, values, onChange }: { product: Pro
           }
         />
       </section>
+      <MultiRunDialog key={audience} open={runsOpen} onOpenChange={setRunsOpen} product={product} ix={ix} values={values} onPick={onChange} audience={audience} unsaved />
     </div>
   )
 }

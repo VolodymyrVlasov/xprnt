@@ -7,10 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
-import { calculationQuery } from '@/features/constructor/api'
+import { calculationQuery, draftOf } from '@/features/constructor/api'
 import { parseNum } from '@/features/constructor/editor/panels/num'
 import type { SourceIndex } from '@/features/constructor/model/sources'
-import type { CalcValues, Product, QuantityParam, SetsParam } from '@/features/constructor/types'
+import type { Audience, CalcValues, Product, QuantityParam, SetsParam } from '@/features/constructor/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +25,9 @@ interface Props {
   values: CalcValues
   /** «Вибрати»: the same values with another run */
   onPick: (v: CalcValues) => void
+  audience?: Audience
+  /** the constructor: the prices of the product as it is on the screen, not as it was saved */
+  unsaved?: boolean
 }
 
 /** «Кілька тиражів» (Products-Runs, Products-Runs-Add, Calc-Runs). The rows live as long as the calculator of the product. */
@@ -52,11 +55,11 @@ export function MultiRunDialog(props: Props) {
   )
 }
 
-function Runs({ onOpenChange, product, ix, values, onPick, prm, added, removed, onAdd, onRemove }: Props & { prm: QuantityParam | SetsParam; added: number[]; removed: number[]; onAdd: (n: number) => void; onRemove: (n: number) => void }) {
+function Runs({ onOpenChange, product, ix, values, onPick, audience = 'admin', unsaved, prm, added, removed, onAdd, onRemove }: Props & { prm: QuantityParam | SetsParam; added: number[]; removed: number[]; onAdd: (n: number) => void; onRemove: (n: number) => void }) {
   const [own, setOwn] = useState('')
   const current = currentRun(prm, values)
   const list = runList(prm, current, added, removed)
-  const answers = useQueries({ queries: list.map((n) => calculationQuery(product.id, withRun(prm, values, n), 'admin')) })
+  const answers = useQueries({ queries: list.map((n) => calculationQuery(product.id, withRun(prm, values, n), audience, unsaved ? draftOf(product) : undefined)) })
   const runs = uniqueRuns(
     list.map((n, i) => {
       const { data, isPending } = answers[i]

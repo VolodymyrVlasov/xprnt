@@ -99,6 +99,9 @@ export const calculationQuery = (id: string, values: CalcValues | null, audience
     staleTime: 60_000,
   })
 
+/** the parts of an unsaved product that its price depends on */
+export const draftOf = ({ params, templateKey, tech, calculation }: Product) => ({ params, templateKey, tech, calculation })
+
 /** price, layouts and wrong values of the calculator; the constructor sends its unsaved product (only an admin may) */
 export function useCalculation(id: string, values: CalcValues | null, audience: Audience, draft?: Product) {
   const admin = useRole() === 'admin'
@@ -108,7 +111,7 @@ export function useCalculation(id: string, values: CalcValues | null, audience: 
     const t = window.setTimeout(() => setSettled(values), 150)
     return () => window.clearTimeout(t)
   }, [values])
-  const product = draft && admin ? { params: draft.params, templateKey: draft.templateKey, tech: draft.tech, calculation: draft.calculation } : undefined
+  const product = draft && admin ? draftOf(draft) : undefined
   const q = useQuery({ ...calculationQuery(id, settled, audience, product), placeholderData: keepPreviousData })
   return { ...q, pending: settled !== values || q.isPlaceholderData || q.isPending }
 }
