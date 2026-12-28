@@ -9,6 +9,7 @@ import { cutTypeOf, sizeText } from '@/features/constructor/model/requirements'
 import { pickOption, type SourceIndex } from '@/features/constructor/model/sources'
 import type { CalculateResponse, CalcValues, PartValues, Product, WorkValue } from '@/features/constructor/types'
 import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
+import type { Consumption } from '@/features/stock/types'
 import { formatInt } from '@/lib/format'
 
 import type { Discount, ItemCalcConfig, LayoutFile, VdpFile } from './types'
@@ -85,6 +86,13 @@ export function itemMaterials(calc: CalculateResponse): OrderItemMaterial[] {
   return [...sum].map(([n, x]) => ({ name: n, qty: `${x.qty.toLocaleString('uk-UA', { maximumFractionDigits: 2 })} ${x.unit}` }))
 }
 
+/** the same by the ids, for the reserve and the write-off */
+export function itemConsumption(calc: CalculateResponse): Consumption[] {
+  const sum = new Map<number, number>()
+  for (const r of calc.rows) if (r.itemId && r.qty && r.price !== null && STOCK.test(r.field)) sum.set(r.itemId, (sum.get(r.itemId) ?? 0) + r.qty)
+  return [...sum].map(([itemId, qty]) => ({ itemId, qty }))
+}
+
 /** pieces the customer gets */
 export const itemQty = (p: P, v: CalcValues, calc: CalculateResponse) => (calc.quantity ?? 0) * (p.templateKey === 'booklet' ? 1 : Math.max(1, v.sets ?? 1))
 /** the layouts of the design by the prints of the product; null — its files are uploaded without the editor */
@@ -134,6 +142,7 @@ export function makeItem({ product, ix, values, calc, id, discount = { value: 0,
     preflightOk: sides ? sides.length > 0 && sides.every(layoutOk) : used.length > 0 && used.every((f) => f.preflight?.ok),
     imposeOk: false,
     materials: itemMaterials(calc),
+    consumption: itemConsumption(calc),
     files: { ...(sides ? designFiles(product, values, ix) : { layout: used[0]?.name ?? null }), imposition: null, ...(cut ? { cutting: null, map: null } : {}) },
     minutes: calc.minutes,
     work: calc.work ?? null,

@@ -246,6 +246,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/contracts/`.
 
+### 44. Цех: Склад і переоблік
+Логіка: [specs/44-stock.md](specs/44-stock.md)  
+[Stock-List](screens/Stock-List.html) · [Stock-Docs](screens/Stock-Docs.html) · [Stock-Receipt](screens/Stock-Receipt.html) · [Stock-Writeoff](screens/Stock-Writeoff.html) · [Count-New](screens/Count-New.html) · [Count-Fill](screens/Count-Fill.html) · [Count-Review](screens/Count-Review.html) · [Stock-Branches](screens/Stock-Branches.html) · [Stock-Transfer](screens/Stock-Transfer.html) · [Help-Stock](screens/Help-Stock.html)
+
+Реалізація: `services/admin-v2/src/features/stock/`.
+
 ## Глобальні правила каркаса
 
 ```

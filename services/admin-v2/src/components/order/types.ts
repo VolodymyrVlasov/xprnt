@@ -3,6 +3,7 @@
  * (prompt 3 produces OrderItem values from the product constructor).
  */
 import type { ItemWork } from '@/features/production/types'
+import type { Consumption } from '@/features/stock/types'
 
 export interface OrderItemMaterial {
   name: string
@@ -43,6 +44,8 @@ export interface OrderItem {
   preflightOk: boolean
   imposeOk: boolean
   materials: OrderItemMaterial[]
+  /** the same materials by the ids of the nomenclature: the reserve and the write-off of the stock */
+  consumption?: Consumption[]
   files: OrderItemFiles
   /** normative production time, minutes (deadline mega-menu «Орієнтовний час виготовлення») */
   minutes: number

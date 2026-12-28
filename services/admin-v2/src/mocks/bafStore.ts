@@ -8,6 +8,7 @@ import type { Item, Supplier } from '@/features/nomenclature/types'
 import type { Order } from '@/types'
 import type { Company, CompanyMember, Contact } from '@/types/clients'
 
+import { MAIN_BRANCH } from './data/nomenclature'
 import type { NomState } from './nomenclatureStore'
 
 export interface BafDb {
@@ -99,7 +100,7 @@ function supplierId(nom: BafNom, name: string): string | null {
 function writeItem(nom: BafNom, r: ItemRowIn): boolean {
   const s = nom.state
   const old = s.items.find((i) => i.bafCode === r.bafCode)
-  const roll = (id: number, width: number) => ({ id: `r-${id}-baf`, no: `R-${String(id).padStart(4, '0')}`, width, lengthM: Math.max(r.rollLengthM, r.stock), restMp: r.stock, openedAt: null, status: 'new' as const })
+  const roll = (id: number, width: number) => ({ id: `r-${id}-baf`, branchId: MAIN_BRANCH, no: `R-${String(id).padStart(4, '0')}`, width, lengthM: Math.max(r.rollLengthM, r.stock), restMp: r.stock, openedAt: null, status: 'new' as const })
   if (old) {
     old.cost = { value: r.cost, currency: 'UAH' }
     old.supplierId ??= supplierId(nom, r.supplier)

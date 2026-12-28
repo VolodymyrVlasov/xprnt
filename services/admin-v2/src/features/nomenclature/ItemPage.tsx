@@ -68,7 +68,7 @@ export function ItemPage() {
   const groupId = isNew ? (params.get('groupId') ?? tree.data?.find((n) => n.kind === 'group')?.id ?? null) : (q.data?.groupId ?? null)
   const group = useGroup(groupId)
   // the tab survives refetches (the form below remounts with fresh server data)
-  const [tab, setTab] = useState<Tab>('data')
+  const [tab, setTab] = useState<Tab>(params.get('tab') === 'stock' && !isNew ? 'stock' : 'data')
 
   if (!isNew && q.isError) return <StateBlock icon={<SearchX className="size-7" />} tone="error" title="Позицію не знайдено" text={(q.error as Error).message} />
   if ((!isNew && !q.data) || !group.data || !groupId) return <ItemSkeleton />
@@ -221,7 +221,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto" style={{ '--field-bg': 'var(--card)' } as React.CSSProperties}>
-        {tab === 'stock' && detail && <StockTab itemId={detail.id} itemName={detail.name} isRoll={detail.carrier === 'roll'} rollWasteMm={rollParams?.rollWasteMm ?? 750} />}
+        {tab === 'stock' && detail && <StockTab itemId={detail.id} itemName={detail.name} isRoll={detail.carrier === 'roll'} widthIds={detail.rollWidths.map((w) => w.id)} rollWasteMm={rollParams?.rollWasteMm ?? 750} />}
         {tab === 'history' && detail && <PriceHistory versions={detail.priceHistory} />}
         {tab === 'data' && (
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-[14px]">

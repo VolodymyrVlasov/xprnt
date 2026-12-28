@@ -39,6 +39,7 @@ const SUB: Partial<Record<NavKey, string>> = {
   imposition: 'спуск полос, розкладка на аркуш',
   schedule: 'хто що робить і коли, черга замовлень',
   equipment: 'машини, опції, ціни, поломки',
+  stock: 'залишки, надходження, списання, переоблік',
   profile: 'доступний усім',
   companies: 'від кого продаємо: реквізити, податки, рахунки',
   branches: 'адреса, контакти, години, видача',
@@ -52,6 +53,9 @@ const NOTE: Record<string, string> = {
   'orders:prepress': 'paid → printed',
   'orders:postpress': 'printed → done',
   'products:manager': 'лише перегляд',
+  'stock:manager': 'без вартості',
+  'stock:prepress': 'без вартості',
+  'stock:postpress': 'без вартості',
 }
 /** rows that cannot be granted to other roles by SPEC */
 const ADMIN_ONLY = new Set(['constructor', 'purge', 'fin:finance'])

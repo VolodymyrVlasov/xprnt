@@ -96,7 +96,7 @@ describe('messages of an order', () => {
       Object.assign(s.templates.find((t) => t.event === 'canceled')!, { mode, text })
       expect((await ask(admin, 'PUT', '/message-settings', s)).status).toBe(200)
       const n = texts(o.number).length
-      await ask(admin, 'PUT', `/orders/${o.number}/status`, { status: 'canceled', reason: 'Інше' })
+      await ask(admin, 'PUT', `/orders/${o.number}/status`, { status: 'canceled', reason: 'Інше', writeOff: [] })
       return texts(o.number).slice(n).filter((t) => t.includes('повідомлення'))
     }
     expect(await set('off', '{order} скасовано')).toEqual([])

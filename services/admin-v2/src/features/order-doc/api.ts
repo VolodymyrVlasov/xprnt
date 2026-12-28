@@ -24,11 +24,13 @@ export function useDocWrites(ref: string) {
   const apply = async (p: Promise<OrderDoc>) => {
     const doc = await p
     qc.setQueryData(docKey(ref), doc)
+    // the reserve and the balance follow the state of the order
+    void qc.invalidateQueries({ queryKey: ['stock'] })
     void qc.invalidateQueries({ queryKey: ['orders'], predicate: (q) => q.queryKey[1] !== 'doc' })
     return doc
   }
   return {
-    status: (b: { status: OrderStatus; reason?: string; comment?: string; notify?: string[] }) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}/status`, b)),
+    status: (b: { status: OrderStatus; reason?: string; comment?: string; notify?: string[]; writeOff?: Array<{ balanceId: string; qty: number }> }) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}/status`, b)),
     requisites: (b: Record<string, unknown>) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}`, b)),
     items: (items: DocItem[]) => apply(api.put<OrderDoc>(`/orders/${enc(ref)}/items`, { items })),
     itemReady: (itemId: string, ready: boolean) => apply(api.patch<OrderDoc>(`/orders/${enc(ref)}/items/${enc(itemId)}`, { ready })),

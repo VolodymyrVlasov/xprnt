@@ -26,6 +26,7 @@ import { db, type MockItem, saveDb } from '../db'
 import { nameLayouts } from '../layoutNames'
 import { startBlock } from '../contractStore'
 import { paidThroughMerged } from '../mergedStore'
+import { materialsToAsk } from '../stockStore'
 import { payByStatus } from '../moneyStore'
 import { missingAt, planItemsOf, productionBranch } from '../production'
 import { pointsOf } from '../shipmentStore'
@@ -263,7 +264,8 @@ function startStopped(user: User, o: Order, to: OrderStatus) {
   return block !== null && !(block.adminMay && user.role.role === 'admin')
 }
 /** orders of a super-order become paid only through its invoice */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !startStopped(user, o, to)
+/** an order on the press is cancelled one by one: the stock asks how much material is gone */
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length) && !startStopped(user, o, to)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
