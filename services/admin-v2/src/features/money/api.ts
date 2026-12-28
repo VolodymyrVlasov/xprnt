@@ -2,11 +2,10 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@t
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-import { useOrganizations } from '@/components/order/requisites/api'
 import { api } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
-import type { BankId, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target, Till } from './types'
+import type { BankAccount, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target, Till } from './types'
 
 // ---------------------------------------------------------------- journal state (session)
 
@@ -105,17 +104,8 @@ export const useTargets = (operationId: string | null, q: string) =>
   useQuery({ queryKey: [BANK, 'targets', operationId, q], queryFn: ({ signal }) => api.get<Target[]>('/bank/targets', { operationId: operationId ?? undefined, q: q || undefined }, signal), placeholderData: keepPreviousData })
 export const useMoneySettings = (enabled = true) => useQuery({ queryKey: ['payment-settings'], queryFn: ({ signal }) => api.get<MoneySettings>('/payment-settings', undefined, signal), enabled })
 
-/** connected accounts: «company:bank» */
-export function useAccounts() {
-  const orgs = useOrganizations().data ?? []
-  const settings = useMoneySettings().data
-  return orgs.flatMap((o) =>
-    (['privat', 'mono'] as BankId[]).flatMap((bank) => {
-      const c = settings?.connections[o.id]?.[bank]
-      return c && c.state !== 'off' ? [{ id: `${o.id}:${bank}`, companyId: o.id, company: o.name, bank, account: c.name }] : []
-    }),
-  )
-}
+/** connected accounts of the companies; the balance comes only to the admin */
+export const useAccounts = () => useQuery({ queryKey: [BANK, 'accounts'], queryFn: ({ signal }) => api.get<BankAccount[]>('/bank/accounts', undefined, signal) })
 
 // ---------------------------------------------------------------- writes
 
@@ -148,6 +138,7 @@ export function useMoneyWrites() {
   const settings = async (p: Promise<MoneySettings>) => {
     qc.setQueryData(['payment-settings'], await p)
     void qc.invalidateQueries({ queryKey: [FISCAL] })
+    void qc.invalidateQueries({ queryKey: [BANK] })
   }
   const receipt = (id: string) => `/fiscal/receipts/${enc(id)}`
   const operation = (id: string) => `/bank/operations/${enc(id)}`

@@ -29,8 +29,8 @@ const GEN: Record<string, string> = { manager: 'менеджера', prepress: '
 const SUB: Partial<Record<NavKey, string>> = {
   orders: 'перегляд і зміна статусів у межах ролі',
   chats: 'розмови з клієнтами й колегами; хто бачить клієнтів — у «Чати»',
-  cash: 'прийом оплат, фіскальні чеки',
-  bank: 'виписки, безготівкові оплати, рахунки',
+  cash: 'оплата біля стійки, фіскальні чеки, зміни',
+  bank: 'виписки, безготівкові оплати; залишки рахунків бачить лише адміністратор',
   products: 'готові вироби: калькулятори, склад з номенклатури, ціни',
   constructor: 'лише admin (SPEC «Конструктор виробів»)',
   nomenclature: 'матеріали, покриття, операції',
@@ -52,6 +52,7 @@ const NOTE: Record<string, string> = {
   'dashboard:postpress': 'черга цеху',
   'orders:prepress': 'paid → printed',
   'orders:postpress': 'printed → done',
+  'bank:manager': 'без залишків',
   'products:manager': 'лише перегляд',
   'stock:manager': 'без вартості',
   'stock:prepress': 'без вартості',

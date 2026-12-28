@@ -259,7 +259,7 @@ export function UnallocateDialog({ op, onClose }: { op: OperationRow; onClose: (
 export function IncomeDialog({ onClose }: { onClose: () => void }) {
   const writes = useMoneyWrites()
   const key = useFormKey()
-  const accounts = useAccounts()
+  const accounts = useAccounts().data ?? []
   const [account, setAccount] = useState('')
   const [q, setQ] = useState('')
   const list = useTargets(null, q)

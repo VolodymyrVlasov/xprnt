@@ -7,12 +7,14 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
+  AccountsPage,
   BafImportPage,
   BafOrderPage,
   BankPage,
   BranchCardPage,
   BranchesPage,
   CashPage,
+  CashRedirect,
   ChatSettingsPage,
   ChatsPage,
   ClientScreen,
@@ -112,6 +114,7 @@ export const router = createBrowserRouter([
               // Any other sidebar section → «Розділ у розробці»
               { path: '/chats', element: <ChatsPage /> },
               // the section before it became «Чати»
+              { path: '/pos', element: <CashRedirect /> },
               { path: '/notifications', element: <Navigate to="/chats" replace /> },
               { path: '/admin/purge', element: <PurgePage /> },
               { path: '/catalog/products', element: <ProductsPage /> },
@@ -135,11 +138,12 @@ export const router = createBrowserRouter([
               { path: '/system/settings/dictionaries', element: <DictionariesPage /> },
               { path: '/profile', element: <ProfilePage /> },
               // ?order= is the number of the opened order
-              { path: '/pos', element: <PosPage /> },
-              { path: '/cash', element: <CashPage /> },
+              { path: '/cash', element: <PosPage /> },
+              { path: '/cash/receipts', element: <CashPage /> },
               { path: '/cash/shifts', element: <ShiftsPage /> },
               { path: '/cash/:id', element: <ReceiptPage /> },
               { path: '/bank', element: <BankPage /> },
+              { path: '/bank/accounts', element: <AccountsPage /> },
               { path: '/bank/:id', element: <OperationPage /> },
               { path: '/system/settings/chats', element: <ChatSettingsPage /> },
               { path: '/analytics/finance', element: <ReportFinance /> },

@@ -30,7 +30,7 @@ export function ReceiptPage() {
     return (
       <section className="flex flex-1 rounded-lg border bg-card">
         <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Чек не знайдено">
-          <Button variant="outline" onClick={() => navigate('/cash')}>
+          <Button variant="outline" onClick={() => navigate('/cash/receipts')}>
             <ArrowLeft />
             До каси
           </Button>
@@ -174,7 +174,7 @@ function Document({ r }: { r: ReceiptView }) {
                 {r.payout && <KeyValue label="Комісія">{formatMoney(r.payout.fee)}</KeyValue>}
                 {r.payout && (
                   <KeyValue label="Виплачено на рахунок">
-                    {isAdmin ? <Link to={`/bank/${r.payout.operationId}`}>{formatDateTime(r.payout.at)}</Link> : formatDateTime(r.payout.at)}
+                    <Link to={`/bank/${r.payout.operationId}`}>{formatDateTime(r.payout.at)}</Link>
                   </KeyValue>
                 )}
               </div>
