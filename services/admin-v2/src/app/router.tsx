@@ -7,7 +7,7 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
-  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
+  DeliverySettingsPage, BankPage, BranchCardPage, BranchesPage, CashPage, ChatSettingsPage, ChatsPage, ClientScreen, ClientsPage, CompaniesPage, CompanyCardPage, ConstructorEditPage, ConstructorListPage, DashboardPage, DesignerSettingsPage, EmployeeCardPage, EmployeesPage, EquipmentCardPage, EquipmentPage, GarmentEditPage, GarmentImportPage, GarmentListPage, ImpositionListPage, ImpositionPage, MergedDocPage, MergedPage, ModulesPage, NomenclatureItemPage, NomenclaturePage, OperationPage, OrderDetailPage, OrderHistoryPage, OrderNewPage, OrderRelatedPage, OrdersPage, PaymentSettingsPage, PermissionsPage, PosPage, PreflightListPage, PreflightPage, PricePage, ProductCalcPage, ProductsPage, PurgePage, ReceiptPage, ReportCategories, ReportChannels, ReportFinance, ReportRevenue, SchedulePage, ShiftsPage } from './lazyPages'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -34,6 +34,7 @@ export const router = createBrowserRouter([
               { path: '/imposition/:id', element: <ImpositionPage /> },
               { path: '/catalog/constructor', element: <ConstructorListPage /> },
               { path: '/catalog/constructor/garments', element: <GarmentListPage /> },
+              { path: '/catalog/constructor/garments/import', element: <GarmentImportPage /> },
               // :id is the template id or «new» (?from= copies another one)
               { path: '/catalog/constructor/garments/:id', element: <GarmentEditPage /> },
               { path: '/catalog/constructor/:id', element: <ConstructorEditPage /> },
@@ -54,6 +55,8 @@ export const router = createBrowserRouter([
               { path: '/system/settings/modules', element: <ModulesPage /> },
               { path: '/system/settings/delivery', element: <DeliverySettingsPage /> },
               { path: '/system/settings/payments', element: <PaymentSettingsPage /> },
+              // ?order= is the number of the opened order
+              { path: '/pos', element: <PosPage /> },
               { path: '/cash', element: <CashPage /> },
               { path: '/cash/shifts', element: <ShiftsPage /> },
               { path: '/cash/:id', element: <ReceiptPage /> },
@@ -64,6 +67,8 @@ export const router = createBrowserRouter([
               { path: '/analytics/revenue', element: <ReportRevenue /> },
               { path: '/analytics/categories', element: <ReportCategories /> },
               { path: '/analytics/channels', element: <ReportChannels /> },
+              { path: '/production/preflight', element: <PreflightListPage /> },
+              { path: '/production/imposition', element: <ImpositionListPage /> },
               { path: '/production/schedule', element: <SchedulePage /> },
               { path: '/system/companies', element: <CompaniesPage /> },
               // :id is the id of the company / branch or «new»

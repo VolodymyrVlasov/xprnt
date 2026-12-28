@@ -5,7 +5,7 @@
 import { subDays } from 'date-fns'
 
 import { SAMPLE_MARKS, SAMPLE_PHOTO } from '@/features/garments/model/photo'
-import { syncWithPhoto } from '@/features/garments/model/template'
+import { estimated, syncWithPhoto } from '@/features/garments/model/template'
 import type { GarmentSize, GarmentTemplate } from '@/features/garments/types'
 
 import legacyFront from '../assets/legacy-front.webp'
@@ -35,10 +35,8 @@ const IMPERIAL_WOMEN: Row[] = [
   ['L', 64, 47, 16, 17, 16, 44, 46],
   ['XL', 67, 49, 19, 16, 18, 46, 49],
 ]
-/** shoulders of a shirt with sewn-in sleeves against its width */
-const SHOULDERS = 0.86
 const sizes = (rows: Row[], neckDepth: number): GarmentSize[] =>
-  rows.map(([size, a, b, c, d, e, f, g]) => ({ size, width: b * 10, length: a * 10, shoulder: Math.round(b * SHOULDERS) * 10, neckWidth: d * 10, neckDepth, sleeveLength: c * 10, sleeveWidth: e * 10, ...(f && g ? { waist: f * 10, hem: g * 10 } : {}) }))
+  rows.map(([size, a, b, c, d, e, f, g]) => ({ size, width: b * 10, length: a * 10, shoulder: estimated('shoulder', b * 10)!, neckWidth: d * 10, neckDepth, sleeveLength: c * 10, sleeveWidth: e * 10, ...(f && g ? { waist: f * 10, hem: g * 10 } : {}) }))
 
 export function seedGarments(now: Date): GarmentTemplate[] {
   const template = (n: number, name: string, model: string, sex: string, rows: GarmentSize[], more: Partial<GarmentTemplate> = {}): GarmentTemplate =>

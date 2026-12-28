@@ -1,4 +1,4 @@
-import { CircleAlert, Plus, Shirt } from 'lucide-react'
+import { CircleAlert, Plus, Shirt, Upload } from 'lucide-react'
 import { useNavigate } from 'react-router'
 
 import { JournalFooter } from '@/components/shared/JournalFooter'
@@ -12,10 +12,11 @@ import { ConstructorTabs } from '@/features/constructor/ConstructorTabs'
 import { useGarmentTemplates } from './api'
 import { thumbView } from './model/outline'
 import { BASE_SIZE, baseSize, previewColors, SEX_ATTRIBUTE, garmentShape, sizeRange } from './model/template'
+import { PointsState } from './PointsState'
 import { ShirtView } from './ShirtView'
 
-const HEAD = ['Лекало', 'Номенклатура', SEX_ATTRIBUTE, 'Розміри', `${BASE_SIZE}, мм`, 'Змінено']
-const WIDTHS = [undefined, 224, 114, 102, 126, 206]
+const HEAD = ['Лекало', 'Номенклатура', SEX_ATTRIBUTE, 'Розміри', `${BASE_SIZE}, мм`, 'Точки', 'Змінено']
+const WIDTHS = [undefined, 184, 104, 92, 110, 164, 184]
 
 /** Tpl-List: measurements of the shirts, one template per model */
 export function GarmentListPage() {
@@ -30,6 +31,10 @@ export function GarmentListPage() {
         <Button onClick={() => open('new')}>
           <Plus />
           Нове лекало
+        </Button>
+        <Button variant="outline" onClick={() => open('import')}>
+          <Upload />
+          Імпорт CSV
         </Button>
         <ConstructorTabs active="garments" />
       </div>
@@ -98,6 +103,9 @@ export function GarmentListPage() {
                           <td className="num">{sizeRange(t)}</td>
                           <td className="num">
                             {m.width} × {m.length}
+                          </td>
+                          <td>
+                            <PointsState template={t} />
                           </td>
                           <td className="truncate text-muted-foreground">{changedText(t.updatedAt, t.updatedBy)}</td>
                         </tr>

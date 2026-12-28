@@ -31,12 +31,14 @@ import { EMPLOYEE_ID, type OpNorm, PLAN_SETTINGS, SCHEDULES, seedEmployees, seed
 import { seedGarments } from './data/garments'
 import { seedSuperOrders } from './data/merged'
 import { seedMoney } from './data/money'
+import { baseTech } from './data/prepress'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
+import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 32
+const VERSION = 34
 const SEED = 20261125
 
 export interface MockCategory {
@@ -112,6 +114,8 @@ export interface MockDb {
   delivery: DeliverySettings
   /** printed forms with their numbers (specs/34-print-forms.md) */
   printForms: IssuedForm[]
+  /** results of preflight and imposition over the seed (specs/41-prepress.md) */
+  prepress: PrepressData
 }
 
 const ROLE_IDS: Record<Role, string> = {
@@ -508,6 +512,7 @@ function seed(): MockDb {
     printForms: [],
     // «ФОП Смолов» is left without a connection to show that state
     delivery: seedDelivery(SELLER_COMPANIES[1].id),
+    prepress: { base: baseTech(), checks: {}, impositions: {} },
     cnstProducts: seedConstructorProducts(new Date()),
     garmentTemplates: seedGarments(new Date()),
     employees: seedEmployees(),

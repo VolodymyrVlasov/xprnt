@@ -16,7 +16,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 - `CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (базова версія = перший прототип). Колонка «Для коду» — що змінити в реалізації.
 - `xprnt.css` — довідка по стилях і токенах, а не готовий CSS для продакшену: компоненти реалізуються на shadcn/ui + Tailwind, візуально 1:1 з макетами.
 
-Не реалізовувати: імпорт CSV — дизайн буде переглянуто (у пакет не включено). Сторінка «Вироби» — розділ 30.
+Не реалізовувати: старий імпорт виробів із CSV (у пакет не включено). Імпорт лекал — розділ 28. Сторінка «Вироби» — розділ 30.
 
 ## Розділи й екрани
 
@@ -164,7 +164,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 28. Лекала футболок і 3D: мірки за розмірами, плоский малюнок, 3D-перегляд
 Логіка: [specs/28-garments.md](specs/28-garments.md)  
-[Tpl-List](screens/Tpl-List.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
+[Tpl-List](screens/Tpl-List.html) · [Tpl-Points](screens/Tpl-Points.html) · [Tpl-Import-1](screens/Tpl-Import-1.html) · [Tpl-Import-2](screens/Tpl-Import-2.html) · [Tpl-Import-3](screens/Tpl-Import-3.html) · [Tpl-Import-4](screens/Tpl-Import-4.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
 
 Реалізація: `services/admin-v2/src/features/garments/`, перегляд у редакторі — `features/designer/DesignView3D.tsx`. На полотні ці борди робочі; тут — знімок стану.
 
@@ -209,6 +209,18 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 [Ttn-New](screens/Ttn-New.html) · [Ttn-Text](screens/Ttn-Text.html) · [Ttn-Address](screens/Ttn-Address.html) · [Ttn-Locker](screens/Ttn-Locker.html) · [Ttn-Edit](screens/Ttn-Edit.html) · [Ttn-Delete](screens/Ttn-Delete.html) · [Ttn-Label](screens/Ttn-Label.html) · [Ttn-Set](screens/Ttn-Set.html) · [Ttn-Set-Np](screens/Ttn-Set-Np.html)
 
 Реалізація: `services/admin-v2/src/features/shipments/`.
+
+### 38. РМК: робоче місце касира
+Логіка: [specs/38-pos.md](specs/38-pos.md)  
+[Pos-Start](screens/Pos-Start.html) · [Pos-Cash](screens/Pos-Cash.html) · [Pos-Card](screens/Pos-Card.html) · [Pos-Done](screens/Pos-Done.html) · [Pos-Print](screens/Pos-Print.html) · [Pos-Error](screens/Pos-Error.html) · [Pos-Return](screens/Pos-Return.html) · [Pos-Return-Part](screens/Pos-Return-Part.html) · [Pos-In](screens/Pos-In.html) · [Pos-Out](screens/Pos-Out.html) · [Help-Pos](screens/Help-Pos.html)
+
+Реалізація: `services/admin-v2/src/features/pos/`.
+
+### 41. Цех: Префлайт, Імпозинг
+Логіка: [specs/41-prepress.md](specs/41-prepress.md)  
+[Pre-List](screens/Pre-List.html) · [Pre-List-All](screens/Pre-List-All.html) · [Pre-List-Filters](screens/Pre-List-Filters.html) · [Pre-Approve](screens/Pre-Approve.html) · [Pre-Replace](screens/Pre-Replace.html) · [Pre-Profiles](screens/Pre-Profiles.html) · [Pre-Profile-Base](screens/Pre-Profile-Base.html) · [Report-Preflight](screens/Report-Preflight.html) · [Imp-List](screens/Imp-List.html) · [Imp-List-Filters](screens/Imp-List-Filters.html) · [Imp-Params](screens/Imp-Params.html) · [Report-Imposition](screens/Report-Imposition.html) · [Help-Preflight](screens/Help-Preflight.html) · [Help-Imposition](screens/Help-Imposition.html)
+
+Реалізація: `services/admin-v2/src/features/prepress/`, звіти — `features/order-doc/ReportPages.tsx`.
 
 ## Глобальні правила каркаса
 

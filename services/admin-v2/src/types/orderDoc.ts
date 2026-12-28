@@ -110,13 +110,20 @@ export interface PreflightCheck {
 export interface PreflightReport {
   id: string
   order: string
+  client: string
   item: string
+  qty: number
+  unit: string
   file: string
   profile: string
   started_by: string
   started_at: string
   duration_ms: number
-  result: 'ok' | 'warn' | 'error'
+  /** approved — with an error a person has accepted */
+  result: 'ok' | 'warn' | 'error' | 'approved'
+  approved: { by: string; at: string; reason: string } | null
+  /** the file may be replaced, checked and approved until printing starts */
+  open: boolean
   checks: PreflightCheck[]
   log: string[]
 }
@@ -138,5 +145,11 @@ export interface ImpositionReport {
   utilization: number
   machine: string
   duplex: boolean
+  round: boolean
+  /** set by hand or repeated; null — made by the system when the order went into production */
+  done: { by: string; at: string } | null
+  open: boolean
+  /** the cutting file has no name with an extension yet: its format is not chosen */
+  files: Array<{ label: string; name: string }>
   log: string[]
 }

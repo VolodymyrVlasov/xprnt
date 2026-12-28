@@ -39,7 +39,7 @@ const realContract = (c: Contract | null | undefined) => (c && c.type !== 'offer
 /** the payer works under a contract: only then an order may be paid later or in parts */
 export const onContract = (db: MergedDb, payerId: string) => Boolean(payerOf(db, payerId)?.contract)
 
-function payerOf(db: MergedDb, id: string) {
+export function payerOf(db: MergedDb, id: string) {
   const company = db.clientCompanies.find((c) => c.id === id)
   const link = company && (db.members.find((m) => m.company_id === id && m.is_main) ?? db.members.find((m) => m.company_id === id))
   const contact = db.contacts.find((c) => c.id === (company ? link?.contact_id : id))

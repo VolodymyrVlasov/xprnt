@@ -1,7 +1,7 @@
 /** A photo of a shirt from a file: the background is removed, the picture is cut to the shirt and made smaller. */
 import { removeBackground, uploadDesignFile } from '@/features/designer/api'
 
-import { guessMarks } from './model/photo'
+import { guessMarks, PHOTO_GAP } from './model/photo'
 import type { GarmentPhoto } from './types'
 
 const MAX_PX = 1600
@@ -45,10 +45,10 @@ export async function preparePhoto(file: File, size: string): Promise<GarmentPho
   if (hasBackground(picture)) picture = await pixels((await removeBackground(uploaded.id)).url)
   const shirt = frame(picture)
   if (!shirt || shirt.w < 200) throw new Error('empty')
-  const gap = 8
+  const gap = PHOTO_GAP
   const out = document.createElement('canvas')
   out.width = shirt.w + 2 * gap
   out.height = shirt.h + 2 * gap
   out.getContext('2d')!.drawImage(picture.canvas, gap - shirt.x, gap - shirt.y)
-  return { url: out.toDataURL('image/webp', 0.9), name: file.name, pxW: out.width, pxH: out.height, size, marks: guessMarks({ x: gap, y: gap, w: shirt.w, h: shirt.h }) }
+  return { url: out.toDataURL('image/webp', 0.9), name: file.name, pxW: out.width, pxH: out.height, size, placed: {}, marks: guessMarks({ x: gap, y: gap, w: shirt.w, h: shirt.h }) }
 }
