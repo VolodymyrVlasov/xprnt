@@ -25,10 +25,16 @@ export interface ChatIdentity {
 export interface IdentityView extends ChatIdentity {
   reply: ReplyState
 }
+export interface ReachView extends IdentityView {
+  /** the last message in this channel, theirs or ours */
+  lastAt: string | null
+}
 
 export interface ChatFile {
   name: string
   size: number
+  /** small picture of an image, made by the server */
+  preview?: string
 }
 export interface ChatMessage {
   id: string
