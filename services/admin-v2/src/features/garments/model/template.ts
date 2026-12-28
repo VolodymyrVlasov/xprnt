@@ -32,7 +32,7 @@ export const MEASURES: MeasureColumn<MeasureKey>[] = [
   { key: 'sleeveLength', group: 'Рукав', label: 'Довжина', min: 60, max: 600, step: 7 },
   { key: 'sleeveWidth', group: 'Рукав', label: 'Ширина', min: 60, max: 400, step: 7 },
 ]
-const FIT_MEASURES: MeasureColumn<keyof FitMeasurements>[] = [
+export const FIT_MEASURES: MeasureColumn<keyof FitMeasurements>[] = [
   { key: 'waist', group: 'Виріб', label: 'Талія', min: 200, max: 1000, step: 30 },
   { key: 'hem', group: 'Виріб', label: 'Низ', min: 200, max: 1000, step: 30 },
 ]
@@ -57,6 +57,18 @@ export const shapeOf = (t: Pick<GarmentTemplate, 'neck' | 'fit'>, m: Omit<Garmen
 
 /** M, or the middle of the table */
 export const baseSize = (t: Pick<GarmentTemplate, 'sizes'>): GarmentSize => t.sizes.find((s) => s.size === BASE_SIZE) ?? t.sizes[Math.floor((t.sizes.length - 1) / 2)]
+
+/** how the shoulders and the neck are filled when a table does not give them */
+const SHOULDER_PART = 0.86
+const NECK_DEPTH = 100
+/** the waist when only the hem is known */
+const WAIST_PART = 0.93
+export function estimated(key: ColumnKey, width: number): number | undefined {
+  if (key === 'shoulder') return Math.round((width * SHOULDER_PART) / 10) * 10
+  if (key === 'neckDepth') return NECK_DEPTH
+  if (key === 'waist') return Math.round(width * WAIST_PART)
+  return key === 'hem' ? width : undefined
+}
 
 /** «XS–XXL» */
 export const sizeRange = (t: Pick<GarmentTemplate, 'sizes'>) => (t.sizes.length > 1 ? `${t.sizes[0].size}–${t.sizes[t.sizes.length - 1].size}` : (t.sizes[0]?.size ?? '—'))

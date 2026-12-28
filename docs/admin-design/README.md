@@ -16,7 +16,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 - `CHANGELOG.md` — журнал змін дизайну з 02.12.2026 (базова версія = перший прототип). Колонка «Для коду» — що змінити в реалізації.
 - `xprnt.css` — довідка по стилях і токенах, а не готовий CSS для продакшену: компоненти реалізуються на shadcn/ui + Tailwind, візуально 1:1 з макетами.
 
-Не реалізовувати: імпорт CSV — дизайн буде переглянуто (у пакет не включено). Сторінка «Вироби» — розділ 30.
+Не реалізовувати: старий імпорт виробів із CSV (у пакет не включено). Імпорт лекал — розділ 28. Сторінка «Вироби» — розділ 30.
 
 ## Розділи й екрани
 
@@ -164,7 +164,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 28. Лекала футболок і 3D: мірки за розмірами, плоский малюнок, 3D-перегляд
 Логіка: [specs/28-garments.md](specs/28-garments.md)  
-[Tpl-List](screens/Tpl-List.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
+[Tpl-List](screens/Tpl-List.html) · [Tpl-Points](screens/Tpl-Points.html) · [Tpl-Import-1](screens/Tpl-Import-1.html) · [Tpl-Import-2](screens/Tpl-Import-2.html) · [Tpl-Import-3](screens/Tpl-Import-3.html) · [Tpl-Import-4](screens/Tpl-Import-4.html) · [Tpl-Shirt](screens/Tpl-Shirt.html) · [Tpl-Legacy](screens/Tpl-Legacy.html) (фото моделі за мірками) · [Tpl-Shirt-3D](screens/Tpl-Shirt-3D.html) · [Pd-Shirt-3D](screens/Pd-Shirt-3D.html)
 
 Реалізація: `services/admin-v2/src/features/garments/`, перегляд у редакторі — `features/designer/DesignView3D.tsx`. На полотні ці борди робочі; тут — знімок стану.
 

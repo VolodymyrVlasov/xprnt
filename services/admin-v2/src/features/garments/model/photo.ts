@@ -3,7 +3,7 @@
  * Marks are put on the photo once; every other size moves them and the picture follows (thin plate spline).
  * Plain TS, mm of shirt.ts: x from the axis, y from the highest point of the shoulder.
  */
-import type { GarmentPhoto, MarkKey, Marks, Measurements } from '../types'
+import type { GarmentPhoto, MarkKey, Marks, Measurements, SidePoints } from '../types'
 import type { Point } from './shirt'
 
 /** a photo together with its scale: the width of the shirt in it is known from the table */
@@ -93,6 +93,44 @@ export function guessMarks(shirt: { x: number; y: number; w: number; h: number }
   const at = ([x, y]: Point): Point => [Math.round(shirt.x + ((x - x0) / (x1 - x0)) * shirt.w), Math.round(shirt.y + ((y - y0) / (y1 - y0)) * shirt.h)]
   return Object.fromEntries(KEYS.map((k) => [k, at(SAMPLE_MARKS[k])])) as Marks
 }
+
+/** the empty edge preparePhoto leaves around the shirt, pixels */
+export const PHOTO_GAP = 8
+/** these two lie on the middle line: moving `ob` aside moves the line itself */
+export const ON_AXIS: readonly MainMark[] = ['ob', 'hb']
+
+export const isPlaced = (p: GarmentPhoto, k: MainMark) => !p.placed || Boolean(p.placed[k])
+export const placedCount = (p: GarmentPhoto) => MAIN_MARKS.filter((k) => isPlaced(p, k)).length
+
+/** one mark in its new place; the left half stays to the left of the middle line */
+export function withMark(photo: GarmentPhoto, key: MainMark, x: number, y: number): Marks {
+  const { marks, pxW, pxH } = photo
+  const at = [Math.round(Math.max(0, Math.min(pxW, x))), Math.round(Math.max(0, Math.min(pxH, y)))] as const
+  const next = { ...marks, [key]: ON_AXIS.includes(key) ? at : ([Math.min(at[0], marks.ob[0] - 2), at[1]] as const) }
+  if (key === 'hb') next.ob = [at[0], marks.ob[1]]
+  return next
+}
+const placedMap = (p: GarmentPhoto) => p.placed ?? Object.fromEntries(MAIN_MARKS.map((k) => [k, 'hand' as const]))
+/** moved or confirmed by a person */
+export const placeByHand = (p: GarmentPhoto, keys: readonly MainMark[], marks = p.marks): GarmentPhoto => ({ ...p, marks, placed: { ...placedMap(p), ...Object.fromEntries(keys.map((k) => [k, 'hand' as const])) } })
+
+/** points of a file; the ones a person has put stay where they are */
+export function placeFromFile(photo: GarmentPhoto, points: SidePoints): GarmentPhoto {
+  const placed = placedMap(photo)
+  // the lower edge of the collar first: it sets the middle line
+  const keys = (['ob', ...MAIN_MARKS.filter((k) => k !== 'ob')] as MainMark[]).filter((k) => points[k] && placed[k] !== 'hand')
+  if (!keys.length) return photo
+  let next = photo
+  for (const k of keys) {
+    const [x, y] = points[k]!
+    const px = k === 'hb' ? next.marks.ob[0] : PHOTO_GAP + (x / 100) * (photo.pxW - 2 * PHOTO_GAP)
+    next = { ...next, marks: withMark(next, k, px, PHOTO_GAP + (y / 100) * (photo.pxH - 2 * PHOTO_GAP)) }
+  }
+  return { ...next, marks: fillMarks(next.marks), placed: { ...placed, ...Object.fromEntries(keys.map((k) => [k, 'file' as const])) } }
+}
+/** the same points for a file */
+export const pointsOf = (p: GarmentPhoto): SidePoints =>
+  Object.fromEntries(MAIN_MARKS.filter((k) => isPlaced(p, k)).map((k) => [k, [p.pxW, p.pxH].map((size, i) => Math.round(((p.marks[k][i] - PHOTO_GAP) / (size - 2 * PHOTO_GAP)) * 1000) / 10) as [number, number]]))
 
 export const fitted = (photo: GarmentPhoto, widthMm: number): FittedPhoto => ({ ...photo, mmPerPx: widthMm / (2 * (photo.marks.ob[0] - photo.marks.b1[0])) })
 
