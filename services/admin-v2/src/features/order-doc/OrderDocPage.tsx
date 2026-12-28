@@ -6,7 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { ItemsCard } from '@/components/order/ItemsCard'
-import { getContact, useBranches, useOrganizations } from '@/components/order/requisites/api'
+import { getContact, useBranches } from '@/components/order/requisites/api'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
 import { DeadlineMega } from '@/components/order/requisites/DeadlineMega'
@@ -28,6 +28,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
+import { ShipmentDialogs } from '@/features/shipments/dialogs'
 import { ReturnDialog } from '@/features/cash/dialogs'
 import { MergedMega } from '@/features/merged/MergedMega'
 import { useMoneyWrites, useOrderMoney, useReceipt } from '@/features/money/api'
@@ -125,7 +126,6 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
 
   // ---- requisites as the form sees them ----
   const branches = useBranches().data
-  const seller = useOrganizations().data?.find((o) => o.id === doc.company_id)
   const delivery: ReqDelivery = useMemo(
     () => ({
       type: doc.delivery.type,
@@ -416,16 +416,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               doc={{
                 ttn: doc.delivery.ttn,
                 stage: deliveryStage(doc),
-                sender: `${seller?.name ?? ''} · Київ, відд. №45`,
-                canCreateTtn: caps.canEditOrder,
-                onCreateTtn: async (b) => {
-                  try {
-                    const d = await writes.ttn(b)
-                    toast.success(`ТТН ${d.delivery.ttn} створено`, { description: 'Отримувача збережено в доставках клієнта' })
-                  } catch (e) {
-                    toast.error('ТТН не створено', { description: e instanceof ApiError ? e.detail : undefined })
-                  }
-                },
+                staff: caps.canEditOrder,
               }}
               onChange={(d) =>
                 void save({
@@ -565,6 +556,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         />
       )}
       <OrderBreakdownDialog />
+      <ShipmentDialogs />
       {posting === 'pay' && money && money.due > 0 && <PayDialog money={money} onClose={() => setPosting(null)} />}
       {posting === 'receipt' && money && <ReceiptDialog order={money} onClose={() => setPosting(null)} />}
       {posting === 'return' && money && <ReturnLast id={money.receipts.findLast((r) => r.kind === 'sale' && r.state === 'done')?.id ?? null} onClose={() => setPosting(null)} />}

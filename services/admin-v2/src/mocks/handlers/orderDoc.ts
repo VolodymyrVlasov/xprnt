@@ -102,6 +102,8 @@ export function logProduction(orderRef: string, user: User, text: string): Order
   }
   return o
 }
+/** events of the ТТН in the history of its order */
+export const logDelivery = (o: Order, user: User, text: string) => log(o, user, { group: 'delivery', text })
 /** events of the super-order in the history of its orders */
 export const logMerged = (o: Order, user: User, text: string, group: OrderEvent['group'] = 'documents') => log(o, user, { group, text })
 
@@ -112,6 +114,9 @@ export const orderItemsOf = (orderRef: string): DocItem[] => {
 
 /** what of the past events is about the money the order was seeded with */
 const seededMoney = (o: Order) => ({ seeded: db.money.payments.some((p) => p.id === `${o.id}-p`), receipt: db.money.receipts.find((r) => r.id === `${o.id}-r`)?.number ?? null })
+
+/** a ТТН made in the prototype has written its own event */
+const withSeededTtn = (o: Order): Order => (db.shipments[o.id]?.issued ? { ...o, delivery: { ...o.delivery, ttn: null } } : o)
 
 function sysComment(o: Order, user: User, text: string) {
   db.comments.push({ id: crypto.randomUUID(), order_id: o.id, author: nameOf(user), role: ROLE_TITLE[user.role.role], text, created_at: now().toISOString(), system: true })
@@ -214,8 +219,10 @@ export const orderDocHandlers = [
         o.is_urgent = b.is_urgent
       }
       if (b.delivery) {
+        // the number belongs to the ТТН: requisites neither set nor lose it
+        if (o.delivery.ttn) return error(409, `Спершу видаліть ТТН ${o.delivery.ttn}`)
         field('Доставка', `${o.delivery.type} · ${o.delivery.point}`, `${b.delivery.type} · ${b.delivery.point}`)
-        o.delivery = b.delivery
+        o.delivery = { ...b.delivery, ttn: null }
       }
       if (b.contact_id) {
         const c = db.contacts.find((x) => x.id === b.contact_id)
@@ -289,23 +296,6 @@ export const orderDocHandlers = [
       log(o, user, { group: 'comments', text: 'Додано коментар' })
       saveDb()
       return HttpResponse.json(c, { status: 201 })
-    }),
-  ),
-
-  // «Створити ТТН» (Order-Detail-Delivery-New): InternetDocument.save of Nova Poshta, mocked
-  http.post(
-    `${API}/orders/:ref/ttn`,
-    handle(async ({ params, request, user }) => {
-      const o = findOrder(decodeURIComponent(String(params.ref)))
-      if (!o) return error(404, 'Замовлення не знайдено')
-      const b = (await request.json()) as { recipient: string; phone: string; city: string; warehouse: string; weight: number; places: number }
-      if (!b.recipient || !b.phone || !b.city || !b.warehouse) return error(422, 'Заповніть отримувача, телефон, місто й відділення')
-      await delay(900)
-      const n = String(20450000000000 + (Math.abs([...o.number].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % 9999999999))
-      o.delivery = { type: 'np', ttn: n, city: b.city, point: b.warehouse }
-      log(o, user, { group: 'delivery', text: `Створено ТТН ${n}` })
-      saveDb()
-      return HttpResponse.json(buildDoc(o))
     }),
   ),
 
@@ -415,7 +405,7 @@ export const orderDocHandlers = [
       if (!o) return error(404, 'Замовлення не знайдено')
       const at = now()
       const stored = db.history.filter((e) => e.order_id === o.id)
-      const all = [...(o.reprint_of ? [] : synthesizeHistory(o, itemsOf(o), at, seededMoney(o))), ...stored].sort((a, b) => a.at.localeCompare(b.at))
+      const all = [...(o.reprint_of ? [] : synthesizeHistory(withSeededTtn(o), itemsOf(o), at, seededMoney(o))), ...stored].sort((a, b) => a.at.localeCompare(b.at))
       const types = (url.searchParams.get('types') ?? '').split(',').filter(Boolean)
       const events = types.length ? all.filter((e) => e.group === 'origin' || e.group === 'finish' || types.includes(e.group)) : all
       return HttpResponse.json({ number: o.number, ...historyFrame(o, all, at), events })
@@ -427,7 +417,7 @@ export const orderDocHandlers = [
     handle(({ params }) => {
       const o = findOrder(decodeURIComponent(String(params.ref)))
       if (!o) return error(404, 'Замовлення не знайдено')
-      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now())))
+      return HttpResponse.json(relatedOf(o, db.orders.filter((x) => x.reprint_of?.number === o.number), moneyOf(db, o), o.super_order_id ? findMerged(db, o.super_order_id) : undefined, infoFor(db, o, now()), db.shipments[o.id]?.createdAt))
     }),
   ),
 

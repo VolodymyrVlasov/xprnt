@@ -46,4 +46,5 @@ export const ShiftsPage = lazy(() => import('@/features/cash/ShiftsPage').then((
 export const ReceiptPage = lazy(() => import('@/features/cash/ReceiptPage').then((m) => ({ default: m.ReceiptPage })))
 export const BankPage = lazy(() => import('@/features/bank/BankPage').then((m) => ({ default: m.BankPage })))
 export const OperationPage = lazy(() => import('@/features/bank/OperationPage').then((m) => ({ default: m.OperationPage })))
+export const DeliverySettingsPage = lazy(() => import('@/features/shipments/DeliverySettingsPage').then((m) => ({ default: m.DeliverySettingsPage })))
 export const PaymentSettingsPage = lazy(() => import('@/features/payment-settings/PaymentSettingsPage').then((m) => ({ default: m.PaymentSettingsPage })))

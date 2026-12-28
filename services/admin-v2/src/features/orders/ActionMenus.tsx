@@ -28,6 +28,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useOrderBreakdown } from '@/features/equipment/orderMachines'
 import { joinBlock } from '@/features/merged/model'
 import { useOrderDoc } from '@/features/order-doc/api'
+import { useShipmentDialog } from '@/features/shipments/api'
 import {
   ContextMenuItem,
   ContextMenuLabel,
@@ -192,7 +193,7 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
   const merged = Boolean(order.super_order_id)
   const free = order.is_reprint || ['canceled', 'returned'].includes(order.status)
   const np = order.delivery.type === 'np'
-  const ni = (what: string) => () => notImplemented(`${what} · на підставі ${order.number}`)
+  const openShipment = useShipmentDialog((s) => s.open)
   const navigate = useNavigate()
   const post = (a: MoneyAction) => () => (onMoney ? onMoney(a) : navigate(`/orders/${order.number}`, { state: { money: a } }))
   const qc = useQueryClient()
@@ -236,9 +237,9 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
         Повернення платежу й чек…
       </P.Item>
       <P.Separator />
-      <P.Item disabled={!np || Boolean(order.delivery.ttn)} onSelect={ni('ТТН')}>
+      <P.Item disabled={!np} onSelect={() => openShipment({ type: 'form', order: order.number })}>
         <Truck />
-        <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : order.delivery.ttn ? `Вже створено ${order.delivery.ttn}` : undefined} />
+        <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : (order.delivery.ttn ?? undefined)} />
       </P.Item>
     </>
   )
@@ -285,14 +286,15 @@ function BreakdownItems({ kind, order, onPick }: { kind: MenuKind; order: Order;
 export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order[] }) {
   const P = PRIMS[kind]
   const m = selected.length
-  const ttn = selected.filter((o) => o.delivery.ttn).length
+  const openShipment = useShipmentDialog((s) => s.open)
+  const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn)
   const fiscal = selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank').length
   const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
-  const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string }> = [
+  const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string; run?: () => void }> = [
     { icon: FileText, title: 'Видаткова накладна', n: m },
     { icon: Receipt, title: 'Рахунок-фактура', n: m },
     { icon: Tag, title: 'Етикетка замовлення', n: m },
-    { icon: Truck, title: 'Маркування ТТН', n: ttn, reason: 'немає ТТН' },
+    { icon: Truck, title: 'Маркування ТТН', n: withTtn.length, reason: 'немає ТТН', run: () => openShipment({ type: 'labels', orders: withTtn.map((o) => o.number) }) },
     { icon: Receipt, title: 'Фіскальний чек', n: fiscal, reason: 'немає фіскалізованої оплати' },
     { icon: ClipboardList, title: 'Перелік замовлення', n: m },
     { icon: RotateCcw, title: 'Хронологія змін', n: m },
@@ -303,7 +305,7 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
       {forms.map((f) => {
         const Icon = f.icon
         return (
-          <P.Item key={f.title} disabled={f.n === 0} onSelect={() => notImplemented(`Друк «${f.title}»`)}>
+          <P.Item key={f.title} disabled={f.n === 0} onSelect={f.run ?? (() => notImplemented(`Друк «${f.title}»`))}>
             <Icon />
             {f.n === 0 ? <Two title={f.title} sub={f.reason} /> : f.title}
             {f.n > 0 && <span className="num ml-auto text-xs text-muted-foreground">{count(f.n)}</span>}
