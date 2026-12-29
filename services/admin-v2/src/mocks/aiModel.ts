@@ -141,7 +141,7 @@ function orderFrom(c: StoredChat): AiOrder | null {
 
 function requisitesOf(c: StoredChat): Record<string, AiRequisites> {
   const r = seedOf(c).requisites
-  const own = new Set(db.members.filter((m) => m.contact_id === c.contactId && !m.until).map((m) => m.company_id))
+  const own = new Set(db.members.filter((m) => m.contactId === c.contactId && !m.until).map((m) => m.companyId))
   const co = r && db.clientCompanies.find((x) => x.code === r.code && own.has(x.id))
   if (!r || !co || !c.messages.some((m) => m.id === r.messageId)) return {}
   const fields: AiRequisites['fields'] = [

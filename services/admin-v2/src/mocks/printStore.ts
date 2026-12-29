@@ -64,7 +64,7 @@ export function buyerOf(db: PrintDb, client: ClientRef, fallback: string): Print
   const company = db.clientCompanies.find((c) => c.id === client.payer_company_id)
   const contact = db.contacts.find((c) => c.id === client.contact_id)
   const phone = contact?.points.find((p) => p.kind === 'phone')?.value ?? null
-  if (company) return { name: company.full_name || company.name, shortName: company.name, code: company.code, address: company.address, phone: company.phone ?? phone, ...contractOf(company.contract) }
+  if (company) return { name: company.fullName || company.name, shortName: company.name, code: company.code, address: company.address, phone: company.phone ?? phone, ...contractOf(company.contract) }
   const name = contact?.name ?? fallback
   return { name, shortName: name, code: null, address: null, phone, ...contractOf(contact?.contract) }
 }
@@ -104,7 +104,7 @@ export function orderDoc(db: PrintDb, o: Order, client: ClientRef, items: DocIte
 export function mergedDoc(db: PrintDb, s: SuperOrder, itemsOf: (o: Order) => DocItem[]): PrintDoc {
   const orders = db.orders.filter((o) => o.super_order_id === s.number && !['canceled', 'returned'].includes(o.status)).sort((a, b) => a.created_at.localeCompare(b.created_at))
   const company = db.clientCompanies.some((c) => c.id === s.payerId)
-  const contact = company ? (db.members.find((m) => m.company_id === s.payerId && m.is_main) ?? db.members.find((m) => m.company_id === s.payerId))?.contact_id : s.payerId
+  const contact = company ? (db.members.find((m) => m.companyId === s.payerId && m.isMain) ?? db.members.find((m) => m.companyId === s.payerId))?.contactId : s.payerId
   const buyer = buyerOf(db, { contact_id: contact ?? null, payer_company_id: company ? s.payerId : null }, s.payerName)
   // an order paid on its own is not in the invoice
   const billed = s.invoice ? orders.filter((o) => o.payment_status !== 'paid' || s.covered.includes(o.id)) : orders

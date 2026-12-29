@@ -7,6 +7,7 @@ import { fakerUK as faker } from '@faker-js/faker'
 import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
+import type { HistoryEvent } from '@/components/shared/HistorySheet'
 import type { ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
 import type { AppNotification } from '@/types/notifications'
 import type { ProductPricing } from '@/types/pricing'
@@ -43,7 +44,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 47
+const VERSION = 48
 const SEED = 20261125
 
 export interface MockCategory {
@@ -90,6 +91,8 @@ export interface MockDb {
   members: CompanyMember[]
   /** saved filter tabs of the clients journal, per user */
   clientTabs?: Record<string, ClientTab[]>
+  /** «Хронологія змін» by the id of a contact or a company, the newest first */
+  clientEvents?: Record<string, HistoryEvent[]>
   /** per user (seeded on first read) */
   notifications: Record<string, AppNotification[]>
   /** Видалення обʼєктів: trash (30 days) and the audit log */

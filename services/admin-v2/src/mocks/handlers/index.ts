@@ -64,7 +64,7 @@ export const handlers = [
   ...stockHandlers,
   ...equipmentHandlers,
   ...contractHandlers,
-  ...clientsHandlers,
+  ...clientsHandlers(),
   ...companyHandlers,
   ...branchHandlers,
   ...systemHandlers,

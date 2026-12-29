@@ -118,7 +118,7 @@ describe('chats', { timeout: 30_000 }, () => {
   it('merging contacts joins their conversations', async () => {
     const [a, b] = chatStore.get().chats.filter((c) => c.contactId)
     const total = a.messages.length + b.messages.length
-    await call('manager', 'POST', '/contacts/merge', { keep_id: a.contactId, drop_id: b.contactId, name: 'Одна людина', phone: null, email: null, manager: 'Ірина Кардаш' })
+    await call('manager', 'POST', '/contacts/merge', { keepId: a.contactId, mergeId: b.contactId, fields: [] })
     const joined = chatStore.get().chats.filter((c) => c.contactId === a.contactId)
     expect(joined).toHaveLength(1)
     expect(joined[0].messages).toHaveLength(total)
