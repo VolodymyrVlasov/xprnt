@@ -20,11 +20,11 @@ import { HELP_GROUPS, helpPath } from './topic'
 const row = 'flex min-h-9 items-center gap-2 px-4 py-1.5 text-sm text-foreground no-underline hover:bg-accent hover:no-underline phone:min-h-11'
 
 /**
- * «Довідка і про програму» (/help/:topic, About, Help-All): the version with its changes and the help of
+ * «Довідка» (/help/:topic, About, Help-All): the version with its changes and the help of
  * every section in one place. On a phone the list and the opened topic are two screens: /help is the list.
  */
 export function HelpPage() {
-  usePageTitle('Довідка і про програму')
+  usePageTitle('Довідка')
   const { topic } = useParams()
   const phone = usePhone()
   const newVersion = useNewVersion()
