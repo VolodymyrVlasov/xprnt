@@ -8,13 +8,14 @@ import type { OwnCompany } from '@/features/companies/types'
 import { cents } from '@/features/merged/model'
 import type { SuperOrder } from '@/features/merged/types'
 import { feeIn, madeState, materialsMax, needsReceipt, numbersIn, operationLeft, PAID_BY, piecesSum, registerKey, returnParts, returnSum, splitSum, SYSTEM, WAY_LABEL, WAYS } from '@/features/money/model'
-import type { AcquiringId, Allocation, BankAccount, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
+import type { AcquiringId, Allocation, BankAccount, BankOperation, CompanyService, Connection, Hint, MoneyData, OrderMoney, OrderReturn, Payment, Payout, PayWay, Posting, Receipt, ReceiptKind, ReturnedLine, ServiceError, ServiceId, Shift, ShiftTotals, Target, Till } from '@/features/money/types'
 import { formatInt, formatMoney } from '@/lib/format'
 import { stageIndex } from '@/lib/status'
 import type { Order } from '@/types'
 import type { DocItem, OrderEvent } from '@/types/orderDoc'
 
 import { addPayment as payMerged, find as findMerged, type MergedDb, onContract, type Result, rowOf } from './mergedStore'
+import { switchedOff } from './settingsStore'
 
 export interface MoneyDb extends MergedDb {
   money: MoneyData
@@ -44,6 +45,10 @@ export const connection = (db: MoneyDb, companyId: string, service: CompanyServi
 export const register = (db: MoneyDb, t: Till): Connection => db.money.settings.registers[registerKey(t)] ?? OFF
 /** the register of the branch that hands the order over */
 export const tillOf = (o: Order): Till => ({ companyId: o.company_id, branchId: o.branch_id })
+/** connections of a service over all companies and branches */
+export const linksOf = (db: MoneyDb, s: ServiceId): Connection[] => (s === 'prro' ? Object.values(db.money.settings.registers) : Object.values(db.money.settings.connections).flatMap((c) => c[s] ?? [])).filter((c) => c.state !== 'off')
+/** the module of this way of payment is on (Модулі); cash and a transfer need none */
+export const wayOn = (db: MoneyDb, m: PayWay) => (m === 'card' ? !switchedOff('terminal') : m === 'liqpay' || m === 'monopay' ? !switchedOff(m) && linksOf(db, m).length > 0 : true)
 const inTill = (t: Till) => (x: Till) => x.companyId === t.companyId && x.branchId === t.branchId
 
 function log(db: MoneyDb, o: Order, who: Actor, at: Date, group: OrderEvent['group'], text: string, more?: Partial<OrderEvent>) {
@@ -98,7 +103,7 @@ export function moneyOf(db: MoneyDb, o: Order): OrderMoney {
     companyId: o.company_id,
     companyName: companyName(db, o.company_id),
     method: o.payment_method,
-    ways: WAYS.filter((m) => canTake(db, o.company_id, m)),
+    ways: WAYS.filter((m) => canTake(db, o.company_id, m) && wayOn(db, m)),
     onContract: onContract(db, o.customer_id),
     total,
     received,
@@ -206,7 +211,7 @@ export function gatewayPaid(db: MoneyDb, e: { orderId: string; method: 'liqpay' 
   const r = addPayment(db, o, { method: e.method, amount: e.amount, at: new Date(e.at), externalId: e.externalId }, at, system)
   if (!r.ok) return r
   const { receiptAfterLiqpay, receiptAfterMonopay } = db.money.settings.rules
-  if (e.method === 'liqpay' ? receiptAfterLiqpay : receiptAfterMonopay) issueSale(db, o, { method: e.method, amount: e.amount }, at, system)
+  if (!switchedOff('kasa') && (e.method === 'liqpay' ? receiptAfterLiqpay : receiptAfterMonopay)) issueSale(db, o, { method: e.method, amount: e.amount }, at, system)
   return ok({ payment: r.value, repeated: false })
 }
 
@@ -278,6 +283,7 @@ export function closeShift(db: MoneyDb, t: Till, at: Date, who: Actor): Result<S
 // ---------------------------------------------------------------- receipts
 
 function registerProblem(db: MoneyDb, t: Till): ServiceError | null {
+  if (switchedOff('kasa')) return { code: null, text: 'Вчасно.Касу вимкнено' }
   const c = register(db, t)
   if (c.state === 'off') return { code: null, text: 'Касу компанії не підключено' }
   return c.state === 'error' ? (c.error ?? { code: null, text: 'Каса не відповідає' }) : null

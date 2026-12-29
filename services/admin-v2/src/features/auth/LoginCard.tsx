@@ -12,6 +12,7 @@ import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 import type { User } from '@/types'
 
+import { useModuleOn } from '@/features/modules/api'
 import { useEmailLogin, useGoogleLogin, useSmsSendCode, useSmsVerify } from './api'
 
 const RESEND_SECONDS = 60
@@ -59,6 +60,7 @@ export function LoginCard({
   const sendCode = useSmsSendCode()
   const verify = useSmsVerify()
   const google = useGoogleLogin()
+  const moduleOn = useModuleOn()
   const busy = emailLogin.isPending || sendCode.isPending || verify.isPending || google.isPending
 
   useEffect(() => {
@@ -146,25 +148,31 @@ export function LoginCard({
   return (
     <section
       aria-label={title}
-      className="flex h-[520px] w-[380px] flex-none flex-col gap-5 rounded-lg border bg-card p-6 text-card-foreground shadow-xs"
+      className={cn(
+        'flex w-[380px] flex-none flex-col gap-5 rounded-lg border bg-card p-6 text-card-foreground shadow-xs',
+        // without the modules «SMS» and «Google» there is nothing to hold the place for
+        (moduleOn('sms') || moduleOn('google')) && 'h-[520px]',
+      )}
     >
       <div className="flex flex-none flex-col gap-1">
         <Title className="m-0 text-xl leading-7 font-semibold tracking-[-0.01em]">{title}</Title>
         <p className="m-0 text-muted-foreground">{subtitle}</p>
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => { setTab(v as 'email' | 'sms'); setInvalid(new Set()) }} className="flex-none">
-        <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg p-[3px]">
-          <TabsTrigger value="email" disabled={busy} className="h-[30px]">
-            <Mail />
-            Email
-          </TabsTrigger>
-          <TabsTrigger value="sms" disabled={busy} className="h-[30px]">
-            <Smartphone />
-            SMS
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {moduleOn('sms') && (
+        <Tabs value={tab} onValueChange={(v) => { setTab(v as 'email' | 'sms'); setInvalid(new Set()) }} className="flex-none">
+          <TabsList className="grid h-9 w-full grid-cols-2 rounded-lg p-[3px]">
+            <TabsTrigger value="email" disabled={busy} className="h-[30px]">
+              <Mail />
+              Email
+            </TabsTrigger>
+            <TabsTrigger value="sms" disabled={busy} className="h-[30px]">
+              <Smartphone />
+              SMS
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
 
       <form
         className="flex h-[168px] flex-none flex-col gap-4"
@@ -295,11 +303,13 @@ export function LoginCard({
           {primary.pending && <LoaderCircle className="animate-spin" />}
           {primary.pending ? primary.busyLabel : primary.label}
         </Button>
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-xs leading-4 text-muted-foreground">або</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
+        {((tab === 'sms' && smsStep === 'code') || moduleOn('google')) && (
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-xs leading-4 text-muted-foreground">або</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+        )}
         {tab === 'sms' && smsStep === 'code' ? (
           <Button variant="outline" className="w-full" disabled={busy || resendLeft > 0} onClick={submitPhone}>
             <Clock4 />
@@ -315,7 +325,7 @@ export function LoginCard({
               )}
             </span>
           </Button>
-        ) : (
+        ) : moduleOn('google') ? (
           <Button variant="outline" className="w-full" disabled={busy} onClick={submitGoogle}>
             {google.isPending ? (
               <LoaderCircle className="animate-spin" />
@@ -329,7 +339,7 @@ export function LoginCard({
             )}
             Увійти через Google
           </Button>
-        )}
+        ) : null}
       </div>
     </section>
   )

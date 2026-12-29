@@ -1,5 +1,5 @@
 /**
- * Modules (Налаштування → Модулі, boards Pd-Set-Modules, -Module-Add). A module is a separate program the system calls at
+ * Programs for files (module type «file», boards Pd-Set-Modules, -Module-Add). It is a separate program the system calls at
  * a known place: it gets a file with parameters and returns a file with a report, the original never changes. It describes
  * itself, so a new program needs no change here. Mock contract, ours until there is a backend.
  */
@@ -22,7 +22,7 @@ export interface ModuleManifest {
   params: ModuleParam[]
 }
 export type ModuleStatus = 'works' | 'silent' | 'off'
-export interface SystemModule extends ModuleManifest {
+export interface FileProgram extends ModuleManifest {
   id: string
   /** a built-in one cannot be removed; the editor draws the two built-in effects itself */
   builtin: boolean
@@ -40,7 +40,7 @@ export interface ModuleInput {
   key: string
 }
 /** an image effect as the design editor sees it */
-export type DesignEffect = Pick<SystemModule, 'id' | 'name' | 'params' | 'values'>
+export type DesignEffect = Pick<FileProgram, 'id' | 'name' | 'params' | 'values'>
 export const BACKGROUND_ID = 'background'
 export const HALFTONE_ID = 'halftone'
 export const defaultsOf = (params: ModuleParam[]): ModuleValues => Object.fromEntries(params.map((p) => [p.key, p.default]))

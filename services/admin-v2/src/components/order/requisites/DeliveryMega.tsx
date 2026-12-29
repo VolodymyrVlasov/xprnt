@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useModuleOn } from '@/features/modules/api'
 import { useShipmentDialog } from '@/features/shipments/api'
 import { formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
@@ -15,7 +16,7 @@ import type { DeliveryType } from '@/types'
 
 import { useBranches, useNpCities, useNpWarehouses } from './api'
 import { MegaGrid3, MegaTop } from './MegaMenu'
-import { NpTtnNew, NpTtnView } from './DeliveryNp'
+import { NpNumber, NpTtnNew, NpTtnView } from './DeliveryNp'
 import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
 import type { ReqDelivery } from './types'
 
@@ -39,9 +40,13 @@ export function DeliveryMega({
   branchId: string | null
   productionBranchId: string | null
   /** order document: ТТН, stage on the tracking strip; staff — the user works with ТТН */
-  doc?: { ttn: string | null; stage: number; staff: boolean }
+  doc?: { ttn: string | null; manualTtn: boolean; stage: number; staff: boolean }
 }) {
   const [manual, setManual] = useState(false)
+  const npOn = useModuleOn()('np')
+  const place = [value.city, value.warehouse].filter(Boolean).join(', ')
+  // only the number: the module is off, or the ТТН was not made here
+  const numberOnly = Boolean(doc && !npOn && (!doc.ttn || doc.manualTtn))
   const openShipment = useShipmentDialog((s) => s.open)
   const set = (p: Partial<ReqDelivery>) => onChange({ ...value, ...p })
   const payerText = value.type === 'taxi' ? (value.payer === 'sender' ? 'друкарня' : 'клієнт') : value.payer === 'sender' ? 'відправник' : 'отримувач'
@@ -123,21 +128,23 @@ export function DeliveryMega({
         right={
           doc && value.type === 'np' && doc.ttn ? (
             <>
-              {doc.staff && doc.stage <= 1 && (
+              {doc.staff && doc.stage <= 1 && (npOn || doc.manualTtn) && (
                 <Button variant="ghost" size="icon-sm" aria-label="Видалити ТТН" title="Видалити ТТН" onClick={() => openShipment({ type: 'delete', order: orderNumber! })}>
                   <Trash2 />
                 </Button>
               )}
-              {doc.staff && (
+              {doc.staff && npOn && !doc.manualTtn && (
                 <Button variant="ghost" size="sm" onClick={() => openShipment({ type: 'form', order: orderNumber! })}>
                   <PencilLine />
                   Редагувати ТТН
                 </Button>
               )}
-              <Button variant="outline" size="sm" disabled={!doc.staff} onClick={() => openShipment({ type: 'labels', orders: [orderNumber!] })}>
-                <Printer />
-                Друкувати маркування
-              </Button>
+              {npOn && !doc.manualTtn && (
+                <Button variant="outline" size="sm" disabled={!doc.staff} onClick={() => openShipment({ type: 'labels', orders: [orderNumber!] })}>
+                  <Printer />
+                  Друкувати маркування
+                </Button>
+              )}
             </>
           ) : doc && value.type === 'taxi' ? (
             <>
@@ -164,10 +171,11 @@ export function DeliveryMega({
         }
       />
       <MegaGrid3 cols="grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)] phone:grid-cols-1">
-        {value.type === 'np' && doc && doc.ttn && (
-          <NpTtnView order={orderNumber!} ttn={doc.ttn} stage={doc.stage} staff={doc.staff} place={`${value.city ?? ''}, ${value.warehouse ?? ''}`} />
+        {value.type === 'np' && numberOnly && !manual && <NpNumber key={doc!.ttn} order={orderNumber!} ttn={doc!.ttn} staff={doc!.staff} place={place} onRequisites={editable && !doc!.ttn ? () => setManual(true) : undefined} />}
+        {value.type === 'np' && doc && doc.ttn && !numberOnly && (
+          <NpTtnView order={orderNumber!} ttn={doc.ttn} stage={doc.stage} staff={doc.staff && !doc.manualTtn} place={place} />
         )}
-        {value.type === 'np' && doc && !doc.ttn && !manual && (
+        {value.type === 'np' && doc && !doc.ttn && !manual && !numberOnly && (
           <NpTtnNew order={orderNumber!} staff={doc.staff} onRequisites={editable ? () => setManual(true) : undefined} />
         )}
         {value.type === 'np' && (!doc || (!doc.ttn && manual)) && (

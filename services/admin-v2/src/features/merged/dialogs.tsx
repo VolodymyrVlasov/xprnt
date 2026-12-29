@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { defaultCompany, LIMIT_TEXT } from '@/features/companies/model'
+import { useModuleOn } from '@/features/modules/api'
 import { now } from '@/lib/clock'
 import { formatDate, formatInt, formatMoney, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -343,6 +344,7 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
 export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClose: () => void; onPay: (b: { method: MergedPayMethod; amount: number; date: string }) => Promise<unknown> }) {
   const orgs = useOrganizations().data
   const seller = orgs?.find((o) => o.id === doc.invoice?.companyId)
+  const moduleOn = useModuleOn()
   const [method, setMethod] = useState<MergedPayMethod>('bank')
   const [text, setText] = useState(amountText(doc.due))
   const [date, setDate] = useState<string | null>(day(now()))
@@ -361,7 +363,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
         className="w-full [&>button]:flex-1 [&>button]:justify-center"
         options={[
           { value: 'bank', label: <><Landmark />На рахунок</> },
-          ...(seller?.retail ? [{ value: 'cash' as const, label: <><Banknote />Готівка</> }, { value: 'card' as const, label: <><Smartphone />Термінал</> }] : []),
+          ...(seller?.retail ? [{ value: 'cash' as const, label: <><Banknote />Готівка</> }, ...(moduleOn('terminal') ? [{ value: 'card' as const, label: <><Smartphone />Термінал</> }] : [])] : []),
         ]}
       />
       <div className="grid grid-cols-2 gap-3">

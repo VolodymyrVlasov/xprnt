@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-29 · updated in claude/project-thread-ccv99i (phone view; based on develop ab324bb)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-inj344 (modules section; based on develop 2de623f)_
 
 ## Service overview
 | Item | Value |
@@ -54,7 +54,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/products | «Вироби»: калькулятори конструктора для швидкого розрахунку — див. «Products module» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/order-send | «Надіслати клієнту»: вікно в `AppLayout`, `openOrderSend({order, offer, channel})` — див. «Settings module» |
-| features/shipments | ТТН Нової Пошти: вікно створення й редагування, видалення, маркування; `/system/settings/delivery` — див. «Shipments module» |
+| features/shipments | ТТН Нової Пошти: вікно створення й редагування, видалення, маркування — див. «Shipments module» |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
@@ -66,11 +66,10 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/print-forms | Друковані форми: вікно друку, аркуші A4, наліпки, чек 58 мм — див. «Print forms module» |
 | features/cash | «Каса»: вкладки розділу, чеки, помилки, зміни |
 | features/bank | «Банк»: виписки й рознесення; рахунки із залишками (admin) |
-| features/payment-settings | Налаштування → «Каса і банк»: підключення компаній |
 | features/notifications | Дзвіночок і тости подій (`meta.ts` → `notifLink`: розмова, замовлення або машина) |
 | features/constructor | Конструктор виробів (розділ 16) — див. «Constructor module» |
 | features/designer | Product Designer: редактор дизайну футболки, чашки, полотна — див. «Product Designer module» |
-| features/modules | Модулі, які підключаються: обробка зображення, префлайт, імпозинг — див. «Modules» |
+| features/modules | «Модулі»: підключення, ключі, налаштування й вимикачі всіх сервісів і програм — див. «Modules» |
 | features/import | Спільна частина імпорту з файлів: читання CSV і XLSX, відповідність колонок, кроки — див. «Import» |
 | features/search | Сторінка результатів глобального пошуку `/search?q=`; поле — `components/layout/GlobalSearch.tsx` |
 | features/baf | Імпорт з BAF і перегляд старого замовлення — див. «BAF import» |
@@ -105,11 +104,12 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /cash (?order=) | Каса → Оплата (admin, manager); /pos перенаправляє сюди |
 | /cash/receipts, /cash/shifts, /cash/:id | Каса (admin, manager) |
 | /bank, /bank/:id | Банк (admin, manager) |
-| /bank/accounts, /system/settings/payments | Залишки рахунків, підключення (admin) |
+| /bank/accounts | Залишки рахунків (admin) |
+| /system/modules, /system/modules/:id | Модулі (admin); сюди перенаправляють /system/settings/{modules, delivery, integrations, payments} |
 | /catalog/constructor | Журнал виробів (лише admin) |
 | /catalog/constructor/new, /catalog/constructor/:id `?tab=main\|params\|calc\|tech`, `?validate=1` | Редактор виробу (лише admin) |
 | /catalog/constructor/garments/import | Імпорт лекал із CSV або XLSX, чотири кроки (лише admin) |
-| /system/settings/integrations, /system/settings/import-baf | Інтеграції; імпорт з BAF, чотири кроки (admin) |
+| /system/settings/import-baf | Імпорт з BAF, чотири кроки (admin) |
 | /orders/baf/:id, /orders/new?baf=:id | Старе замовлення з BAF; нове на його основі (admin, manager) |
 | /catalog/constructor/garments, /garments/:id, /garments/new `?from=`, `?group=&Модель=&Стать=` | Лекала: перелік і редактор мірок (лише admin) |
 | /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin) |
@@ -137,7 +137,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | users.ts | GET /users/me · GET/PUT/DELETE /users/me/dashboard | order-service |
 | orders.ts | GET /orders (cursor, tab, фільтри) · POST /orders · GET /orders/count, /orders/facets, /orders/transitions, /orders/participants/search, /orders/ready-for-pickup · POST /orders/bulk-status, /orders/comments, /orders/:ref/accept · GET/PUT /users/me/order-tabs · GET/PUT/DELETE /users/me/table-settings/orders · GET /dashboard/attention · GET /references/{delivery-types, payment-types, organizations, branches, np-cities, np-warehouses} | order-service |
 | orderDoc.ts | GET/PUT /orders/:ref · PUT /orders/:ref/status · PUT /orders/:ref/items · PATCH /orders/:ref/items/:itemId · POST /orders/:ref/{comments, notify, repeat, reprint} · GET /orders/:ref/{history, related} | order-service |
-| shipments.ts | GET/POST/PUT/DELETE /orders/:ref/shipment · POST /shipments/quote · GET /shipments/labels · GET/PUT /delivery-settings · PUT/DELETE /delivery-settings/:companyId · POST /delivery-settings/:companyId/check · GET /references/np-streets (в orders.ts) | order-service (nova) |
+| shipments.ts | GET/POST/PUT/DELETE /orders/:ref/shipment · PUT /orders/:ref/shipment/number (вручну) · POST /shipments/quote · GET /shipments/labels · GET/PUT /delivery-settings · PUT/DELETE /delivery-settings/:companyId · POST /delivery-settings/:companyId/check · GET /references/np-streets (в orders.ts) | order-service (nova) |
 | merged.ts | GET /super-orders (tab, фільтри, cursor), /super-orders/{count, facets, payers, candidates} · POST /super-orders · GET/PATCH/DELETE /super-orders/:number · GET /:number/history · POST /:number/orders · DELETE /:number/orders/:orderId · POST/PUT/DELETE /:number/invoice · POST /:number/invoice/send, /:number/payments | order-service (погодити з наявними `/super-orders`) |
 | contracts.ts | GET /contracts (q, states, pay, sellerId, buyerId, manager, until, over), /contracts/count, /managers, /buyers, /contracts/:id, /:id/history, /:id/text · POST /contracts, /:id/{text/preview, send, recall, sign, addenda, end, files} · PATCH, DELETE /contracts/:id · DELETE /:id/addenda/:addendumId · /contract-files, /contract-settings, /contract-templates (+ /:id, /:id/preview) · /offer, /offer/versions, /offer/draft (+ /preview), /offer/publish · GET /contacts/:id/offer-acceptances. Логіка — mocks/contractStore.ts | новий |
 | clients.ts | GET /contacts, /companies, /clients/count, /clients/search, /contacts/:id, /companies/:id, /contacts/duplicates, /clients/:kind/:id/orders, /edr/:code · GET/PUT /users/me/client-tabs · POST /clients, /contacts/merge, /:kind/:id/archive · PUT /contacts/:id, /companies/:id, /members | order-service або clients-service |
@@ -158,6 +158,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | stock.ts | GET /stock/{balances, groups, documents, documents/:id, receipts/:id, receipts/duplicate, counts/open, counts/:id, transfers/:id, orders/:ref/materials} · POST /stock/{receipts, receipts/scan, receipts/:id/merge, writeoffs, counts, transfers} · PUT /stock/{receipts/:id, transfers/:id, counts/:id/lines/:line} · POST /stock/documents/:id/cancel, counts/:id/{post, cancel}, transfers/:id/{accept, cancel} · DELETE /stock/documents/:id; скасування замовлення з «Друку» вимагає `writeOff: [{balanceId, qty}]` |
 | prepress.ts | GET /preflight, /preflight/:id, /preflight/profiles · PUT /preflight/profiles/base · POST /preflight/:id/{check, approve, file} · GET /imposition, /imposition/:id, /imposition/:id/setup · POST /imposition/:id/{preview, run} · PUT /imposition/:id/params; логіка в mocks/prepressStore.ts і data/prepress.ts | design-service, order-service |
 | pos.ts | GET /pos/orders (tab, q), /pos/orders/:ref; лише читання, логіка списку в mocks/posStore.ts |
+| modules.ts | GET /modules, /modules/active (без входу), /modules/keys, /modules/:id/impact · PUT /modules/:id `{enabled}` · PUT/DELETE /modules/:id/key · POST /modules/:id/check · /modules/programs… (програми обробки файлів) | новий |
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/accounts (sums — лише admin), /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | print.ts | GET /print-forms/documents, /print-forms/receipts/:id, /print-forms/reconciliation · POST /print-forms/issued | новий |
 | companies.ts | GET /own-companies, /branches, /branches/mine, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
@@ -204,9 +205,14 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - `values.design` = {id, previews, layouts[{key, files[], extras, composed}], …}; оригінали не змінюються. У замовленні `OrderItemFiles`; назви дає сервер (`mocks/layoutNames.ts`): `O-0943_1_Перед_logo.pdf`.
 - Дизайн: docs/admin-design/specs/27-designer.md, screens/Pd-*.
 
-## Modules (28.12.2026)
-- `features/modules/`: `types.ts` (опис модуля: вид, версія, параметри з типами; `defaultsOf`), `api.ts`, `ModulesPage.tsx` — `/system/settings/modules`. Вбудовані: растр, видалення фону, префлайт, імпозинг; зовнішній підключають за адресою. Кнопки обробки зображення в редакторі беруться з увімкнених модулів.
-- Моки: `mocks/handlers/modules.ts`, `mocks/data/modules.ts`, `mocks/drawDots.ts`; налаштування — `mocks/settingsStore.ts` (localStorage `xprnt-mock-settings`). Тестові адреси: порти 8090–8094.
+## Modules (29.12.2026)
+- Модуль — сервіс або програма, що додає кнопки у розділи. Ядро (замовлення, клієнти, номенклатура, конструктор, склад, каса, договори, друк) не вимикається.
+- `features/modules/contract.ts` — правило реалізації: поле `type` визначає інтерфейс модуля (`PaymentModule`, `FiscalModule`, `BankFeedModule`, `DeliveryModule`, `ChannelModule`, `DocumentsModule`, `AiModule`, `FileModule`, `ImportModule`, `SignInModule`; разом `SystemModule`) і його функції (`ModuleFunctions`, виконує сервер, ще не реалізовано). `ModuleImpact` — що зникне й лишиться. Новий сервіс: id у `ServiceModuleId`, текст у `mocks/data/serviceModules.ts`, картка в `ModulesPage.tsx`.
+- `api.ts`: `useModuleOn()` → `(id) => boolean` — єдина перевірка для кнопок у розділах (доки не завантажено — `true`), `usePayModuleOn()` — способи оплати. Перевіряють: оплата, фіскалізація, ТТН, чати, ШІ, розпізнавання накладних, Вчасно.ЕДО, вхід.
+- Сторінка: `ModulesPage.tsx` (список і картка), `MoneyCards`, `DeliveryCard`, `ChannelCard`, `AiCard`, `KeyCards` (SMS, Google, ЕДО), `ProgramCard`, `SwitchOff`. `ModuleBar` — місце кнопок «Зберегти» й «Скасувати», картка віддає їх через портал. `types.ts` — програма обробки файлів (`FileProgram`, параметри з типами, `defaultsOf`).
+- Моки: `mocks/moduleStore.ts` (стан, наслідки, залежності), `mocks/settingsStore.ts` (`switchedOff`, `keyedOn`; localStorage `xprnt-mock-settings`, з ключа лише останні 4 знаки), `mocks/handlers/modules.ts`, `mocks/data/modules.ts`, `mocks/drawDots.ts`. Тестові адреси програм: порти 8090–8094. Тести: `mocks/__tests__/modules.test.ts`.
+- Вимкнено: нових дій немає, створене видно, надіслані раніше оплати зараховуються. Вчасно.Касу не вимкнути з відкритою зміною. Нова Пошта вимкнена — номер ТТН вписують вручну (`OrderDelivery.manual`). «Не відповідає» кнопок не ховає, адміністратор отримує сповіщення `module`.
+- Дизайн: docs/admin-design/specs/46-modules.md, screens/Mod-*.
 
 ## Garments module (28.12.2026)
 - Лекало (`types.ts`) = група номенклатури + «Модель» і «Стать» + горловина, силует + мірки на кожен розмір, мм. Кольори — з номенклатури, одне лекало для всіх.

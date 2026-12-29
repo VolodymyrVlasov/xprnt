@@ -258,6 +258,14 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: варіант `phone:` і `.mob-list` у `services/admin-v2/src/styles/globals.css`, `components/layout/BottomBar.tsx`.
 
+### 46. Модулі
+Логіка: [specs/46-modules.md](specs/46-modules.md)  
+[Mod-List](screens/Mod-List.html) · [Mod-Np](screens/Mod-Np.html) · [Mod-AI](screens/Mod-AI.html) · [Mod-Sms](screens/Mod-Sms.html) · [Mod-Off](screens/Mod-Off.html) · [Mod-Order-Pay](screens/Mod-Order-Pay.html) · [Mod-Order-Np](screens/Mod-Order-Np.html) · [Help-Modules](screens/Help-Modules.html)
+
+Замінює Pd-Set-Modules, Cash-Set, Ttn-Set, Chat-Set-Channels, Chat-Set-AI.
+
+Реалізація: `services/admin-v2/src/features/modules/`.
+
 ## Глобальні правила каркаса
 
 ```

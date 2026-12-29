@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 29.12.2026 · Модулі · Новий
+- **Борди:** Mod-List, Mod-Np, Mod-AI, Mod-Sms, Mod-Off, Mod-Order-Pay, Mod-Order-Np, Help-Modules (нові); вкладки: Set-*, Permissions, Br-Perm, Chat-Set-Access, -Events, -Replies, Contr-Set, Pd-Set-Fonts; Sidebars, Session-Expired. Замінено: Pd-Set-Modules, Cash-Set, Ttn-Set, Chat-Set-Channels, Chat-Set-AI
+- **Що змінено:** Окремий пункт меню «Модулі» з підключеннями, ключами й налаштуваннями всіх сервісів. Модуль додає кнопки у свої розділи; вимкнений їх забирає, а створене лишається. Термінал теж модуль. У «Налаштуваннях» 9 вкладок замість 13. План погодив Володимир 29.12.2026
+- **Для коду:** Зроблено на тестових даних: `features/modules/` (`contract.ts` — типи й функції), `mocks/moduleStore.ts`; логіка — `specs/46-modules.md`
+
 ## 29.12.2026 · Надіслати клієнту · Новий
 - **Борди:** Order-Send, Order-Send-Repeat (нові); Orders-Context, Order-Detail, Order-New, Help-Order-New, Chat-AI-Form, Chat-AI-Stop, Set-Messages, Set-Messages-Edit, Branch-Card, Help-Orders, Help-Chat, Help-Settings; Order-New-Missing застарів
 - **Що змінено:** Після оформлення вікно пропонує надіслати клієнту замовлення на підтвердження; той самий пункт у журналі, замовленні й розмові. Текст можна змінити й скопіювати, попередня відправка запамʼятовується. «Прийнято» більше не йде саме. Три тексти Володимира з BAF. «Оформити замовлення» активна лише з повним чеклістом. У філії вивіска й посилання на мапу

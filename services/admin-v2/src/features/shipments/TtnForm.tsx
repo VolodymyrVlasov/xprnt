@@ -114,7 +114,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
             {view.blocked}
             {admin && view.blocked.includes('не підключено') && (
               <Button asChild variant="outline" size="sm">
-                <Link to="/system/settings/delivery" onClick={onClose}>
+                <Link to="/system/modules/np" onClick={onClose}>
                   Підключити
                 </Link>
               </Button>

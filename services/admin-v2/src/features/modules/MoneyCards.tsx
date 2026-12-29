@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Save, Undo2, Unplug } from 'lucide-react'
+import { Check, RefreshCw, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -11,14 +11,18 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { Organization } from '@/features/companies/types'
 import { useBranchScope } from '@/features/branches/scope'
-import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
-import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, registerKey, SERVICE_LABEL, SERVICES, servicesOf } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
+import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
+import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, registerKey, SERVICE_LABEL, servicesOf } from '@/features/money/model'
 import { Card, ConnectionBadge, Note } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
 import type { BankId, CompanyService, Connection, MoneyRules, ServiceId, Till } from '@/features/money/types'
-import { SettingsTabs } from '@/features/system/SettingsTabs'
+import { useDraft } from '@/features/settings/useDraft'
+
+import { ModuleBar } from './ModuleBar'
+import { cellButton, headRow } from './table'
 
 const OFF: Connection = { state: 'off', keyEnd: '', name: '', test: false, account: null, from: null, error: null }
 const NAME_LABEL: Record<ServiceId, string> = { prro: 'Назва каси', liqpay: 'Публічний ключ', monopay: 'Назва', privat: 'Рахунок', mono: 'Рахунок' }
@@ -28,109 +32,111 @@ type Connections = Partial<Record<CompanyService, Connection>>
 const BANKS: BankId[] = ['privat', 'mono']
 const accountName = (all: Connections | undefined, bank: BankId | null) => (bank ? `${BANK_LABEL[bank]} ${all?.[bank]?.name ?? ''}`.trim() : 'Рахунок не вибрано')
 
-/** «Налаштування» → «Каса і банк» (/system/settings/payments, Cash-Set, Cash-Set-Prro, Cash-Set-Bank) */
-export function PaymentSettingsPage() {
+/** «Підключення» of a money service (Mod-List, Mod-Off): a key per company, for the cash register — per branch too */
+export function MoneyConnections({ service }: { service: ServiceId }) {
   const orgs = useOrganizations().data
   const settings = useMoneySettings().data
   const { branches, multi } = useBranchScope()
-  const writes = useMoneyWrites()
-  const [draft, setDraft] = useState<Partial<MoneyRules>>({})
-  const [edit, setEdit] = useState<{ till: Till; title: string; service: ServiceId; saved: Connection } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const rules = settings && { ...settings.rules, ...draft }
-  const dirty = Boolean(settings && Object.entries(draft).some(([k, v]) => settings.rules[k as keyof MoneyRules] !== v))
-  const up = (p: Partial<MoneyRules>) => setDraft((d) => ({ ...d, ...p }))
-  const save = async () => {
-    setBusy(true)
-    await attempt('Не збережено')(writes.saveRules(rules!), () => {
-      setDraft({})
-      toast.success('Збережено')
-    })
-    setBusy(false)
-  }
+  const [edit, setEdit] = useState<{ till: Till; title: string; saved: Connection } | null>(null)
+  if (!settings || !orgs) return <Skeleton className="h-52 rounded-lg" />
+  const acquiring = isAcquiring(service)
+  const rows = orgs.flatMap((o): { o: Organization; branchId: string; branch: string; c: Connection | null }[] => {
+    if (!servicesOf(o).includes(service)) return [{ o, branchId: '', branch: '', c: null }]
+    // every branch has a cash register of its own
+    if (service === 'prro') return branches.map((b) => ({ o, branchId: b.id, branch: multi ? b.name : '', c: settings.registers[registerKey({ companyId: o.id, branchId: b.id })] ?? OFF }))
+    return [{ o, branchId: '', branch: '', c: settings.connections[o.id]?.[service] ?? OFF }]
+  })
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <SettingsTabs value="payments" />
-      <div className="flex flex-none items-center gap-2">
-        <Button disabled={!dirty || busy} onClick={() => void save()}>
-          <Save />
-          Зберегти
-        </Button>
-        <Button variant="outline" disabled={!dirty || busy} onClick={() => setDraft({})}>
-          <Undo2 />
-          Скасувати
-        </Button>
-      </div>
-      {!settings || !orgs || !rules ? (
-        <Skeleton className="h-64 rounded-lg" />
-      ) : (
-        <>
-          <Card title="Підключення" className="overflow-hidden">
-            <table className="tbl num w-full table-fixed border-collapse text-sm">
-              <thead>
-                <tr className="[&>th]:h-9 [&>th]:border-b [&>th]:px-3 [&>th]:text-left [&>th]:text-xs [&>th]:font-medium [&>th]:whitespace-nowrap [&>th]:text-muted-foreground [&>th:first-child]:pl-4">
-                  <th>Компанія</th>
-                  {SERVICES.map((s) => (
-                    <th key={s}>{SERVICE_LABEL[s]}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {orgs.map((o) => (
-                  <tr key={o.id} className="[&:last-child>td]:border-b-0 [&>td]:border-b [&>td]:p-1">
-                    <td className="truncate font-medium pl-4!">{o.name}</td>
-                    {SERVICES.map((s) => {
-                      if (!servicesOf(o).includes(s)) return <td key={s} className="px-3! text-muted-foreground">—</td>
-                      // every branch has a cash register of its own
-                      const cells = s === 'prro' ? branches.map((b) => ({ branchId: b.id, branch: multi ? b.name : '', c: settings.registers[registerKey({ companyId: o.id, branchId: b.id })] })) : [{ branchId: '', branch: '', c: settings.connections[o.id]?.[s] }]
-                      return (
-                        <td key={s}>
-                          {cells.map(({ branchId, branch, c }) => (
-                          <button
-                            key={branchId}
-                            type="button"
-                            aria-label={`${[SERVICE_LABEL[s], o.name, branch].filter(Boolean).join(', ')}: ${CONNECTION_LABEL[c?.state ?? 'off']}`}
-                            onClick={() => setEdit({ till: { companyId: o.id, branchId }, title: [SERVICE_LABEL[s], o.name, branch].filter(Boolean).join(' · '), service: s, saved: c ?? OFF })}
-                            className="flex min-h-12 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-md border-none bg-transparent px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                          >
-                            <ConnectionBadge c={c} />
-                            {(branch || (c && c.state !== 'off')) && <span className="max-w-full truncate text-xs leading-4 text-muted-foreground">{[branch, c && c.state !== 'off' && (isAcquiring(s) ? accountName(settings.connections[o.id], c.account) : c.name)].filter(Boolean).join(' · ')}</span>}
-                          </button>
-                          ))}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-          <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
-            <Card title="Чеки">
-              <div className="flex flex-col gap-4 p-4">
-                <Toggle label="Фіскалізувати після оплати LiqPay" on={rules.receiptAfterLiqpay} onChange={(v) => up({ receiptAfterLiqpay: v })} />
-                <Toggle label="Фіскалізувати після оплати Monopay" on={rules.receiptAfterMonopay} onChange={(v) => up({ receiptAfterMonopay: v })} />
-                <Toggle label="Надсилати чек клієнту" on={rules.sendReceipt} onChange={(v) => up({ sendReceipt: v })} />
-                <Toggle label="Закривати зміну щодня" on={rules.closeShift} onChange={(v) => up({ closeShift: v })} />
-                <Field label="Час закриття зміни">
-                  <TimeInput aria-label="Час закриття зміни" disabled={!rules.closeShift} value={rules.closeAt} onChange={(v) => up({ closeAt: v })} />
-                </Field>
-              </div>
-            </Card>
-            <Card title="Банк">
-              <div className="flex flex-col gap-4 p-4">
-                <Toggle label="Розносити за номером замовлення" on={rules.allocateByNumber} onChange={(v) => up({ allocateByNumber: v })} />
-                <Toggle label="Сповіщати про нерозпізнані оплати" on={rules.notifyUnknown} onChange={(v) => up({ notifyUnknown: v })} />
-                <Field label="Оновлювати виписку ПриватБанку кожні">
-                  <InputWithUnit unit="хв" inputMode="numeric" aria-label="Оновлювати виписку ПриватБанку кожні" value={rules.pollMinutes || ''} onChange={(e) => up({ pollMinutes: Number(e.target.value.replace(/\D/g, '').slice(0, 2)) })} />
-                </Field>
-              </div>
-            </Card>
+    <Card title="Підключення" className="overflow-hidden">
+      <table className="tbl num w-full table-fixed border-collapse text-sm">
+        <thead>
+          <tr className={headRow}>
+            <th>Компанія</th>
+            <th>Стан</th>
+            <th>{acquiring ? 'Рахунок для виплат' : service === 'prro' ? 'Каса' : 'Рахунок'}</th>
+            <th className="w-[110px] phone:hidden">{acquiring ? 'Ключ' : 'Токен'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ o, branchId, branch, c }) => {
+            const live = c && c.state !== 'off'
+            const title = [SERVICE_LABEL[service], o.name, branch].filter(Boolean).join(' · ')
+            return (
+              <tr key={o.id + branchId} className="[&:last-child>td]:border-b-0 [&>td]:h-13 [&>td]:border-b [&>td]:px-3">
+                <td className="pl-4!">
+                  <span className="block truncate font-medium">{o.name}</span>
+                  {branch && <span className="block truncate text-xs leading-4 text-muted-foreground">{branch}</span>}
+                </td>
+                <td className="p-1!">
+                  {c ? (
+                    <button type="button" aria-label={`${title}: ${CONNECTION_LABEL[c.state]}`} onClick={() => setEdit({ till: { companyId: o.id, branchId }, title, saved: c })} className={cellButton}>
+                      <ConnectionBadge c={c} />
+                    </button>
+                  ) : (
+                    <span className="px-2 text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="truncate">{live ? (acquiring ? accountName(settings.connections[o.id], c.account) : c.name) : '—'}</td>
+                <td className="text-muted-foreground phone:hidden">{live ? `…${c.keyEnd}` : '—'}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {edit && <ConnectionDialog {...edit} service={service} all={settings.connections[edit.till.companyId]} onClose={() => setEdit(null)} />}
+    </Card>
+  )
+}
+
+function useRules() {
+  const d = useDraft<MoneyRules>(useMoneySettings().data?.rules)
+  const { saveRules } = useMoneyWrites()
+  return { rules: d.value, up: (p: Partial<MoneyRules>) => d.up((r) => ({ ...r, ...p })), bar: { dirty: d.dirty, save: () => saveRules(d.value!), reset: d.reset } }
+}
+
+/** Вчасно.Каса → «Чеки» */
+export function ReceiptRules() {
+  const { rules, up, bar } = useRules()
+  return (
+    <>
+      <ModuleBar name="Вчасно.Каса" {...bar} />
+      {rules && (
+        <Card title="Чеки">
+          <div className="flex flex-col gap-4 p-4">
+            <Toggle label="Фіскалізувати після оплати LiqPay" on={rules.receiptAfterLiqpay} onChange={(v) => up({ receiptAfterLiqpay: v })} />
+            <Toggle label="Фіскалізувати після оплати Monopay" on={rules.receiptAfterMonopay} onChange={(v) => up({ receiptAfterMonopay: v })} />
+            <Toggle label="Надсилати чек клієнту" on={rules.sendReceipt} onChange={(v) => up({ sendReceipt: v })} />
+            <Toggle label="Закривати зміну щодня" on={rules.closeShift} onChange={(v) => up({ closeShift: v })} />
+            <Field label="Час закриття зміни">
+              <TimeInput aria-label="Час закриття зміни" disabled={!rules.closeShift} value={rules.closeAt} onChange={(v) => up({ closeAt: v })} />
+            </Field>
           </div>
-        </>
+        </Card>
       )}
-      {edit && settings && <ConnectionDialog {...edit} all={settings.connections[edit.till.companyId]} onClose={() => setEdit(null)} />}
-    </div>
+    </>
+  )
+}
+
+/** a bank statement → «Банк»; the rules are common for both banks */
+export function StatementRules({ bank }: { bank: BankId }) {
+  const { rules, up, bar } = useRules()
+  return (
+    <>
+      <ModuleBar name={SERVICE_LABEL[bank]} {...bar} />
+      {rules && (
+        <Card title="Банк">
+          <div className="flex flex-col gap-4 p-4">
+            <Toggle label="Розносити за номером замовлення" on={rules.allocateByNumber} onChange={(v) => up({ allocateByNumber: v })} />
+            <Toggle label="Сповіщати про нерозпізнані оплати" on={rules.notifyUnknown} onChange={(v) => up({ notifyUnknown: v })} />
+            {bank === 'privat' && (
+              <Field label="Оновлювати виписку кожні">
+                <InputWithUnit unit="хв" inputMode="numeric" aria-label="Оновлювати виписку кожні" value={rules.pollMinutes || ''} onChange={(e) => up({ pollMinutes: Number(e.target.value.replace(/\D/g, '').slice(0, 2)) })} />
+              </Field>
+            )}
+          </div>
+        </Card>
+      )}
+    </>
   )
 }
 

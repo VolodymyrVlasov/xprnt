@@ -26,7 +26,7 @@ import { bodyOf, checkAll, type Drafts, draftsOf, type Picks, SAMPLES, skippedRo
 import { OpenOrders } from './OpenOrders'
 import type { BafIndex, BafKind, ImportCount } from './types'
 
-const BACK = '/system/settings/integrations'
+const BACK = '/system/modules/baf'
 
 interface BafFile extends SheetFile {
   kind: BafKind

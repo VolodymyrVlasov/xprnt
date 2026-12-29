@@ -137,6 +137,7 @@ export function useMoneyWrites() {
   }
   const settings = async (p: Promise<MoneySettings>) => {
     qc.setQueryData(['payment-settings'], await p)
+    void qc.invalidateQueries({ queryKey: ['modules'] })
     void qc.invalidateQueries({ queryKey: [FISCAL] })
     void qc.invalidateQueries({ queryKey: [BANK] })
   }

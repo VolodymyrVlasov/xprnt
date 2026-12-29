@@ -1,8 +1,10 @@
-import { Banknote, CircleAlert, Copy, MapPin, Package, PencilLine, Phone, Plus, RefreshCw, Sparkles, Truck, UserRound, Wallet } from 'lucide-react'
+import { Banknote, Check, CircleAlert, Copy, MapPin, Package, PencilLine, Phone, Plus, RefreshCw, Sparkles, Truck, UserRound, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
@@ -82,6 +84,44 @@ export function NpTtnView({ order, ttn, stage, staff, place }: { order: string; 
             <Line icon={<Banknote />}>Оголошена вартість {formatMoney(s.declared, 0)}</Line>
           </>
         )}
+      </div>
+    </>
+  )
+}
+
+/** Nova Poshta is off (Mod-Order-Np): the parcel is made in its cabinet, here only the number */
+export function NpNumber({ order, ttn, staff, place, onRequisites }: { order: string; ttn: string | null; staff: boolean; place: string; onRequisites?: () => void }) {
+  const writes = useShipmentWrites(order)
+  const [text, setText] = useState(ttn ?? '')
+  const [busy, setBusy] = useState(false)
+  const wrong = text.length > 0 && text.length !== 14
+  const save = async () => {
+    setBusy(true)
+    await attempt('Номер не збережено')(writes.setNumber(text), () => toast.success(`ТТН ${ttnText(text)} збережено`))
+    setBusy(false)
+  }
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <SecHead icon={<Truck />}>ТТН</SecHead>
+        <Field label="Номер ТТН" error={wrong && '14 цифр'}>
+          <Input className="num" inputMode="numeric" aria-label="Номер ТТН" aria-invalid={wrong || undefined} disabled={!staff} maxLength={20} value={text} onChange={(e) => setText(e.target.value.replace(/\D/g, '').slice(0, 14))} />
+        </Field>
+        <Button className="self-start" disabled={!staff || busy || text.length !== 14 || text === ttn} aria-busy={busy || undefined} onClick={() => void save()}>
+          <Check />
+          Зберегти
+        </Button>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <SecHead icon={<MapPin />}>Адреса</SecHead>
+        <span className="flex items-center gap-1 text-[13px] font-medium">
+          {place || 'Не вказано'}
+          {onRequisites && (
+            <Button variant="ghost" size="icon-sm" aria-label="Змінити місто й відділення замовлення" title="Змінити місто й відділення замовлення" onClick={onRequisites}>
+              <PencilLine />
+            </Button>
+          )}
+        </span>
       </div>
     </>
   )

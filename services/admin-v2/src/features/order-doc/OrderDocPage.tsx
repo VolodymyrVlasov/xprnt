@@ -30,6 +30,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { OrderBreakdownDialog } from '@/features/equipment/OrderBreakdownDialog'
+import { useModuleOn } from '@/features/modules/api'
 import { ShipmentDialogs } from '@/features/shipments/dialogs'
 import { MergedMega } from '@/features/merged/MergedMega'
 import { useMoneyWrites, useOrderMoney } from '@/features/money/api'
@@ -103,6 +104,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const user = useCurrentUser()
   const role = user.role.role
   // an order of another branch opens from the card of the client, only to look at
+  const fiscal = useModuleOn()('kasa')
   const caps = doc.view_only ? { ...CAPABILITIES[role], canEditOrder: false } : CAPABILITIES[role]
   const me = `${user.name} ${user.lastname ?? ''}`.trim()
   const writes = useDocWrites(doc.number)
@@ -419,7 +421,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                     {money && money.missing > 0 && caps.canEditOrder && (
                       <Button variant="outline" size="sm" onClick={() => setPosting('receipt')}>
                         <ReceiptText />
-                        Фіскалізувати чек
+                        {fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
                       </Button>
                     )}
                     {money && <Payments money={money} editable={caps.canEditOrder} />}
@@ -437,6 +439,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               productionBranchId={doc.production_branch_id}
               doc={{
                 ttn: doc.delivery.ttn,
+                manualTtn: Boolean(doc.delivery.manual),
                 stage: deliveryStage(doc, allReady),
                 staff: caps.canEditOrder,
               }}

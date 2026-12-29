@@ -12,6 +12,7 @@ import { byText, needsReceipt, WAY_LABEL } from '@/features/money/model'
 import { attempt } from '@/features/money/form'
 import { printReceipt } from '@/features/money/print'
 import type { OrderMoney, Payment } from '@/features/money/types'
+import { useModuleOn } from '@/features/modules/api'
 import { formatDateTime, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import type { Order } from '@/types'
@@ -32,6 +33,7 @@ function Act({ icon: Icon, label, onClick }: { icon: typeof Printer; label: stri
  * paid amount with stages, the payments, the fiscal receipts or the documents with actions.
  */
 export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: Order; money: OrderMoney; editable: boolean; onReceipt: () => void }) {
+  const fiscal = useModuleOn()('kasa')
   const live = m.payments.filter((p) => !p.canceled)
   const last = live.at(-1)
   const bank = live.length ? live.every((p) => !needsReceipt(p.method)) : order.payment_method === 'bank'
@@ -64,7 +66,7 @@ export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: O
           m.missing > 0 && (
             <Button size="sm" onClick={onReceipt}>
               <ReceiptText />
-              Фіскалізувати чек
+              {fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
             </Button>
           )
         }
@@ -211,6 +213,7 @@ function Receipts({ receipts }: { receipts: OrderMoney['receipts'] }) {
 }
 
 function BankDocs({ order }: { order: Order }) {
+  const edo = useModuleOn()('edo')
   return (
     <>
       <SecHead icon={<Folder />}>Документи</SecHead>
@@ -230,7 +233,7 @@ function BankDocs({ order }: { order: Order }) {
         <Act icon={Printer} label="Друк рахунку" />
         <Act icon={ReceiptText} label="Друк накладної" />
         <Act icon={Mail} label="Надіслати e-mail" />
-        <Act icon={Send} label="Надіслати у Вчасно.ЕДО" />
+        {edo && <Act icon={Send} label="Надіслати у Вчасно.ЕДО" />}
       </div>
     </>
   )

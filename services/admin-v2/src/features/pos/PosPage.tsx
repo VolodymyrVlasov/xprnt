@@ -16,6 +16,7 @@ import { CashTabs } from '@/features/cash/CashPage'
 import { CashDialog } from '@/features/cash/dialogs'
 import { parseAmount } from '@/features/merged/model'
 import { KeyValue } from '@/features/merged/parts'
+import { useModuleOn } from '@/features/modules/api'
 import { useMoneyWrites, useShifts } from '@/features/money/api'
 import { attempt, receiptDone } from '@/features/money/form'
 import { WAY_LABEL } from '@/features/money/model'
@@ -83,6 +84,7 @@ function Counter() {
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<'return' | 'cashIn' | 'cashOut' | null>(null)
   const writes = useMoneyWrites()
+  const fiscal = useModuleOn()('kasa')
   const drawers = useShifts().data ?? []
   const query = usePosOrder(number)
   const o = query.data
@@ -140,14 +142,14 @@ function Counter() {
           </Button>
         )}
         {step === 'receipt' ? (
-          <Button disabled={busy} aria-busy={busy || undefined} onClick={() => void issue()}>
+          <Button disabled={busy || !fiscal} aria-busy={busy || undefined} onClick={() => void issue()}>
             <RefreshCw />
             {failedSale(money!) ? 'Повторити фіскалізацію' : 'Фіскалізувати'}
           </Button>
         ) : (
           <Button className={inOrder} disabled={busy || !canPay} aria-busy={busy || undefined} onClick={() => void pay()}>
             <ReceiptText />
-            Фіскалізувати
+            {fiscal ? 'Фіскалізувати' : 'Провести оплату'}
           </Button>
         )}
         <div className={cn('contents phone:block phone:w-full', inList)}>

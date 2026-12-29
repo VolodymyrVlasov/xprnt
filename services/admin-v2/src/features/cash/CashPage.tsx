@@ -13,6 +13,7 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { useOrganizations } from '@/components/order/requisites/api'
 import { useBranchScope } from '@/features/branches/scope'
+import { useModuleOn } from '@/features/modules/api'
 import { type ReceiptCol, useCashStore, useFailedCount, useMoneyWrites, useReceipts } from '@/features/money/api'
 import { signed, WAY_LABEL } from '@/features/money/model'
 import { attempt, useOne } from '@/features/money/form'
@@ -85,6 +86,7 @@ export function CashPage() {
   const total = first?.total ?? 0
   const { row, select } = useOne(rows, tab)
   const [panel, setPanel] = useState(false)
+  const fiscal = useModuleOn()('kasa')
   const [issuing, setIssuing] = useState(false)
   const [returning, setReturning] = useState<string | null>(null)
   const { showBranch } = useBranchScope()
@@ -99,7 +101,7 @@ export function CashPage() {
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
         <Button onClick={() => setIssuing(true)}>
           <Plus />
-          Фіскалізувати чек
+          {fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
         </Button>
         <CashTabs value={tab} />
         <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з чеком">

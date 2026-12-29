@@ -5,6 +5,7 @@
  */
 import {
   Banknote,
+  Blocks,
   Boxes,
   Building2,
   CalendarClock,
@@ -67,6 +68,7 @@ export type NavKey =
   | 'companies'
   | 'branches'
   | 'employees'
+  | 'modules'
   | 'settings'
   | 'purge'
 
@@ -134,6 +136,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { key: 'companies', label: 'Компанії', path: '/system/companies', icon: Building2 },
       { key: 'branches', label: 'Філії', path: '/system/branches', icon: MapPin },
       { key: 'employees', label: 'Працівники', path: '/system/employees', icon: ContactRound },
+      { key: 'modules', label: 'Модулі', path: '/system/modules', icon: Blocks },
       { key: 'settings', label: 'Налаштування', path: '/system/settings', icon: Settings },
       { key: 'purge', label: 'Видалення обʼєктів', path: '/admin/purge', icon: Trash2 },
     ],

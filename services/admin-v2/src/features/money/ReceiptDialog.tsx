@@ -10,6 +10,7 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { parseAmount } from '@/features/merged/model'
+import { useModuleOn } from '@/features/modules/api'
 import { ApiError } from '@/lib/api'
 import { formatDateTime, formatMoney } from '@/lib/format'
 
@@ -33,7 +34,10 @@ const wayOf = (m: OrderMoney | null): PayWay => m?.receipts.find((r) => r.state 
  * «Фіскалізувати чек» by hand (Cash-Manual, -Done, -Exists): issue it, or enter the one issued in the cabinet of the
  * register. The sum without a receipt is the limit, so money that has a receipt never gets another one.
  */
-export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order?: OrderMoney; mode?: Mode; onClose: () => void }) {
+export function ReceiptDialog({ order, mode: wanted = 'issue', onClose }: { order?: OrderMoney; mode?: Mode; onClose: () => void }) {
+  // without the cash register only a receipt from its cabinet is entered
+  const fiscal = useModuleOn()('kasa')
+  const start: Mode = fiscal ? wanted : 'outside'
   const navigate = useNavigate()
   const writes = useMoneyWrites()
   const key = useFormKey()
@@ -75,7 +79,7 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
 
   return (
     <FormDialog
-      title="Фіскалізувати чек"
+      title={fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
       width={560}
       onClose={onClose}
       action={{
@@ -106,7 +110,7 @@ export function ReceiptDialog({ order, mode: start = 'issue', onClose }: { order
           )}
         />
       </Field>
-      <Segmented ariaLabel="Дія" value={mode} onChange={change} className="w-full [&>button]:flex-1 [&>button]:justify-center" options={[{ value: 'issue', label: 'Фіскалізувати' }, { value: 'outside', label: 'Уже фіскалізовано' }]} />
+      {fiscal && <Segmented ariaLabel="Дія" value={mode} onChange={change} className="w-full [&>button]:flex-1 [&>button]:justify-center" options={[{ value: 'issue', label: 'Фіскалізувати' }, { value: 'outside', label: 'Уже фіскалізовано' }]} />}
       {picked && !free ? (
         <Note tone="warn">
           {last ? (

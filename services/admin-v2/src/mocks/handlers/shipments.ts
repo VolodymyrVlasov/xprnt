@@ -57,6 +57,7 @@ export const shipmentHandlers = [
   ),
   http.put(`${API}/orders/:ref/shipment`, onOrder(async (o, c) => done(o, c, store.update(db, o, clientOf(o), (await c.request.json()) as ShipmentInput), 'Змінено ТТН'))),
   http.delete(`${API}/orders/:ref/shipment`, onOrder((o, c) => done(o, c, store.remove(db, o), 'Видалено ТТН'))),
+  http.put(`${API}/orders/:ref/shipment/number`, onOrder(async (o, c) => done(o, c, store.setNumber(db, o, ((await c.request.json()) as { ttn: string }).ttn), 'Вписано ТТН'))),
   http.post(
     `${API}/shipments/quote`,
     staff(async ({ request }) => {

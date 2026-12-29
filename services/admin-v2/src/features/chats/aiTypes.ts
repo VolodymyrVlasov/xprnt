@@ -4,7 +4,7 @@ import type { OrderItem } from '@/components/order/types'
 export type ChatFlag = 'complaint' | 'urgent'
 /** typical questions: their answers are in the system, nothing is made up */
 export type AiTopic = 'status' | 'ttn' | 'hours' | 'layout'
-export type AiFeature = 'draft' | 'summary' | 'order' | 'check' | 'requisites' | 'flags'
+export type AiFeature = 'draft' | 'summary' | 'order' | 'check' | 'requisites' | 'flags' | 'invoices'
 /** the model is a replaceable module: a cloud one or one on the office server */
 export type AiModel = 'haiku' | 'local'
 

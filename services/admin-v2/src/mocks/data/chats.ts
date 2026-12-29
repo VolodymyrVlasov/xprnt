@@ -42,6 +42,8 @@ export const seedEvents = (): EventMatrix => ({
   urgent: { ...ON },
   payment_error: { ...OFFICE },
   breakdown: { ...OFFICE },
+  // the keys are of the admin
+  module: { ...OFF, admin: true },
   // Володимир, 27.12.2026: new orders must not fill the list of chats
   new_order: { ...OFF },
 })

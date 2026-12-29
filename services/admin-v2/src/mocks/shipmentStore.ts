@@ -7,6 +7,7 @@ import type { Order, OrderStatus } from '@/types'
 import { NP_CITIES, NP_WAREHOUSES } from './data/journal'
 import type { MockDb } from './db'
 import type { Result } from './mergedStore'
+import { switchedOff } from './settingsStore'
 
 // ТТН of Nova Poshta. MOCK: the cost, the day of arrival and the keys are invented; the backend asks the API of Nova Poshta.
 
@@ -86,6 +87,7 @@ function blockedOf(db: MockDb, o: Order): string | null {
   if (o.status === 'returned') return 'Замовлення повернено'
   if (o.status === 'calculation' || o.status === 'remind') return 'Спершу оформіть замовлення'
   if (o.status === 'shipped' || o.status === 'successful') return 'Замовлення вже відправлено'
+  if (switchedOff('np')) return 'Нову Пошту вимкнено'
   if (!db.delivery.connections[db.delivery.defaults.senderId]) return `Нову Пошту для ${senderOf(db)} не підключено`
   return null
 }
@@ -133,6 +135,8 @@ export function create(db: MockDb, o: Order, input: ShipmentInput, at: Date): Re
 export function update(db: MockDb, o: Order, client: Client, input: ShipmentInput): Result<string> {
   const was = shipmentOf(db, o, client)
   if (!was) return fail(404, 'ТТН немає')
+  if (switchedOff('np')) return fail(409, 'Нову Пошту вимкнено')
+  if (o.delivery.manual) return fail(409, 'Цю ТТН створено в кабінеті Нової Пошти')
   const scope = editScope(was.state)
   if (scope === 'none') return fail(409, 'Дані ТТН вже не змінюються')
   const { recipient, phone, kind, city, point, street, house, flat, payer } = input
@@ -146,8 +150,20 @@ export function remove(db: MockDb, o: Order): Result<string> {
   const ttn = o.delivery.ttn
   if (!ttn) return fail(404, 'ТТН немає')
   if (stateOf(o.status) !== 'created') return fail(409, 'Відправлену ТТН видалити не можна')
+  if (switchedOff('np') && !o.delivery.manual) return fail(409, 'Нову Пошту вимкнено')
   delete db.shipments[o.id]
-  o.delivery = { ...o.delivery, ttn: null }
+  o.delivery = { ...o.delivery, ttn: null, manual: undefined }
+  return { ok: true, value: ttn }
+}
+
+/** the number of a ТТН made in the cabinet of Nova Poshta */
+export function setNumber(db: MockDb, o: Order, ttn: string): Result<string> {
+  if (!switchedOff('np') && Object.keys(db.delivery.connections).length > 0) return fail(409, 'Нова Пошта ввімкнена: створіть ТТН у програмі')
+  if (o.delivery.type !== 'np') return fail(409, 'Доставка замовлення не Новою Поштою')
+  if (o.delivery.ttn && !o.delivery.manual) return fail(409, `ТТН ${o.delivery.ttn} вже створено`)
+  if (!/^\d{14}$/.test(ttn)) return fail(422, 'Номер ТТН має 14 цифр')
+  if (db.orders.some((x) => x !== o && x.delivery.ttn === ttn)) return fail(409, 'Цей номер уже має інше замовлення')
+  o.delivery = { ...o.delivery, ttn, manual: true }
   return { ok: true, value: ttn }
 }
 

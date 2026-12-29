@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 
 import { db, findUser } from '../db'
+import { keyedOn } from '../settingsStore'
 import { API, error, handle, makeToken } from './utils'
 
 /** Demo: whoever logs in becomes the email/phone owner if it matches a demo user, else the current demo user. */
@@ -29,6 +30,7 @@ export const authHandlers = [
     handle(
       async ({ request }) => {
         const body = (await request.json()) as { phone?: string }
+        if (!keyedOn('sms')) return error(409, 'Вхід за кодом із SMS вимкнено')
         if (digits(body.phone ?? '').length < 9) return error(422, 'Вкажіть номер телефону')
         return HttpResponse.json({ detail: 'Код надіслано' })
       },
@@ -54,6 +56,7 @@ export const authHandlers = [
     `${API}/auth/google`,
     handle(
       () => {
+        if (!keyedOn('google')) return error(409, 'Вхід через Google вимкнено')
         const user = loginUser()
         // Prototype shortcut: hand back a token instead of redirecting to Google.
         return HttpResponse.json({ auth_url: '/login', access_token: makeToken(user.id) })

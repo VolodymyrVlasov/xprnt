@@ -9,6 +9,7 @@ import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { cents, parseAmount } from '@/features/merged/model'
+import { useModuleOn } from '@/features/modules/api'
 import { formatMoney } from '@/lib/format'
 
 import { useMoneyWrites } from './api'
@@ -27,6 +28,7 @@ import { WhenFields } from './WhenFields'
 export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () => void }) {
   const writes = useMoneyWrites()
   const key = useFormKey()
+  const fiscal = useModuleOn()('kasa')
   const [method, setMethod] = useState<PayWay>(money.method && money.ways.includes(money.method) ? money.method : money.ways[0])
   const [text, setText] = useState(moneyText(money.due))
   const [given, setGiven] = useState('')
@@ -55,7 +57,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
   }
   const run = () =>
     attempt('Оплату не проведено')(
-      writes.pay(money.number, { key, method, amount: amount!, at: method === 'cash' || method === 'card' ? undefined : when.iso!, externalId, reason, receipt: receipt && needsReceipt(method), send }),
+      writes.pay(money.number, { key, method, amount: amount!, at: method === 'cash' || method === 'card' ? undefined : when.iso!, externalId, reason, receipt: fiscal && receipt && needsReceipt(method), send }),
       (r) => {
         if (r.found) toast.success(`${WAY_LABEL[method]} підтвердив оплату, вручну її не проведено`)
         else toast.success(`Оплату ${formatMoney(amount!)} проведено`)
@@ -104,7 +106,7 @@ export function PayDialog({ money, onClose }: { money: OrderMoney; onClose: () =
           </Field>
         </>
       )}
-      {needsReceipt(method) && (
+      {fiscal && needsReceipt(method) && (
         <>
           <Toggle label="Фіскалізувати" on={receipt} onChange={setReceipt} />
           {receipt && <Toggle label="Надіслати чек клієнту" on={send} onChange={setSend} />}
