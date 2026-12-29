@@ -3,6 +3,7 @@
 Checked by Claude on 30.12.2026 with real requests, they work without a key: directories, price, day of arrival, tracking.
 NOT checked, because they need a key of a real cabinet: the sender, a recipient, save / update / delete of a ТТН, the PDF.
 """
+import asyncio
 import logging
 import re
 import time
@@ -154,8 +155,9 @@ async def cities_in(text: str) -> list[City]:
     big = lambda w: w[0].isupper() and len(w) > 2  # noqa: E731
     pairs = [f"{a} {b}" for a, b in zip(words, words[1:]) if big(a) and big(b)]
     out: dict[str, City] = {}
-    for word in list(dict.fromkeys([*pairs, *filter(big, words)]))[:12]:
-        c = next((c for c in await cities(word, 5) if c.type == "м." and c.name.lower() == word.lower()), None)
+    asked = list(dict.fromkeys([*pairs, *filter(big, words)]))[:12]
+    for word, found in zip(asked, await asyncio.gather(*(cities(w, 5) for w in asked))):
+        c = next((c for c in found if c.type == "м." and c.name.lower() == word.lower()), None)
         if c:
             out[c.ref] = c
     return list(out.values())
@@ -193,10 +195,11 @@ async def points(city: City, kind: str, q: str = "", limit: int = 50) -> list[Po
     if kind == "locker":
         ask_for["TypeOfWarehouseRef"] = LOCKER_TYPE
     number = q.strip().lstrip("№").strip()
-    exact = await _directory("getWarehouses", {**ask_for, "WarehouseId": number, "Limit": "10"}) if number.isdigit() else []
     text = {"FindByString": number} if number else {}
-    found = await _directory("getWarehouses", {**ask_for, **text, "Limit": "100"})
-    out = {w["Ref"]: _point(w) for w in [*exact, *found] if _open(w)}
+    questions = [{"WarehouseId": number, "Limit": "10"}] * number.isdigit() + [{**text, "Limit": "100"}]
+    # Nova Poshta thinks for a second or two over each
+    answers = await asyncio.gather(*(_directory("getWarehouses", {**ask_for, **q}) for q in questions))
+    out = {w["Ref"]: _point(w) for found in answers for w in found if _open(w)}
     return [p for p in out.values() if p.kind == kind][:limit]
 
 

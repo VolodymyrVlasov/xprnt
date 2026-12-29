@@ -21,7 +21,7 @@ from src.services import delivery, modules, novaposhta as np
 from src.services.access import aware, utcnow
 from src.services.clients import phone_of
 from src.services.order_base import find_order, log, order_to_write, sees_prices, service_comment, service_log, short_name
-from src.services.order_states import QUOTES, stage
+from src.services.order_states import QUOTES
 from src.services.orders import PARCEL, carried
 from src.services.staff import bad, conflict, missing, today
 from src.utils.phone import normalize_phone, validate_phone
@@ -390,9 +390,3 @@ async def follow_parcels(sessions, every: float = 1800) -> None:
         except Exception as e:  # Nova Poshta may be away, the server must not
             logger.warning("Parcels are not followed: %s", type(e).__name__)
         await asyncio.sleep(every)
-
-
-async def waiting(db: AsyncSession) -> int:
-    """Orders by Nova Poshta that still have no ТТН: «Модулі» tells it before the switch."""
-    q = select(Orders).where(Orders.status.notin_((*QUOTES, "canceled", "returned", "shipped", "successful")))
-    return sum(o.delivery["type"] == "np" and not o.delivery.get("ttn") and stage(o.status) >= 0 for o in (await db.execute(q)).scalars())

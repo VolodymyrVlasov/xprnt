@@ -25,6 +25,7 @@ from src.schemas.module import AiSettings, CheckResult, KeyInput, Manifest, Prog
 from src.services import connections
 from src.services.access import aware, utcnow
 from src.services.google_auth import GoogleAuthService
+from src.services.order_states import QUOTES
 from src.services.sms import TurboSMSService
 from src.services.staff import bad, conflict, missing
 from src.services.vault import seal, unseal
@@ -245,6 +246,11 @@ async def _waiting(db: AsyncSession, m: dict) -> int:
     """Open cases that will stop with the module."""
     if m["type"] == "fiscal":
         q = select(func.count()).select_from(Receipts).where(Receipts.state == "error")
+    elif m["type"] == "delivery":
+        # taken to work, but still without a ТТН
+        off = (*QUOTES, "canceled", "returned", "shipped", "successful")
+        places = (await db.execute(select(Orders.delivery).where(Orders.status.not_in(off)))).scalars()
+        return sum(d["type"] == "np" and not d.get("ttn") for d in places)
     else:
         off = ("calculation", "remind", "canceled", "returned", "successful")
         q = select(func.count()).select_from(Orders).where(

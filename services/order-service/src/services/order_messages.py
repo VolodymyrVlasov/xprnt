@@ -35,7 +35,7 @@ def _place(b: Branches) -> str:
     return " ".join(x for x in (full_address(b), f"(вивіска {b.sign})" if b.sign else "") if x)
 
 
-def plural(n: int, one: str, few: str, many: str) -> str:
+def _plural(n: int, one: str, few: str, many: str) -> str:
     if n % 10 == 1 and n % 100 != 11:
         return one
     return few if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else many
@@ -55,7 +55,7 @@ async def _ready(db: AsyncSession, o: Orders, b: Branches, unpaid: bool) -> Opti
         return f"{_moment(at)} за оплати протягом години"
     first, last = utcnow().astimezone(KYIV).date().toordinal(), at.astimezone(KYIV).date().toordinal()
     n = max(1, sum((d - 1) % 7 + 1 in b.hours["days"] for d in range(first + 1, last + 1)))
-    return f"{n} {plural(n, 'робочий день', 'робочі дні', 'робочих днів')} після оплати"
+    return f"{n} {_plural(n, 'робочий день', 'робочі дні', 'робочих днів')} після оплати"
 
 
 def _items(o: Orders) -> str:
