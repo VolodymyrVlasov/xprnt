@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import auth, branches, cart, categories, clients, employees, orders, products, users
+from src.routes import auth, branches, cart, categories, clients, constructor, employees, orders, users
 from src.routes import equipment, modules, nomenclature, office, panel
 from src.routes import comments, deliveries, payments, references, system
 from src.routes import price_multipliers, prices
@@ -83,7 +83,6 @@ PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=PREFIX)
 app.include_router(users.router, prefix=PREFIX)
 app.include_router(clients.router, prefix=PREFIX)
-app.include_router(products.router, prefix=PREFIX)
 app.include_router(categories.router, prefix=PREFIX)
 app.include_router(cart.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
@@ -95,6 +94,7 @@ app.include_router(modules.router, prefix=PREFIX)
 app.include_router(panel.router, prefix=PREFIX)
 app.include_router(equipment.router, prefix=PREFIX)
 app.include_router(nomenclature.router, prefix=PREFIX)
+app.include_router(constructor.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)
 app.include_router(prices.router, prefix=PREFIX)
 app.include_router(price_multipliers.router, prefix=PREFIX)

@@ -23,7 +23,7 @@ from src.schemas.equipment import (
     FolderOut,
 )
 from src.schemas.nomenclature import EquipmentPage
-from src.services import equipment as eq
+from src.services import constructor, equipment as eq
 from src.services import nomenclature as nom
 from src.services.access import STAFF_ROLES, role_of
 from src.services.files import file_url, files_by_id, save_file
@@ -138,7 +138,7 @@ async def update(
 ):
     """The folder and the status are not changed here. Work planned on a machine that moves is checked with «Графік»."""
     e = await _visible(db, user, id_, lock=True)
-    old = {o["id"] for o in e.options}
+    old = {o["id"]: o["name"] for o in e.options}
     await _save(db, e, body)
     if body.branch_id and body.branch_id != str(e.branch_id):
         branches = {str(b.id): b for b in await all_branches(db)}
@@ -148,9 +148,10 @@ async def update(
         comment = f"{branches[str(e.branch_id)].name} → {to.name}"
         db.add(EquipmentEvents(equipment_id=e.id, type="moved", comment=comment, photos=[], author=full_name(user)))
         e.branch_id = to.id
-    gone = old - {o["id"] for o in e.options}
-    if gone:
-        await nom.drop_options(db, str(e.id), gone)
+    options = {o["id"]: o["name"] for o in e.options}
+    if old.keys() - options.keys():
+        await nom.drop_options(db, str(e.id), old.keys() - options.keys())
+    await constructor.follow_options(db, old, options)
     await db.commit()
     return await _detail(db, user, e)
 
@@ -313,7 +314,7 @@ async def create_event(
 async def usage(
     equipmentId: uuid.UUID, optionId: str, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)
 ):
-    """Where an option is used: a warning before it is deleted. Products join with the constructor."""
+    """Where an option is used: a warning before it is deleted."""
     nodes = await nom.load_nodes(db)
     machine = str(equipmentId)
     groups = [g for g in (await nom.load_groups(db)).values() if nom.uses_option(g.finishing, machine, optionId)]
@@ -321,7 +322,7 @@ async def usage(
     return {
         "groups": [{"id": str(g.id), "name": nodes[g.id].name} for g in groups],
         "items": [{"id": i.id, "name": i.name} for i in items],
-        "products": [],
+        "products": (await constructor.option_usage(db)).get((machine, optionId), []),
     }
 
 

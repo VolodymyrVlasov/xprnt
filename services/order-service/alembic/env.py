@@ -23,6 +23,7 @@ from src.models.delivery import Deliveries
 from src.models.office import DictionaryRows, ExchangeRates, RateRules
 from src.models.equipment import Equipment, EquipmentEvents, EquipmentFolders, StoredFiles
 from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices
+from src.models.constructor import ConstructorEvents, ConstructorProducts
 from src.database import Base
 
 config = context.config
