@@ -32,6 +32,8 @@ function load(): Stored {
   return seed()
 }
 let now = load()
+/** switches of the modules the real server has (mocks/bridge.ts); null — all of them are samples */
+let server: { owned: string[]; on: string[] } | null = null
 export const settingsStore = {
   get: () => now,
   set(p: Partial<Pick<Stored, 'settings' | 'modules' | 'services'>>) {
@@ -42,14 +44,19 @@ export const settingsStore = {
       console.warn('Mock settings are not saved: the storage is full')
     }
   },
+  fromServer(owned: string[], on: string[]) {
+    server = { owned, on }
+  },
   reset() {
+    server = null
     now = seed()
     localStorage.removeItem(KEY)
   },
 }
-export const switchedOff = (id: ServiceModuleId) => now.services.off.includes(id)
+export const switchedOff = (id: ServiceModuleId) => (server?.owned.includes(id) ? !server.on.includes(id) : now.services.off.includes(id))
 /** a module with a key of its own: switched on and the key is there */
 export const keyedOn = (id: 'sms' | 'google' | 'edo') => {
+  if (server?.owned.includes(id)) return server.on.includes(id)
   const { keys } = now.services
   return !switchedOff(id) && (id === 'edo' ? Object.keys(keys.edo).length > 0 : Boolean(keys[id].keyEnd))
 }

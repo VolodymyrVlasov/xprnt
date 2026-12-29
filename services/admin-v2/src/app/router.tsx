@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
+import { GooglePage } from '@/features/auth/GooglePage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { SetPasswordPage } from '@/features/auth/SetPasswordPage'
 
@@ -77,6 +78,7 @@ import {
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/auth/google/callback', element: <GooglePage /> },
   { path: '/set-password', element: <SetPasswordPage /> },
   {
     element: <RequireAuth />,

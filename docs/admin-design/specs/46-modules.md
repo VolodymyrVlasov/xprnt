@@ -59,5 +59,5 @@
 - Тип модуля визначає його функції: `features/modules/contract.ts`, поле `type` → інтерфейс (`PaymentModule`, `FiscalModule`, `DeliveryModule`…) → `ModuleFunctions`. Це правило коду, у програмі його не видно.
 - Функції виконує сервер; адмінка отримує стан модуля й перелік увімкнених. Ключ у відповідях не повертається, лише останні 4 знаки.
 - Маршрути: `/system/modules`, `/system/modules/:id`. Старі `/system/settings/modules`, `/delivery`, `/integrations`, `/payments` перенаправляють сюди.
-- API (вигадане, треба погодити з бекендом): `GET /modules`, `GET /modules/active`, `GET /modules/keys`, `GET /modules/:id/impact`, `PUT /modules/:id`, `PUT|DELETE /modules/:id/key`, `POST /modules/:id/check`, `/modules/programs…`, `PUT /orders/:ref/shipment/number`.
+- API (order-service має SMS, Google, Вчасно.ЕДО, ШІ і програми файлів; решта модулів вигадана до своїх кроків): `GET /modules`, `GET /modules/active`, `GET /modules/keys`, `GET /modules/:id/impact`, `PUT /modules/:id`, `PUT|DELETE /modules/:id/key`, `POST /modules/:id/check`, `/modules/programs…`, `PUT /orders/:ref/shipment/number`.
 - Припущення: SMS, Google і Вчасно.ЕДО спершу «Не підключено», тому на вході лише e-mail; правила «Банку» спільні для обох виписок.

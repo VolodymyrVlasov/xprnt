@@ -2,12 +2,13 @@ import { Check, Copy, RefreshCw, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { useOrganizations } from '@/components/order/requisites/api'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCompanies } from '@/features/companies/api'
+import { shortName } from '@/features/companies/model'
 import { attempt } from '@/features/money/form'
 import { Card, Chip } from '@/features/money/parts'
 
@@ -86,7 +87,7 @@ function KeyForm({ id, name: savedName, keyEnd }: { id: 'sms' | 'google'; name: 
 
 /** «Вчасно.ЕДО»: a token per company */
 export function EdoCard() {
-  const orgs = useOrganizations().data
+  const orgs = useCompanies().data?.companies.map((c) => ({ id: c.id, name: shortName(c) }))
   const tokens = useModuleKeys().data?.edo
   const [edit, setEdit] = useState<{ id: string; name: string } | null>(null)
   const drop = useDropKey()
@@ -102,6 +103,13 @@ export function EdoCard() {
           </tr>
         </thead>
         <tbody>
+          {!orgs.length && (
+            <tr>
+              <td colSpan={3} className="h-13 px-4 text-muted-foreground">
+                Компаній немає
+              </td>
+            </tr>
+          )}
           {orgs.map((o) => (
             <tr key={o.id} className="[&:last-child>td]:border-b-0 [&>td]:h-13 [&>td]:border-b [&>td]:px-3">
               <td className="truncate pl-4! font-medium">{o.name}</td>

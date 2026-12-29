@@ -73,16 +73,30 @@ export function useSmsVerify() {
 export function useGoogleLogin() {
   return useMutation({
     mutationFn: async () => {
-      // Real flow: GET /auth/google → redirect to auth_url → /auth/google/callback.
+      // Real flow: GET /auth/google → redirect to auth_url → /auth/google/callback (GooglePage).
       // The mock returns a token straight away so the prototype stays on the page.
-      const res = await api.get<{ auth_url: string; access_token?: string }>('/auth/google')
+      const res = await api.get<{ auth_url: string; access_token?: string }>('/auth/google', { panel: true })
       if (!res.access_token) {
+        // the answer of Google must come back to the browser that has asked
+        sessionStorage.setItem(GOOGLE_STATE, new URL(res.auth_url).searchParams.get('state') ?? '')
         window.location.href = res.auth_url
         return new Promise<User>(() => {})
       }
       return finishLogin(res.access_token)
     },
   })
+}
+
+const GOOGLE_STATE = 'xprnt-google-state'
+/** The end of the sign-in: Google has returned the person with a code. */
+export async function finishGoogle(query: URLSearchParams): Promise<User> {
+  const [code, state] = [query.get('code'), query.get('state')]
+  const own = sessionStorage.getItem(GOOGLE_STATE)
+  sessionStorage.removeItem(GOOGLE_STATE)
+  if (!code) throw new ApiError(400, 'Google не підтвердив вхід', null)
+  if (!state || state !== own) throw new ApiError(400, 'Почніть вхід ще раз', null)
+  const res = await api.get<TokenResponse>('/auth/google/callback', { code, state })
+  return finishLogin(res.access_token)
 }
 
 /** At the start of the page: the role and the rights may have changed since the last visit. */

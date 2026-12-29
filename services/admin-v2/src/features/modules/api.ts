@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import type { AiSettings } from '@/features/chats/aiTypes'
 import { designKeys } from '@/features/designer/api'
 import { api } from '@/lib/api'
 import type { PaymentMethod } from '@/types'
@@ -41,6 +42,8 @@ function useModuleChange<A, R>(run: (arg: A) => Promise<R>) {
 export const useSwitchModule = () => useModuleChange(({ id, enabled }: { id: string; enabled: boolean }) => api.put<SystemModule>(`/modules/${enc(id)}`, { enabled }))
 export const useCheckModule = () => useModuleChange((id: string) => api.post<CheckResult>(`/modules/${enc(id)}/check`))
 export const useSaveKey = () => useModuleChange((b: { id: 'sms' | 'google' | 'ai' | 'edo'; key: string; name?: string; companyId?: string }) => api.put<ModuleKeys>(`/modules/${b.id}/key`, b))
+export const useAiSettings = () => useQuery({ queryKey: [...KEY, 'ai'], queryFn: ({ signal }) => api.get<AiSettings>('/modules/ai/settings', undefined, signal) })
+export const useSaveAi = () => useModuleChange((b: AiSettings) => api.put<AiSettings>('/modules/ai/settings', b))
 export const useDropKey = () => useModuleChange((b: { id: 'sms' | 'google' | 'ai' | 'edo'; companyId?: string }) => api.delete<ModuleKeys>(`/modules/${b.id}/key${b.companyId ? `?companyId=${enc(b.companyId)}` : ''}`))
 
 // ---- programs for files

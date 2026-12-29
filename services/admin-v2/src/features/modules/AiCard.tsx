@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { TOPIC_LABEL } from '@/features/chats/ai'
 import type { AiFeature, AiSettings, AiTopic } from '@/features/chats/aiTypes'
-import { useAiLog, useChatSettings, useSaveChatSettings } from '@/features/chats/api'
+import { useAiLog } from '@/features/chats/api'
 import { textareaClass } from '@/features/chats/view'
 import { Card } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
@@ -16,7 +16,7 @@ import { useDraft } from '@/features/settings/useDraft'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { useModuleKeys, useRefreshModules, useSaveKey } from './api'
+import { useAiSettings, useModuleKeys, useSaveAi, useSaveKey } from './api'
 import { ModuleBar } from './ModuleBar'
 
 const FEATURES: [AiFeature, string][] = [
@@ -32,13 +32,12 @@ const FEATURES: [AiFeature, string][] = [
 
 /** «ШІ» (Mod-AI): the provider and its key, what it may do, when it answers by itself, the log */
 export function AiCard() {
-  const saved = useChatSettings().data?.ai
+  const saved = useAiSettings().data
   const keyEnd = useModuleKeys().data?.ai.keyEnd
   const [key, setKey] = useState('')
   const d = useDraft<AiSettings>(saved)
-  const saveSettings = useSaveChatSettings()
+  const saveSettings = useSaveAi()
   const saveKey = useSaveKey()
-  const refresh = useRefreshModules()
   const ai = d.value
   if (!ai || keyEnd === undefined) return <Skeleton className="h-96 rounded-lg" />
   const up = (p: Partial<AiSettings>) => d.up((x) => ({ ...x, ...p }))
@@ -46,8 +45,7 @@ export function AiCard() {
   const reset = () => (d.reset(), setKey(''))
   const save = async () => {
     if (key.trim()) await saveKey.mutateAsync({ id: 'ai', key })
-    if (d.dirty) await saveSettings.mutateAsync({ ai })
-    await refresh()
+    if (d.dirty) await saveSettings.mutateAsync(ai)
   }
   return (
     <>

@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.dependencies import get_db, get_google_auth_service, get_otp_service, get_sms_service
+from src.dependencies import get_db, get_otp_service
 from src.models.reference import Roles
 from src.models.user import Users
 from src.repository.company import company_repo
@@ -38,6 +38,7 @@ from src.services.access import (
     utcnow,
     wrong_password,
 )
+from src.services import modules
 from src.services.auth import hash_password, verify_password, verify_token
 from src.utils.phone import normalize_phone
 
@@ -167,17 +168,22 @@ async def link_accept(data: LinkAccept, request: Request, response: Response, db
 async def sms_send_code(
     data: SMSSendCodeRequest,
     request: Request,
+    db: AsyncSession = Depends(get_db),
 ):
+    sms_service = await modules.sms_service(db)
+    if not sms_service:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Вхід за кодом із SMS вимкнено")
     phone = normalize_phone(data.phone)
     otp_service = get_otp_service(request)
-    sms_service = get_sms_service(request)
-
     code = await otp_service.generate_and_store(phone)
-    sent = await sms_service.send_otp(phone, code)
-    if not sent:
-        logger.warning("SMS delivery failed for %s (OTP still stored)", phone)
-
     result: dict = {"message": "Code sent", "expires_in": settings.OTP_EXPIRE_MINUTES * 60}
+    # every SMS is paid for: a stranger's number gets none, and the answer does not tell it.
+    # The site lets new clients in by SMS later, with its own limit on the number of messages.
+    if not await user_repo.get_by_phone(db, phone):
+        return result
+    if not await sms_service.send_otp(phone, code):
+        await otp_service.delete(phone)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "SMS не надіслано")
     if settings.ENV == "dev":
         result["dev_code"] = code
     return result
@@ -235,12 +241,15 @@ async def sms_verify(
 # ── Google OAuth ──────────────────────────────────────────────────────────────
 
 @router.get("/google", response_model=GoogleAuthUrlResponse)
-async def google_auth_init(request: Request):
+async def google_auth_init(request: Request, panel: bool = False, db: AsyncSession = Depends(get_db)):
+    """`panel` — for employees: Google returns to the admin panel, and an unknown person gets no account."""
+    google_auth = await modules.google_service(db, panel)
+    if not google_auth:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Вхід через Google вимкнено")
     state = secrets.token_urlsafe(32)
     redis = request.app.state.redis
-    await redis.set(f"oauth_state:{state}", "1", ex=600)
+    await redis.set(f"oauth_state:{state}", "panel" if panel else "site", ex=600)
 
-    google_auth = get_google_auth_service(request)
     auth_url = google_auth.get_auth_url(state)
     return GoogleAuthUrlResponse(auth_url=auth_url)
 
@@ -255,18 +264,20 @@ async def google_auth_callback(
 ):
     redis = request.app.state.redis
     state_key = f"oauth_state:{state}"
-    valid = await redis.get(state_key)
-    if not valid:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired state")
-    await redis.delete(state_key)
+    started = await redis.getdel(state_key)
+    if not started:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Почніть вхід ще раз")
+    panel = started == "panel"
 
-    google_auth = get_google_auth_service(request)
+    google_auth = await modules.google_service(db, panel)
+    if not google_auth:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Вхід через Google вимкнено")
     try:
         tokens = await google_auth.exchange_code(code)
         user_info = await google_auth.get_user_info(tokens["access_token"])
     except Exception as exc:
-        logger.error("Google OAuth error: %s", exc)
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Google auth failed")
+        logger.error("Google OAuth error: %s", type(exc).__name__)
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Google не підтвердив вхід")
 
     google_id: str = user_info["sub"]
     email: str = user_info.get("email", "")
@@ -282,6 +293,9 @@ async def google_auth_callback(
         if user:
             # Link Google account to existing email-registered user
             await user_repo.update(db, user, {"google_id": google_id})
+
+    if not user and panel:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Працівника з таким e-mail немає")
 
     if not user:
         role = await _get_or_create_default_role(db)

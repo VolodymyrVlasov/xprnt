@@ -23,13 +23,11 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = ""
     ADMIN_URL: str = "http://localhost:3002"
 
-    # TurboSMS
-    TURBOSMS_API_KEY: str = ""
-    TURBOSMS_SENDER: str = "xprnt"
+    # Keys of the services are entered in «Модулі» and stored encrypted with this secret; empty — with JWT_SECRET.
+    # When it is lost, the keys must be entered again.
+    MODULE_KEYS_SECRET: str = ""
 
-    # Google OAuth
-    GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
+    # where Google returns a client of the site; an employee returns to ADMIN_URL
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
 
     # OTP
