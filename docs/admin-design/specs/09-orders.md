@@ -1,6 +1,6 @@
 # Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
 
-Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html), [Orders-Context](../screens/Orders-Context.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
+Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html), [Orders-Context](../screens/Orders-Context.html), [Order-Send](../screens/Order-Send.html), [Order-Send-Repeat](../screens/Order-Send-Repeat.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
 
 ```
 Журнал замовлень
@@ -229,3 +229,27 @@
 02.12.2026 · Змінено · Orders-Table, Orders-Tab-Pending (нов.), Orders-Tab-Add (нов.); видалено Orders-NoNew, Orders-NewExpanded; усі борди журналу
 Групу «Нові замовлення» поверх таблиці прибрано. У рядку дій праворуч від «+ Нове замовлення» — вкладки «Очікують» (нові від клієнтів, крапка + лічильник) · «Усі» · користувацькі за станами · «+» (Popover: назва, стани, лічильник). Чипи активних фільтрів прибрано — фільтри лише в правому сайдбарі. Пагінацію замінено нескінченною прокруткою з підвантаженням по 50; внизу — лічильник вкладки.
 Код: Вкладки (PUT /users/me/order-tabs), фільтр tab у GET /orders і /orders/count; прибрати групи в таблиці й чипи; віртуалізований список з курсорним підвантаженням замість пагінації; позиція прокрутки на вкладку
+
+## Надіслати клієнту (29.12.2026)
+
+```
+«Надіслати клієнту» — вікно відправки замовлення на підтвердження (рішення Володимира 29.12.2026)
+- ВІДКРИВАЄТЬСЯ САМЕ: після «Оформити замовлення» (над журналом), після «Прийняти замовлення» і коли розрахунок став замовленням. Саме нічого не надсилається. Вимкнути: Налаштування → Повідомлення → «Підтвердження й оплата» → «Не надсилати».
+- ВІДКРИТИ ВРУЧНУ: журнал — контекстне меню рядка й меню «Групові дії» (одне вибране); замовлення — іконка в рядку дій; розмова — кнопка під полем, канал тоді той самий, що в розмові. Вікно скрізь одне.
+- НЕДОСТУПНО з поясненням: розрахунок (для нього є КП), скасоване, повернене, передрук. Виконавці кнопки не бачать.
+- КАНАЛ: останній канал звʼязку. У списку лише ті, що зараз приймають вільний текст; далі e-mail і SMS. Каналу немає — лишається «Копіювати текст».
+- ТЕКСТ один для всіх каналів, з Налаштувань; перед відправкою його можна змінити. Немає значення (строку готовності) — поле червоне, «Надіслати» неактивна.
+- ГОТОВНІСТЬ: дата й «за оплати … до …»: до межі оплати філії (12:00) — сьогодні до 12:00; після неї — сьогодні до кінця дня; неробочий час — наступний робочий день. Оплачене чи за договором — лише дата.
+- ОПЛАТА за формою: LiqPay, monopay — посилання; безготівка — рахунок № і дата; готівка, термінал — «в офісі»; договір, оплачене — так і написано. Посилання в прикладі вигадане.
+- «Копіювати текст» — у буфер, вікно лишається; у хронології «Скопійовано», відправкою не вважається.
+- ШІ звіряє замовлення з розмовою (Chat-AI-Stop), як і раніше.
+- ПІСЛЯ ВІДПРАВКИ: текст стоїть у розмові клієнта, подія — в хронології.
+- Дані: GET /orders/{ref}/confirmation → {mode, text, channel, channels, client, sent, changed}; POST …/confirmation {channel, text, force?} → {sent: true} | {sent: false, diffs, chat}; POST …/confirmation/copied. Надсилає бекенд.
+```
+
+```
+«Надіслати клієнту» — уже надсилали
+- Над полями попередження: коли, яким каналом і хто надіслав востаннє. Кнопка «Надіслати ще раз».
+- «Відтоді замовлення змінено» — якщо після відправки змінились вироби, сума, строк, доставка чи форма оплати: клієнт бачив старий текст.
+- Копіювання тут не показується: невідомо, чи текст надіслали.
+```
