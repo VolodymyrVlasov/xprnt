@@ -27,7 +27,7 @@ const add = (list: string[] | undefined, code: string) => (code && !list?.includ
 const values = (c: Contact, kind: 'phone' | 'email') => c.points.filter((p) => p.kind === kind).map((p) => p.value)
 
 export const indexOf = (db: BafDb, nom: BafNom): BafIndex => ({
-  contacts: db.contacts.map((c) => ({ id: c.id, name: c.name, phones: values(c, 'phone'), emails: values(c, 'email'), bafCodes: c.bafCodes ?? [], companyIds: db.members.filter((m) => m.contact_id === c.id && !m.until).map((m) => m.company_id) })),
+  contacts: db.contacts.map((c) => ({ id: c.id, name: c.name, phones: values(c, 'phone'), emails: values(c, 'email'), bafCodes: c.bafCodes ?? [], companyIds: db.members.filter((m) => m.contactId === c.id && !m.until).map((m) => m.companyId) })),
   companies: db.clientCompanies.map((c) => ({ id: c.id, name: c.name, code: c.code, bafCodes: c.bafCodes ?? [] })),
   items: nom.state.items.map((i) => ({ id: i.id, name: i.name, groupId: i.groupId, bafCode: i.bafCode ?? null })),
   groups: nom.state.groups.map((g) => ({ id: g.id, name: g.name, unit: g.unit })),
@@ -44,7 +44,7 @@ interface Written {
 
 function writeClient(db: BafDb, r: ClientRow, done: Map<string, Written>, since: string): { ids: Written; created: boolean } {
   const target = r.merge && (r.merge.row ? { contactId: null, companyId: null, ...done.get(r.merge.row) } : { contactId: r.merge.by === 'contact' ? r.merge.id! : null, companyId: r.merge.by === 'company' ? r.merge.id! : null })
-  const base = { addresses: [], balance: 0, orders_count: 0, orders_sum: 0, last_order_at: null, manager_name: null, since, archived: false }
+  const base = { addresses: [], balance: 0, ordersCount: 0, ordersSum: 0, lastOrderAt: null, managerName: null, since }
   let created = !r.merge
 
   let contact = db.contacts.find((c) => c.bafCodes?.includes(r.bafCode)) ?? (r.merge?.by === 'contact' ? db.contacts.find((c) => c.id === target?.contactId) : undefined)
@@ -53,7 +53,7 @@ function writeClient(db: BafDb, r: ClientRow, done: Map<string, Written>, since:
   if (from) {
     const points = [...from.phones.map((value) => ({ kind: 'phone' as const, value })), ...(from.email ? [{ kind: 'email' as const, value: from.email }] : [])]
     if (!contact && `${from.first}${from.last}`.trim() && points.length) {
-      contact = { ...base, id: crypto.randomUUID(), name: `${from.first} ${from.last}`.trim(), points: [], note: r.note, duplicate_of: r.duplicateOf ?? null, contract: { id: crypto.randomUUID(), type: 'offer', number: 'Публічна оферта', date: since, terms: 'передоплата 100 %', limit: 0 } }
+      contact = { ...base, id: crypto.randomUUID(), name: `${from.first} ${from.last}`.trim(), points: [], note: r.note, duplicateOf: r.duplicateOf ?? null, contract: { id: crypto.randomUUID(), type: 'offer', number: 'Публічна оферта', date: since, terms: 'передоплата 100 %', limit: 0 } }
       db.contacts.push(contact)
     }
     if (contact) {
@@ -69,18 +69,18 @@ function writeClient(db: BafDb, r: ClientRow, done: Map<string, Written>, since:
   const legal = r.company
   if (legal) {
     if (!company) {
-      company = { ...base, id: crypto.randomUUID(), name: legal.name, source: r.contact ? null : 'Імпорт з BAF', code: null, iban: null, bank: null, vat: '', tax: null, edo: false, address: null, duplicate_of: null, contract: null }
+      company = { ...base, id: crypto.randomUUID(), name: legal.name, source: r.contact ? null : 'Імпорт з BAF', code: null, iban: null, bank: null, vat: null, tax: null, edo: false, address: null, duplicateOf: null, contract: null }
       db.clientCompanies.push(company)
     }
-    company.full_name ||= legal.fullName
+    company.fullName ||= legal.fullName
     company.code ||= legal.code || null
     company.iban ||= legal.iban || null
     company.address ||= legal.address || null
   }
   if (company) company.bafCodes = add(company.bafCodes, r.bafCode)
 
-  if (contact && company && !db.members.some((m) => m.contact_id === contact.id && m.company_id === company.id))
-    db.members.push({ contact_id: contact.id, company_id: company.id, role: 'контактна особа', is_main: !db.members.some((m) => m.contact_id === contact.id && m.is_main && !m.until), since, until: null })
+  if (contact && company && !db.members.some((m) => m.contactId === contact.id && m.companyId === company.id))
+    db.members.push({ contactId: contact.id, companyId: company.id, role: 'контактна особа', isMain: !db.members.some((m) => m.contactId === contact.id && m.isMain && !m.until), since, until: null })
   const inherited = r.merge ? target : null
   return { ids: { contactId: contact?.id ?? inherited?.contactId ?? null, companyId: company?.id ?? (r.merge?.by === 'company' ? inherited?.companyId : null) ?? null }, created }
 }
@@ -178,7 +178,7 @@ export function importBaf(db: BafDb, nom: BafNom, body: ImportBody, at: Date): I
 
 export function bafView(db: BafDb, o: BafOrder): BafOrderView {
   const company = db.clientCompanies.find((c) => c.id === o.companyId)
-  const contactId = o.contactId ?? (company ? (db.members.find((m) => m.company_id === company.id && !m.until)?.contact_id ?? null) : null)
+  const contactId = o.contactId ?? (company ? (db.members.find((m) => m.companyId === company.id && !m.until)?.contactId ?? null) : null)
   const contact = db.contacts.find((c) => c.id === contactId)
   const made = o.orderId ? db.orders.find((x) => x.id === o.orderId) : undefined
   // a deleted order can be made again

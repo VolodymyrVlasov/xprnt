@@ -39,7 +39,7 @@ Node ≥ 20.19 (або 22.12+). Файл `.env` не обовʼязковий: �
 | Змінна | За замовчуванням | Що робить |
 |---|---|---|
 | `VITE_USE_MOCKS` | `true` | `false` вимикає MSW, запити йдуть через Vite-проксі на бекенд |
-| `VITE_REAL_API` | порожньо | розділи через кому, які відповідає order-service, решта лишається на моках. `people` — вхід, профіль, працівники, філії, компанії, права; `catalog` (лише разом із `people`) — номенклатура, обладнання, курси валют, довідники |
+| `VITE_REAL_API` | порожньо | розділи через кому, які відповідає order-service, решта лишається на моках. `people` — вхід, профіль, працівники, філії, компанії, права; `clients` (разом із `people`) — «Клієнти»; `catalog` (разом із `people`) — номенклатура, обладнання, курси валют, довідники |
 | `VITE_IDLE_MINUTES` | `15` | хвилин бездії до вікна «Ви ще тут?» (і стільки ж до завершення сесії) |
 | `VITE_API_TARGET` | `http://localhost:8000` | куди проксі пересилає `/api`, коли моки вимкнені |
 
@@ -172,20 +172,20 @@ src/
 | POST | `/merged-orders` `{ids}` | обʼєднання замовлень одного клієнта |
 | GET | `/preflight/{id}` · `/imposition/{id}` | звіти перевірки макета й спуску полос |
 
-**clients** — контакти й компанії (order-service або окремий сервіс)
+**clients** — контакти й компанії (order-service, `VITE_REAL_API=people,clients`; поля camelCase)
 
 | Метод | Шлях | Для чого |
 |---|---|---|
-| GET | `/contacts?tab&q&balance&companies&archived&cursor` · `/companies?…` · `/clients/count` | списки з курсором і лічильники вкладок |
+| GET | `/contacts?tab&q&balance&companies&cursor` · `/companies?…` · `/clients/count` | списки з курсором і лічильники вкладок |
 | GET · PUT | `/users/me/client-tabs` | вкладки списку клієнтів |
 | GET | `/clients/search?q` | пошук у «Контакт · Платник» (контакти й компанії) |
 | GET · PUT | `/contacts/{id}` · `/companies/{id}` | картка · збереження |
 | POST | `/clients` | новий контакт і/або компанія |
-| PUT | `/members` | звʼязки контакт ↔ компанія (роль, платник за замовчуванням) |
-| POST | `/{contacts\|companies}/{id}/archive` | архівування |
+| PUT | `/members` | звʼязки контакт ↔ компанія (роль, основна компанія, основний контакт, кінець звʼязку) |
+| GET | `/clients/{kind}/{id}/history` | хронологія змін |
 | GET | `/clients/{kind}/{id}/orders` | замовлення клієнта |
-| GET · POST | `/contacts/duplicates?name&phone&email` · `/contacts/merge` | пошук дублікатів · обʼєднання |
-| GET | `/edr/{code}` | реквізити за кодом ЄДРПОУ (зовнішній реєстр) |
+| GET · POST | `/contacts/duplicates?name&phone&email` · `/companies/duplicates?name&code` · `/{contacts\|companies}/merge` | пошук дублікатів · обʼєднання |
+| GET | `/edr/{code}` | реквізити за кодом ЄДРПОУ (зовнішній реєстр, лише в прототипі) |
 
 **notifications** — сповіщення й месенджер
 

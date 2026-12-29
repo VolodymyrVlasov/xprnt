@@ -43,7 +43,7 @@ export function ClientMega({
   const phone = c.points.find((p) => p.kind === 'phone')?.value ?? null
   const email = c.points.find((p) => p.kind === 'email')?.value ?? null
   const messengers = [...new Set(c.points.filter((p) => MESSENGER[p.kind]).map((p) => MESSENGER[p.kind]))]
-  const address = c.addresses.find((a) => a.is_default) ?? c.addresses[0]
+  const address = c.addresses.find((a) => a.isDefault) ?? c.addresses[0]
   const payer = c.companies.find((x) => x.company.id === value.payerCompanyId) ?? null
   const co = payer?.company
 
@@ -79,7 +79,7 @@ export function ClientMega({
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-medium">{c.name}</span>
               <span className="text-xs leading-4 text-muted-foreground">
-                клієнт з {c.since} · {formatInt(c.orders_count)} {plural(c.orders_count, ['замовлення', 'замовлення', 'замовлень'])}
+                клієнт з {c.since} · {formatInt(c.ordersCount)} {plural(c.ordersCount, ['замовлення', 'замовлення', 'замовлень'])}
               </span>
             </div>
           </div>
@@ -98,7 +98,7 @@ export function ClientMega({
             <Line icon={<Truck />}>
               <span className="inline-flex items-center gap-1.5">
                 {address.label}
-                {address.is_default && <DefaultMark />}
+                {address.isDefault && <DefaultMark />}
               </span>
             </Line>
           )}
@@ -144,7 +144,7 @@ export function ClientMega({
                 </Line>
               )}
               <Line icon={<CreditCard />}>
-                {co.vat}
+                {co.vat === null ? 'ПДВ не вказано' : co.vat ? 'Платник ПДВ' : 'Неплатник ПДВ'}
                 {co.edo ? ' · Вчасно.ЕДО' : ''}
               </Line>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -340,7 +340,7 @@ function ClientSearch({
                     <span className="truncate font-medium">{co.name}</span>
                     <span className="num truncate text-xs leading-4 text-muted-foreground">
                       {co.code ? `${co.code.length === 8 ? 'ЄДРПОУ' : 'ІПН'} ${co.code} · ` : ''}
-                      {co.contacts_count} {plural(co.contacts_count, ['контакт', 'контакти', 'контактів'])}
+                      {co.contactsCount} {plural(co.contactsCount, ['контакт', 'контакти', 'контактів'])}
                     </span>
                   </span>
                 </button>

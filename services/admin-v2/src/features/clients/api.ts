@@ -3,9 +3,9 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { useCurrentUser } from '@/features/auth/authStore'
-import { api } from '@/lib/api'
-import type { CursorPage } from '@/types'
-import type { ClientFilter, ClientKind, ClientTab, Company, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
+import { api, ApiError } from '@/lib/api'
+import type { HistoryEvent } from '@/components/shared/HistorySheet'
+import type { ClientDuplicate, ClientFilter, ClientKind, ClientMerge, ClientOrderRow, ClientPage, ClientSearchResult, ClientTab, Company, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
 
 // ---------------------------------------------------------------- journal state (session)
 
@@ -22,7 +22,7 @@ interface ClientsState {
   toggleCol: (kind: ClientKind, col: string) => void
 }
 
-export const defaultClientFilters = (): ClientFilter => ({ q: '', balance: 'all', companies: 'all', archived: false })
+export const defaultClientFilters = (): ClientFilter => ({ q: '', balance: 'all', companies: 'all' })
 
 export const useClientsStore = create<ClientsState>()(
   persist(
@@ -44,17 +44,19 @@ export const useClientsStore = create<ClientsState>()(
   ),
 )
 
-const toQuery = (f: ClientFilter) => ({ q: f.q || undefined, balance: f.balance !== 'all' ? f.balance : undefined, companies: f.companies !== 'all' ? f.companies : undefined, archived: f.archived ? '1' : undefined })
+const toQuery = (f: ClientFilter) => ({ q: f.q || undefined, balance: f.balance !== 'all' ? f.balance : undefined, companies: f.companies !== 'all' ? f.companies : undefined })
 
 // ---------------------------------------------------------------- queries
+
+const path = (kind: ClientKind, id: string) => `/${kind}/${encodeURIComponent(id)}`
 
 export function useClientList(kind: ClientKind, tab: string, f: ClientFilter) {
   const q = { ...toQuery(f), tab, limit: 50 }
   return useInfiniteQuery({
     queryKey: ['clients', 'list', kind, q],
-    queryFn: ({ signal, pageParam }) => api.get<CursorPage<ContactRow | CompanyRow>>(kind === 'contacts' ? '/contacts' : '/companies', { ...q, cursor: pageParam }, signal),
+    queryFn: ({ signal, pageParam }) => api.get<ClientPage<ContactRow | CompanyRow>>(kind === 'contacts' ? '/contacts' : '/companies', { ...q, cursor: pageParam }, signal),
     initialPageParam: '0',
-    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
   })
 }
@@ -87,18 +89,27 @@ export function useSaveClientTabs() {
   })
 }
 
-export const useContact = (id: string | null) => useQuery({ queryKey: ['clients', 'contact', id], queryFn: () => api.get<ContactView>(`/contacts/${encodeURIComponent(id!)}`), enabled: Boolean(id) })
-export const useCompany = (id: string | null) => useQuery({ queryKey: ['clients', 'company', id], queryFn: () => api.get<CompanyView>(`/companies/${encodeURIComponent(id!)}`), enabled: Boolean(id) })
+/** retry only what may pass the second time */
+const retry = (n: number, e: Error) => n < 2 && !(e instanceof ApiError && e.status < 500)
+/** `base` — SAMPLE_CLIENTS for the sections that are not on the server yet */
+export const useContact = (id: string | null, base = '') => useQuery({ queryKey: ['clients', 'contact', base, id], queryFn: () => api.get<ContactView>(base + path('contacts', id!)), enabled: Boolean(id), retry })
+export const useCompany = (id: string | null, base = '') => useQuery({ queryKey: ['clients', 'company', base, id], queryFn: () => api.get<CompanyView>(base + path('companies', id!)), enabled: Boolean(id), retry })
+export const useClientOrders = (kind: ClientKind, id: string | null) => useQuery({ queryKey: ['clients', 'orders', kind, id], queryFn: () => api.get<ClientOrderRow[]>(`/clients${path(kind, id!)}/orders`), enabled: Boolean(id) })
+export const useClientHistory = (kind: ClientKind, id: string | null) => useQuery({ queryKey: ['clients', 'history', kind, id], queryFn: () => api.get<HistoryEvent[]>(`/clients${path(kind, id!)}/history`), enabled: Boolean(id) })
+/** contacts and companies to pick from; empty q — the newest */
+export const useClientSearch = (q: string) =>
+  useQuery({ queryKey: ['clients', 'pick', q], queryFn: ({ signal }) => api.get<ClientSearchResult>('/clients/search', { q: q || undefined }, signal), placeholderData: keepPreviousData })
 
 // ---------------------------------------------------------------- writes (side effects stay with the caller)
 
-export const saveContact = (id: string, b: Partial<Contact>) => api.put<ContactView>(`/contacts/${encodeURIComponent(id)}`, b)
-export const saveCompany = (id: string, b: Partial<Company>) => api.put<CompanyView>(`/companies/${encodeURIComponent(id)}`, b)
-export const createClient = (b: { contact?: Partial<Contact> & { name: string }; company?: Partial<Company> & { name: string }; link_company_id?: string; role?: string }) =>
-  api.post<{ contact_id: string | null; company_id: string | null }>('/clients', b)
-export const setMember = (b: { contact_id: string; company_id: string; role?: string; is_main?: boolean; until?: string | null }) => api.put('/members', b)
-export const archiveClient = (kind: ClientKind, id: string) => api.post(`/${kind}/${encodeURIComponent(id)}/archive`)
-export const findDuplicates = (b: { name?: string; phone?: string; email?: string; exclude?: string }) =>
-  api.get<Array<{ id: string; name: string; phone: string | null; companies: string[]; exact: boolean }>>('/contacts/duplicates', b)
+/** `ignoreDuplicates` — «Це інша людина» was chosen: the same phone or code does not stop saving */
+type Input<T> = Partial<T> & { ignoreDuplicates?: boolean }
+
+export const saveContact = (id: string, b: Input<Contact>) => api.put<ContactView>(path('contacts', id), b)
+export const saveCompany = (id: string, b: Input<Company>) => api.put<CompanyView>(path('companies', id), b)
+export const createClient = (b: { contact?: Input<Contact>; company?: Input<Company>; linkContactId?: string; linkCompanyId?: string }) =>
+  api.post<{ contactId: string | null; companyId: string | null }>('/clients', b)
+export const setMember = (b: { contactId: string; companyId: string; role?: string; isMain?: boolean; isMainContact?: boolean; until?: string }) => api.put('/members', b)
+export const findDuplicates = (kind: ClientKind, b: { name?: string; phone?: string; email?: string; code?: string; exclude?: string }) => api.get<ClientDuplicate[]>(`/${kind}/duplicates`, b)
 export const edrLookup = (code: string) => api.get<EdrResult>(`/edr/${encodeURIComponent(code)}`)
-export const mergeContacts = (b: { keep_id: string; drop_id: string; name: string; phone: string | null; email: string | null; manager: string | null }) => api.post<ContactView>('/contacts/merge', b)
+export const mergeClients = (kind: ClientKind, b: ClientMerge, base = '') => api.post<ContactView | CompanyView>(`${base}/${kind}/merge`, b)

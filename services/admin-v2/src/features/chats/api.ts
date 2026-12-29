@@ -2,6 +2,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
+import { SAMPLE_CLIENTS } from '@/lib/env'
 
 import type { AiLogRow } from './aiTypes'
 import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, ReachView, IncomingMessage, RoomMessage, RoomRow } from './types'
@@ -54,7 +55,7 @@ export const useAutoReply = (id: string) => useWrite((act: 'send' | 'hold') => a
 export const useSaveRequisites = () => {
   const qc = useQueryClient()
   return useWrite(async (b: { companyId: string; values: Record<string, string> }) => {
-    await api.put(`/companies/${enc(b.companyId)}`, b.values)
+    await api.put(`${SAMPLE_CLIENTS}/companies/${enc(b.companyId)}`, b.values)
     void qc.invalidateQueries({ queryKey: ['clients'] })
   })
 }

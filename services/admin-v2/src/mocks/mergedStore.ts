@@ -46,8 +46,8 @@ export function onContract(db: MergedDb, payerId: string) {
 
 export function payerOf(db: MergedDb, id: string) {
   const company = db.clientCompanies.find((c) => c.id === id)
-  const link = company && (db.members.find((m) => m.company_id === id && m.is_main) ?? db.members.find((m) => m.company_id === id))
-  const contact = db.contacts.find((c) => c.id === (company ? link?.contact_id : id))
+  const link = company && (db.members.find((m) => m.companyId === id && m.isMain) ?? db.members.find((m) => m.companyId === id))
+  const contact = db.contacts.find((c) => c.id === (company ? link?.contactId : id))
   const contract = realContract(company ? company.contract : contact?.contract)
   return company || contact ? { id, name: (company ?? contact)!.name, company, contact, contract, rule: contract?.billing ?? ({ kind: 'manual' } as MergedRule) } : null
 }
@@ -173,7 +173,7 @@ export function candidates(db: MergedDb, payerId: string): MergedCandidate[] {
 /** payers for the picker: those with unpaid orders first */
 export function payers(db: MergedDb, q: string, ids?: string[]): MergedPayer[] {
   const need = q.trim().toLowerCase()
-  const known = ids ?? [...db.clientCompanies.filter((c) => !c.archived), ...db.contacts.filter((c) => !c.archived)].filter((c) => c.name.toLowerCase().includes(need)).map((c) => c.id)
+  const known = ids ?? [...db.clientCompanies, ...db.contacts].filter((c) => c.name.toLowerCase().includes(need)).map((c) => c.id)
   return known
     .flatMap((id) => {
       const p = payerOf(db, id)

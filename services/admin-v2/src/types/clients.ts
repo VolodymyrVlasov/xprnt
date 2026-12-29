@@ -1,7 +1,7 @@
 /**
  * Clients (specs/15-clients, CHANGELOG 04–07.12): a CONTACT is a person, a COMPANY is a payer;
- * many-to-many through company_members (role, is_main, since, until). Mock contract — to be
- * confirmed with the backend.
+ * many-to-many through company_members (role, isMain, isMainContact, since, until). The contract of
+ * order-service (schemas/clients.py).
  */
 import type { PayTerms } from '@/features/contracts/types'
 import type { MergedRule } from '@/features/merged/types'
@@ -21,7 +21,7 @@ export interface DeliveryAddress {
   /** «НП Київ, відд. №12» */
   label: string
   type: 'np' | 'pickup' | 'taxi'
-  is_default: boolean
+  isDefault: boolean
 }
 
 /** Contract / public offer — a separate document linked to the client; payment terms live in it. */
@@ -46,15 +46,14 @@ export interface Contact {
   addresses: DeliveryAddress[]
   /** − debt, + prepayment, ₴ */
   balance: number
-  orders_count: number
-  orders_sum: number
-  last_order_at: string | null
-  manager_name: string | null
+  ordersCount: number
+  ordersSum: number
+  lastOrderAt: string | null
+  managerName: string | null
   since: string
-  note: string
+  note?: string
   /** possible duplicate of another contact (yellow triangle on the avatar) */
-  duplicate_of: string | null
-  archived: boolean
+  duplicateOf: string | null
   contract: Contract | null
   /** codes in BAF the record was imported by; several after a merge */
   bafCodes?: string[]
@@ -64,7 +63,7 @@ export interface Company {
   id: string
   /** name with the legal form as free text: «ТОВ «Кавова гільдія»», «ФОП Лисенко С. О.» */
   name: string
-  full_name?: string
+  fullName?: string
   email?: string | null
   phone?: string | null
   /** created by the system without a contact: «Імпорт банку», «Вчасно.ЕДО» */
@@ -72,54 +71,59 @@ export interface Company {
   /** ЄДРПОУ / ІПН — optional, not unique */
   code: string | null
   iban: string | null
-  bank: string | null
-  vat: string
+  bank?: string | null
+  /** null — not known */
+  vat: boolean | null
   /** single tax or the general system; null — not known */
   tax: 'single' | 'general' | null
   edo: boolean
   address: string | null
   addresses: DeliveryAddress[]
   balance: number
-  orders_count: number
-  orders_sum: number
-  last_order_at: string | null
-  manager_name: string | null
+  ordersCount: number
+  ordersSum: number
+  lastOrderAt: string | null
+  managerName: string | null
   since: string
-  duplicate_of: string | null
-  archived: boolean
+  duplicateOf: string | null
   contract: Contract | null
   /** codes in BAF the record was imported by; several after a merge */
   bafCodes?: string[]
 }
 
 export interface CompanyMember {
-  contact_id: string
-  company_id: string
+  contactId: string
+  companyId: string
   /** «директор», «бухгалтер», «контактна особа» */
   role: string
-  is_main: boolean
+  /** the main company of the contact */
+  isMain: boolean
+  /** the main contact of the company; when nobody is marked, the first one is */
+  isMainContact?: boolean
   since: string
   until: string | null
 }
 
 export interface ContactView extends Contact {
-  companies: Array<{ company: Company; role: string; is_main: boolean }>
+  /** `isMain` — the main company of this contact */
+  companies: Array<{ company: Company; role: string; isMain: boolean }>
 }
 
 export interface CompanyView extends Company {
-  members: Array<{ contact: Contact; role: string; is_main: boolean }>
+  /** `isMain` — the main contact of this company */
+  members: Array<{ contact: Contact; role: string; isMain: boolean }>
 }
 
 export interface ClientSearchResult {
   contacts: Array<{ id: string; name: string; phone: string | null; companies: string[]; duplicate: boolean }>
-  companies: Array<{ id: string; name: string; code: string | null; contacts_count: number }>
+  companies: Array<{ id: string; name: string; code: string | null; contactsCount: number }>
 }
 
 /** «Замовлення» of the client screen: ours and the ones imported from BAF */
 export interface ClientOrderRow {
   id: string
   number: string
-  created_at: string
+  createdAt: string
   /** null — an order of BAF */
   status: OrderStatus | null
   bafState: string | null
@@ -134,15 +138,14 @@ export interface ContactRow {
   phone: string | null
   messengers: Array<'viber' | 'telegram' | 'whatsapp'>
   telegram: string | null
-  main_company: string | null
-  companies_extra: number
+  mainCompany: string | null
+  companiesExtra: number
   balance: number
-  orders_sum: number
-  orders_count: number
-  last_order_at: string | null
-  manager_name: string | null
-  duplicate_of: string | null
-  archived: boolean
+  ordersSum: number
+  ordersCount: number
+  lastOrderAt: string | null
+  managerName: string | null
+  duplicateOf: string | null
 }
 
 /** Row of the companies journal (Clients-Companies) */
@@ -150,21 +153,44 @@ export interface CompanyRow {
   id: string
   name: string
   code: string | null
-  main_contact: string | null
-  contacts_extra: number
+  mainContact: string | null
+  contactsExtra: number
   /** created by the system (bank import, Вчасно.ЕДО) without a contact */
   source: string | null
   edo: boolean
   contract: string | null
   balance: number
-  orders_sum: number
-  orders_count: number
-  manager_name: string | null
-  duplicate_of: string | null
-  archived: boolean
+  ordersSum: number
+  ordersCount: number
+  managerName: string | null
+  duplicateOf: string | null
 }
 
 export type ClientKind = 'contacts' | 'companies'
+
+/** a journal page of clients */
+export interface ClientPage<T> {
+  total: number
+  items: T[]
+  nextCursor: string | null
+}
+
+/** a record that looks like the one being entered; `exact` — the same phone, e-mail or code */
+export interface ClientDuplicate {
+  id: string
+  name: string
+  phone: string | null
+  code: string | null
+  companies: string[]
+  exact: boolean
+}
+
+/** «Обʼєднати дублікати»: the values chosen from the record that goes away, by field; the rest stays */
+export interface ClientMerge {
+  keepId: string
+  mergeId: string
+  fields: string[]
+}
 
 /** saved filter tab of the clients journal («Постійні», «З боргом») */
 export interface ClientTab {
@@ -179,14 +205,13 @@ export interface ClientFilter {
   q?: string
   balance?: 'all' | 'debt' | 'overpaid'
   companies?: 'all' | 'with' | 'personal'
-  min_orders?: number
-  archived?: boolean
+  minOrders?: number
 }
 
 export interface EdrResult {
   code: string
   name: string
-  full_name: string
+  fullName: string
   address: string
   head: string | null
   vat: boolean

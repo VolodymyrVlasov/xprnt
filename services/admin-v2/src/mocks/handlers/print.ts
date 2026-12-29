@@ -94,8 +94,8 @@ export const printHandlers = [
       if (!from || !to || from > to) return error(422, 'Перевірте період')
       const entries = store.entriesOf(db, clientId, clientOf)
       const companyId = q('companyId') || store.mainCompany(db, entries)
-      const member = db.members.find((m) => m.company_id === clientId && m.is_main)
-      const buyer = store.buyerOf(db, company ? { payer_company_id: clientId, contact_id: member?.contact_id ?? null } : { payer_company_id: null, contact_id: clientId }, '')
+      const member = db.members.find((m) => m.companyId === clientId && m.isMain)
+      const buyer = store.buyerOf(db, company ? { payer_company_id: clientId, contact_id: member?.contactId ?? null } : { payer_company_id: null, contact_id: clientId }, '')
       return HttpResponse.json({ sellers: store.sellersOf(db), branch: store.branchOf(db), companyId, buyer, from, to, ...store.reconcile(entries, companyId, from, to) } satisfies Reconciliation)
     }),
   ),

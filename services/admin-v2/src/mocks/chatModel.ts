@@ -16,9 +16,9 @@ export const accessOf = (u: User): RoleAccess => chatStore.get().settings.access
 const contactOf = (c: StoredChat) => (c.contactId ? db.contacts.find((x) => x.id === c.contactId) : undefined)
 const companiesOf = (contactId: string) =>
   db.members
-    .filter((m) => m.contact_id === contactId && !m.until)
-    .sort((a, b) => Number(b.is_main) - Number(a.is_main))
-    .flatMap((m) => db.clientCompanies.find((x) => x.id === m.company_id) ?? [])
+    .filter((m) => m.contactId === contactId && !m.until)
+    .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+    .flatMap((m) => db.clientCompanies.find((x) => x.id === m.companyId) ?? [])
 export const contactOption = (c: Contact): ContactOption => ({ id: c.id, name: c.name, company: companiesOf(c.id)[0]?.name ?? null, phone: c.points.find((p) => p.kind === 'phone')?.value ?? null })
 
 const CLOSED = ['successful', 'canceled', 'returned']
@@ -130,7 +130,7 @@ export function viewOf(c: StoredChat, u: User): ChatView {
   const contact = contactOf(c)
   const prices = CAPABILITIES[u.role.role].canSeePrices
   const canReply = accessOf(u).clients === 'reply'
-  const twin = contact && db.contacts.find((x) => x.duplicate_of === contact.id || x.id === contact.duplicate_of)
+  const twin = contact && db.contacts.find((x) => x.duplicateOf === contact.id || x.id === contact.duplicateOf)
   return {
     ...rowOf(c, u),
     identities: c.identities.map((i) => ({ ...i, reply: replyOf(c, i.channel) })),

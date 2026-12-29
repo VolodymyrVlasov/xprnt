@@ -362,7 +362,7 @@ export const chatHandlers = [
       let contact = db.contacts.find((x) => x.id === b.contactId)
       if (!contact && b.contact) {
         if (!b.contact.name.trim()) return error(422, 'Вкажіть імʼя')
-        contact = { id: crypto.randomUUID(), name: b.contact.name.trim(), points: b.contact.phone.trim() ? [{ kind: 'phone', value: b.contact.phone.trim() }] : [], addresses: [], balance: 0, orders_count: 0, orders_sum: 0, last_order_at: null, manager_name: nameOf(user), since: now().toISOString().slice(0, 10), note: '', duplicate_of: null, archived: false, contract: null }
+        contact = { id: crypto.randomUUID(), name: b.contact.name.trim(), points: b.contact.phone.trim() ? [{ kind: 'phone', value: b.contact.phone.trim() }] : [], addresses: [], balance: 0, ordersCount: 0, ordersSum: 0, lastOrderAt: null, managerName: nameOf(user), since: now().toISOString().slice(0, 10), note: '', duplicateOf: null, contract: null }
         db.contacts.unshift(contact)
       }
       if (!contact) return error(404, 'Контакт не знайдено')

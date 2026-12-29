@@ -110,7 +110,7 @@ describe('clients', () => {
     run(d)
     expect(db.contacts.length).toBe(people + 1)
     const id = db.contacts.at(-1)!.id
-    expect(db.members.filter((m) => m.contact_id === id).map((m) => db.clientCompanies.find((c) => c.id === m.company_id)!.name)).toEqual(['ТОВ «Один»', 'ТОВ «Два»'])
+    expect(db.members.filter((m) => m.contactId === id).map((m) => db.clientCompanies.find((c) => c.id === m.companyId)!.name)).toEqual(['ТОВ «Один»', 'ТОВ «Два»'])
   })
 })
 
