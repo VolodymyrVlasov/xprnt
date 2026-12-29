@@ -5,7 +5,6 @@ import { useCurrentUser } from '@/features/auth/authStore'
 import { Card, Chip } from '@/features/money/parts'
 import { formatDate } from '@/lib/format'
 import { useUiStore } from '@/lib/uiStore'
-import { usePageTitle } from '@/lib/usePageTitle'
 
 import { byType, CHANGE_LABEL, type ChangeType, type Release, RELEASES, VERSION } from './releases'
 
@@ -15,14 +14,13 @@ const CHIP: Record<ChangeType, string> = {
   fixed: 'bg-muted text-muted-foreground',
 }
 
-/** «Про програму» (/about, About): the version and what has changed, for every role */
-export function AboutPage() {
-  usePageTitle('Про програму')
+/** «Про програму», the first item of the section /help (About): the version and what has changed */
+export function AboutPanel() {
   const { id } = useCurrentUser()
   const setSeenVersion = useUiStore((s) => s.setSeenVersion)
   useEffect(() => setSeenVersion(id, VERSION), [id, setSeenVersion])
   return (
-    <div className="flex w-full max-w-[880px] flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <section aria-label="Версія програми" className="flex items-center justify-between gap-4 rounded-lg border bg-card p-4">
         <Logo />
         <span className="num text-right">

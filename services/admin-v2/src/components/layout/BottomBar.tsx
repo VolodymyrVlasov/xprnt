@@ -1,5 +1,5 @@
 import { CircleHelp, LogOut, Menu, Moon, Sun } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { logout } from '@/features/auth/api'
 import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
-import { bottomNavFor, navGroupsFor, navItemForPath } from '@/lib/permissions'
+import { bottomNavFor, HELP_ITEM, type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
@@ -56,6 +56,16 @@ export function BottomBar() {
   )
 }
 
+function MenuRow({ item: i, on, onClick, children }: { item: NavItem; on: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <Link to={i.path} onClick={onClick} aria-current={on ? 'page' : undefined} className={cn('flex h-11 items-center gap-3 rounded-md px-2 text-[15px] text-sidebar-foreground no-underline', on && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground')}>
+      <i.icon className={cn('size-5 flex-none', on && 'text-sidebar-primary')} />
+      {i.label}
+      {children}
+    </Link>
+  )
+}
+
 function MenuSheet({ open, onOpenChange, activeKey }: { open: boolean; onOpenChange: (v: boolean) => void; activeKey: string | undefined }) {
   const role = useRole()
   const navigate = useNavigate()
@@ -78,19 +88,20 @@ function MenuSheet({ open, onOpenChange, activeKey }: { open: boolean; onOpenCha
             <div key={g.label} className="flex flex-col px-2 pt-2">
               <span className="px-2 py-1 text-xs font-medium text-muted-foreground">{g.label}</span>
               {g.items.map((i) => {
-                const on = i.key === activeKey
                 const n = i.counter ? counters?.[i.counter] : undefined
                 return (
-                  <Link key={i.key} to={i.path} onClick={close} aria-current={on ? 'page' : undefined} className={cn('flex h-11 items-center gap-3 rounded-md px-2 text-[15px] text-sidebar-foreground no-underline', on && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground')}>
-                    <i.icon className={cn('size-5 flex-none', on && 'text-sidebar-primary')} />
-                    {i.label}
-                    {i.key === 'about' && newVersion && <NewDot className="ml-auto" />}
+                  <MenuRow key={i.key} item={i} on={i.key === activeKey} onClick={close}>
                     {n ? <span className="num ml-auto text-xs text-muted-foreground">{n}</span> : null}
-                  </Link>
+                  </MenuRow>
                 )
               })}
             </div>
           ))}
+        </div>
+        <div className="flex-none border-t p-2">
+          <MenuRow item={HELP_ITEM} on={activeKey === HELP_ITEM.key} onClick={close}>
+            {newVersion && <NewDot className="ml-auto" />}
+          </MenuRow>
         </div>
         <div className="flex flex-none items-center justify-between border-t p-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
           <Button variant="ghost" size="icon-lg" aria-label={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>

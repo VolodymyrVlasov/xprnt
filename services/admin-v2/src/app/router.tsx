@@ -7,7 +7,6 @@ import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
 
 import {
-  AboutPage,
   AccountsPage,
   BafImportPage,
   BafOrderPage,
@@ -35,6 +34,7 @@ import {
   GarmentEditPage,
   GarmentImportPage,
   GarmentListPage,
+  HelpPage,
   ImpositionListPage,
   ImpositionPage,
   MergedDocPage,
@@ -138,7 +138,10 @@ export const router = createBrowserRouter([
               { path: '/system/settings/contracts/templates/:id', element: <TemplateTextPage /> },
               { path: '/system/settings/dictionaries', element: <DictionariesPage /> },
               { path: '/profile', element: <ProfilePage /> },
-              { path: '/about', element: <AboutPage /> },
+              // :topic is a key of HELP; without it — the version and its changes
+              { path: '/help', element: <HelpPage /> },
+              { path: '/help/:topic', element: <HelpPage /> },
+              { path: '/about', element: <Navigate to="/help" replace /> },
               // ?order= is the number of the opened order
               { path: '/cash', element: <PosPage /> },
               { path: '/cash/receipts', element: <CashPage /> },
