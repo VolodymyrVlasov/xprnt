@@ -22,7 +22,7 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/system/modules')) return 'Modules'
   if (pathname.startsWith('/system/settings')) return 'Settings'
   if (pathname.startsWith('/profile')) return 'Profile'
-  if (pathname.startsWith('/about')) return 'About'
+  if (pathname.startsWith('/help')) return 'About'
   if (pathname.startsWith('/clients')) return 'Clients'
   if (pathname.startsWith('/catalog/products')) return 'Products'
   if (pathname.startsWith('/catalog/constructor')) return 'Constructor'
@@ -32,3 +32,16 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/admin/purge')) return 'Purge'
   return 'Layout'
 }
+
+/** the topic in the section «Довідка і про програму»; the program itself stands first there */
+export const helpPath = (key: string) => (key === 'About' ? '/help' : `/help/${key}`)
+
+/** Topics of the section in the order of the menu. */
+export const HELP_GROUPS: Array<{ label: string; keys: string[] }> = [
+  { label: 'Початок', keys: ['Login', 'Layout'] },
+  { label: 'Робота', keys: ['Dashboard', 'Chat', 'Orders', 'Order-New', 'Calc', 'Order-Detail', 'History', 'Related', 'Print', 'Merged', 'Cash', 'Bank'] },
+  { label: 'Аналітика', keys: ['Analytics'] },
+  { label: 'Каталоги', keys: ['Products', 'Constructor', 'Nomenclature', 'Clients', 'Contracts'] },
+  { label: 'Цех', keys: ['Preflight', 'Imposition', 'Schedule', 'Equipment', 'Stock'] },
+  { label: 'Система', keys: ['Profile', 'Companies', 'Branches', 'Employees', 'Modules', 'Settings', 'Purge'] },
+]

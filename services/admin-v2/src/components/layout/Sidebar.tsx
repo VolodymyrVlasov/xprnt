@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
-import { type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
+import { HELP_ITEM, type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
@@ -57,7 +57,6 @@ export function Sidebar() {
                   active={item.key === activeKey}
                   collapsed={collapsed}
                   count={item.counter ? counters?.[item.counter] : undefined}
-                  dot={item.key === 'about' && newVersion}
                 />
               ))}
             </div>
@@ -65,7 +64,8 @@ export function Sidebar() {
         ))}
       </div>
 
-      <div className={cn('mt-auto flex-none border-t border-sidebar-border', collapsed ? 'flex justify-center px-1.5 py-2' : 'p-2')}>
+      <div className={cn('mt-auto flex-none border-t border-sidebar-border', collapsed ? 'flex flex-col items-center gap-0.5 px-1.5 py-2' : 'flex flex-col gap-0.5 p-2')}>
+        <SidebarItem item={HELP_ITEM} active={activeKey === HELP_ITEM.key} collapsed={collapsed} dot={newVersion} />
         {collapsed ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -89,7 +89,7 @@ export function Sidebar() {
 const itemClass =
   'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-sm whitespace-nowrap text-sidebar-foreground no-underline hover:bg-sidebar-accent hover:no-underline'
 
-function SidebarItem({ item, active, collapsed, count, dot }: { item: NavItem; active: boolean; collapsed: boolean; count?: number; dot: boolean }) {
+function SidebarItem({ item, active, collapsed, count, dot }: { item: NavItem; active: boolean; collapsed: boolean; count?: number; dot?: boolean }) {
   const Icon = item.icon
   const link = (
     <Link

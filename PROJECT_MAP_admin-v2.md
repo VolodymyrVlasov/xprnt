@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Про програму»; based on develop 0a00187)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Довідка і про програму»; based on develop c7a5f6b)_
 
 ## Service overview
 | Item | Value |
@@ -10,7 +10,7 @@ _Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Про �
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 385 екранів: 379 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 386 екранів: 380 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
 | Tests | vitest: 39 файлів, 537 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
@@ -61,7 +61,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/contracts | Договори з клієнтами й публічна оферта: журнал, документ, додаткові угоди, редактор тексту, налаштування — див. «Contracts module» |
 | features/settings | «Налаштування»: друк, повідомлення, знижки, курси валют, довідники — див. «Settings module» |
 | features/profile | «Профіль»: свої дані, пароль, сеанси, графік, тема |
-| features/about | «Про програму»: `releases.json` — версії й зміни (єдине місце номера версії, його читає й `release.yml`), `useNewVersion` — крапка в меню |
+| features/about | `releases.json` — версії й зміни (єдине місце номера версії, його читає й `release.yml`), `AboutPanel` — картки версій у розділі /help, `useNewVersion` — крапка в меню |
 | features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
 | features/pos | «Каса» → «Оплата»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
 | features/print-forms | Друковані форми: вікно друку, аркуші A4, наліпки, чек 58 мм — див. «Print forms module» |
@@ -79,7 +79,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
 | features/equipment | Обладнання: журнал з папками, картка (опції, навчання, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (`orderMachines.ts`), іконки, `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
-| features/help | Тексти довідки з бордів Help-* (`content.ts`), тема за маршрутом (`topic.ts`) |
+| features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts` |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | features/stock | «Склад»: залишки, документи, надходження, списання, переоблік, переміщення між філіями; `model.ts` — чисті правила, `parts.tsx` — спільні частини, `scan.tsx` — «Розпізнати документ» і перегляд файлу |
@@ -126,7 +126,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings/{print, messages, discounts, rates, dictionaries} | Налаштування (admin) |
 | /profile | Профіль (усі ролі) |
-| /about | Про програму: версія й історія змін (усі ролі) |
+| /help, /help/:topic | Довідка і про програму: версія, історія змін, довідка всіх розділів (усі ролі); /about → /help |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 

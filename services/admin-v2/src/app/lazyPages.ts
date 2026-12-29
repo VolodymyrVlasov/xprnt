@@ -64,7 +64,7 @@ export const MessagesPage = lazy(() => import('@/features/settings/MessagesPage'
 export const DiscountsPage = lazy(() => import('@/features/settings/DiscountsPage').then((m) => ({ default: m.DiscountsPage })))
 export const RatesPage = lazy(() => import('@/features/settings/RatesPage').then((m) => ({ default: m.RatesPage })))
 export const DictionariesPage = lazy(() => import('@/features/settings/DictionariesPage').then((m) => ({ default: m.DictionariesPage })))
-export const AboutPage = lazy(() => import('@/features/about/AboutPage').then((m) => ({ default: m.AboutPage })))
+export const HelpPage = lazy(() => import('@/features/help/HelpPage').then((m) => ({ default: m.HelpPage })))
 export const ProfilePage = lazy(() => import('@/features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 export const ContractsPage = lazy(() => import('@/features/contracts/ContractsPage').then((m) => ({ default: m.ContractsPage })))
 export const ContractPage = lazy(() => import('@/features/contracts/ContractPage').then((m) => ({ default: m.ContractPage })))
