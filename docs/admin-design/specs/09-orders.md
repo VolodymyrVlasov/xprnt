@@ -1,6 +1,6 @@
 # Замовлення — журнал: таблиця, панель, вибір кількох і групові дії, друк, порожньо, завантаження, довідка
 
-Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html), [Orders-Context](../screens/Orders-Context.html), [Order-Send](../screens/Order-Send.html), [Order-Send-Repeat](../screens/Order-Send-Repeat.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
+Екрани: [Orders-Table](../screens/Orders-Table.html), [Orders-Tab-Pending](../screens/Orders-Tab-Pending.html), [Orders-Tab-Add](../screens/Orders-Tab-Add.html), [Orders-Panel](../screens/Orders-Panel.html), [Orders-Multi](../screens/Orders-Multi.html), [Orders-Print](../screens/Orders-Print.html), [Orders-BulkStatus](../screens/Orders-BulkStatus.html), [Orders-Merge](../screens/Orders-Merge.html), [Orders-Merge-Busy](../screens/Orders-Merge-Busy.html), [Orders-Comment](../screens/Orders-Comment.html), [Orders-Busy](../screens/Orders-Busy.html), [Orders-Busy-Tray](../screens/Orders-Busy-Tray.html), [Orders-States](../screens/Orders-States.html), [Orders-Loading](../screens/Orders-Loading.html), [Orders-Error](../screens/Orders-Error.html), [Orders-Basis](../screens/Orders-Basis.html), [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html), [Orders-Context](../screens/Orders-Context.html), [Order-Send](../screens/Order-Send.html), [Order-Send-Repeat](../screens/Order-Send-Repeat.html), [Auto-Message](../screens/Auto-Message.html), [Auto-Message-States](../screens/Auto-Message-States.html), [Orders-Shortcuts](../screens/Orders-Shortcuts.html), [Help-Orders](../screens/Help-Orders.html)
 
 ```
 Журнал замовлень
@@ -252,4 +252,29 @@
 - Над полями попередження: коли, яким каналом і хто надіслав востаннє. Кнопка «Надіслати ще раз».
 - «Відтоді замовлення змінено» — якщо після відправки змінились вироби, сума, строк, доставка чи форма оплати: клієнт бачив старий текст.
 - Копіювання тут не показується: невідомо, чи текст надіслали.
+```
+
+## Автоматичні повідомлення (29.12.2026)
+
+```
+Автоматичні повідомлення клієнту: 30 секунд на скасування чи паузу (рішення Володимира 29.12.2026)
+- ПОДІЇ: оплату отримано; готове (самовивіз або доставка); відправлено; скасовано. Які з них автоматичні — Налаштування → Повідомлення. «Готове» відтепер автоматично.
+- ОПЛАТА: щойно замовлення оплачене повністю (сама оплата знайдена чи проведена вручну), воно саме переходить «Оплачено» → «В роботі»: спуск бере його в чергу, друкар бачить. У хронології «Оплачено, взято в роботу автоматично». Замовлення із сайту, яке ще не прийняв менеджер, стартує після прийняття. За договором без оплати в роботу переводить менеджер, як і раніше. Передрук теж.
+- СКАСОВАНО ПРОВЕДЕННЯ оплати: замовлення, яке стартувало саме й ще не друкується, повертається в «Очікує»; запущене людиною лишається.
+- ПЛАШКА праворуч унизу на будь-якій сторінці: номер (посилання на замовлення), подія, канал, клієнт, зворотний відлік, початок тексту; клік по тексту показує його повністю. «Скасувати» — не піде зовсім. «Пауза» — чекає, доки людина натисне «Надіслати зараз» або «Скасувати».
+- ХТО БАЧИТЬ: той, хто змінив стан чи провів оплату, і відповідальний менеджер. Зупинити може кожен із них.
+- НІКОГО НЕМАЄ на сторінці — повідомлення все одно йде через 30 секунд: чекає сервер, а не браузер.
+- СТАН ПОВЕРНУЛИ за цей час — повідомлення не йде, у хронології причина. Текст складається в мить відправки.
+- ПОЗА ГОДИНАМИ (9:00–20:00) чекає ранку: у плашці «о 09:00», її можна закрити або скасувати повідомлення.
+- НЕМАЄ КАНАЛУ чи значення (ТТН) — не йде, у хронології написано чому.
+- ПІСЛЯ ВІДПРАВКИ 6 секунд видно «Надіслано»; текст стоїть у розмові клієнта з підписом «Автоматично» і не рахується відповіддю на його питання.
+- Кілька замовлень в одному зведеному: одна оплата, тож окремих повідомлень немає; у роботу переходять усі закриті.
+- Дані: GET /outbox → [{id, order, event, channel, client, text, state: count | paused | morning | sent, left, from}]; POST /outbox {ids, action: cancel | pause | send} → {late, items}. Далі — WebSocket.
+```
+
+```
+Автоматичні повідомлення — стани плашки
+- Відлік; розгорнутий текст; на паузі; поза годинами; надіслано; понад два — короткі рядки зі «Скасувати всі».
+- Плашка одна на всі повідомлення; інші тости стають над нею й не закривають її. На телефоні — над нижньою панеллю.
+- Натиснули «Скасувати», а повідомлення вже пішло — тост «Повідомлення вже надіслано».
 ```
