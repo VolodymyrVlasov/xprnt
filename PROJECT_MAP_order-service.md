@@ -552,6 +552,14 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 
 The old `categories`, `products`, `prices`, `price_multipliers` stay until carts and orders are rebuilt (step 4): both have foreign keys to them.
 
+### Modules (`src/models/module.py`)
+| Table | What |
+|---|---|
+| modules | what the admin has changed in a service: `enabled`, `settings` JSON (sms, google: `name`; ai: AiSettings), `checkedAt`, `error` |
+| module_keys | PK (`moduleId`, `scope`); scope "" \| company id \| `company:branch`; `secret` encrypted, `keyEnd` |
+| file_programs | built-in and connected programs: place, params, values, source, `answers`, `secret` |
+| panel_settings | key → JSON: `messages`, `discounts`, `print:{branchId}` |
+
 ## Enums
 | Enum | Values |
 |---|---|
@@ -606,6 +614,19 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /files/{id} | no sign-in: the random id is the key; not a picture or PDF — a download |
 | GET · PUT | /exchange-rates, /exchange-rates/preview, /settings/fx | `nbu` is null until the National Bank has answered |
 | GET · PUT | /dictionaries, /suppliers | 409 when a used supplier is removed |
+
+### Modules and settings (30.12.2026, camelCase, admin only except where said)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /modules/active | no sign-in: ids of what is on and connected, `ai.invoices`, `ai.help` |
+| GET · PUT | /modules, /modules/{id} | list with states; `{enabled}`; 409 when it is not connected |
+| GET · POST | /modules/{id}/impact, /check | what goes away; asks the service and keeps the answer (`checkedAt`, `error`) |
+| GET · PUT · DELETE | /modules/keys, /modules/{id}/key | sms, google, ai, edo (`companyId`); answers hold only the last 4 characters |
+| GET · PUT | /modules/ai/settings | provider, functions, automatic answers |
+| POST · PUT · DELETE | /modules/programs/check, /programs, /programs/{id} | programs for files; the program answers `GET {address}/manifest` = {name, version, place, params} with `Authorization: Bearer key` |
+| GET · PUT | /print-settings?branchId= | printers and forms of a branch; read — staff |
+| GET · PUT | /message-settings | |
+| GET · PUT | /discount-settings | read — staff |
 
 ### /api/v1/auth
 | Method | Path | Handler | Auth | Roles |
@@ -784,6 +805,9 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Prices (`services/pricing.py`):** material `ceil(cost × mult / round) × round`, option `ceil((cost × mult + amortisation) / round) × round`. Counted on the server on every change of a cost, tiers or rates (`reprice`), today's and planned rows.
 - **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
 - **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
+- **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
+- **Keys (`services/vault.py`):** Fernet with MODULE_KEYS_SECRET, else JWT_SECRET; both are tried when a key is opened. If the secret is lost, the keys are entered again.
+- **Sign-in by SMS and Google** works only through the modules (409 when off). SMS goes only to a phone of an existing user. `GET /auth/google?panel=true` — for employees: returns to ADMIN_URL/auth/google/callback, an unknown e-mail gets 403 and no account.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
 | Area | Logic |
 |---|---|
@@ -806,8 +830,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | JWT_ALGORITHM | HS256 | |
 | JWT_ACCESS_TOKEN_EXPIRE_MINUTES | 30 | |
 | JWT_REFRESH_TOKEN_EXPIRE_DAYS | 30 | |
-| TURBOSMS_API_KEY / TURBOSMS_SENDER | "" / xprnt | SMS OTP |
-| GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI | "" / "" / http://localhost:8000/api/v1/auth/google/callback | Google OAuth |
+| MODULE_KEYS_SECRET | "" | encrypts the keys of «Модулі»; empty — JWT_SECRET does |
+| GOOGLE_REDIRECT_URI | http://localhost:8000/api/v1/auth/google/callback | return address of the site; the panel uses ADMIN_URL. TURBOSMS_*, GOOGLE_CLIENT_* are not read any more |
 | OTP_CODE_LENGTH / OTP_EXPIRE_MINUTES / OTP_MAX_ATTEMPTS / OTP_RESEND_COOLDOWN_SECONDS | 6 / 5 / 3 / 60 | OTP |
 | DESIGN_SERVICE_URL | http://design-service:8000 | Cart claim → design-service |
 | FILES_DIR | files | Uploaded files; needs a volume in Docker |
@@ -817,8 +841,9 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 ## External services
 | Service | Used for | Files | Status |
 |---|---|---|---|
-| TurboSMS (api.turbosms.ua) | SMS OTP | src/services/sms.py | Active; failure non-fatal |
-| Google OAuth | Social login | src/services/google_auth.py, src/routes/auth.py | Active |
+| TurboSMS (api.turbosms.ua) | SMS OTP, check of the key | src/services/sms.py | with a key in «Модулі»; always answers 200, the result is `response_code` |
+| Google OAuth | Social login, check of the key | src/services/google_auth.py, src/routes/auth.py | with a key in «Модулі» |
+| vchasno.ua, api.anthropic.com | only the check of the key | src/services/connections.py | functions come with their sections |
 | design-service (HTTP) | Claim guest designs | src/routes/cart.py | Active; failure non-fatal |
 | bank.gov.ua | Rates of EUR and USD, hourly | src/services/office.py | Active; failure non-fatal |
 | Redis | OTP, OAuth state | src/services/otp.py | Active |
@@ -835,7 +860,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | b7d21f0c5a10 | e1361449d10b | branches, employees, work_schedules, shifts, user_sessions; users.isActive, lastLoginAt, passwordChangedAt, companyId and email nullable |
 | c41e9a7b2d63 | b7d21f0c5a10 | own_companies, role_rights |
 | d52b8c3e7f14 | c41e9a7b2d63 | nomenclature, equipment, files, rates, dictionaries |
-| d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs (head) |
+| d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs |
+| e63f0b9a2c18 | d5a83c1e4f07 | modules, module_keys, file_programs, panel_settings (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -859,6 +885,8 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Nova Post integration | column only |
 | Fiscal receipts / invoices generation | fields only |
 | Email notifications | none |
+| Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
+| Modules «Вчасно.Каса», LiqPay, Monopay, terminal, bank feeds, Нова Пошта, chat channels, BAF | come with their sections |
 | Product image upload | images table only |
 | Refunds | statuses only |
 | Orders of clients | `orders`, `super_orders`, `payments` still point to `users` and the old `companies`; move them to `contacts` and `client_companies`, add them to `_move_links` and `filtered` of services/clients.py, fill balance, sums and /orders |

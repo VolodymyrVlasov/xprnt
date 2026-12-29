@@ -137,7 +137,7 @@ export function LoginCard({
         onError: (e) => {
           if (refused(e)) return
           mark('code')
-          loginError('Неправильний код', 'Перевірте SMS і введіть код ще раз. Залишилось 2 спроби.')
+          loginError('Неправильний код', e instanceof ApiError && e.status === 429 ? 'Надішліть новий код.' : 'Перевірте SMS і введіть код ще раз.')
         },
       },
     )

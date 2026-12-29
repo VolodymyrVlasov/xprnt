@@ -1,0 +1,350 @@
+{
+  "services": [
+    {
+      "id": "sms",
+      "name": "SMS",
+      "type": "channel",
+      "channel": "sms",
+      "places": [
+        {
+          "section": "Повідомлення",
+          "adds": "запасний канал"
+        },
+        {
+          "section": "Вхід",
+          "adds": "код із SMS"
+        }
+      ],
+      "hides": [
+        "Повідомлення клієнтам через SMS",
+        "Вхід за кодом із SMS"
+      ],
+      "keeps": [
+        "Надіслані повідомлення",
+        "Ключ API"
+      ]
+    },
+    {
+      "id": "edo",
+      "name": "Вчасно.ЕДО",
+      "type": "documents",
+      "places": [
+        {
+          "section": "Замовлення",
+          "adds": "«Надіслати у Вчасно.ЕДО»"
+        },
+        {
+          "section": "Зведені замовлення",
+          "adds": "рахунок у Вчасно.ЕДО"
+        },
+        {
+          "section": "Договори",
+          "adds": "надсилання на підпис"
+        }
+      ],
+      "hides": [
+        "Надсилання у Вчасно.ЕДО"
+      ],
+      "keeps": [
+        "Надіслані документи",
+        "Ключі компаній"
+      ]
+    },
+    {
+      "id": "ai",
+      "name": "ШІ",
+      "type": "ai",
+      "places": [
+        {
+          "section": "Чати",
+          "adds": "підказки, підсумок, автовідповіді"
+        },
+        {
+          "section": "Склад",
+          "adds": "«Розпізнати документ»"
+        },
+        {
+          "section": "Довідка",
+          "adds": "відповіді на питання"
+        }
+      ],
+      "hides": [
+        "Підказки й автовідповіді в чатах",
+        "Перевірка форми замовлення",
+        "«Розпізнати документ» на складі",
+        "Поле «Запитати» в довідці"
+      ],
+      "keeps": [
+        "Надіслані відповіді й журнал ШІ",
+        "Довідка і процеси",
+        "Ключ і налаштування"
+      ]
+    },
+    {
+      "id": "google",
+      "name": "Google",
+      "type": "signIn",
+      "places": [
+        {
+          "section": "Вхід",
+          "adds": "«Увійти через Google»"
+        }
+      ],
+      "hides": [
+        "Кнопка «Увійти через Google»"
+      ],
+      "keeps": [
+        "Вхід за e-mail і паролем",
+        "Ключ"
+      ]
+    }
+  ],
+  "programText": {
+    "image": {
+      "places": [
+        {
+          "section": "Редактор дизайну",
+          "adds": "обробка зображення"
+        }
+      ],
+      "hides": [
+        "Ефект у редакторі дизайну"
+      ],
+      "keeps": [
+        "Готові макети"
+      ]
+    },
+    "preflight": {
+      "places": [
+        {
+          "section": "Префлайт",
+          "adds": "перевірка файлів"
+        }
+      ],
+      "hides": [
+        "Автоматична перевірка файлів"
+      ],
+      "keeps": [
+        "Звіти префлайту"
+      ]
+    },
+    "imposition": {
+      "places": [
+        {
+          "section": "Імпозинг",
+          "adds": "спуск на аркуш"
+        }
+      ],
+      "hides": [
+        "Автоматичний спуск"
+      ],
+      "keeps": [
+        "Готові спуски"
+      ]
+    },
+    "roll": {
+      "places": [
+        {
+          "section": "Імпозинг",
+          "adds": "розкладка рулону DTF"
+        }
+      ],
+      "hides": [
+        "Автоматична розкладка рулону"
+      ],
+      "keeps": [
+        "Готові розкладки"
+      ]
+    }
+  },
+  "programs": [
+    {
+      "id": "halftone",
+      "name": "Напівтоновий растр",
+      "version": "1.0",
+      "place": "image",
+      "params": [
+        {
+          "key": "shape",
+          "label": "Форма точки",
+          "type": "select",
+          "options": [
+            {
+              "value": "circle",
+              "label": "Круг"
+            },
+            {
+              "value": "square",
+              "label": "Квадрат"
+            },
+            {
+              "value": "line",
+              "label": "Лінія"
+            }
+          ],
+          "default": "circle"
+        },
+        {
+          "key": "stepMm",
+          "label": "Крок точок",
+          "type": "number",
+          "unit": "мм",
+          "min": 1,
+          "max": 20,
+          "default": 3
+        },
+        {
+          "key": "angle",
+          "label": "Кут сітки",
+          "type": "number",
+          "unit": "°",
+          "min": 0,
+          "max": 90,
+          "default": 45
+        },
+        {
+          "key": "minStepMm",
+          "label": "Найменший крок",
+          "type": "number",
+          "unit": "мм",
+          "min": 0.5,
+          "max": 5,
+          "default": 1
+        },
+        {
+          "key": "minDotMm",
+          "label": "Найменша точка",
+          "type": "number",
+          "unit": "мм",
+          "min": 0.1,
+          "max": 2,
+          "default": 0.5
+        },
+        {
+          "key": "colors",
+          "label": "Кольори",
+          "type": "select",
+          "options": [
+            {
+              "value": "picture",
+              "label": "Кольори малюнка"
+            },
+            {
+              "value": "single",
+              "label": "Один колір"
+            }
+          ],
+          "default": "picture"
+        }
+      ],
+      "source": "Вбудований"
+    },
+    {
+      "id": "background",
+      "name": "Видалення фону",
+      "version": "1.0",
+      "place": "image",
+      "params": [],
+      "source": "Вбудований, спрощений"
+    },
+    {
+      "id": "preflight",
+      "name": "Перевірка файлів",
+      "version": "1.0",
+      "place": "preflight",
+      "params": [
+        {
+          "key": "lowDpi",
+          "label": "Найменша якість",
+          "type": "number",
+          "unit": "dpi",
+          "min": 72,
+          "max": 300,
+          "default": 150
+        },
+        {
+          "key": "emptyFile",
+          "label": "Зупиняти порожній файл",
+          "type": "switch",
+          "default": true
+        }
+      ],
+      "source": "Вбудований, спрощений"
+    },
+    {
+      "id": "imposition",
+      "name": "Спуск на аркуш",
+      "version": "1.0",
+      "place": "imposition",
+      "params": [],
+      "source": "Вбудований"
+    }
+  ],
+  "ai": {
+    "features": {
+      "draft": true,
+      "summary": true,
+      "order": true,
+      "check": true,
+      "requisites": true,
+      "flags": true,
+      "invoices": true,
+      "help": true
+    },
+    "auto": {
+      "on": false,
+      "minutes": 5,
+      "topics": {
+        "status": true,
+        "ttn": true,
+        "hours": true,
+        "layout": true
+      }
+    },
+    "tone": "Звертатися на «ви» й за іменем. Коротко, без вигуків. Не обіцяти знижок і строків, яких немає в замовленні.",
+    "model": "haiku",
+    "server": ""
+  },
+  "messages": {
+    "templates": [
+      {
+        "event": "accepted",
+        "mode": "manual",
+        "text": "🖖 {client}, вітаємо!\n\n‼️ Перевірте кожен пункт нижче: замовлення буде виготовлене саме у такому вигляді. Якщо виявите неточності або потрібно внести зміни, повідомте про це до оплати. Після оплати всі параметри вважаються остаточно погодженими.\n\n🛒 Замовлення {order}\n\n{items}\n\n💸 Сума: {sum}\n🚀 Готовність: {ready}\n🏢 Доставка: {delivery}\n\n{pay}"
+      },
+      {
+        "event": "paid",
+        "mode": "auto",
+        "text": "🦊 Дякуємо, Ваше замовлення у роботі!\n\n🛒 Номер замовлення: {order}\n🚀 Готовність: {ready}\n🕛 Офіс закритого типу. Якщо забираєте замовлення самі, повідомте про візит за 10 хвилин: ми його підготуємо.\n\n☀️ Гарного дня!"
+      },
+      {
+        "event": "readyPickup",
+        "mode": "auto",
+        "text": "✔️ Ваше замовлення готове.\n\n⚠️ Отримання за номером: {order}\n✔️ {address}\n✔️ {hours}\n✔️ На Google Maps: {map}"
+      },
+      {
+        "event": "readyDelivery",
+        "mode": "auto",
+        "text": "{client}, замовлення {order} готове. Передаємо його в доставку, номер ТТН надішлемо окремо."
+      },
+      {
+        "event": "shipped",
+        "mode": "auto",
+        "text": "{client}, замовлення {order} відправлено Новою Поштою. ТТН {ttn}."
+      },
+      {
+        "event": "canceled",
+        "mode": "off",
+        "text": "{client}, замовлення {order} скасовано."
+      }
+    ],
+    "first": "last",
+    "spare": "email",
+    "from": "09:00",
+    "till": "20:00"
+  },
+  "discounts": {
+    "managerItemPct": 20,
+    "managerOrderPct": 20
+  }
+}

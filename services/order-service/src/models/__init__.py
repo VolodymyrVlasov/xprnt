@@ -34,3 +34,4 @@ from src.models.client import (  # noqa: F401
     ContactPoints,
     Contacts,
 )
+from src.models.module import FilePrograms, ModuleKeys, Modules, PanelSettings  # noqa: F401

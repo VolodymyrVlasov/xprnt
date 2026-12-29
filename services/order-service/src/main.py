@@ -12,15 +12,13 @@ from sqlalchemy import text
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
 from src.routes import auth, branches, cart, categories, clients, employees, orders, products, users
-from src.routes import equipment, nomenclature, office
+from src.routes import equipment, modules, nomenclature, office, panel
 from src.routes import comments, deliveries, payments, references, system
 from src.routes import price_multipliers, prices
 from src.routes import super_orders, order_paths
 from src.seeds import seed_reference_data, seed_staff
-from src.services.google_auth import GoogleAuthService
 from src.services.office import follow_nbu
 from src.services.otp import OTPService
-from src.services.sms import TurboSMSService
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +30,6 @@ async def lifespan(app: FastAPI):
     app.state.redis = redis_client
 
     # Services
-    app.state.sms_service = TurboSMSService(settings.TURBOSMS_API_KEY, settings.TURBOSMS_SENDER)
-    app.state.google_auth = GoogleAuthService(
-        settings.GOOGLE_CLIENT_ID,
-        settings.GOOGLE_CLIENT_SECRET,
-        settings.GOOGLE_REDIRECT_URI,
-    )
     app.state.otp_service = OTPService(redis_client)
 
     async with engine.connect() as conn:
@@ -99,6 +91,8 @@ app.include_router(employees.router, prefix=PREFIX)
 app.include_router(branches.router, prefix=PREFIX)
 app.include_router(system.router, prefix=PREFIX)
 app.include_router(office.router, prefix=PREFIX)
+app.include_router(modules.router, prefix=PREFIX)
+app.include_router(panel.router, prefix=PREFIX)
 app.include_router(equipment.router, prefix=PREFIX)
 app.include_router(nomenclature.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)

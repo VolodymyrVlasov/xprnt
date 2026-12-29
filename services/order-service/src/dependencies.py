@@ -75,13 +75,5 @@ def get_redis(request: Request):
     return request.app.state.redis
 
 
-def get_sms_service(request: Request):
-    return request.app.state.sms_service
-
-
 def get_otp_service(request: Request):
     return request.app.state.otp_service
-
-
-def get_google_auth_service(request: Request):
-    return request.app.state.google_auth
