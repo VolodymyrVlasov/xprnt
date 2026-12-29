@@ -63,6 +63,13 @@ services:
       - xprnt-network
     restart: unless-stopped
 
+  # Prices of the products; only order-service asks it, inside the network
+  calculator-service:
+    build: ./services/calculator-service
+    networks:
+      - xprnt-network
+    restart: unless-stopped
+
   postgres-order:
     image: postgres:16
     ports:

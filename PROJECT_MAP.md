@@ -7,7 +7,7 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 |---|---|---|
 | order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API |
 | design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) | Upload, previews, claim |
-| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request; not deployed |
+| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request of order-service |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
 | admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
 | admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site, T-shirt design editor, client contracts and public offer — map 2026-12-28 |
@@ -43,7 +43,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 | design-service | Python API | 8001 | FastAPI 0.115.6 / SQLAlchemy 2 / MinIO | PostgreSQL design_db | design-service |
 | sync-service (vps) | Python stub | 8002 | FastAPI 0.115.6 | — | sync-service-vps |
 | sync-service (office) | Python stub | 8003 | FastAPI 0.115.6 | — | sync-service-office |
-| calculator-service | Product calculation | — (not in compose) | FastAPI (unpinned) | — | — |
+| calculator-service | Product calculation | 8002 (inside the network) | FastAPI (unpinned) | — | — |
 | admin (v1) | React SPA | 3001 | React 19 / react-admin 5 / Vite 8 | — | xprnt-admin |
 | admin-v2 | React SPA (prototype) | 3002 | React 19 / TS / Vite 8 / Tailwind 4 / shadcn/ui / MSW | — (mocks) | xprnt-admin-v2 |
 | postgres-order | PostgreSQL | 5432 | postgres:16 | order_db | postgres-order |
@@ -137,8 +137,8 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 
 ## Infrastructure (docker-compose.prod.yml)
 Деталі — DEPLOY.md.
-- Включено: order-service, design-service, sync-service-office, admin (v1), postgres-order, postgres-design, minio, redis.
-- Виключено: sync-service-vps (лише на VPS), pgadmin, admin-v2, calculator-service.
+- Включено: order-service, calculator-service, design-service, sync-service-office, admin (v1), postgres-order, postgres-design, minio, redis.
+- Виключено: sync-service-vps (лише на VPS), pgadmin, admin-v2.
 - Порти прив'язані до 127.0.0.1 (назовні через nginx); `restart: always`; `env_file: .env.prod` (на сервері, не в git).
 - admin (v1) у проді — той самий Vite dev server (Dockerfile.dev), src/ змонтовано read-only з /opt/xprnt/repo.
 - sync-service-office: порт 127.0.0.1:8002:8000 (у dev-compose досі 8003:8002 — баг).

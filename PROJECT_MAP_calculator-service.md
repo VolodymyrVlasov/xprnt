@@ -8,10 +8,10 @@ _Last updated: 2026-12-30 · order-service calculates every product here_
 | Runtime | Python 3.12 / FastAPI (requirements unpinned) |
 | Database / cache | none: everything a calculation needs comes in the request |
 | API prefix | /calculate |
-| Dev port | 8002 in the Dockerfile; not in docker-compose.dev.yml or prod |
+| Dev port | 8002 inside the network of docker-compose (dev and prod), no port on the host |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
 | CI | not in ci.yml: run `pytest` by hand |
-| Status | Calculates every product of the constructor for order-service (CALCULATOR_SERVICE_URL); its compose service waits for a merge by Володимир |
+| Status | Calculates every product of the constructor for order-service (CALCULATOR_SERVICE_URL) |
 
 ## File index
 | File | Responsibility |
@@ -72,4 +72,4 @@ _Last updated: 2026-12-30 · order-service calculates every product here_
 |---|---|
 | Nomenclature, equipment and products from the database | order-service reads them and sends in the request |
 | Production time, layout requirements, preflight | admin-v2 |
-| Auth, compose service, CI job | — |
+| Auth (only order-service reaches it), CI job | — |

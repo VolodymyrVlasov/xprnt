@@ -55,6 +55,14 @@ services:
       - xprnt-network
     restart: always
 
+  # Prices of the products; only order-service asks it, inside the network
+  calculator-service:
+    build: ./services/calculator-service
+    container_name: calculator-service
+    networks:
+      - xprnt-network
+    restart: always
+
   postgres-order:
     image: postgres:16
     container_name: postgres-order
