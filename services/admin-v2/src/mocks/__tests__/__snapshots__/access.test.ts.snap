@@ -42,6 +42,44 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > cata
 ]
 `;
 
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > money 1`] = `
+[
+  "DELETE /payment-settings/:companyId/:service",
+  "GET /bank/accounts",
+  "GET /bank/operations",
+  "GET /bank/operations/:id",
+  "GET /bank/operations/new/count",
+  "GET /bank/targets",
+  "GET /fiscal/lookup",
+  "GET /fiscal/orders",
+  "GET /fiscal/receipts",
+  "GET /fiscal/receipts/:id",
+  "GET /fiscal/receipts/errors/count",
+  "GET /fiscal/shifts",
+  "GET /fiscal/shifts/closed",
+  "GET /payment-settings",
+  "GET /pos/orders",
+  "GET /pos/orders/:ref",
+  "GET /print-forms/receipts/:id",
+  "POST /bank/operations",
+  "POST /bank/operations/:id/allocate",
+  "POST /bank/operations/:id/refund",
+  "POST /bank/operations/:id/unallocate",
+  "POST /bank/sync",
+  "POST /fiscal/receipts",
+  "POST /fiscal/receipts/:id/retry",
+  "POST /fiscal/receipts/:id/send",
+  "POST /fiscal/receipts/outside",
+  "POST /fiscal/shifts/:companyId/:branchId/cash",
+  "POST /fiscal/shifts/:companyId/:branchId/close",
+  "POST /orders/:ref/pay-link",
+  "POST /orders/:ref/return",
+  "POST /payment-settings/:companyId/:service/check",
+  "PUT /payment-settings",
+  "PUT /payment-settings/:companyId/:service",
+]
+`;
+
 exports[`sections of VITE_REAL_API give way to the server, the rest stays > orders 1`] = `
 [
   "DELETE /users/me/table-settings/orders",

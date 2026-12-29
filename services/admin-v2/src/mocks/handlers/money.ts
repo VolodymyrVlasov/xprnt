@@ -272,6 +272,16 @@ export const moneyHandlers = [
   ),
   http.post(`${API}/orders/:ref/payments/check`, onOrder((o) => done(store.checkGateway(db, o, now()), (payment) => ({ payment, money: store.moneyOf(db, o) })))),
   http.post(
+    `${API}/orders/:ref/pay-link`,
+    onOrder(async (o, { request }) => {
+      const { method } = (await request.json()) as { method: 'liqpay' | 'monopay' }
+      const { due } = store.moneyOf(db, o)
+      if (!store.wayOn(db, method)) return error(409, `${WAY_LABEL[method]}: модуль вимкнено`)
+      if (due <= 0) return error(409, 'Замовлення вже оплачено')
+      return HttpResponse.json({ url: `https://${method}.example/${o.number}`, method, amount: due, until: new Date(now().getTime() + 3 * 86_400_000).toISOString() })
+    }),
+  ),
+  http.post(
     `${API}/payments/:id/cancel`,
     staff(async ({ params, request, user }) => {
       const p = db.money.payments.find((x) => x.id === decodeURIComponent(String(params.id)))
