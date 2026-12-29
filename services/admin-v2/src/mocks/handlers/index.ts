@@ -55,7 +55,7 @@ export const handlers = [
   ...posHandlers,
   ...printHandlers,
   ...catalogHandlers,
-  ...productHandlers,
+  ...productHandlers(),
   ...designHandlers,
   ...moduleHandlers,
   ...helpHandlers,

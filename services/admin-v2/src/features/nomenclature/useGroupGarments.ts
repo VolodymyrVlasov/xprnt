@@ -7,7 +7,7 @@ import { plural } from '@/lib/format'
 /** null — nothing to show: still loading, or the group has neither sizes nor templates */
 export function useGroupGarments(groupId: string | null) {
   const templates = useGarmentTemplates()
-  const { ix } = useSources()
+  const { ix } = useSources(true)
   const group = groupId === null ? undefined : ix?.groups.get(groupId)
   if (!group || !templates.data || !hasGarments(templates.data, group)) return null
   const links = garmentLinks(templates.data, group, groupItems(ix!, group.id))

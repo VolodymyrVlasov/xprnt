@@ -42,6 +42,26 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > cata
 ]
 `;
 
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > products 1`] = `
+[
+  "GET /catalog/categories",
+  "GET /product-templates",
+  "GET /products",
+  "GET /products/:id",
+  "GET /products/:id/history",
+  "GET /products/facets",
+  "GET /products/sources",
+  "POST /products",
+  "POST /products/:id/calculate",
+  "POST /products/:id/calculation/preview",
+  "POST /products/:id/duplicate",
+  "POST /products/:id/validate",
+  "POST /products/files",
+  "PUT /products/:id",
+  "PUT /products/:id/status",
+]
+`;
+
 exports[`sections of VITE_REAL_API give way to the server, the rest stays 1`] = `
 [
   "DELETE /users/me/sessions/:id",
