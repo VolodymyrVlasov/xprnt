@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import auth, branches, cash, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
+from src.routes import auth, bank, branches, cash, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
 from src.routes import print_forms, production, references, system, users
 from src.seeds import seed_reference_data, seed_staff
 from src.services.money_worker import follow_cash
@@ -85,6 +85,7 @@ app.include_router(users.router, prefix=PREFIX)
 app.include_router(clients.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
 app.include_router(cash.router, prefix=PREFIX)
+app.include_router(bank.router, prefix=PREFIX)
 app.include_router(print_forms.router, prefix=PREFIX)
 app.include_router(employees.router, prefix=PREFIX)
 app.include_router(branches.router, prefix=PREFIX)

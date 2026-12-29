@@ -124,6 +124,9 @@ async def _register_name(db: AsyncSession, r: Any) -> str:
 
 
 async def view(db: AsyncSession, r: Receipts) -> ReceiptView:
+    # «Банк» builds its journal with the helpers of this file
+    from src.services import bank
+
     names = await Names.load(db)
     o = await db.get(Orders, r.order_id) if r.order_id else None
     payment, all_ = None, [r]
@@ -141,7 +144,7 @@ async def view(db: AsyncSession, r: Receipts) -> ReceiptView:
         vat=cents(r.amount / 6) if vat else None,
         lines=r.lines,
         payment=payment_out(payment, (await refunds_of(db, [payment.id])).get(payment.id, [])) if payment else None,
-        payout=None,
+        payout=await bank.paid_out(db, payment) if payment and r.kind == "sale" else None,
         source={"id": source.id, "number": source.number} if source else None,
         returns=[{"id": x.id, "number": x.number, "amount": float(x.amount), "state": x.state} for x in all_ if x.source_id == r.id],
         returnable=left_of(r, all_),

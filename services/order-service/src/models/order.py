@@ -167,6 +167,10 @@ class OrderPayments(Base):
     # {author, manual, at, reason}
     posting: Mapped[dict] = mapped_column(JSON, nullable=False)
     canceled: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    # the operation of the statement that proves it
+    operation_id: Mapped[Optional[uuid.UUID]] = mapped_column("operationId", Uuid, ForeignKey("bank_operations.id"), nullable=True)
+    # when the bank or the service confirmed what a person had entered
+    confirmed_at: Mapped[Optional[datetime]] = mapped_column("confirmedAt", Moment, nullable=True)
 
 
 class IssuedForms(Base):

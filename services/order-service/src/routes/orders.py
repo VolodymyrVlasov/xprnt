@@ -296,6 +296,7 @@ async def cancel_payment(
     o = await order_to_write(db, user, str(order_id), office=True)
     p = await db.get(OrderPayments, payment_id, populate_existing=True)
     await order_money.cancel_payment(db, user, o, p, body.reason)
+    await db.commit()
     return order_money.payment_out(p)
 
 

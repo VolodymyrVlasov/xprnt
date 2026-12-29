@@ -64,9 +64,9 @@ async def income_of(db: AsyncSession, companies: list[OwnCompanies], year: int) 
 
 
 def payment_out(p: OrderPayments, refunds: Iterable[PaymentRefunds] = ()) -> Payment:
-    keys = ("id", "number", "order_id", "company_id", "method", "amount", "external_id", "posting", "canceled")
+    keys = ("id", "number", "order_id", "company_id", "method", "amount", "external_id", "posting", "canceled", "operation_id")
     back = [Refund(id=r.id, number=r.number, amount=r.amount, posting=r.posting) for r in refunds]
-    return Payment(**{k: getattr(p, k) for k in keys}, at=aware(p.at), refunds=back)
+    return Payment(**{k: getattr(p, k) for k in keys}, at=aware(p.at), confirmed_at=p.confirmed_at and aware(p.confirmed_at), refunds=back)
 
 
 def receipt_values(r: Receipts) -> dict[str, Any]:
@@ -144,11 +144,12 @@ def posting_of(user: Users, reason: str = "") -> dict:
 
 async def _post(
     db: AsyncSession, user: Users, o: Orders, method: str, amount: Decimal, reason: str,
-    at=None, key: Optional[str] = None, external_id: Optional[str] = None,
+    at=None, key: Optional[str] = None, external_id: Optional[str] = None, operation_id: Optional[uuid.UUID] = None,
 ) -> OrderPayments:
     p = OrderPayments(
         id=uuid.uuid4(), key=key, number=f"НР-{await next_number(db, 'НР'):05d}", order_id=o.id, company_id=o.company_id,
         method=method, amount=amount, at=at or utcnow(), external_id=external_id, posting=posting_of(user, reason),
+        operation_id=operation_id,
     )
     db.add(p)
     o.payment_method = method
@@ -260,11 +261,38 @@ async def add_payment(db: AsyncSession, user: Users, o: Orders, b: PaymentInput)
         raise conflict("Оплату вже проведено. Оновіть сторінку")
 
 
-async def cancel_payment(db: AsyncSession, user: Users, o: Orders, p: OrderPayments, reason: str) -> None:
+async def credit(
+    db: AsyncSession, user: Users, o: Orders, method: str, amount: Decimal, at: datetime, external_id: Optional[str],
+    operation_id: Optional[uuid.UUID] = None, company_id: Optional[uuid.UUID] = None,
+) -> OrderPayments:
+    """Money that has come is a fact: it may be short or late. `o` is locked. Without commit."""
+    p = await _post(db, user, o, method, amount, "", at, None, external_id, operation_id)
+    # the income is counted for the company whose account it is
+    p.company_id = company_id or o.company_id
+    await follow_money(db, user, o)
+    return p
+
+
+async def typed_transfer(db: AsyncSession, order_id: uuid.UUID, amount: Decimal) -> Optional[OrderPayments]:
+    """A transfer entered in the order by hand before the statement had it: the operation proves it instead of paying again."""
+    q = select(OrderPayments).where(
+        OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None), OrderPayments.method == "bank",
+        OrderPayments.operation_id.is_(None), OrderPayments.amount == amount,
+    )
+    found = (await db.execute(q.order_by(OrderPayments.at).execution_options(populate_existing=True))).scalars()
+    return next((p for p in found if p.posting["manual"]), None)
+
+
+async def cancel_payment(db: AsyncSession, user: Users, o: Orders, p: OrderPayments, reason: str, from_bank: bool = False) -> None:
+    """Without commit."""
     if p.canceled:
         raise conflict("Оплату вже скасовано")
     if not reason:
         raise bad("Вкажіть причину")
+    if not from_bank and p.operation_id:
+        raise conflict("Оплата є у виписці: скасуйте рознесення в «Банку»")
+    if not from_bank and (not p.posting["manual"] or p.confirmed_at):
+        raise conflict("Оплату підтвердив сервіс: оформіть повернення")
     if p.id in await refunds_of(db, [p.id]):
         raise conflict("За цією оплатою вже є повернення")
     if needs_receipt(p.method):
@@ -284,4 +312,3 @@ async def cancel_payment(db: AsyncSession, user: Users, o: Orders, p: OrderPayme
     log(db, o, user, "payment", f"Скасовано {p.number} · {money_text(p.amount)} · {reason}")
     await db.flush()
     await follow_money(db, user, o)
-    await db.commit()

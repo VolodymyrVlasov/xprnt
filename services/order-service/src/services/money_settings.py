@@ -4,7 +4,6 @@ A key is stored encrypted in `module_keys` and never comes back; it is checked w
 """
 import re
 import uuid
-from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import select
@@ -15,15 +14,16 @@ from src.models.money import CashShifts, MoneyConnections, Receipts
 from src.models.staff import Branches, OwnCompanies
 from src.schemas.module import CheckResult
 from src.schemas.money import ConnectionInput, MoneyRules
-from src.services import kasa, modules, panel
+from src.services import banks, kasa, modules, panel
 from src.services.access import utcnow
 from src.services.order_base import short_name
 from src.services.receipts import rules_of
-from src.services.staff import bad, conflict, missing
+from src.services.staff import bad, conflict, missing, today
 
 NO_CONNECTION = "Підключення не знайдено"
-SERVICES = ("prro",)
+PAYS = {"liqpay": "LiqPay", "monopay": "Monopay"}
 BANKS = ("privat", "mono")
+SERVICES = ("prro", *BANKS)
 
 
 def scope(company_id: Any, branch: str) -> str:
@@ -95,7 +95,21 @@ async def _register(db: AsyncSession, company: OwnCompanies, branch: str, key: s
     return None, {"fisid": number, "drawer": a.drawer}
 
 
+async def _bank(db: AsyncSession, company: OwnCompanies, bank: str, key: str, b: ConnectionInput) -> Found:
+    saved = await connection(db, company.id, bank)
+    tail = re.sub(r"\s", "", b.name).upper()
+    known = saved.info["iban"] if saved else ""
+    try:
+        # the last digits are shown after the first time, the whole number is known
+        a = await banks.account_of(bank, key, known if tail and known.endswith(tail) else b.name)
+    except banks.BankError as e:
+        return e.text, {}
+    return None, {"id": a.id, "iban": a.iban, "balance": float(a.balance)}
+
+
 async def _ask(db: AsyncSession, company: OwnCompanies, service: str, branch: str, key: str, b: ConnectionInput) -> Found:
+    if service in BANKS:
+        return await _bank(db, company, service, key, b)
     return await _register(db, company, branch, key, b)
 
 
@@ -149,7 +163,9 @@ async def _busy(db: AsyncSession, company_id: uuid.UUID, branch: str) -> Optiona
 async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str], b: ConnectionInput) -> None:
     company, branch = await _target(db, company_id, service, branch_id)
     if not b.name:
-        raise bad("Вкажіть назву")
+        raise bad("Вкажіть рахунок" if service in BANKS else "Вкажіть назву")
+    if service in BANKS and (not b.from_ or b.from_ > today()):
+        raise bad("Вкажіть, з якого дня завантажувати виписку")
     problem, info, key = await _probe(db, company, service, branch, b)
     if problem:
         raise bad(problem)
@@ -162,15 +178,16 @@ async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Op
     drawer = info.pop("drawer", None)
     if drawer is not None:
         c.drawer = drawer
+    if service in BANKS:
+        # the same account goes on from where it was, unless an earlier day is asked for
+        if c.since and c.info["iban"] == info["iban"] and b.from_ >= c.since:
+            info = {**c.info, **info}
+        b.name = info["iban"][-4:]
     c.name, c.test, c.info, c.error, c.asked_at = b.name, b.test, info, None, utcnow()
-    c.account, c.since = None, _since(service, b.from_)
+    c.account, c.since = None, b.from_ if service in BANKS else None
     if b.key:
         await modules.save_secret(db, modules.MONEY[service], key, scope(company.id, branch))
     await db.commit()
-
-
-def _since(service: str, day: Optional[date]) -> Optional[date]:
-    return day if service in BANKS else None
 
 
 async def disconnect(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str]) -> None:
@@ -180,6 +197,10 @@ async def disconnect(db: AsyncSession, company_id: str, service: str, branch_id:
         return
     if service == "prro" and (busy := await _busy(db, company.id, branch)):
         raise conflict(busy)
+    if service in BANKS:
+        for x in await stored(db):
+            if x.company_id == company.id and x.account == service:
+                raise conflict(f"На рахунок {banks.NAME[service]} приходять виплати {PAYS[x.service]}")
     if row := await db.get(ModuleKeys, (modules.MONEY[service], scope(company.id, branch))):
         await db.delete(row)
     await db.delete(c)

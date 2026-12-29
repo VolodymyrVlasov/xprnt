@@ -47,7 +47,7 @@ it('order-service describes its modules, programs, texts and limits in the same 
   const ai = seedAiSettings()
   const office = seedOffice()
   expect(same).toEqual({
-    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, 'kasa', 'terminal'].includes(m.id)),
+    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, 'kasa', 'terminal', 'privat', 'mono'].includes(m.id)),
     programText: PROGRAM_TEXT,
     programs: seedModules().filter((p) => p.builtin).map(({ id, name, version, place, params, source }) => ({ id, name, version, place, params, source })),
     // clients get no answers of the AI until the admin switches them on
