@@ -6,7 +6,7 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 |---|---|
 | Location | services/order-service/ |
 | Runtime | Python 3.12 (CI) / FastAPI 0.115.6 / SQLAlchemy 2.0.36 async + asyncpg |
-| Database | PostgreSQL 16 — `order_db` (container postgres-order); 35 ORM tables + `alembic_version` |
+| Database | PostgreSQL 16 — `order_db` (container postgres-order); 37 ORM tables + `alembic_version` |
 | Cache | Redis 7 — OTP codes, Google OAuth state |
 | API prefix | /api/v1 |
 | Dev port | 8000 (host) → 8000 (container) |
@@ -18,7 +18,7 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 | File | Responsibility |
 |---|---|
 | src/config.py | Pydantic settings (env vars below); env_file `.env.dev` |
-| src/main.py | App factory, lifespan (Redis, OTP/SMS/Google services, seeding), CORS, 17 routers under /api/v1 |
+| src/main.py | App factory, lifespan (Redis, OTP/SMS/Google services, seeding), CORS, 18 routers under /api/v1 |
 | src/database.py | Async engine, session factory, DeclarativeBase |
 | src/dependencies.py | get_db, get_current_user, get_current_user_optional, require_role(*roles), app-state accessors |
 | src/seeds.py | Startup seed: roles, teams, company types, measurement units, delivery types, the first branch, employee cards, link of the first admin |
@@ -26,6 +26,7 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 | src/models/staff.py, src/schemas/staff.py | Branches, employees, schedules, shifts, sessions |
 | src/services/access.py | Sessions, lock, password link |
 | src/services/staff.py | Rules of employees and branches |
+| src/services/rights.py, src/services/own_companies.py, src/routes/system.py | «Права доступу», «Компанії» |
 | src/services/work_hours.py | Working time, even distribution of shifts |
 | src/routes/employees.py, src/routes/branches.py | «Працівники», «Філії» |
 | tests/conftest.py | API over SQLite in memory and fakeredis |
@@ -510,6 +511,8 @@ Relationships: `role` → Roles, `company` → Companies
 | work_schedules | id · name (UNIQUE) · rule (JSON: weekly / cycle) · createdAt, updatedAt |
 | employees | id PK = FK → users.id · title · plan (main, reserve, none) · scheduleId FK NULL · otherJob JSON NULL · absences JSON · branchId FK · extraBranchIds JSON · linkNonce, linkUntil NULL · accessChangedAt, accessChangedBy NULL · createdAt, updatedAt |
 | shifts | (employeeId, day) PK · start, end NULL (NULL — day off) · branchId FK NULL |
+| own_companies | id · form · name · code UNIQUE NULL · vatCode, address, director · tax · vat, retail, isDefault · otherIncome JSON {year, amount} · accounts JSON [{id, iban, isMain}] · createdAt, updatedAt |
+| role_rights | (role, key) PK · allowed; only what differs from src/rights_default.json |
 | user_sessions | id · userId FK, index · device · createdAt · seenAt |
 
 `users` also has isActive, lastLoginAt, passwordChangedAt; companyId and email may be NULL (an employee has no company).
@@ -541,13 +544,15 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 |---|---|---|---|
 | POST | /auth/link/check, /auth/link/accept | anyone with the link | 410 when it is used, expired, replaced or the sign-in is off |
 | GET | /employees | staff | {employees, branches, schedules, shifts} of the branch in `X-Branch-Id`; `access` only for the admin |
-| PUT | /employees/{id\|new} | admin | profile, role, `access.enabled` |
+| PUT | /employees/{id\|new} | right `employees` | profile; role, `access.enabled` and contacts of a person who signs in — only the admin |
 | POST | /employees/{id}/link, /reset | admin | {token, employee}; the panel builds `/set-password#token` |
-| PUT · DELETE | /work-schedules/{id\|new} | admin | 409 while somebody works by it |
-| PUT | /shifts/{employeeId}/{day} | admin | hours, null — day off, not sent — by the schedule |
-| POST | /shifts/distribute | admin | `apply` saves; up to 63 days |
+| PUT · DELETE | /work-schedules/{id\|new} | right `employees` | 409 while somebody works by it |
+| PUT | /shifts/{employeeId}/{day} | right `employees` | hours, null — day off, not sent — by the schedule |
+| POST | /shifts/distribute | right `employees` | `apply` saves; up to 63 days |
 | GET | /branches/mine, /references/branches | staff | |
-| GET · PUT | /branches, /branches/{id\|new} | admin | `equipment` is always 0 until step 2 |
+| GET · PUT | /branches, /branches/{id\|new} | right `branches` | `equipment` is always 0 until step 2 |
+| GET · PUT | /own-companies, /own-companies/{id\|new} | right `companies` | income is only `otherIncome` of this year until «Каса» and «Банк» |
+| GET · PUT | /system/permissions | admin | {`section:role`: bool}, only the changes; {} — back to the defaults |
 | PUT | /users/me | self | name, phone, e-mail, telegram |
 | GET · POST · DELETE | /users/me/access, /password, /sessions/{id} | self | |
 
@@ -718,7 +723,8 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 - **Sign-in (`services/access.py`):** every login ends in `sign_in`: a row in user_sessions, its id is `sid` of the tokens. `get_current_user` checks the session and `isActive` on each request, so access closes at once (design-service reads only the token: up to 30 min). 5 wrong passwords → 15 min (Redis `login_fail:<email>`).
 - **Link:** JWT type `link` with a nonce stored in employees; one use, 7 days.
 - **First admin (`seeds.py`):** while no admin has a password, the start prints a one-time link (ADMIN_EMAIL, ADMIN_URL); later `python -m src.admin_link EMAIL`. The old password of admin@xprnt.com is removed by the migration.
-- **Branches (`services/staff.py`):** `scope_of` — admin and manager see all, others their own.
+- **Branches (`services/staff.py`):** `scope_of` — «Філії, які видно» (`branches_all`): admin and manager see all by default, others their own.
+- **Rights (`services/rights.py`):** `require_right("section")` on every endpoint of a new section; defaults in src/rights_default.json. The old endpoints (orders, prices, products) still use `require_role` until they are rebuilt.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
 | Area | Logic |
 |---|---|
@@ -764,7 +770,8 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 | a88b21717708 | f12346e4fe8d | cart_item_products.shortName |
 | 2a85eeaaf683 | a88b21717708 | products.article (sequence product_article_seq from 1000), products.sku; order_numbers.source |
 | e1361449d10b | 2a85eeaaf683 | Drop prices.priceMultiplierId |
-| b7d21f0c5a10 | e1361449d10b | branches, employees, work_schedules, shifts, user_sessions; users.isActive, lastLoginAt, passwordChangedAt, companyId and email nullable (head) |
+| b7d21f0c5a10 | e1361449d10b | branches, employees, work_schedules, shifts, user_sessions; users.isActive, lastLoginAt, passwordChangedAt, companyId and email nullable |
+| c41e9a7b2d63 | b7d21f0c5a10 | own_companies, role_rights (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0

@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { useRole } from '@/features/auth/authStore'
 import { BranchField } from '@/features/branches/BranchField'
 import { useBranchScope } from '@/features/branches/scope'
 import { NomCard } from '@/features/nomenclature/parts'
@@ -56,6 +57,7 @@ export function EmployeeCard() {
 function Form({ data, employee }: { data: EmployeesState; employee: Employee | null }) {
   const { multi, branchId } = useBranchScope()
   const navigate = useNavigate()
+  const admin = useRole() === 'admin'
   const save = useSaveEmployee()
   const [initial] = useState<EmployeeDraft>(() => (employee ? draftOf(employee) : { ...BLANK, scheduleId: data.schedules[0]?.id ?? null, branchId: branchId ?? '' }))
   const [e, setE] = useState(initial)
@@ -117,7 +119,7 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
                 {text('email', 'E-mail', { type: 'email' })}
               </div>
             </NomCard>
-            <AccessCard employee={employee} role={e.role} enabled={e.access.enabled} onRole={(role) => up({ role })} onEnabled={(enabled) => up({ access: { enabled } })} />
+            {admin && <AccessCard employee={employee} role={e.role} enabled={e.access.enabled} onRole={(role) => up({ role })} onEnabled={(enabled) => up({ access: { enabled } })} />}
             {multi && (
               <NomCard title="Філії">
                 <BranchField label="Основна філія" value={e.branchId} branches={data.branches} onChange={(id) => up({ branchId: id, extraBranchIds: e.extraBranchIds.filter((x) => x !== id) })} />

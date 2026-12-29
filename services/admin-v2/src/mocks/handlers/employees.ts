@@ -7,13 +7,15 @@ import type { DistributeInput, Employee, Hours, ShiftHours, SkillLevel, WorkSche
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
-import { accessOf, dropPassword, makeLink, nextAccess } from '../access'
+import { accessOf, dropPassword, makeLink, mayOpen, nextAccess } from '../access'
 import { homeBranch, oneBranch, scopeOf } from '../branchScope'
 import { db, saveDb } from '../db'
 import { branchOps, calendar, workOps, workshops } from '../production'
 import { API, error, handle } from './utils'
 
-const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
+const denied = (u: User) => (mayOpen(u, 'employees') ? null : error(403, 'Немає доступу до розділу'))
+/** sign-in and rights of people stay with the admin, whoever has the section */
+const notAdmin = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
 const wrongHours = (h: Hours | null | undefined) => Boolean(h && !(toMin(h.end) > toMin(h.start)))
 type Ctx = Parameters<typeof scopeOf>[0]
 /** people of the chosen branch: its own and those who also work there; every branch is in the calendar */
@@ -56,12 +58,18 @@ export const employeeHandlers = [
       const no = denied(user)
       if (no) return no
       const body = (await request.json()) as Employee
+      const admin = user.role.role === 'admin'
       const isNew = params.id === 'new'
       const branchId = body.branchId || (oneBranch({ request, url, user }) ?? homeBranch(user))
       const was = isNew ? undefined : db.employees.find((x) => x.id === params.id)
-      const enabled = body.access?.enabled ?? true
-      if (was?.id === user.id && (body.role !== 'admin' || !enabled)) return error(409, 'Не можна забрати доступ адміністратора в себе')
-      if (body.access?.enabled && !body.email?.trim()) return error(422, 'Для входу в систему потрібен e-mail')
+      if (!admin && !was && body.role === 'admin') return error(403, 'Права дає лише адміністратор')
+      if (!admin && was) {
+        if (accessOf(was).enabled && (body.email !== was.email || body.phone !== was.phone)) return error(403, 'E-mail і телефон людини, яка входить у систему, змінює адміністратор')
+        body.role = was.role
+      }
+      const enabled = admin ? (body.access?.enabled ?? true) : was ? accessOf(was).enabled : false
+      if (admin && was?.id === user.id && (body.role !== 'admin' || !enabled)) return error(409, 'Не можна забрати доступ адміністратора в себе')
+      if (admin && body.access?.enabled && !body.email?.trim()) return error(422, 'Для входу в систему потрібен e-mail')
       const e: Employee = { ...body, access: nextAccess(was, enabled, user), id: isNew ? crypto.randomUUID() : String(params.id), branchId, extraBranchIds: body.extraBranchIds.filter((x) => x !== branchId) }
       const wrong = checkEmployee(e)
       if (wrong) return error(422, wrong)
@@ -74,7 +82,7 @@ export const employeeHandlers = [
       if (isNew) db.employees.push(e)
       else db.employees[i] = e
       saveDb()
-      return HttpResponse.json(e)
+      return HttpResponse.json({ ...e, access: admin ? accessOf(e) : null })
     }),
   ),
 
@@ -86,13 +94,13 @@ export const employeeHandlers = [
       if (!e) return error(404, 'Працівника не знайдено')
       if (!accessOf(e).enabled) return error(409, 'Вхід вимкнено')
       if (accessOf(e).state === 'active') return error(409, 'Працівник уже має пароль')
-      return denied(user) ?? HttpResponse.json({ token: makeLink(e), employee: e })
+      return notAdmin(user) ?? HttpResponse.json({ token: makeLink(e), employee: e })
     }),
   ),
   http.post(
     `${API}/employees/:id/reset`,
     handle(({ params, user }) => {
-      const no = denied(user)
+      const no = notAdmin(user)
       if (no) return no
       const e = db.employees.find((x) => x.id === params.id)
       if (!e) return error(404, 'Працівника не знайдено')

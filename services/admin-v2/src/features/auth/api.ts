@@ -85,6 +85,16 @@ export function useGoogleLogin() {
   })
 }
 
+/** At the start of the page: the role and the rights may have changed since the last visit. */
+export async function refreshMe() {
+  if (!useAuthStore.getState().token) return
+  try {
+    useAuthStore.getState().setUser(await api.get<User>('/users/me'))
+  } catch {
+    // the session is over or there is no connection: the page itself will show it
+  }
+}
+
 export async function refreshSession() {
   const res = await api.post<TokenResponse>('/auth/refresh')
   useAuthStore.setState({ token: res.access_token })

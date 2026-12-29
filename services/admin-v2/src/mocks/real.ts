@@ -1,9 +1,14 @@
-/** Endpoints of the sections that already work with the real order-service (VITE_REAL_API): their mocks are taken out. */
+/**
+ * Orders, cash and forms of the prototype keep the sample branches and companies, so /references/* stays on mocks until
+ * the step «orders».
+ *
+ * Endpoints of the sections that already work with the real order-service (VITE_REAL_API): their mocks are taken out.
+ */
 import type { RequestHandler } from 'msw'
 
 import { REAL_PEOPLE } from '@/lib/env'
 
-const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/references/branches$']
+const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
 const people = new RegExp(`/api/v1(${PEOPLE.join('|')})`)
 
 export const isPeople = (h: RequestHandler) => people.test(String((h.info as { path?: unknown }).path))

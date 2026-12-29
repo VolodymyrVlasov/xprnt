@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import type { DashboardLayout, Role, WidgetId, WidgetWidth } from '@/types'
 
+import { withRights } from '../access'
 import { db, saveDb } from '../db'
 import { API, error, handle } from './utils'
 
@@ -22,7 +23,7 @@ export function defaultLayout(role: Role): DashboardLayout {
 const key = (userId: string, role: Role) => `${userId}:${role}`
 
 export const userHandlers = [
-  http.get(`${API}/users/me`, handle(({ user }) => HttpResponse.json(user))),
+  http.get(`${API}/users/me`, handle(({ user }) => HttpResponse.json(withRights(user)))),
 
   http.get(
     `${API}/users/me/dashboard`,

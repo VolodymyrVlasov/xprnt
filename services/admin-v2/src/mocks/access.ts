@@ -1,6 +1,7 @@
 /** Sign-in of the employees in the prototype. The real rules are in order-service (services/access.py). */
 import type { Employee, EmployeeAccess } from '@/features/production/types'
 import { now } from '@/lib/clock'
+import { DEFAULT_ACCESS, type NavKey } from '@/lib/permissions'
 import type { Role, User } from '@/types'
 
 import { db, findUser, saveDb } from './db'
@@ -19,6 +20,11 @@ export function nextAccess(was: Employee | undefined, enabled: boolean, by: User
   if (was && a.enabled === enabled) return a
   return { ...a, enabled, linkUntil: enabled ? a.linkUntil : null, changedAt: now().toISOString(), changedBy: `${by.name} ${by.lastname ?? ''}`.trim() }
 }
+
+/** «Права доступу» */
+export const mayOpen = ({ role: { role } }: User, key: NavKey) => role === 'admin' || (db.permissions?.[`${key}:${role}`] ?? DEFAULT_ACCESS[role].includes(key))
+/** the person as GET /users/me gives them: with the changed rights of the role */
+export const withRights = (user: User): User => ({ ...user, rights: Object.fromEntries(Object.entries(db.permissions ?? {}).flatMap(([k, v]) => (k.endsWith(`:${user.role.role}`) ? [[k.slice(0, k.lastIndexOf(':')), v]] : []))) })
 
 export function makeLink(e: Employee): string {
   const a = accessOf(e)

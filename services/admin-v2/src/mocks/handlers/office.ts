@@ -12,6 +12,7 @@ import type { User } from '@/types'
 
 import { FX } from '../data/nomenclature'
 import { NBU } from '../data/office'
+import { withRights } from '../access'
 import { homeBranch, oneBranch } from '../branchScope'
 import { db, saveDb } from '../db'
 import { equipmentState } from '../equipmentStore'
@@ -173,7 +174,7 @@ export const officeHandlers = [
       const me = db.employees.find((e) => e.id === user.id)
       if (me) Object.assign(me, { ...names, email, phone })
       saveDb()
-      return HttpResponse.json(user)
+      return HttpResponse.json(withRights(user))
     }),
   ),
   http.get(`${API}/users/me/access`, handle(({ user }) => HttpResponse.json(access(user)))),

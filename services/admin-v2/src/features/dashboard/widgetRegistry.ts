@@ -9,7 +9,7 @@ import {
   Wallet,
 } from 'lucide-react'
 
-import { CAPABILITIES, NAV_ACCESS } from '@/lib/permissions'
+import { CAPABILITIES, NAV_ACCESS, WIDGET_RIGHTS } from '@/lib/permissions'
 import type { DashboardWidget, Role, WidgetId } from '@/types'
 
 export type WidgetCategory = 'analytics' | 'aux'
@@ -25,6 +25,13 @@ export interface WidgetMeta {
 }
 
 const finance = (r: Role) => CAPABILITIES[r].canSeeFinance
+
+/** the choice of the admin in «Права доступу»; the week of the schedule goes with the day, analytics need «Фінансові дані» */
+export function widgetAllowed(id: WidgetId, role: Role): boolean {
+  const w = WIDGETS[id]
+  if (w.category === 'analytics') return w.allowed(role)
+  return WIDGET_RIGHTS[role]?.[`w:${id === 'schedule_week' ? 'schedule' : id}`] ?? w.allowed(role)
+}
 
 /** logic/03-dashboard.md: «Аналітика» — only with «Фінансові дані»; «Допоміжні» — by the access matrix. */
 export const WIDGETS: Record<WidgetId, WidgetMeta> = {
@@ -64,7 +71,7 @@ export const WIDGET_ORDER: WidgetId[] = ['finance', 'revenue', 'top', 'channels'
 
 /** Widgets the role may place on its dashboard, merged with the saved layout (unknown → appended hidden). */
 export function normalizeLayout(role: Role, widgets: DashboardWidget[]): DashboardWidget[] {
-  const allowed = WIDGET_ORDER.filter((id) => WIDGETS[id].allowed(role))
+  const allowed = WIDGET_ORDER.filter((id) => widgetAllowed(id, role))
   const saved = widgets.filter((w) => allowed.includes(w.id)).sort((a, b) => a.order - b.order)
   const missing = allowed
     .filter((id) => !saved.some((w) => w.id === id))
