@@ -9,7 +9,7 @@ import type { BulkAssign, Cost, Equipment, FxRates, Group, GroupSave, Item, Item
 export interface GroupDetail extends Omit<Group, 'tiers'> {
   tiers: Group['tiers'] | null
   folderPath: string
-  items: { id: number; name: string; costUah: number | null; individual: string | null }[]
+  items: { id: number; name: string; costUah: number | null; individual: string | null; attributes?: Record<string, string> }[]
   /** products of the constructor that ask about the option: option id → product names */
   optionProducts: Record<string, string[]>
 }

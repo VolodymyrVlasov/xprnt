@@ -234,6 +234,7 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
               options={d.options}
               onChange={(options) => up({ options })}
               carrier={d.carrier}
+              unit={d.unit.trim()}
               amort={amort}
               fx={rates}
               equipmentId={detail?.id ?? null}
