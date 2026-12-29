@@ -213,8 +213,9 @@ export interface ItemRow {
   supplierId: string | null
   supplierName: string | null
   carrier: Carrier
-  cost: Cost
-  costUah: number
+  /** null without «Фінансові дані» */
+  cost: Cost | null
+  costUah: number | null
   prices: number[]
   individual: boolean
   /** short names of print and cut machines */
@@ -256,8 +257,9 @@ export interface Supplier {
 
 export interface PriceVersion {
   from: string
-  cost: Cost
-  costUah: number
+  /** null without «Фінансові дані» */
+  cost: Cost | null
+  costUah: number | null
   prices: number[]
 }
 

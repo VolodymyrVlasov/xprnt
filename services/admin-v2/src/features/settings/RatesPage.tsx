@@ -35,8 +35,8 @@ export function RatesPage() {
   const save = useSaveRates()
   const { value: s, dirty, up, reset } = useDraft(saved)
   const [ask, setAsk] = useState<{ next: Rates; preview: RatesPreview } | null>(null)
-  const next = s && nextRates(s, s.rates, s.nbu.rates)
-  const bad = !next || !(next.EUR > 0 && next.USD > 0)
+  const next = s && nextRates(s, s.rates, s.nbu?.rates)
+  const bad = !next || (s.mode === 'daily' && !s.nbu) || !(next.EUR > 0 && next.USD > 0)
   const setRate = (c: RateCurrency, n: number) => up((v) => ({ ...v, rates: { ...v.rates, [c]: n } }))
   const body = () => ({ mode: s!.mode, reservePct: s!.reservePct, rates: next! })
   return (
@@ -65,7 +65,7 @@ export function RatesPage() {
                 <tr className={HEAD}>
                   <th>Валюта</th>
                   <th className="w-56">Курс</th>
-                  <th className="w-36 text-right!">НБУ, {formatDayMonth(s.nbu.date)}</th>
+                  <th className="w-36 text-right!">{s.nbu ? `НБУ, ${formatDayMonth(s.nbu.date)}` : 'НБУ'}</th>
                   <th className="w-32 text-right!">Різниця</th>
                   <th className="w-48" aria-label="Дії" />
                 </tr>
@@ -80,10 +80,10 @@ export function RatesPage() {
                     <td>
                       <RateInput label={`Курс ${c.id}`} value={next[c.id]} disabled={s.mode === 'daily'} onChange={(n) => setRate(c.id, n)} />
                     </td>
-                    <td className="text-right">{formatMoney(s.nbu.rates[c.id])}</td>
-                    <td className="text-right">{next[c.id] ? change(next[c.id], s.nbu.rates[c.id]) : '—'}</td>
+                    <td className="text-right">{s.nbu ? formatMoney(s.nbu.rates[c.id]) : '—'}</td>
+                    <td className="text-right">{next[c.id] && s.nbu ? change(next[c.id], s.nbu.rates[c.id]) : '—'}</td>
                     <td className="text-right">
-                      <Button size="sm" variant="outline" disabled={s.mode === 'daily'} onClick={() => setRate(c.id, withReserve(s.nbu.rates[c.id], s.reservePct))}>
+                      <Button size="sm" variant="outline" disabled={s.mode === 'daily' || !s.nbu} onClick={() => s.nbu && setRate(c.id, withReserve(s.nbu.rates[c.id], s.reservePct))}>
                         Взяти курс НБУ
                       </Button>
                     </td>

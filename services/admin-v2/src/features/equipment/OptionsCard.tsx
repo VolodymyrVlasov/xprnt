@@ -23,6 +23,7 @@ import type { Carrier, Currency, OptionUsage } from './types'
 const DISABLED = 'disabled:bg-background disabled:text-muted-foreground'
 
 function prices(o: OptionDraft, amort: number, fx: FxRates): (number | null)[] {
+  if (o.prices) return o.prices
   const c = num(o.cost)
   if (!Number.isFinite(c)) return TIERS.map(() => null)
   const cu = optionCostUah({ cost: c, currency: o.currency }, fx)

@@ -43,6 +43,7 @@ export interface TreeCardProps {
   nodes: NomNode[]
   selection: TreeSelection | null
   expanded: string[]
+  canEdit: boolean
   onToggle: (id: string, open?: boolean) => void
   onSelectGroup: (id: string) => void
   onSettings: (n: NomNode) => void
@@ -189,19 +190,23 @@ export function TreeCard(p: TreeCardProps) {
       <div className="card-head justify-between">
         <span>Папки й групи</span>
         <span className="flex items-center">
-          <HeadIcon label="Нова папка" onClick={() => p.onNewFolder(null)}>
-            <FolderPlus />
-          </HeadIcon>
-          <HeadIcon
-            label="Нова група"
-            onClick={() => {
-              const sel = p.selection ? byId.get(p.selection.id) : undefined
-              const folder = sel?.kind === 'group' ? sel.parentId : (sel?.id ?? rows.find((r) => r.node.kind === 'folder')?.node.id)
-              if (folder) p.onNewGroup(folder)
-            }}
-          >
-            <Plus />
-          </HeadIcon>
+          {p.canEdit && (
+            <>
+              <HeadIcon label="Нова папка" onClick={() => p.onNewFolder(null)}>
+                <FolderPlus />
+              </HeadIcon>
+              <HeadIcon
+                label="Нова група"
+                onClick={() => {
+                  const sel = p.selection ? byId.get(p.selection.id) : undefined
+                  const folder = sel?.kind === 'group' ? sel.parentId : (sel?.id ?? rows.find((r) => r.node.kind === 'folder')?.node.id)
+                  if (folder) p.onNewGroup(folder)
+                }}
+              >
+                <Plus />
+              </HeadIcon>
+            </>
+          )}
         </span>
       </div>
       <DndContext
@@ -219,6 +224,7 @@ export function TreeCard(p: TreeCardProps) {
         <div role="tree" aria-label="Папки й групи" className="min-h-0 flex-1 overflow-auto py-1">
           {rows.map((r) => (
             <TreeRow
+              canEdit={p.canEdit}
               key={r.node.id}
               row={r}
               open={p.expanded.includes(r.node.id)}
@@ -236,6 +242,7 @@ export function TreeCard(p: TreeCardProps) {
               menu={
                 <TreeMenu
                   node={r.node}
+                  canEdit={p.canEdit}
                   folders={folderRows(r.node.kind === 'folder' ? r.node : undefined)}
                   onSettings={() => p.onSettings(r.node)}
                   onNewGroup={() => p.onNewGroup(r.node.kind === 'folder' ? r.node.id : r.node.parentId!)}
@@ -282,6 +289,7 @@ function HeadIcon({ label, onClick, children }: { label: string; onClick: () => 
 
 function TreeRow({
   row,
+  canEdit,
   open,
   selected,
   dragging,
@@ -293,6 +301,7 @@ function TreeRow({
   menu,
 }: {
   row: Row
+  canEdit: boolean
   open: boolean
   selected: boolean
   dragging: boolean
@@ -304,7 +313,7 @@ function TreeRow({
   menu: React.ReactNode
 }) {
   const { node, level } = row
-  const drag = useDraggable({ id: node.id, disabled: renaming })
+  const drag = useDraggable({ id: node.id, disabled: renaming || !canEdit })
   const dropZone = useDroppable({ id: node.id })
   const ref = useRef<HTMLDivElement | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -327,6 +336,8 @@ function TreeRow({
           }}
           {...drag.attributes}
           {...drag.listeners}
+          // dnd-kit marks a row that cannot be dragged, but it can still be opened
+          aria-disabled={undefined}
           role="treeitem"
           aria-level={level + 1}
           aria-expanded={folder ? open : undefined}
@@ -343,7 +354,8 @@ function TreeRow({
           }}
           style={{ height: ROW_H, paddingLeft: 8 + level * 18 }}
           className={cn(
-            'group/row relative flex cursor-grab items-center gap-1.5 pr-2 text-[13px] text-foreground outline-none select-none focus-visible:bg-muted',
+            'group/row relative flex items-center gap-1.5 pr-2 text-[13px] text-foreground outline-none select-none focus-visible:bg-muted',
+            canEdit ? 'cursor-grab' : 'cursor-pointer',
             folder && 'font-semibold',
             selected ? 'bg-accent font-semibold shadow-[inset_3px_0_0_var(--primary)]' : menuOpen ? 'bg-muted' : 'hover:bg-muted',
             dragging && 'opacity-40',
@@ -440,6 +452,7 @@ function RenameInput({ initial, onDone }: { initial: string; onDone: (v: string 
 
 function TreeMenu({
   node,
+  canEdit,
   folders,
   onSettings,
   onNewGroup,
@@ -448,6 +461,7 @@ function TreeMenu({
   onMove,
 }: {
   node: NomNode
+  canEdit: boolean
   folders: { node: NomNode; level: number }[]
   onSettings: () => void
   onNewGroup: () => void
@@ -462,39 +476,43 @@ function TreeMenu({
         <SlidersHorizontal />
         {folder ? 'Налаштування папки' : 'Налаштування групи'}
       </ContextMenuItem>
-      <ContextMenuItem onSelect={onNewGroup}>
-        <Plus />
-        Нова група
-      </ContextMenuItem>
-      {folder && (
-        <ContextMenuItem onSelect={onNewFolder}>
-          <FolderPlus />
-          Нова папка
-        </ContextMenuItem>
+      {canEdit && (
+        <>
+          <ContextMenuItem onSelect={onNewGroup}>
+            <Plus />
+            Нова група
+          </ContextMenuItem>
+          {folder && (
+            <ContextMenuItem onSelect={onNewFolder}>
+              <FolderPlus />
+              Нова папка
+            </ContextMenuItem>
+          )}
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={onRename}>
+            <Pencil />
+            Перейменувати
+          </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <FolderInput className="size-4 text-muted-foreground" />
+              Перемістити в папку
+            </ContextMenuSubTrigger>
+            <ContextMenuSubContent className="max-h-[420px] w-[240px] overflow-auto">
+              {folders.map(({ node: f, level }) => {
+                const current = f.id === node.parentId
+                return (
+                  <ContextMenuItem key={f.id} disabled={current} onSelect={() => onMove(f.id)} style={{ paddingLeft: 8 + level * 18 }}>
+                    <Folder />
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    {current && <Check className="ml-auto" />}
+                  </ContextMenuItem>
+                )
+              })}
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        </>
       )}
-      <ContextMenuSeparator />
-      <ContextMenuItem onSelect={onRename}>
-        <Pencil />
-        Перейменувати
-      </ContextMenuItem>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>
-          <FolderInput className="size-4 text-muted-foreground" />
-          Перемістити в папку
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className="max-h-[420px] w-[240px] overflow-auto">
-          {folders.map(({ node: f, level }) => {
-            const current = f.id === node.parentId
-            return (
-              <ContextMenuItem key={f.id} disabled={current} onSelect={() => onMove(f.id)} style={{ paddingLeft: 8 + level * 18 }}>
-                <Folder />
-                <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                {current && <Check className="ml-auto" />}
-              </ContextMenuItem>
-            )
-          })}
-        </ContextMenuSubContent>
-      </ContextMenuSub>
     </ContextMenuContent>
   )
 }

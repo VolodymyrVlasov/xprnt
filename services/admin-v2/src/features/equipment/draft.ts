@@ -20,6 +20,8 @@ export interface OptionDraft {
   currency: Currency
   multipliers: string[]
   rounding: string[]
+  /** the server's prices when the cost is hidden */
+  prices: number[] | null
 }
 
 export interface LengthDraft {
@@ -78,6 +80,7 @@ export function blankOption(): OptionDraft {
     multipliers: TIERS.map(() => '1'),
     // Equip-New: tier 1 — 5 ₴, then 1 ₴
     rounding: TIERS.map((_, i) => (i === 0 ? '5' : '1')),
+    prices: null,
   }
 }
 
@@ -139,10 +142,11 @@ export function toDraft(e: EquipmentDetail): EquipmentDraft {
       required: o.required,
       toggleable: o.toggleable,
       maxLengthMm: txt(o.maxLengthMm),
-      cost: o.cost < 1 ? o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
+      cost: o.cost === null ? '' : o.cost < 1 ? o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
       currency: o.currency,
-      multipliers: o.multipliers.map((m) => nNum(m, 3)),
-      rounding: o.rounding.map((r) => nNum(r, 2)),
+      multipliers: (o.multipliers ?? []).map((m) => nNum(m, 3)),
+      rounding: (o.rounding ?? []).map((r) => nNum(r, 2)),
+      prices: o.multipliers ? null : (o.prices ?? null),
     })),
     trainingMaterials: e.trainingMaterials.map((m) => ({ ...m })),
   }
