@@ -14,6 +14,10 @@ BankId = Literal["privat", "mono"]
 FiscalNo = Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)]
 
 
+class LinkInput(Camel):
+    method: Literal["liqpay", "monopay"]
+
+
 # ---------------------------------------------------------------- receipts
 
 class SaleInput(Camel):

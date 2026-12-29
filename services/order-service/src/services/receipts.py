@@ -13,6 +13,7 @@ import httpx
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.acquiring import PaymentLinks
 from src.models.client import Contacts
 from src.models.money import CashShifts, MoneyConnections, Receipts
 from src.models.order import OrderPayments, Orders
@@ -158,6 +159,15 @@ async def _recipient(db: AsyncSession, r: Receipts) -> dict[str, str]:
     return {"phone": points["phone"]} if points.get("phone", "").startswith("+380") else {}
 
 
+async def _card(db: AsyncSession, r: Receipts) -> dict[str, str]:
+    """What LiqPay or monopay has told about the card."""
+    q = select(PaymentLinks).where(PaymentLinks.order_id == r.order_id, PaymentLinks.service == r.method, PaymentLinks.state == "paid")
+    if r.kind == "sale":
+        q = q.where(PaymentLinks.amount == r.amount)
+    x = (await db.execute(q.order_by(PaymentLinks.created_at.desc()).limit(1))).scalar_one_or_none()
+    return dict(x.details) if x else {}
+
+
 async def _fiscal(db: AsyncSession, r: Receipts) -> dict[str, Any]:
     amount = float(r.amount)
     if r.kind in ("cashIn", "cashOut"):
@@ -168,7 +178,7 @@ async def _fiscal(db: AsyncSession, r: Receipts) -> dict[str, Any]:
         {"code": str(n), "name": x["name"], "cnt": x["quantity"], "price": x["price"], "cost": x["sum"], "disc": 0, "taxgrp": tax}
         for n, x in enumerate(r.lines, 1)
     ]
-    receipt = {"sum": amount, "rows": rows, "pays": [{"type": kasa.PAY_TYPE[r.method], "sum": amount}]}
+    receipt = {"sum": amount, "rows": rows, "pays": [{"type": kasa.PAY_TYPE[r.method], "sum": amount, **await _card(db, r)}]}
     return {"receipt": {**receipt, "comment_down": r.comment} if r.comment else receipt}
 
 

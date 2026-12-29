@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.models.money import PaymentRefunds, Receipts
+from src.models.money import MoneyConnections, PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
 from src.models.user import Users
@@ -87,7 +87,9 @@ async def refunds_of(db: AsyncSession, payment_ids: Iterable[uuid.UUID]) -> dict
 
 async def ways_on(db: AsyncSession) -> set[str]:
     """Ways of payment whose modules are on; cash and a transfer need none."""
-    return {m for m in METHOD if m != "card" or await modules.switched_on(db, "terminal")}
+    connected = set((await db.execute(select(MoneyConnections.service).distinct())).scalars())
+    needs = {"card": "terminal", "liqpay": "liqpay", "monopay": "monopay"}
+    return {m for m in METHOD if m not in needs or ((m == "card" or m in connected) and await modules.switched_on(db, needs[m]))}
 
 
 async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]:

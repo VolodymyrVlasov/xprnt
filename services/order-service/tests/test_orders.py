@@ -1,8 +1,12 @@
 """«Замовлення»: from the form to «Готово», the money, the rights of a worker and of another branch."""
 import re
+import uuid
 
 import pytest
 
+from src.dependencies import get_db
+from src.main import app
+from src.models.money import MoneyConnections
 from src.schemas.constructor import CalculatedLine
 from src.services import orders
 from tests.conftest import branch, staff_of
@@ -193,6 +197,10 @@ async def test_payments(shop):
     assert (await pay(amount=500))[1].startswith("Без договору лише повна оплата")
     assert await pay(method="liqpay") == (422, "Вкажіть номер транзакції")
     assert await pay(at="2035-01-01T00:00:00Z") == (422, "Дата оплати ще не настала")
+    assert await pay(method="liqpay", externalId="t1") == (409, "LiqPay: модуль вимкнено")
+    async for db in app.dependency_overrides[get_db]():
+        db.add(MoneyConnections(company_id=uuid.UUID(shop.company), service="liqpay", branch="", name="i1", info={}))
+        await db.commit()
     r = await shop("POST", "/orders/O-0001/payments", {"method": "liqpay", "amount": 1200, "externalId": "t1"}, 201)
     assert await pay() == (409, "Замовлення вже оплачено")
     await shop.order()

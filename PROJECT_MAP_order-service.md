@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 («Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
+_Last updated: 2026-12-30 (online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -62,7 +62,10 @@ _Last updated: 2026-12-30 («Банк»; «Каса»; schedule of the workshop;
 | src/services/returns.py | Return by items: what may be returned, refunds, receipts of a return |
 | src/services/cash.py | What «Каса» shows: journals, one receipt, shifts, orders of the cashier |
 | src/services/money_settings.py | Keys and checks of the services of every company, rules of «Каса» and «Банк» |
-| src/services/money_worker.py | Every minute: repeats receipts without an answer, closes the shifts of the day, asks the banks |
+| src/services/money_worker.py | Every minute: repeats receipts without an answer, closes the shifts of the day, asks LiqPay and monopay about the links, asks the banks |
+| src/services/gateways.py | Requests to LiqPay (v7) and monopay. Never run with a real key |
+| src/services/acquiring.py, src/models/acquiring.py | Links of payment, the money found by them, refunds asked from the services |
+| src/routes/acquiring.py | Notifications of LiqPay and monopay: they only make the server ask the service itself |
 | src/models/bank.py, src/schemas/bank.py, src/routes/bank.py | «Банк»: operations and their allocations to orders |
 | src/services/banks.py | Requests to «Автоклієнт» of ПриватБанк and the personal API of monobank. Never run with a real token |
 | src/services/bank_feed.py | When a statement is asked for and what is done with new operations; the place it has stopped at is in `money_connections.info` |
@@ -85,6 +88,7 @@ _Last updated: 2026-12-30 («Банк»; «Каса»; schedule of the workshop;
 | src/services/google_auth.py | Google OAuth code exchange + userinfo (raw httpx) |
 | src/utils/phone.py | Phone normalisation for SMS login |
 | tests/test_orders.py | From placing an order to «Готово», payments, rights, numbers, merging of clients |
+| tests/test_acquiring.py | Online payment with both services played by `Pay` |
 | tests/test_bank.py | «Банк» with both banks played by `Banks` |
 | tests/test_cash.py | «Каса» with a register played by `Kasa`; `TEST_DB_URL` adds the test of simultaneous requests |
 | FULL_SNAPSHOT.md, SUMMARY.md | Older generated snapshots (07.05.2026) — superseded by this map |
@@ -194,6 +198,8 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | order_comments | comments with a file; `system` — written by the program |
 | order_payments | number (НР-…), method, amount, posting JSON, canceled JSON; key — against a double click; operationId, confirmedAt — proven by the bank or the service. Never deleted |
 | payment_refunds | number (ПП-…), paymentId, amount, at, posting: money given back |
+| payment_links | id is the number of the order for the service, externalId (invoiceId of monopay), url, amount, state open/paid/closed, nextAt, paymentId, details of the card |
+| gateway_refunds | saved before the request; state asked/done/failed, recorded, form of the return |
 | bank_operations | externalId (unique in a company; `manual-…` until the statement has it), kind income/payout/expense/refund, state and left follow from the allocations, refunds JSON |
 | bank_allocations | operation → order and its payment |
 | money_connections | (companyId, service, branch): name, test, account, since, error, info, drawer; the key is in module_keys with the scope `company` or `company:branch` |
@@ -319,6 +325,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /pos/orders, /pos/orders/{ref} | «Каса» → «Оплата» |
 | GET | /bank/operations, /bank/operations/new/count, /bank/operations/{id}, /bank/targets, /bank/accounts | right `bank`, admin and manager; the sums of the accounts only for the admin |
 | POST | /bank/operations, /bank/sync, /bank/operations/{id}/allocate, /unallocate, /refund | a refund is only prepared, a person signs it in the bank |
+| POST | /orders/{ref}/pay-link | {method} → url for the client, lives 3 days; the same one is given again |
+| POST | /payments/notify/liqpay, /payments/notify/monopay | without sign-in |
 | GET · PUT | /payment-settings; /payment-settings/{company}/{service}[/check]?branchId= | admin; a key is checked with the service before it is saved and never comes back |
 | GET | /print-forms/receipts/{id} | 58 mm copy |
 | GET · POST | /print-forms/documents, /print-forms/issued | |
@@ -384,6 +392,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | OTP_CODE_LENGTH / OTP_EXPIRE_MINUTES / OTP_MAX_ATTEMPTS / OTP_RESEND_COOLDOWN_SECONDS | 6 / 5 / 3 / 60 | OTP |
 | DESIGN_SERVICE_URL | http://design-service:8000 | not read any more |
 | FILES_DIR | files | Uploaded files; needs a volume in Docker |
+| PUBLIC_API_URL | empty | https address of this service for the notifications of LiqPay and monopay; empty: only the worker asks them |
 | EUR_UAH_RATE | 43.50 | Rate until the National Bank answers |
 | USD_UAH_RATE | 41.50 | The same for the dollar |
 
@@ -414,7 +423,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events |
 | a9d3e5f71c26 | e7f0a2c95b18 | work_norms, plan_settings, work_pins, work_tasks; only new tables, checked on a filled database |
 | a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base |
-| b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base (head) |
+| b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base |
+| c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -429,12 +439,11 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Online payments | next part of step 5 |
 | Merged orders | mocks of admin-v2 |
 | Nova Post integration | column only |
 | Email notifications | none |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
-| Modules «Вчасно.Каса», LiqPay, Monopay, terminal, bank feeds, Нова Пошта, chat channels, BAF | come with their sections |
+| Modules Нова Пошта, chat channels, BAF | come with their sections |
 | Search in ЄДР, contracts of clients | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Rolls and stock movements | «Склад» (step 7) |
