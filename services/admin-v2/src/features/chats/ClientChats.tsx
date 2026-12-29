@@ -282,7 +282,7 @@ function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { o
               )}
               <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ChannelMark channel={m.channel} size={16} />
-                {[mine && (m.ai ? 'ШІ' : m.auto ? 'Автовідповідь' : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
+                {[mine && (m.ai ? 'ШІ' : m.auto ? (m.orderNumber ? 'Автоматично' : 'Автовідповідь') : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
               </span>
             </div>
           )

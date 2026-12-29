@@ -21,7 +21,6 @@ async function ask<T>(user: User, method: string, path: string, body?: unknown):
   const r = await getResponse(handlers, new Request(`http://localhost/api/v1${path}`, { method, headers: { Authorization: `Bearer ${makeToken(user.id)}` }, body: body === undefined ? undefined : JSON.stringify(body) }), { baseUrl: 'http://localhost' })
   return { status: r!.status, body: (await r!.json().catch(() => null)) as T }
 }
-const texts = (number: string) => db.history.filter((h) => h.order_id === db.orders.find((o) => o.number === number)!.id).map((h) => h.text)
 afterEach(() => officeStore.reset())
 
 describe('model', () => {
@@ -84,20 +83,19 @@ describe('messages of an order', () => {
   it('«Готове» is offered with the address and hours of the branch', async () => {
     const o = withContact('pickup')
     const m = (await ask<OrderMessage>(manager, 'GET', `/orders/${o.number}/message?event=readyPickup`)).body
-    expect(m.mode).toBe('manual')
+    expect(m.mode).toBe('auto')
     expect(m.text).toMatch(/вул\. Ярославська, 20\/14 \(вивіска PAPERFOX\)\n.*пн–пт 10:00–19:00/)
     expect(m.text).not.toMatch(/[{}]/)
     expect(m.channels.some((c) => c.channel === m.channel)).toBe(true)
   })
-  it('an automatic one leaves a line in the history, «off» and a gap do not', async () => {
+  it('an automatic one waits to be sent, «off» does not', async () => {
     const o = withContact('pickup')
     const set = async (mode: 'auto' | 'off', text: string) => {
       const s = structuredClone(officeStore.get().messages) as MessageSettings
       Object.assign(s.templates.find((t) => t.event === 'canceled')!, { mode, text })
       expect((await ask(admin, 'PUT', '/message-settings', s)).status).toBe(200)
-      const n = texts(o.number).length
       await ask(admin, 'PUT', `/orders/${o.number}/status`, { status: 'canceled', reason: 'Інше', writeOff: [] })
-      return texts(o.number).slice(n).filter((t) => t.includes('повідомлення'))
+      return db.outbox.filter((q) => q.orderId === o.id)
     }
     expect(await set('off', '{order} скасовано')).toEqual([])
     expect(await set('auto', '{order} скасовано')).toHaveLength(1)

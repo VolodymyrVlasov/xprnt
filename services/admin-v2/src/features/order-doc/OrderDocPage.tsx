@@ -190,8 +190,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
     const from = doc.status
     setBusy(true)
     try {
-      await writes.status({ status, ...extra })
-      toast.success(`Стан змінено: ${ORDER_STATUS_LABEL[from]} → ${ORDER_STATUS_LABEL[status]}`, { duration: 5000 })
+      // a paid order goes on into work by itself
+      const { status: to } = await writes.status({ status, ...extra })
+      toast.success(`Стан змінено: ${ORDER_STATUS_LABEL[from]} → ${ORDER_STATUS_LABEL[to]}`, { duration: 5000 })
       await offerMessage(status)
       return true
     } catch (e) {

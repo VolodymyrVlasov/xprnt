@@ -59,8 +59,8 @@ export const seedOffice = (): Omit<Office, 'version'> => ({
     templates: [
       { event: 'accepted', mode: 'manual', text: CONFIRM },
       { event: 'paid', mode: 'auto', text: IN_WORK },
-      { event: 'readyPickup', mode: 'manual', text: READY },
-      { event: 'readyDelivery', mode: 'manual', text: '{client}, замовлення {order} готове. Передаємо його в доставку, номер ТТН надішлемо окремо.' },
+      { event: 'readyPickup', mode: 'auto', text: READY },
+      { event: 'readyDelivery', mode: 'auto', text: '{client}, замовлення {order} готове. Передаємо його в доставку, номер ТТН надішлемо окремо.' },
       { event: 'shipped', mode: 'auto', text: '{client}, замовлення {order} відправлено Новою Поштою. ТТН {ttn}.' },
       { event: 'canceled', mode: 'off', text: '{client}, замовлення {order} скасовано.' },
     ],

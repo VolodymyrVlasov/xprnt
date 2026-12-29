@@ -32,7 +32,8 @@ import { missingAt, planItemsOf, productionBranch } from '../production'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
 import { discountRefusal } from './office'
-import { atBranch, autoMessage, collect, logDocument } from './orderDoc'
+import { afterPaid, atBranch, collect, logDocument } from './orderDoc'
+import { autoMessage } from '../outbox'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -339,7 +340,9 @@ export const orderHandlers = [
           o.status = status
           if (confirmed) collect(o, user)
           if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
-          autoMessage(o, user, eventOf(status, o.delivery.type))
+          delete o.auto_started
+          if (status === 'paid') afterPaid(o, user)
+          else autoMessage(o, user, eventOf(status, o.delivery.type))
           changed.push(o.number)
         } else skipped.push(o.number)
       }
@@ -385,6 +388,8 @@ export const orderHandlers = [
       const me = staffForUser(user)
       o.manager_id = me.id
       o.manager_name = me.name
+      // paid on the site before a manager has seen it
+      if (o.status === 'paid') afterPaid(o, user)
       saveDb()
       return HttpResponse.json(o)
     }),
@@ -477,6 +482,7 @@ export const orderHandlers = [
         payer.orders_sum += total
         payer.last_order_at = o.created_at
       }
+      if (o.status === 'paid') afterPaid(o, user)
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),

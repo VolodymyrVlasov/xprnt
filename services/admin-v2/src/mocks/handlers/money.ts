@@ -12,7 +12,7 @@ import { db, saveDb } from '../db'
 import { find as findMerged, type Result } from '../mergedStore'
 import * as store from '../moneyStore'
 import { switchedOff } from '../settingsStore'
-import { autoMessage, orderItemsOf } from './orderDoc'
+import { afterPaid, orderItemsOf } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // «Каса», «Банк» and their connections (docs/admin-design/specs/33-cash-bank.md). Mock contract, ours until the backend has one.
@@ -23,10 +23,10 @@ type Resolver = (ctx: Ctx) => Response | Promise<Response>
 const me = (u: User): store.Actor => ({ name: `${u.name} ${u.lastname ?? ''}`.trim(), manual: true })
 /** an order that has become paid tells the client about it; the parts of a super-order are paid by one invoice */
 const watchPaid = (f: Resolver): Resolver => async (c) => {
-  const waiting = db.orders.filter((o) => o.payment_status !== 'paid' && !o.super_order_id)
+  const waiting = db.orders.filter((o) => o.payment_status !== 'paid')
   const r = await f(c)
   const paid = waiting.filter((o) => o.payment_status === 'paid')
-  paid.forEach((o) => autoMessage(o, c.user, 'paid'))
+  paid.forEach((o) => afterPaid(o, c.user))
   if (paid.length) saveDb()
   return r
 }

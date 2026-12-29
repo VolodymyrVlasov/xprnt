@@ -127,8 +127,11 @@ function refresh(db: MoneyDb, o: Order, who: Actor, at: Date) {
     if (stageIndex(o.status) < stageIndex('paid') && !['canceled', 'returned'].includes(o.status)) o.status = 'paid'
   } else {
     o.payment_status = 'pending'
-    // production is not stopped by a canceled posting
-    if (o.status === 'paid') o.status = 'pending'
+    // a canceled posting takes back only what went into work by itself; production started by a person is not stopped
+    if (o.status === 'paid' || (o.status === 'execution' && o.auto_started)) {
+      o.status = 'pending'
+      delete o.auto_started
+    }
   }
   if (from !== o.status) log(db, o, who, at, 'status', 'Стан змінено', { from, to: o.status })
 }

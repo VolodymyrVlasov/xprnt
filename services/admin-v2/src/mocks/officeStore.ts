@@ -6,7 +6,7 @@ import { FX, SUPPLIERS } from './data/nomenclature'
 import { seedOffice } from './data/office'
 
 const KEY = 'xprnt-mock-office'
-const VERSION = 2
+const VERSION = 3
 export interface Office {
   version: number
   /** by branch id */
@@ -26,6 +26,8 @@ function load(): Office {
   try {
     const was = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Office | null
     if (was?.version === VERSION) return was
+    // 29.12: «Готове» goes by itself; everything else entered by hand stays
+    if (was?.version === 2) return { ...was, version: VERSION, messages: { ...was.messages, templates: was.messages.templates.map((t) => (t.mode === 'manual' && t.event.startsWith('ready') ? { ...t, mode: 'auto' as const } : t)) } }
   } catch {
     // corrupted storage: start again
   }

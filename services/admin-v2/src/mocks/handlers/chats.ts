@@ -130,7 +130,9 @@ export const chatHandlers = [
       if (allowed('client_message', user))
         for (const c of chatsFor(user).filter((x) => unreadOf(x, user) > 0)) {
           const r = rowOf(c, user)
-          out.push({ key: `${c.id}:${r.lastAt}`, tab: 'clients', id: c.id, title: r.name, text: r.lastText, sub: [r.company, r.orderNumber].filter(Boolean).join(' · ') || r.address })
+          // what the client wrote: an automatic message of ours after it is no news
+          const m = c.messages.findLast((x) => x.direction === 'in')!
+          out.push({ key: `${c.id}:${m.at}`, tab: 'clients', id: c.id, title: r.name, text: m.text || m.file?.name || '', sub: [r.company, r.orderNumber].filter(Boolean).join(' · ') || r.address })
         }
       if (allowed('colleague_message', user)) for (const r of roomRows(user).filter((x) => x.unread > 0)) out.push({ key: `${r.id}:${r.lastAt}`, tab: 'internal', id: r.id, title: r.title, text: r.lastText, sub: r.sub ?? 'Внутрішні' })
       return HttpResponse.json(out)
