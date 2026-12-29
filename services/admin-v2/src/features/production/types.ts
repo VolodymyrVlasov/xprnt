@@ -60,6 +60,19 @@ export interface Employee {
   branchId: string
   /** «Також працює»: a shift can be set there, its data is visible too */
   extraBranchIds: string[]
+  /** «Вхід у систему»; only the admin gets it */
+  access?: EmployeeAccess | null
+}
+export interface EmployeeAccess {
+  enabled: boolean
+  /** new — never set a password; reset — the password was dropped; active — signs in with a password */
+  state: 'new' | 'reset' | 'active'
+  lastLoginAt: string | null
+  /** the link for the password works until */
+  linkUntil: string | null
+  /** when and who switched the sign-in on or off */
+  changedAt: string | null
+  changedBy: string | null
 }
 
 /** working hours of the branch: the frame of the grid and the limit of every shift */

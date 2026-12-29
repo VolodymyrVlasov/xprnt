@@ -182,7 +182,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 31. Система → Працівники: люди, зміни, графіки роботи, операції й норми
 Логіка: [specs/31-employees.md](specs/31-employees.md)  
-[Emp-List](screens/Emp-List.html) · [Emp-Card](screens/Emp-Card.html) · [Emp-Shifts](screens/Emp-Shifts.html) · [Emp-Shifts-Day](screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](screens/Emp-Shifts-Auto.html) · [Emp-Schedules](screens/Emp-Schedules.html) · [Emp-Schedule-Edit](screens/Emp-Schedule-Edit.html) · [Emp-Ops](screens/Emp-Ops.html) · [Help-Employees](screens/Help-Employees.html)
+[Emp-List](screens/Emp-List.html) · [Emp-Card](screens/Emp-Card.html) · [Emp-Shifts](screens/Emp-Shifts.html) · [Emp-Shifts-Day](screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](screens/Emp-Shifts-Auto.html) · [Emp-Schedules](screens/Emp-Schedules.html) · [Emp-Schedule-Edit](screens/Emp-Schedule-Edit.html) · [Emp-Ops](screens/Emp-Ops.html) · [Emp-Access](screens/Emp-Access.html) · [Emp-Access-States](screens/Emp-Access-States.html) · [Help-Employees](screens/Help-Employees.html)
 
 Реалізація: `services/admin-v2/src/features/employees/`.
 

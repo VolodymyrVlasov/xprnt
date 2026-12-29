@@ -22,3 +22,4 @@ from src.models.cart import Cart, CartItemProducts, CartItems  # noqa: F401
 from src.models.payment import Payments  # noqa: F401
 from src.models.delivery import Deliveries  # noqa: F401
 from src.models.order import Comments, OrderNumbers, OrderPaths, Orders, SuperOrders  # noqa: F401
+from src.models.staff import Branches, Employees, Shifts, UserSessions, WorkSchedules  # noqa: F401

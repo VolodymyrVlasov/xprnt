@@ -7,7 +7,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export const emailValid = (s: string) => EMAIL.test(s.trim())
 export function profileError(p: ProfileInput): string | null {
   if (!p.name.trim() || !p.lastname.trim()) return 'Вкажіть імʼя й прізвище'
-  if (!phoneValid(normalizePhone(p.phone))) return 'Перевірте номер телефону'
+  if (p.phone.trim() && !phoneValid(normalizePhone(p.phone))) return 'Перевірте номер телефону'
   return emailValid(p.email) ? null : 'Перевірте e-mail'
 }
 export function passwordError(current: string, next: string): string | null {

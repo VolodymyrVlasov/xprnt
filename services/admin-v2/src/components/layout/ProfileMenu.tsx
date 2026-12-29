@@ -23,6 +23,7 @@ import { useSessionStore } from '@/features/auth/sessionStore'
 import { refreshChats } from '@/features/chats/api'
 import { api } from '@/lib/api'
 import { useDemoStore } from '@/lib/demo'
+import { REAL_PEOPLE } from '@/lib/env'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import type { Role } from '@/types'
 
@@ -42,7 +43,7 @@ export function ProfileMenu() {
   const failServer = useDemoStore((s) => s.failServer)
   const setFailServer = useDemoStore((s) => s.setFailServer)
   const role = user.role.role
-  const second = useQuery({ queryKey: ['demo', 'branch'], queryFn: () => api.get<{ on: boolean }>('/__demo/branch') }).data?.on ?? false
+  const second = useQuery({ queryKey: ['demo', 'branch'], queryFn: () => api.get<{ on: boolean }>('/__demo/branch'), enabled: !REAL_PEOPLE }).data?.on ?? false
 
   const onSecond = async (on: boolean) => {
     try {
@@ -97,15 +98,20 @@ export function ProfileMenu() {
             Демо
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="w-64">
-            <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Роль</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={role} onValueChange={onRole}>
-              {ROLES.map((r) => (
-                <DropdownMenuRadioItem key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
+            {/* with real sign-in the role is the one of the person */}
+            {!REAL_PEOPLE && (
+              <>
+                <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Роль</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={role} onValueChange={onRole}>
+                  {ROLES.map((r) => (
+                    <DropdownMenuRadioItem key={r} value={r}>
+                      {ROLE_LABEL[r]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuCheckboxItem
               checked={failServer}
               onSelect={(e) => e.preventDefault()}
@@ -117,10 +123,12 @@ export function ProfileMenu() {
               <ServerCrash />
               Імітувати помилку сервера
             </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem checked={second} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => void onSecond(Boolean(v))}>
-              <MapPin />
-              Друга філія (приклад)
-            </DropdownMenuCheckboxItem>
+            {!REAL_PEOPLE && (
+              <DropdownMenuCheckboxItem checked={second} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => void onSecond(Boolean(v))}>
+                <MapPin />
+                Друга філія (приклад)
+              </DropdownMenuCheckboxItem>
+            )}
             {second && (
               <DropdownMenuItem onSelect={() => void switchDemoBranchManager()}>
                 <UserRound />

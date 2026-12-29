@@ -33,7 +33,7 @@ import { shipmentHandlers } from './shipments'
 import { userHandlers } from './users'
 
 /**
- * To switch one endpoint to the real order-service, delete (or comment out) its handler here:
+ * Sections of VITE_REAL_API go to the real order-service: mocks/real.ts takes their handlers out,
  * unhandled requests bypass MSW and go through the Vite proxy (/api → VITE_API_TARGET).
  */
 export const handlers = [

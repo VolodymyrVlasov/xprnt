@@ -403,7 +403,7 @@ Idempotent (skips if already exists):
 ### `seed_admin_user()`
 Creates admin user only if no user with role `admin` exists:
 - Company: EDRPOU `00000000`, name `xprnt`
-- User: `admin@xprnt.com` / `Admin123!`, role `admin`
+- User: admin без пароля (див. PROJECT_MAP_order-service.md, First admin), role `admin`
 
 ---
 

@@ -1,5 +1,8 @@
 import { http, HttpResponse } from 'msw'
 
+import { MIN_PASSWORD } from '@/features/profile/model'
+
+import { acceptLink, byLink, switchedOff } from '../access'
 import { db, findUser } from '../db'
 import { keyedOn } from '../settingsStore'
 import { API, error, handle, makeToken } from './utils'
@@ -19,7 +22,34 @@ export const authHandlers = [
         const body = (await request.json()) as { email?: string; password?: string }
         if (!body.email?.trim() || !body.password) return error(422, 'Вкажіть email і пароль')
         const user = loginUser((u) => u.email.toLowerCase() === body.email!.trim().toLowerCase())
+        // the prototype takes any password; a person whose sign-in is off is refused as by the server
+        if (switchedOff(user.id)) return error(403, 'Вхід вимкнено')
         return HttpResponse.json({ access_token: makeToken(user.id), token_type: 'bearer' })
+      },
+      { auth: false },
+    ),
+  ),
+
+  // the first password by the link of «Вхід у систему»
+  http.post(
+    `${API}/auth/link/check`,
+    handle(
+      async ({ request }) => {
+        const e = byLink(((await request.json()) as { token: string }).token)
+        return e ? HttpResponse.json({ name: `${e.name} ${e.lastname}`, email: e.email }) : error(410, 'Посилання більше не діє')
+      },
+      { auth: false },
+    ),
+  ),
+  http.post(
+    `${API}/auth/link/accept`,
+    handle(
+      async ({ request }) => {
+        const { token, password } = (await request.json()) as { token: string; password: string }
+        const e = byLink(token)
+        if (!e) return error(410, 'Посилання більше не діє')
+        if (password.length < MIN_PASSWORD) return error(422, `Пароль: щонайменше ${MIN_PASSWORD} знаків`)
+        return HttpResponse.json({ access_token: makeToken(acceptLink(e).id), token_type: 'bearer' })
       },
       { auth: false },
     ),

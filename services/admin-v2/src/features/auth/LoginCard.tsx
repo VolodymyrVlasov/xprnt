@@ -8,11 +8,11 @@ import { Input } from '@/components/ui/input'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 import type { User } from '@/types'
 
 import { useModuleOn } from '@/features/modules/api'
+import { AuthCard } from './AuthCard'
 import { useEmailLogin, useGoogleLogin, useSmsSendCode, useSmsVerify } from './api'
 
 const RESEND_SECONDS = 60
@@ -54,6 +54,7 @@ export function LoginCard({
   const [code, setCode] = useState('')
   const [smsStep, setSmsStep] = useState<'phone' | 'code'>('phone')
   const [invalid, setInvalid] = useState<Set<string>>(new Set())
+  const [closed, setClosed] = useState<string | null>(null)
   const [resendLeft, setResendLeft] = useState(0)
 
   const emailLogin = useEmailLogin()
@@ -69,6 +70,13 @@ export function LoginCard({
     return () => window.clearTimeout(t)
   }, [resendLeft])
 
+  /** the account is right, but it may not enter: a screen instead of a toast */
+  const refused = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.status !== 403) return false
+    setPassword('')
+    setClosed(e.detail)
+    return true
+  }
   const mark = (...fields: string[]) => setInvalid(new Set(fields))
   const clearMark = (field: string) =>
     setInvalid((prev) => {
@@ -88,9 +96,11 @@ export function LoginCard({
       { email: email.trim(), password },
       {
         onSuccess,
-        onError: () => {
-          mark('password')
-          loginError('Неправильний email або пароль', 'Залишилось 3 спроби, потім вхід заблокується на 15 хв.')
+        onError: (e) => {
+          if (refused(e)) return
+          const status = e instanceof ApiError ? e.status : 0
+          mark(...(status === 401 ? ['password'] : []))
+          loginError(status === 401 ? 'Неправильний email або пароль' : status === 429 ? 'Забагато спроб' : 'Не вдалося увійти', e instanceof ApiError ? e.detail : undefined)
         },
       },
     )
@@ -124,7 +134,8 @@ export function LoginCard({
       { phone, code: value },
       {
         onSuccess,
-        onError: () => {
+        onError: (e) => {
+          if (refused(e)) return
           mark('code')
           loginError('Неправильний код', 'Перевірте SMS і введіть код ще раз. Залишилось 2 спроби.')
         },
@@ -135,7 +146,9 @@ export function LoginCard({
   const submitGoogle = () =>
     google.mutate(undefined, {
       onSuccess,
-      onError: (e) => loginError('Не вдалося увійти через Google', e instanceof ApiError ? e.detail : undefined),
+      onError: (e) => {
+        if (!refused(e)) loginError('Не вдалося увійти через Google', e instanceof ApiError ? e.detail : undefined)
+      },
     })
 
   const primary =
@@ -144,6 +157,8 @@ export function LoginCard({
       : smsStep === 'phone'
         ? { label: 'Отримати код', busyLabel: 'Надсилаємо…', run: submitPhone, pending: sendCode.isPending }
         : { label: 'Підтвердити', busyLabel: 'Перевіряємо…', run: () => submitCode(), pending: verify.isPending }
+
+  if (closed) return <AuthCard titleAs={Title} title={closed} subtitle="Зверніться до адміністратора." action={{ label: 'До входу', run: () => setClosed(null) }} />
 
   return (
     <section
@@ -218,7 +233,7 @@ export function LoginCard({
                 className="self-end text-xs leading-4 no-underline hover:underline"
                 onClick={(e) => {
                   e.preventDefault()
-                  notImplemented('Відновлення пароля')
+                  toast('Зверніться до адміністратора', { id: 'login-forgot', description: 'Він скине пароль і надішле нове посилання.', position: 'top-center' })
                 }}
               >
                 Забули пароль?

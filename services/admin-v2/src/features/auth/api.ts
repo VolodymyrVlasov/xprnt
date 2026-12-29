@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
+import { ROLES } from '@/lib/permissions'
 import { queryClient } from '@/lib/queryClient'
 import type { Role, SmsVerifyResponse, TokenResponse, User } from '@/types'
 
@@ -17,6 +18,11 @@ async function finishLogin(token: string): Promise<User> {
   // Store the token first so GET /users/me is authorised.
   useAuthStore.setState({ token })
   const user = await api.get<User>('/users/me')
+  if (!ROLES.includes(user.role.role)) {
+    // an account of the site: a client has nothing to do here
+    await logout()
+    throw new ApiError(403, 'Вхід лише для працівників', null)
+  }
   const prev = useAuthStore.getState().user
   useAuthStore.getState().setSession(token, user)
   toast.dismiss('login-error')
@@ -34,6 +40,16 @@ export function useEmailLogin() {
   return useMutation({
     mutationFn: async (body: { email: string; password: string }) => {
       const res = await api.post<TokenResponse>('/auth/login', body)
+      return finishLogin(res.access_token)
+    },
+  })
+}
+
+/** The first password by the link from the card of an employee. */
+export function useAcceptLink() {
+  return useMutation({
+    mutationFn: async (body: { token: string; password: string }) => {
+      const res = await api.post<TokenResponse>('/auth/link/accept', body)
       return finishLogin(res.access_token)
     },
   })

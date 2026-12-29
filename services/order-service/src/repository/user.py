@@ -1,7 +1,7 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.user import Users
@@ -13,7 +13,7 @@ class UserRepository(BaseRepository[Users]):
         super().__init__(Users)
 
     async def get_by_email(self, db: AsyncSession, email: str) -> Optional[Users]:
-        result = await db.execute(select(Users).where(Users.email == email))
+        result = await db.execute(select(Users).where(func.lower(Users.email) == email.strip().lower()))
         return result.scalar_one_or_none()
 
     async def get_by_company(self, db: AsyncSession, company_id: uuid.UUID) -> list[Users]:

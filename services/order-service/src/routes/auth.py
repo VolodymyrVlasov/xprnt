@@ -1,12 +1,13 @@
 import logging
 import secrets
+from functools import lru_cache
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.dependencies import get_db, get_current_user, get_google_auth_service, get_otp_service, get_sms_service
+from src.dependencies import get_db, get_google_auth_service, get_otp_service, get_sms_service
 from src.models.reference import Roles
 from src.models.user import Users
 from src.repository.company import company_repo
@@ -21,13 +22,23 @@ from src.schemas.auth import (
     SMSVerifyResponse,
     TokenResponse,
 )
-from src.services.auth import (
-    create_access_token,
-    create_refresh_token,
-    hash_password,
-    verify_password,
-    verify_token,
+from src.schemas.staff import LinkAccept, LinkInput, LinkPerson
+from src.services.access import (
+    REFRESH_COOKIE,
+    check_lock,
+    close_sessions,
+    drop_link,
+    employee_by_link,
+    forget_failures,
+    full_name,
+    issue_tokens,
+    session_of,
+    set_password,
+    sign_in,
+    utcnow,
+    wrong_password,
 )
+from src.services.auth import hash_password, verify_password, verify_token
 from src.utils.phone import normalize_phone
 
 logger = logging.getLogger(__name__)
@@ -35,7 +46,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 _DEFAULT_ROLE = "client"
-_REFRESH_COOKIE = "refresh_token"
+
+
+@lru_cache
+def _nobody() -> str:
+    """A hash no password fits, for e-mails without an account."""
+    return hash_password(secrets.token_urlsafe(16))
 
 
 async def _get_or_create_default_role(db: AsyncSession) -> Roles:
@@ -49,18 +65,8 @@ async def _get_or_create_default_role(db: AsyncSession) -> Roles:
     return role
 
 
-def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
-    response.set_cookie(
-        key=_REFRESH_COOKIE,
-        value=refresh_token,
-        httponly=True,
-        samesite="lax",
-        max_age=60 * 60 * 24 * 30,
-    )
-
-
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(data: RegisterRequest, response: Response, db: AsyncSession = Depends(get_db)):
+async def register(data: RegisterRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     existing = await user_repo.get_by_email(db, data.email)
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
@@ -89,52 +95,70 @@ async def register(data: RegisterRequest, response: Response, db: AsyncSession =
 
     await company_repo.update(db, company, {"contact_user_id": user.id})
 
-    token_data = {"sub": str(user.id), "role": role.role}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-    _set_refresh_cookie(response, refresh_token)
+    access_token = await sign_in(db, user, request, response)
     return TokenResponse(access_token=access_token)
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(data: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
+async def login(data: LoginRequest, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    redis = request.app.state.redis
+    await check_lock(redis, data.email)
     user = await user_repo.get_by_email(db, data.email)
-    if not user or not user.hashed_password or not verify_password(data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password"
-        )
-
-    role_name = user.role.role if user.role else ""
-    token_data = {"sub": str(user.id), "role": role_name}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-    _set_refresh_cookie(response, refresh_token)
-    return TokenResponse(access_token=access_token)
+    # the same work for an unknown e-mail: neither the answer nor its time tells who has an account
+    known = bool(user and user.hashed_password)
+    if not verify_password(data.password, user.hashed_password if known else _nobody()) or not known:
+        raise await wrong_password(redis, data.email)
+    await forget_failures(redis, data.email)
+    return TokenResponse(access_token=await sign_in(db, user, request, response))
 
 
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
-    token = request.cookies.get(_REFRESH_COOKIE)
+    token = request.cookies.get(REFRESH_COOKIE)
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token missing")
 
-    payload = verify_token(token, token_type="refresh")
-    user_id = payload.get("sub")
-    user = await user_repo.get(db, user_id)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
-
-    role_name = user.role.role if user.role else ""
-    token_data = {"sub": str(user.id), "role": role_name}
-    new_access = create_access_token(token_data)
-    new_refresh = create_refresh_token(token_data)
-    _set_refresh_cookie(response, new_refresh)
-    return TokenResponse(access_token=new_access)
+    session = await session_of(db, verify_token(token, token_type="refresh"))
+    user = await user_repo.get(db, session.user_id) if session else None
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session closed")
+    session.seen_at = utcnow()
+    await db.commit()
+    return TokenResponse(access_token=issue_tokens(user, session.id, response))
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def logout(response: Response):
-    response.delete_cookie(_REFRESH_COOKIE)
+async def logout(request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    token = request.cookies.get(REFRESH_COOKIE)
+    if token:
+        try:
+            session = await session_of(db, verify_token(token, token_type="refresh"))
+        except HTTPException:
+            session = None
+        if session:
+            await db.delete(session)
+            await db.commit()
+    response.delete_cookie(REFRESH_COOKIE)
+
+
+# ── First password by a link ──────────────────────────────────────────────────
+
+@router.post("/link/check", response_model=LinkPerson)
+async def link_check(data: LinkInput, db: AsyncSession = Depends(get_db)):
+    user = (await employee_by_link(db, data.token)).user
+    return LinkPerson(name=full_name(user), email=user.email or "")
+
+
+@router.post("/link/accept", response_model=TokenResponse)
+async def link_accept(data: LinkAccept, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    employee = await employee_by_link(db, data.token)
+    user = employee.user
+    set_password(user, data.password)
+    drop_link(employee)
+    await close_sessions(db, user.id)
+    if user.email:
+        await forget_failures(request.app.state.redis, user.email)
+    return TokenResponse(access_token=await sign_in(db, user, request, response))
 
 
 # ── SMS OTP ───────────────────────────────────────────────────────────────────
@@ -204,11 +228,7 @@ async def sms_verify(
     else:
         await user_repo.update(db, user, {"phone_verified": True})
 
-    role_name = user.role.role if user.role else ""
-    token_data = {"sub": str(user.id), "role": role_name}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-    _set_refresh_cookie(response, refresh_token)
+    access_token = await sign_in(db, user, request, response)
     return SMSVerifyResponse(access_token=access_token, is_new_user=is_new_user)
 
 
@@ -256,7 +276,8 @@ async def google_auth_callback(
     user = await user_repo.get_by_google_id(db, google_id)
     is_new_user = False
 
-    if not user and email:
+    # an account is joined only by an e-mail that Google has confirmed
+    if not user and email and user_info.get("email_verified") in (True, "true"):
         user = await user_repo.get_by_email(db, email)
         if user:
             # Link Google account to existing email-registered user
@@ -283,9 +304,5 @@ async def google_auth_callback(
         await company_repo.update(db, company, {"contact_user_id": user.id})
         is_new_user = True
 
-    role_name = user.role.role if user.role else ""
-    token_data = {"sub": str(user.id), "role": role_name}
-    access_token = create_access_token(token_data)
-    refresh_token = create_refresh_token(token_data)
-    _set_refresh_cookie(response, refresh_token)
+    access_token = await sign_in(db, user, request, response)
     return GoogleCallbackResponse(access_token=access_token, is_new_user=is_new_user)

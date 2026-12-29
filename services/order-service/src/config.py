@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,14 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     JWT_REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+
+    # Sign-in of employees
+    LOGIN_MAX_ATTEMPTS: int = 5
+    LOGIN_LOCK_MINUTES: int = 15
+    ACCESS_LINK_DAYS: int = 7
+    # the first admin: gets a one-time link in the log, there is no password in the code
+    ADMIN_EMAIL: str = ""
+    ADMIN_URL: str = "http://localhost:3002"
 
     # TurboSMS
     TURBOSMS_API_KEY: str = ""
@@ -34,6 +43,12 @@ class Settings(BaseSettings):
 
     # Exchange rate fallback (EUR → UAH)
     EUR_UAH_RATE: Decimal = Decimal("43.50")
+
+    @model_validator(mode="after")
+    def _own_secret(self) -> "Settings":
+        if self.ENV != "dev" and self.JWT_SECRET in ("", "change_me_in_production", "CHANGE_THIS_TO_STRONG_SECRET"):
+            raise ValueError("Set JWT_SECRET: with the default one anybody can sign in")
+        return self
 
 
 settings = Settings()

@@ -58,7 +58,7 @@ export function ProfilePage() {
                 <Input disabled aria-label="Посада" value={me?.title ?? ROLE_LABEL[user.role.role]} />
               </Field>
               <div className="grid grid-cols-2 gap-3">
-                {field('Телефон', 'phone', phoneValid(normalizePhone(p.phone)), 'Перевірте номер')}
+                {field('Телефон', 'phone', !p.phone.trim() || phoneValid(normalizePhone(p.phone)), 'Перевірте номер')}
                 {field('Telegram', 'telegram')}
               </div>
               {field('E-mail', 'email', emailValid(p.email), 'Перевірте e-mail')}
@@ -106,14 +106,14 @@ function Access() {
         <Skeleton className="m-4 h-28" />
       ) : (
         <ul className="num m-0 list-none divide-y p-0 text-sm">
-          <Row title="Пароль" sub={`змінено ${formatDate(a.passwordAt)}`}>
+          <Row title="Пароль" sub={a.passwordAt ? `змінено ${formatDate(a.passwordAt)}` : ''}>
             <Button size="sm" variant="outline" onClick={() => setAsk(true)}>
               <KeyRound />
               Змінити пароль
             </Button>
           </Row>
           {a.sessions.map((s) => (
-            <Row key={s.id} title={s.device} sub={`${s.city} · ${formatDateTime(s.at)}`}>
+            <Row key={s.id} title={s.device} sub={[s.city, formatDateTime(s.at)].filter(Boolean).join(' · ')}>
               {s.current ? (
                 <Chip className="bg-success-soft text-success">Цей пристрій</Chip>
               ) : (

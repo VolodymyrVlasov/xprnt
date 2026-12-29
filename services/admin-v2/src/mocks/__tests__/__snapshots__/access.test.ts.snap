@@ -1,0 +1,31 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sign-in, employees and branches give way to the server, the rest stays 1`] = `
+[
+  "DELETE /users/me/sessions/:id",
+  "DELETE /work-schedules/:id",
+  "GET /auth/google",
+  "GET /branches",
+  "GET /branches/mine",
+  "GET /employees",
+  "GET /references/branches",
+  "GET /users/me",
+  "GET /users/me/access",
+  "POST /auth/link/accept",
+  "POST /auth/link/check",
+  "POST /auth/login",
+  "POST /auth/logout",
+  "POST /auth/refresh",
+  "POST /auth/sms/send-code",
+  "POST /auth/sms/verify",
+  "POST /employees/:id/link",
+  "POST /employees/:id/reset",
+  "POST /shifts/distribute",
+  "POST /users/me/password",
+  "PUT /branches/:id",
+  "PUT /employees/:id",
+  "PUT /shifts/:employeeId/:day",
+  "PUT /users/me",
+  "PUT /work-schedules/:id",
+]
+`;

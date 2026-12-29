@@ -13,7 +13,8 @@ export interface UserSession {
   at: string
 }
 export interface UserAccess {
-  passwordAt: string
+  /** null — signs in without a password or never changed it */
+  passwordAt: string | null
   /** the newest first; `current` — the one that asks */
   sessions: Array<UserSession & { current: boolean }>
 }

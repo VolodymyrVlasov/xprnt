@@ -7,6 +7,7 @@ import type { DistributeInput, Employee, Hours, ShiftHours, SkillLevel, WorkSche
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
+import { accessOf, dropPassword, makeLink, nextAccess } from '../access'
 import { homeBranch, oneBranch, scopeOf } from '../branchScope'
 import { db, saveDb } from '../db'
 import { branchOps, calendar, workOps, workshops } from '../production'
@@ -18,7 +19,9 @@ type Ctx = Parameters<typeof scopeOf>[0]
 /** people of the chosen branch: its own and those who also work there; every branch is in the calendar */
 function state(ctx: Ctx) {
   const scope = scopeOf(ctx)
-  return { employees: db.employees.filter((e) => [e.branchId, ...e.extraBranchIds].some((id) => scope.includes(id))), ...calendar() }
+  const admin = ctx.user.role.role === 'admin'
+  const employees = db.employees.filter((e) => [e.branchId, ...e.extraBranchIds].some((id) => scope.includes(id)))
+  return { employees: employees.map((e) => ({ ...e, access: admin ? accessOf(e) : null })), ...calendar() }
 }
 const branchName = (id: string) => db.branches.find((b) => b.id === id)?.name ?? ''
 
@@ -55,7 +58,11 @@ export const employeeHandlers = [
       const body = (await request.json()) as Employee
       const isNew = params.id === 'new'
       const branchId = body.branchId || (oneBranch({ request, url, user }) ?? homeBranch(user))
-      const e = { ...body, id: isNew ? crypto.randomUUID() : String(params.id), branchId, extraBranchIds: body.extraBranchIds.filter((x) => x !== branchId) }
+      const was = isNew ? undefined : db.employees.find((x) => x.id === params.id)
+      const enabled = body.access?.enabled ?? true
+      if (was?.id === user.id && (body.role !== 'admin' || !enabled)) return error(409, 'Не можна забрати доступ адміністратора в себе')
+      if (body.access?.enabled && !body.email?.trim()) return error(422, 'Для входу в систему потрібен e-mail')
+      const e: Employee = { ...body, access: nextAccess(was, enabled, user), id: isNew ? crypto.randomUUID() : String(params.id), branchId, extraBranchIds: body.extraBranchIds.filter((x) => x !== branchId) }
       const wrong = checkEmployee(e)
       if (wrong) return error(422, wrong)
       const i = db.employees.findIndex((x) => x.id === e.id)
@@ -68,6 +75,31 @@ export const employeeHandlers = [
       else db.employees[i] = e
       saveDb()
       return HttpResponse.json(e)
+    }),
+  ),
+
+  // the link for the first password; the reset gives a new one
+  http.post(
+    `${API}/employees/:id/link`,
+    handle(({ params, user }) => {
+      const e = db.employees.find((x) => x.id === params.id)
+      if (!e) return error(404, 'Працівника не знайдено')
+      if (!accessOf(e).enabled) return error(409, 'Вхід вимкнено')
+      if (accessOf(e).state === 'active') return error(409, 'Працівник уже має пароль')
+      return denied(user) ?? HttpResponse.json({ token: makeLink(e), employee: e })
+    }),
+  ),
+  http.post(
+    `${API}/employees/:id/reset`,
+    handle(({ params, user }) => {
+      const no = denied(user)
+      if (no) return no
+      const e = db.employees.find((x) => x.id === params.id)
+      if (!e) return error(404, 'Працівника не знайдено')
+      if (e.id === user.id) return error(409, 'Свій пароль можна змінити в профілі')
+      if (!accessOf(e).enabled) return error(409, 'Вхід вимкнено')
+      dropPassword(e)
+      return HttpResponse.json({ token: makeLink(e), employee: e })
     }),
   ),
 
