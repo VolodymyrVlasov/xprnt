@@ -12,6 +12,7 @@ import {
   ClipboardList,
   ContactRound,
   FileCheck2,
+  Info,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -65,6 +66,7 @@ export type NavKey =
   | 'equipment'
   | 'stock'
   | 'profile'
+  | 'about'
   | 'companies'
   | 'branches'
   | 'employees'
@@ -133,6 +135,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Система',
     items: [
       { key: 'profile', label: 'Профіль', path: '/profile', icon: UserRound },
+      { key: 'about', label: 'Про програму', path: '/about', icon: Info },
       { key: 'companies', label: 'Компанії', path: '/system/companies', icon: Building2 },
       { key: 'branches', label: 'Філії', path: '/system/branches', icon: MapPin },
       { key: 'employees', label: 'Працівники', path: '/system/employees', icon: ContactRound },
@@ -150,9 +153,9 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 /** Menu access per role — exactly the Sidebars artboard. */
 export const NAV_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
-  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'bank', 'products', 'clients', 'equipment', 'stock', 'profile'],
-  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile'],
-  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'stock', 'profile'],
+  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'bank', 'products', 'clients', 'equipment', 'stock', 'profile', 'about'],
+  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile', 'about'],
+  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'stock', 'profile', 'about'],
 }
 
 export function navGroupsFor(role: Role): NavGroup[] {

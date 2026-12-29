@@ -5,11 +5,13 @@ import { Link, useLocation } from 'react-router'
 import { Logo } from '@/components/shared/Logo'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
 import { type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
+import { NewDot } from './NewDot'
 import { useNavCounters } from './useNavCounters'
 
 /** Sidebar 240 / 48 px (screens/02-layout/Sidebars.html). Items come from the role's access matrix. */
@@ -21,6 +23,7 @@ export function Sidebar() {
   const activeKey = navItemForPath(pathname)?.key
   const { data: counters } = useNavCounters()
   const groups = navGroupsFor(role)
+  const newVersion = useNewVersion()
 
   return (
     <nav
@@ -54,6 +57,7 @@ export function Sidebar() {
                   active={item.key === activeKey}
                   collapsed={collapsed}
                   count={item.counter ? counters?.[item.counter] : undefined}
+                  dot={item.key === 'about' && newVersion}
                 />
               ))}
             </div>
@@ -85,13 +89,13 @@ export function Sidebar() {
 const itemClass =
   'relative flex h-8 items-center gap-2.5 rounded-md px-2 text-sm whitespace-nowrap text-sidebar-foreground no-underline hover:bg-sidebar-accent hover:no-underline'
 
-function SidebarItem({ item, active, collapsed, count }: { item: NavItem; active: boolean; collapsed: boolean; count?: number }) {
+function SidebarItem({ item, active, collapsed, count, dot }: { item: NavItem; active: boolean; collapsed: boolean; count?: number; dot: boolean }) {
   const Icon = item.icon
   const link = (
     <Link
       to={item.path}
       aria-current={active ? 'page' : undefined}
-      aria-label={collapsed ? item.label : undefined}
+      aria-label={collapsed ? `${item.label}${dot ? ', є нове' : ''}` : undefined}
       className={cn(
         itemClass,
         collapsed && 'w-9 justify-center px-0',
@@ -102,6 +106,7 @@ function SidebarItem({ item, active, collapsed, count }: { item: NavItem; active
     >
       <Icon className={cn('size-4 flex-none', active && 'text-sidebar-primary')} />
       {!collapsed && <span>{item.label}</span>}
+      {dot && <NewDot className={collapsed ? 'absolute top-1 right-1.5' : 'ml-auto'} />}
       {!collapsed && count ? <span className="num ml-auto text-xs text-muted-foreground">{count}</span> : null}
     </Link>
   )

@@ -89,7 +89,8 @@ function Permissions() {
     () => [
       // main branch and those where the person also works, or every branch of the system
       ...(multi ? [{ title: '', rows: [{ key: 'branches_all', label: 'Філії, які видно', options: ['Свої', 'Усі'] as [string, string], def: seesAllByDefault }] }] : []),
-      { title: 'Розділи', rows: NAV_ITEMS.map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
+      // everyone sees «Про програму», there is nothing to switch
+      { title: 'Розділи', rows: NAV_ITEMS.filter((i) => i.key !== 'about').map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
       {
         title: 'Віджети дашборду',
         rows: WIDGET_ORDER.filter((id) => id !== 'schedule_week').map((id) => ({ key: `w:${id}`, label: WIDGETS[id].panelTitle.replace(' · день', ''), sub: WIDGETS[id].category === 'analytics' ? 'аналітичний — лише з «Фінансові дані»' : 'допоміжний', def: (r: Role) => WIDGETS[id].allowed(r) })),
