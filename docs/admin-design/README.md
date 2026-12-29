@@ -266,6 +266,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/modules/`.
 
+### 47. Про програму
+Логіка: [specs/47-about.md](specs/47-about.md)  
+[About](screens/About.html) · [About-History](screens/About-History.html) · [Help-About](screens/Help-About.html)
+
+Реалізація: `services/admin-v2/src/features/about/`.
+
 ## Глобальні правила каркаса
 
 ```

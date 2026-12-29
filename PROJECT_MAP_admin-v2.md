@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-29 · updated in claude/project-thread-inj344 (modules section; based on develop 2de623f)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Про програму»; based on develop 0a00187)_
 
 ## Service overview
 | Item | Value |
@@ -10,7 +10,7 @@ _Last updated: 2026-12-29 · updated in claude/project-thread-inj344 (modules se
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
 | Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
-| Coverage | 382 екрани: 376 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
+| Coverage | 385 екранів: 379 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
 | Tests | vitest: 39 файлів, 537 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
@@ -61,6 +61,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/contracts | Договори з клієнтами й публічна оферта: журнал, документ, додаткові угоди, редактор тексту, налаштування — див. «Contracts module» |
 | features/settings | «Налаштування»: друк, повідомлення, знижки, курси валют, довідники — див. «Settings module» |
 | features/profile | «Профіль»: свої дані, пароль, сеанси, графік, тема |
+| features/about | «Про програму»: `releases.json` — версії й зміни (єдине місце номера версії, його читає й `release.yml`), `useNewVersion` — крапка в меню |
 | features/prepress | «Префлайт» (помилки, попередження, усі, профілі) та «Імпозинг» (черга, параметри розкладки); діалоги використовують і звіти з features/order-doc |
 | features/pos | «Каса» → «Оплата»: оплата замовлення з чеком, повернення, готівка в касі; діалоги й записи з features/money і features/cash |
 | features/print-forms | Друковані форми: вікно друку, аркуші A4, наліпки, чек 58 мм — див. «Print forms module» |
@@ -125,6 +126,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings/{print, messages, discounts, rates, dictionaries} | Налаштування (admin) |
 | /profile | Профіль (усі ролі) |
+| /about | Про програму: версія й історія змін (усі ролі) |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 

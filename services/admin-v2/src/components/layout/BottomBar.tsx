@@ -5,11 +5,13 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { logout } from '@/features/auth/api'
+import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
 import { bottomNavFor, navGroupsFor, navItemForPath } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
+import { NewDot } from './NewDot'
 import { ProfileMenu } from './ProfileMenu'
 import { useNavCounters } from './useNavCounters'
 
@@ -23,6 +25,7 @@ export function BottomBar() {
   const { data: counters } = useNavCounters()
   const activeKey = navItemForPath(pathname)?.key
   const main = bottomNavFor(role)
+  const newVersion = useNewVersion()
   const elsewhere = !main.some((i) => i.key === activeKey)
   return (
     <>
@@ -41,7 +44,10 @@ export function BottomBar() {
           )
         })}
         <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={cn(cell, elsewhere && 'text-primary')}>
-          <Menu className="size-5" />
+          <span className="relative">
+            <Menu className="size-5" />
+            {newVersion && <NewDot className="absolute -top-0.5 -right-1" />}
+          </span>
           Меню
         </button>
       </nav>
@@ -57,6 +63,7 @@ function MenuSheet({ open, onOpenChange, activeKey }: { open: boolean; onOpenCha
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const setHelpOpen = useUiStore((s) => s.setHelpOpen)
   const { data: counters } = useNavCounters()
+  const newVersion = useNewVersion()
   const close = () => onOpenChange(false)
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -77,6 +84,7 @@ function MenuSheet({ open, onOpenChange, activeKey }: { open: boolean; onOpenCha
                   <Link key={i.key} to={i.path} onClick={close} aria-current={on ? 'page' : undefined} className={cn('flex h-11 items-center gap-3 rounded-md px-2 text-[15px] text-sidebar-foreground no-underline', on && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground')}>
                     <i.icon className={cn('size-5 flex-none', on && 'text-sidebar-primary')} />
                     {i.label}
+                    {i.key === 'about' && newVersion && <NewDot className="ml-auto" />}
                     {n ? <span className="num ml-auto text-xs text-muted-foreground">{n}</span> : null}
                   </Link>
                 )

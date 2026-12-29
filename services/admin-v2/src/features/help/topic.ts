@@ -22,6 +22,7 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/system/modules')) return 'Modules'
   if (pathname.startsWith('/system/settings')) return 'Settings'
   if (pathname.startsWith('/profile')) return 'Profile'
+  if (pathname.startsWith('/about')) return 'About'
   if (pathname.startsWith('/clients')) return 'Clients'
   if (pathname.startsWith('/catalog/products')) return 'Products'
   if (pathname.startsWith('/catalog/constructor')) return 'Constructor'

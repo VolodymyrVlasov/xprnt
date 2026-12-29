@@ -17,7 +17,8 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 xprnt/
 ├── .github/workflows/
 │   ├── ci.yml                 ← tests + docker build + admin-v2 on push/PR to main and develop
-│   └── deploy-office.yml      ← deploy to SVR on push to main (self-hosted runner)
+│   ├── deploy-office.yml      ← deploy to SVR on push to main (self-hosted runner)
+│   └── release.yml            ← version tag + GitHub Release on push to main
 ├── docker-compose.dev.yml     ← all services + infra + pgadmin, admin, admin-v2
 ├── docker-compose.prod.yml    ← SVR: order, design, sync-office, admin + infra (127.0.0.1 ports)
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
@@ -147,6 +148,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 |---|---|---|---|---|
 | CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service (pytest, Python 3.12); Docker build check (після трьох тестів: збірка order/design/sync); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
 | Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted [office] (SVR) | git reset на origin/main → .env.prod → compose down → infra → alembic upgrade (order, design) → compose up --build → curl /health 8000/8001/8002 |
+| Release | `.github/workflows/release.yml` | push → main | ubuntu-latest | Перша версія з `services/admin-v2/src/features/about/releases.json` → позначка `vX.Y.Z` і GitHub Release зі списком змін; якщо позначка вже є, нічого не робить |
 
 ### Гілки, перевірки й автомердж (з 17.12.2026)
 - `develop` — інтеграційна гілка, захищена: зміни лише через PR (0 approvals), обов'язкові перевірки — Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2; strict = false; `enforce_admins` = false (адмін репо технічно може змерджити в обхід перевірок).
