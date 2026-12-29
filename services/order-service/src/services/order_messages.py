@@ -16,6 +16,7 @@ from src.services.access import aware, role_of, utcnow
 from src.services.order_base import OFFICE, cents, day_text, forbidden, log, money_text, order_to_write
 from src.services.order_states import DEAD, QUOTES
 from src.services.panel import EVENTS, message_settings
+from src.services.production import ready_by_schedule
 from src.services.staff import KYIV, bad, conflict, full_address, hours_text
 
 NO_CHANNEL = "Надсилання зʼявиться з розділом «Чати»: скопіюйте текст"
@@ -39,17 +40,19 @@ def _plural(n: int, one: str, few: str, many: str) -> str:
     return few if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else many
 
 
-def _ready(o: Orders, b: Branches, unpaid: bool) -> Optional[str]:
-    """Before the payment (Володимир, 29.12.2026): a bank transfer counts in working days, the rest keep their time if
-    paid within an hour. Until the schedule is on the server, the time is the deadline of the order."""
-    if not o.finish_at:
-        return None
-    text = _moment(o.finish_at) if o.deadline_has_time else day_text(o.finish_at)
+async def _ready(db: AsyncSession, o: Orders, b: Branches, unpaid: bool) -> Optional[str]:
+    """Before the payment (Володимир, 29.12.2026): any bank transfer, and what the workshop cannot make in the standard
+    time, counts in working days; the rest keep their time if paid soon. «Within an hour» is conditional: the schedule is
+    asked here and once more when the money comes."""
     if not unpaid:
-        return text
-    if o.payment_method != "bank":
-        return f"{text} за оплати протягом години"
-    first, last = utcnow().astimezone(KYIV).date().toordinal(), aware(o.finish_at).astimezone(KYIV).date().toordinal()
+        return (_moment(o.finish_at) if o.deadline_has_time else day_text(o.finish_at)) if o.finish_at else None
+    at, standard = await ready_by_schedule(db, o)
+    # a deadline that has passed promises nothing
+    if not at or at <= utcnow():
+        return None
+    if standard and o.payment_method != "bank":
+        return f"{_moment(at)} за оплати протягом години"
+    first, last = utcnow().astimezone(KYIV).date().toordinal(), at.astimezone(KYIV).date().toordinal()
     n = max(1, sum((d - 1) % 7 + 1 in b.hours["days"] for d in range(first + 1, last + 1)))
     return f"{n} {_plural(n, 'робочий день', 'робочі дні', 'робочих днів')} після оплати"
 
@@ -98,7 +101,7 @@ async def text_for(db: AsyncSession, o: Orders, event: str) -> dict:
         "client": contact.name.split()[0] if contact else None,
         "order": o.number,
         "sum": money_text(o.total),
-        "ready": _ready(o, b, accepted and o.payment_status != "paid"),
+        "ready": await _ready(db, o, b, accepted and o.payment_status != "paid"),
         "ttn": o.delivery.get("ttn"),
         "address": _place(b),
         "map": b.map,

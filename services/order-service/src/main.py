@@ -12,10 +12,11 @@ from sqlalchemy import text
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
 from src.routes import auth, branches, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
-from src.routes import print_forms, references, system, users
+from src.routes import print_forms, production, references, system, users
 from src.seeds import seed_reference_data, seed_staff
 from src.services.office import follow_nbu
 from src.services.otp import OTPService
+from src.services.production import follow_clock
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +35,12 @@ async def lifespan(app: FastAPI):
     await seed_reference_data()
     await seed_staff()
     nbu = asyncio.create_task(follow_nbu(AsyncSessionLocal))
+    clock = asyncio.create_task(follow_clock(AsyncSessionLocal))
     logger.info("✅ xprnt order-service ready")
     yield
 
     nbu.cancel()
+    clock.cancel()
     await redis_client.aclose()
 
 
@@ -84,6 +87,7 @@ app.include_router(orders.router, prefix=PREFIX)
 app.include_router(print_forms.router, prefix=PREFIX)
 app.include_router(employees.router, prefix=PREFIX)
 app.include_router(branches.router, prefix=PREFIX)
+app.include_router(production.router, prefix=PREFIX)
 app.include_router(system.router, prefix=PREFIX)
 app.include_router(office.router, prefix=PREFIX)
 app.include_router(modules.router, prefix=PREFIX)

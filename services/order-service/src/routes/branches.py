@@ -2,16 +2,23 @@
 import uuid
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import get_db, require_role
+from src.models.order import Orders
 from src.models.staff import Branches
 from src.models.user import Users
 from src.schemas.staff import BranchInput, BranchResponse, BranchRow
 from src.services import staff
 from src.services.equipment import all_machines
+from src.services.plan import ACTIVE
 from src.services.access import STAFF_ROLES
+from src.services.production import RULES, load_rules
 from src.services.rights import require_right
+
+# still to be made
+MAKING = ("pending", *ACTIVE)
 
 router = APIRouter(tags=["branches"])
 
@@ -47,10 +54,18 @@ async def save_branch(
         raise staff.missing("Філію не знайдено")
     staff.check_branch(body, [x for x in branches if x is not b])
     if b and b.workshop and not body.workshop:
-        # unfinished orders join with their step
         machines = sum(e.branch_id == b.id for e in await all_machines(db))
-        if machines:
-            raise staff.conflict(f"Цех не можна вимкнути: обладнання — {machines}")
+        making = select(func.count()).select_from(Orders).where(Orders.production_branch_id == b.id, Orders.status.in_(MAKING))
+        work = (await db.execute(making)).scalar_one()
+        why = [f"обладнання — {machines}"] * bool(machines) + [f"незавершені замовлення — {work}"] * bool(work)
+        if why:
+            raise staff.conflict(f"Цех не можна вимкнути: {', '.join(why)}")
+    if body.workshop:
+        # «Готово о» of the plan has to stay inside of the working day
+        rules = await load_rules(db)
+        ready = (rules.get(branch_id) or next((rules[str(x.id)] for x in branches if str(x.id) in rules), RULES))["standardReady"]
+        if not body.hours.start < ready <= body.hours.end:
+            raise staff.bad(f"Замовлення готові о {ready}: це поза робочим днем. Змініть «Готово о» в «Графіку робіт»")
     if not b:
         b = Branches(id=uuid.uuid4())
         db.add(b)

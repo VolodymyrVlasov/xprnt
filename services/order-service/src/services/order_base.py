@@ -14,6 +14,7 @@ from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.order import Delivery, OrderOut
 from src.services.access import aware, full_name, role_of
+from src.services.production import executors_of
 from src.services.rights import has_right
 from src.services.staff import KYIV, conflict, missing, my_branches
 
@@ -210,6 +211,10 @@ def order_values(o: Orders, prices: bool, edo: set[uuid.UUID]) -> dict[str, Any]
     }
 
 
+def makers(people: dict[uuid.UUID, str]) -> dict[str, list[str]]:
+    return {"executor_ids": [str(i) for i in people], "executor_names": list(people.values())}
+
+
 async def orders_out(db: AsyncSession, user: Users, orders: list[Orders]) -> list[OrderOut]:
-    prices, edo = await sees_prices(db, user), await edo_of(db, orders)
-    return [OrderOut(**order_values(o, prices, edo)) for o in orders]
+    prices, edo, people = await sees_prices(db, user), await edo_of(db, orders), await executors_of(db, orders)
+    return [OrderOut(**order_values(o, prices, edo), **makers(people.get(o.id, {}))) for o in orders]

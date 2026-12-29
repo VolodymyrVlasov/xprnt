@@ -17,8 +17,9 @@ from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.order import OrderMoney, Payment, PaymentInput
 from src.services.access import aware, full_name, utcnow
-from src.services.order_base import METHOD, cents, log, money_text, next_number, short_name, takes
+from src.services.order_base import METHOD, cents, log, moment_text, money_text, next_number, short_name, takes
 from src.services.order_states import DEAD, stage
+from src.services.production import ready_by_schedule
 from src.services.staff import KYIV, bad, conflict
 
 
@@ -86,9 +87,23 @@ async def _post(
     return p
 
 
-def start_paid(db: AsyncSession, user: Users, o: Orders) -> None:
-    """A paid order goes into work by itself, once a manager has accepted it."""
+async def _exact_ready(db: AsyncSession, user: Users, o: Orders) -> None:
+    """The queue may have grown since the price was named: the promised time if the workshop still can, else the nearest."""
+    at, _ = await ready_by_schedule(db, o)
+    if not at:
+        return
+    was = o.finish_at and aware(o.finish_at)
+    if was != at:
+        old, new = moment_text(o.finish_at, o.deadline_has_time), moment_text(at)
+        if old != new:
+            log(db, o, user, "status", "Дедлайн за графіком після оплати", old=old, new=new)
+    o.finish_at, o.deadline_has_time = at, True
+
+
+async def start_paid(db: AsyncSession, user: Users, o: Orders) -> None:
+    """A paid order goes into work by itself, once a manager has accepted it. Now it has the exact ready time."""
     if o.payment_status == "paid" and o.status == "paid" and o.manager_id:
+        await _exact_ready(db, user, o)
         o.status, o.auto_started = "execution", True
         log(db, o, user, "status", "Оплачено, взято в роботу автоматично", **{"from": "paid", "to": "execution"})
 
@@ -107,7 +122,7 @@ async def follow_money(db: AsyncSession, user: Users, o: Orders) -> None:
             o.status, o.auto_started = "pending", False
     if before != o.status:
         log(db, o, user, "status", "Стан змінено", **{"from": before, "to": o.status})
-    start_paid(db, user, o)
+    await start_paid(db, user, o)
 
 
 async def pay_rest(db: AsyncSession, user: Users, o: Orders) -> None:
