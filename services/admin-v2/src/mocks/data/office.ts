@@ -5,6 +5,34 @@ const rows = (key: string, names: string[]) => names.map((name, i) => ({ id: `${
 /** rates of the National Bank: INVENTED for the prototype, the backend asks bank.gov.ua */
 export const NBU = { date: '2026-11-25', rates: { EUR: 57.48, USD: 49.62 } }
 
+// the texts of Володимир from BAF, 29.12.2026
+const CONFIRM = `🖖 {client}, вітаємо!
+
+‼️ Перевірте кожен пункт нижче: замовлення буде виготовлене саме у такому вигляді. Якщо виявите неточності або потрібно внести зміни, повідомте про це до оплати. Після оплати всі параметри вважаються остаточно погодженими.
+
+🛒 Замовлення {order}
+
+{items}
+
+💸 Сума: {sum}
+🚀 Готовність: {ready}
+🏢 Доставка: {delivery}
+
+{pay}`
+const IN_WORK = `🦊 Дякуємо, Ваше замовлення у роботі!
+
+🛒 Номер замовлення: {order}
+🚀 Готовність: {ready}
+🕛 Офіс закритого типу. Якщо забираєте замовлення самі, повідомте про візит за 10 хвилин: ми його підготуємо.
+
+☀️ Гарного дня!`
+const READY = `✔️ Ваше замовлення готове.
+
+⚠️ Отримання за номером: {order}
+✔️ {address}
+✔️ {hours}
+✔️ На Google Maps: {map}`
+
 /** names of the printers are invented; the texts are proposals */
 export const seedOffice = (): Omit<Office, 'version'> => ({
   print: {
@@ -29,9 +57,9 @@ export const seedOffice = (): Omit<Office, 'version'> => ({
   },
   messages: {
     templates: [
-      { event: 'accepted', mode: 'auto', text: '{client}, замовлення {order} на {sum} прийнято. За планом буде готове {ready}.' },
-      { event: 'paid', mode: 'auto', text: '{client}, оплату замовлення {order} отримано: {sum}. Починаємо друк.' },
-      { event: 'readyPickup', mode: 'manual', text: '{client}, замовлення {order} готове. Чекаємо на Вас: {address}, {hours}.' },
+      { event: 'accepted', mode: 'manual', text: CONFIRM },
+      { event: 'paid', mode: 'auto', text: IN_WORK },
+      { event: 'readyPickup', mode: 'manual', text: READY },
       { event: 'readyDelivery', mode: 'manual', text: '{client}, замовлення {order} готове. Передаємо його в доставку, номер ТТН надішлемо окремо.' },
       { event: 'shipped', mode: 'auto', text: '{client}, замовлення {order} відправлено Новою Поштою. ТТН {ttn}.' },
       { event: 'canceled', mode: 'off', text: '{client}, замовлення {order} скасовано.' },

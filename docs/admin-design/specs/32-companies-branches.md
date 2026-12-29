@@ -51,3 +51,5 @@
 28.12.2026 · Новий · Comp-List, Comp-Card, Comp-Card-Vat, Comp-New, Comp-Order-Pay, Help-Companies, Branch-List, Branch-Card, Help-Branches
 Три власні компанії та одна філія. Змінено Order-New-Mega-Pay, Order-Detail-Pay, Client-Company, Client-New, доставка, КП; старі вигадані назви компаній замінено.
 Код: features/companies, features/branches
+
+- Вивіска й посилання на мапу (29.12): клієнт бачить їх після адреси в повідомленнях «Підтвердження» і «Готове». Обидва поля необовʼязкові; посилання — лише https.

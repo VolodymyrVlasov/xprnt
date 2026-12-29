@@ -3,7 +3,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
 
-import type { AiLogRow, FormResult } from './aiTypes'
+import type { AiLogRow } from './aiTypes'
 import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, ReachView, IncomingMessage, RoomMessage, RoomRow } from './types'
 
 const enc = encodeURIComponent
@@ -51,7 +51,6 @@ function useWrite<V, R>(fn: (v: V) => Promise<R>) {
 }
 export const useSend = (id: string) => useWrite((b: Outgoing) => api.post<ChatView>(`/chats/${enc(id)}/messages`, b))
 export const useAutoReply = (id: string) => useWrite((act: 'send' | 'hold') => api.post<ChatView>(`/chats/${enc(id)}/auto`, { act }))
-export const useSendForm = (id: string) => useWrite((b: { channel: Channel; force?: boolean }) => api.post<FormResult<ChatView>>(`/chats/${enc(id)}/order-form`, b))
 export const useSaveRequisites = () => {
   const qc = useQueryClient()
   return useWrite(async (b: { companyId: string; values: Record<string, string> }) => {

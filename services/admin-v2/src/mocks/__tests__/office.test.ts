@@ -85,7 +85,7 @@ describe('messages of an order', () => {
     const o = withContact('pickup')
     const m = (await ask<OrderMessage>(manager, 'GET', `/orders/${o.number}/message?event=readyPickup`)).body
     expect(m.mode).toBe('manual')
-    expect(m.text).toContain('вул. Ярославська, 20/14, пн–пт 10:00–19:00')
+    expect(m.text).toMatch(/вул\. Ярославська, 20\/14 \(вивіска PAPERFOX\)\n.*пн–пт 10:00–19:00/)
     expect(m.text).not.toMatch(/[{}]/)
     expect(m.channels.some((c) => c.channel === m.channel)).toBe(true)
   })

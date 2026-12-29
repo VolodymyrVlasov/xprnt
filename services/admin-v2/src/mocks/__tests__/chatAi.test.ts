@@ -95,8 +95,11 @@ describe('AI in chats', { timeout: 30_000 }, () => {
     expect(other.messages.at(-1)!.ai).toBeUndefined()
   })
 
-  it('stops a form that differs from the conversation; it goes after the order is corrected', async () => {
-    const send = (id: string, body: object) => call<FormResult<ChatView>>('manager', 'POST', `/chats/${id}/order-form`, body)
+  it('stops an order that differs from the conversation; it goes after it is corrected', async () => {
+    const send = async (id: string, body: object) => {
+      const { text } = await call<{ text: string }>('manager', 'GET', `/orders/${(await chat(id)).orderNumber}/confirmation`)
+      return call<FormResult<ChatView>>('manager', 'POST', `/orders/${(await chat(id)).orderNumber}/confirmation`, { text, ...body })
+    }
     const n = (await chat('ch-7')).messages.length
     const stopped = await send('ch-7', { channel: 'viber' })
     expect(stopped).toMatchObject({ sent: false, diffs: [{ said: '3 шт', form: '2 шт', messageId: 'ch-7-0' }] })
@@ -104,7 +107,8 @@ describe('AI in chats', { timeout: 30_000 }, () => {
     const doc = await call<{ items: { qty: number }[] }>('manager', 'GET', '/orders/W-2490')
     await call('manager', 'PUT', '/orders/W-2490/items', { items: doc.items.map((i) => ({ ...i, qty: 3 })) })
     const sent = await send('ch-7', { channel: 'viber' })
-    expect(sent.sent && sent.chat.messages.at(-1)!.form).toMatchObject({ orderNumber: 'W-2490', items: [{ qty: 3 }] })
+    expect(sent.sent).toBe(true)
+    expect((await chat('ch-7')).messages.at(-1)).toMatchObject({ orderNumber: 'W-2490', confirm: true, channel: 'viber', text: expect.stringContaining('Кількість: 3 шт') })
     expect(chatStore.get().aiLog).toEqual([])
     // without contradictions at once; against them only when the manager insists
     expect((await send('ch-3', { channel: 'viber' })).sent).toBe(true)
@@ -134,7 +138,7 @@ describe('AI in chats', { timeout: 30_000 }, () => {
     await call<ChatSettings>('admin', 'PUT', '/chats/settings', { ai: off })
     expect((await waiting()).every((r) => r.flag === null)).toBe(true)
     expect((await chat('ch-1')).ai).toEqual({ draft: null, summary: null, order: null, requisites: {} })
-    expect((await call<FormResult<ChatView>>('manager', 'POST', '/chats/ch-7/order-form', { channel: 'viber' })).sent).toBe(true)
+    expect((await call<FormResult<ChatView>>('manager', 'POST', '/orders/W-2490/confirmation', { channel: 'viber', text: 'Замовлення' })).sent).toBe(true)
     expect((await raw('admin', 'PUT', '/chats/settings', { ai: { ...ai(), model: 'local', server: '' } })).status).toBe(422)
   })
 })

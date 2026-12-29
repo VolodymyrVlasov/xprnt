@@ -44,11 +44,11 @@ import type { Order, SalesChannel } from '@/types'
 
 import { Calculator } from '@/features/calculator/Calculator'
 import { Sum } from '@/features/baf/BafOrderPage'
+import { openOrderSend } from '@/features/order-send/api'
 import { useCart } from '@/features/products/cart'
 
 import { type BafSource, bafDiscount, bafSource, keepLines, waiting } from './baf'
 import { DRAFT_KEY } from './draft'
-import { MissingDialog } from './MissingDialog'
 
 interface Discount {
   kind: 'pct' | 'uah'
@@ -116,7 +116,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const set = <K extends keyof FormValues>(k: K, val: FormValues[K]) => form.setValue(k, val as PathValue<FormValues, K>, { shouldDirty: true })
 
   const [open, setOpen] = useState<ReqKey | null>(null)
-  const [missing, setMissing] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [focusItem, setFocusItem] = useState<string | null>(null)
   const [busy, setBusy] = useState<'place' | 'quote' | null>(null)
@@ -264,8 +263,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   }
 
   // ---- submit ----
-  const submit = async (asQuote: boolean, extra?: Partial<FormValues>) => {
-    const values = { ...form.getValues(), ...extra }
+  const submit = async (asQuote: boolean) => {
+    const values = form.getValues()
     setBusy(asQuote ? 'quote' : 'place')
     try {
       const o = await api.post<Order>('/orders', {
@@ -302,6 +301,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
       })
       form.reset(DEFAULTS)
       navigate('/orders', { state: { highlight: o.id } })
+      if (!asQuote) openOrderSend({ order: o.number, offer: true })
     } catch (e) {
       toast.error(asQuote ? 'Не вдалося зберегти розрахунок' : 'Не вдалося оформити замовлення', { description: e instanceof ApiError ? e.detail : undefined })
     } finally {
@@ -309,21 +309,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     }
   }
 
-  const place = () => {
-    const r = placeSchema.safeParse(form.getValues())
-    if (r.success) return void submit(false)
-    const issues = new Set(r.error.issues.map((i) => i.message))
-    // fields with search — no dialog: highlight + open the first missing one
-    if (issues.has('client')) return setOpen('client')
-    if (issues.has('delivery')) return openDelivery()
-    if (issues.has('deadline')) return setOpen('deadline')
-    if (issues.has('items')) return void toast.error('Додайте хоча б один виріб', { description: 'Кнопка «Додати» над списком виробів' })
-    setMissing(true)
-  }
-
   const saveQuote = () => {
     const r = quoteSchema.safeParse(form.getValues())
-    setMissing(false)
     if (r.success) return void submit(true)
     if (r.error.issues.some((i) => i.message === 'client')) {
       toast.error('Для розрахунку потрібен клієнт', { description: 'Щоб звʼязатися й нагадати' })
@@ -332,14 +319,13 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     toast.error('Додайте хоча б один виріб')
   }
 
-  const values = form.getValues()
-  const badItems = items.map((i, idx) => (itemOk(i) ? 0 : idx + 1)).filter(Boolean)
+  const canPlace = !left.length && placeSchema.safeParse(v).success
 
   return (
     <>
       {/* actions row: «Оформити замовлення» is the leftmost primary button */}
       <div className="flex min-h-9 flex-none items-center gap-2 phone:flex-wrap">
-        <Button onClick={place} disabled={busy !== null || left.length > 0} title={left.length ? 'Виберіть вироби для всіх рядків BAF' : undefined} aria-busy={busy === 'place' || undefined}>
+        <Button onClick={() => void submit(false)} disabled={busy !== null || !canPlace} title={canPlace ? undefined : `Заповніть: ${checklist.filter((c) => !c.ok).map((c) => c.label).join(', ')}`} aria-busy={busy === 'place' || undefined}>
           {busy === 'place' ? <LoaderCircle className="animate-spin" /> : <Check />}
           {busy === 'place' ? 'Оформлюємо…' : 'Оформити замовлення'}
         </Button>
@@ -446,7 +432,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
                 <span className="text-xs leading-4 whitespace-nowrap text-muted-foreground">Ручна знижка</span>
                 <span className="flex items-center gap-1">
                   <span className="num">{manual ? `−${formatMoney(manual)}` : formatMoney(0)}</span>
-                  <DiscountPopover sum={sum} given={lineDiscounts} value={values.discount} onApply={(d) => set('discount', d)} />
+                  <DiscountPopover sum={sum} given={lineDiscounts} value={v.discount} onApply={(d) => set('discount', d)} />
                 </span>
               </div>
               <div className="flex flex-col items-end">
@@ -458,21 +444,6 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         </div>
       </div>
 
-      <MissingDialog
-        key={String(missing)}
-        open={missing}
-        onOpenChange={setMissing}
-        needChannel={!values.channel}
-        needPayment={!values.payment}
-        badItems={badItems}
-        onSaveQuote={saveQuote}
-        onConfirm={({ channel, payment }) => {
-          if (channel) set('channel', channel)
-          if (payment) set('payment', payment)
-          setMissing(false)
-          void submit(false, { channel: channel ?? values.channel, payment: payment ?? values.payment })
-        }}
-      />
       <Dialog open={confirmClose} onOpenChange={setConfirmClose}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Закрити без збереження?</DialogTitle>

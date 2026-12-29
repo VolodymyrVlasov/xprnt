@@ -24,7 +24,7 @@ export interface PrintSettings {
 
 export type MessageEvent = 'accepted' | 'paid' | 'readyPickup' | 'readyDelivery' | 'shipped' | 'canceled'
 export type MessageMode = 'auto' | 'manual' | 'off'
-export type MessageVar = 'client' | 'order' | 'sum' | 'ready' | 'ttn' | 'address' | 'hours'
+export type MessageVar = 'client' | 'order' | 'sum' | 'ready' | 'ttn' | 'address' | 'hours' | 'map' | 'items' | 'delivery' | 'pay'
 export interface MessageTemplate {
   event: MessageEvent
   mode: MessageMode
@@ -46,6 +46,20 @@ export interface OrderMessage {
   text: string
   channel: MessageChannel | null
   channels: Array<{ channel: MessageChannel; address: string }>
+}
+/** «Надіслати клієнту»: when the order went to the client */
+export interface OrderSend {
+  at: string
+  author: string
+  channel: MessageChannel
+  address: string
+}
+export interface OrderConfirmation extends OrderMessage {
+  client: string
+  /** the last sending */
+  sent: OrderSend | null
+  /** the order is not the same as it was then */
+  changed: boolean
 }
 
 export interface DiscountSettings {

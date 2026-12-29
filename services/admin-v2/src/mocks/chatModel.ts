@@ -68,6 +68,9 @@ export function chatsFor(u: User): StoredChat[] {
 
 export const unreadOf = (c: StoredChat, u: User) => c.messages.filter((m) => m.direction === 'in' && m.at > (c.readAt[u.id] ?? '')).length
 
+/** in the list and for those who do not see prices */
+const hiddenText = (m: ChatMessage) => `Замовлення ${m.orderNumber} на підтвердження`
+
 export function rowOf(c: StoredChat, u: User): ChatRow {
   const contact = contactOf(c)
   const last = talk(c).at(-1)!
@@ -79,7 +82,7 @@ export function rowOf(c: StoredChat, u: User): ChatRow {
     channel: last.channel,
     address: c.identities.find((i) => i.channel === last.channel)?.address ?? '',
     orderNumber: c.orderNumber,
-    lastText: last.text || last.file?.name || (last.form ? `Форма замовлення ${last.form.orderNumber}` : ''),
+    lastText: (last.confirm ? hiddenText(last) : last.text) || last.file?.name || '',
     lastAt: last.at,
     lastMine: last.direction === 'out',
     unread: unreadOf(c, u),
@@ -131,7 +134,7 @@ export function viewOf(c: StoredChat, u: User): ChatView {
   return {
     ...rowOf(c, u),
     identities: c.identities.map((i) => ({ ...i, reply: replyOf(c, i.channel) })),
-    messages: prices ? c.messages : c.messages.map((m) => (m.form ? { ...m, form: { ...m.form, total: null } } : m)),
+    messages: prices ? c.messages : c.messages.map((m) => (m.confirm ? { ...m, text: hiddenText(m) } : m)),
     orders: openOrders(c.contactId).map((o): ChatOrder => ({ number: o.number, status: o.status, summary: o.summary, total: prices ? o.total_price : null, finishAt: o.finish_at })),
     assigneeId: assigneeOf(c),
     matches: matchesOf(c),

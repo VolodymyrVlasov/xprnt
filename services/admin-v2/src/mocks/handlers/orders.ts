@@ -339,7 +339,7 @@ export const orderHandlers = [
           o.status = status
           if (confirmed) collect(o, user)
           if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
-          autoMessage(o, user, eventOf(status, o.delivery.type) ?? (confirmed ? 'accepted' : null))
+          autoMessage(o, user, eventOf(status, o.delivery.type))
           changed.push(o.number)
         } else skipped.push(o.number)
       }
@@ -385,7 +385,6 @@ export const orderHandlers = [
       const me = staffForUser(user)
       o.manager_id = me.id
       o.manager_name = me.name
-      autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o)
     }),
@@ -478,7 +477,6 @@ export const orderHandlers = [
         payer.orders_sum += total
         payer.last_order_at = o.created_at
       }
-      if (!b.as_quote) autoMessage(o, user, 'accepted')
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),

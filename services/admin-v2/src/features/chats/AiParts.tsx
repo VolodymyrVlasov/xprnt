@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, LoaderCircle, MessageCircleQuestion, RefreshCw, Sparkles, X } from 'lucide-react'
+import { ArrowRight, LoaderCircle, MessageCircleQuestion, RefreshCw, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -15,8 +15,8 @@ import { FLAG_LABEL } from './ai'
 import type { AiDraft, AiPoint, AiRequisites, AiSummary, ChatFlag, FormDiff } from './aiTypes'
 import { useSaveRequisites } from './api'
 import { ChannelMark, Empty } from './parts'
-import type { ChatMessage, ChatView, OrderForm } from './types'
-import { dayTime, hm, shortTime } from './view'
+import type { ChatMessage, ChatView } from './types'
+import { hm, shortTime } from './view'
 
 const failed = (e: unknown) => toast.error((e as Error).message)
 const th = 'h-10 bg-muted px-3 text-left font-medium text-muted-foreground'
@@ -63,44 +63,6 @@ export function DraftBox({ draft, busy, onInsert, onSendNow, onHold, onHide }: {
         )}
       </div>
     </section>
-  )
-}
-
-/** The order form in the feed (Chat-AI-Form). */
-export function FormTile({ form }: { form: OrderForm }) {
-  const rows: [string, string][] = [
-    ['Готовність', form.finishAt ? dayTime(form.finishAt) : 'не вказано'],
-    ['Доставка', form.delivery],
-    ...(form.total ? ([['Сума', formatMoney(form.total)]] as [string, string][]) : []),
-  ]
-  return (
-    <div className="w-[340px] max-w-full overflow-hidden rounded-lg border bg-card text-[13px] leading-[18px]">
-      <div className="flex min-h-10 items-center gap-2 border-b bg-muted px-3 font-semibold">
-        <ClipboardList className="size-4" />
-        <span>
-          Замовлення <span className="mono font-normal">{form.orderNumber}</span>
-        </span>
-      </div>
-      {form.items.map((i, n) => (
-        <div key={n} className="flex justify-between gap-3 border-b px-3 py-2.5">
-          <span className="flex min-w-0 flex-col">
-            <span>{i.name}</span>
-            <span className="text-xs text-muted-foreground">{i.params}</span>
-          </span>
-          <span className="num whitespace-nowrap">
-            {formatInt(i.qty)} {i.unit}
-          </span>
-        </div>
-      ))}
-      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 px-3 py-2.5">
-        {rows.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className={cn('num m-0 text-right', k === 'Сума' && 'font-semibold')}>{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   )
 }
 
@@ -238,10 +200,10 @@ export function AiOrderDialog({ chat, onClose, onAsk, onJump }: { chat: ChatView
 }
 
 /** The check has stopped the form (Chat-AI-Stop). */
-export function FormStopDialog({ chat, diffs, busy, onClose, onForce, onJump }: { chat: ChatView; diffs: FormDiff[]; busy: boolean; onClose: () => void; onForce: () => void; onJump: (id: string) => void }) {
+export function FormStopDialog({ chat, diffs, busy, onClose, onForce, onJump, onOpenOrder }: { chat: ChatView; diffs: FormDiff[]; busy: boolean; onClose: () => void; onForce: () => void; onJump: (id: string) => void; onOpenOrder: () => void }) {
   const navigate = useNavigate()
   return (
-    <Box title={`Форму ${chat.orderNumber} не надіслано`} onClose={onClose}>
+    <Box title={`Замовлення ${chat.orderNumber} не надіслано`} onClose={onClose}>
       <table className="w-full border-collapse text-[13px]">
         <thead>
           <tr>
@@ -268,7 +230,12 @@ export function FormStopDialog({ chat, diffs, busy, onClose, onForce, onJump }: 
         </tbody>
       </table>
       <div className="flex gap-2">
-        <Button onClick={() => void navigate(`/orders/${chat.orderNumber}`)}>
+        <Button
+          onClick={() => {
+            onOpenOrder()
+            void navigate(`/orders/${chat.orderNumber}`)
+          }}
+        >
           <ArrowRight />
           Відкрити замовлення
         </Button>
