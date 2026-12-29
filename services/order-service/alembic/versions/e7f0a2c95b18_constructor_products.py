@@ -1,7 +1,7 @@
 """products of the constructor and their history
 
 Revision ID: e7f0a2c95b18
-Revises: e63f0b9a2c18
+Revises: f27c4a9d6b10
 Create Date: 2026-12-29 22:32:30.945349
 
 """
@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e7f0a2c95b18'
-down_revision: Union[str, None] = 'e63f0b9a2c18'
+down_revision: Union[str, None] = 'f27c4a9d6b10'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

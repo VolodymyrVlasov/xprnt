@@ -10,7 +10,6 @@ from src.config import settings
 from src.dependencies import get_db, get_otp_service
 from src.models.reference import Roles
 from src.models.user import Users
-from src.repository.company import company_repo
 from src.repository.user import user_repo
 from src.schemas.auth import (
     GoogleAuthUrlResponse,
@@ -72,13 +71,6 @@ async def register(data: RegisterRequest, request: Request, response: Response, 
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
-    company_name = data.company_name or f"{data.name} {data.lastname}".strip()
-    company = await company_repo.get_by_edrpou(db, data.company_edrpou)
-    if not company:
-        company = await company_repo.create(
-            db, {"edrpou_code": data.company_edrpou, "name": company_name}
-        )
-
     role = await _get_or_create_default_role(db)
 
     user = await user_repo.create(
@@ -89,12 +81,9 @@ async def register(data: RegisterRequest, request: Request, response: Response, 
             "name": data.name,
             "lastname": data.lastname,
             "phone1": data.phone1,
-            "company_id": company.id,
             "role_id": role.id,
         },
     )
-
-    await company_repo.update(db, company, {"contact_user_id": user.id})
 
     access_token = await sign_in(db, user, request, response)
     return TokenResponse(access_token=access_token)
@@ -213,9 +202,6 @@ async def sms_verify(
                 detail="New user registration required: provide name and lastname",
             )
         role = await _get_or_create_default_role(db)
-        company_name = f"{data.name} {data.lastname}".strip()
-        edrpou = phone.replace("+", "")[-8:]
-        company = await company_repo.create(db, {"name": company_name, "edrpou_code": edrpou})
         user = await user_repo.create(
             db,
             {
@@ -226,10 +212,8 @@ async def sms_verify(
                 "auth_provider": "sms",
                 "phone_verified": True,
                 "role_id": role.id,
-                "company_id": company.id,
             },
         )
-        await company_repo.update(db, company, {"contact_user_id": user.id})
         is_new_user = True
     else:
         await user_repo.update(db, user, {"phone_verified": True})
@@ -299,9 +283,6 @@ async def google_auth_callback(
 
     if not user:
         role = await _get_or_create_default_role(db)
-        company_name = f"{given_name} {family_name}".strip() or email
-        edrpou = google_id[-8:] if len(google_id) >= 8 else secrets.token_hex(4)
-        company = await company_repo.create(db, {"name": company_name, "edrpou_code": edrpou})
         user = await user_repo.create(
             db,
             {
@@ -312,10 +293,8 @@ async def google_auth_callback(
                 "auth_provider": "google",
                 "phone_verified": False,
                 "role_id": role.id,
-                "company_id": company.id,
             },
         )
-        await company_repo.update(db, company, {"contact_user_id": user.id})
         is_new_user = True
 
     access_token = await sign_in(db, user, request, response)

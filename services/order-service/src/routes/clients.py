@@ -11,6 +11,7 @@ from src.schemas.clients import (
     Balance,
     ClientIds,
     ClientInput,
+    ClientOrder,
     ClientSearch,
     CompanyInput,
     CompanyPage,
@@ -29,6 +30,7 @@ from src.schemas.clients import (
     Tab,
 )
 from src.services import clients
+from src.services.access import aware
 from src.services.rights import require_right
 from src.services.staff import bad
 
@@ -182,11 +184,13 @@ async def client_history(
     return await clients.history(db, kind, client_id)
 
 
-@router.get("/clients/{kind}/{client_id}/orders", response_model=list[dict])
+@router.get("/clients/{kind}/{client_id}/orders", response_model=list[ClientOrder])
 async def client_orders(kind: Kind, client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)):
-    """Orders do not know these clients until the step «orders»."""
-    await clients.get_client(db, kind, client_id)
-    return []
+    c = await clients.get_client(db, kind, client_id)
+    return [
+        ClientOrder(id=o.id, number=o.number, created_at=aware(o.created_at), status=o.status, total=o.total, summary=o.summary)
+        for o in await clients.orders_of(db, kind, c.id)
+    ]
 
 
 @router.get("/users/me/client-tabs", response_model=list[Tab])

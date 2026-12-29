@@ -7,6 +7,15 @@ import re
 TAXES = {"fop": ("single2", "single3", "general"), "tov": ("single3", "general")}
 
 
+# yearly income in minimal wages of 1 January (Податковий кодекс, п. 291.4); a new year is added when its budget is adopted
+LIMIT_WAGES = {"single2": 834, "single3": 1167}
+MIN_WAGE = {2026: 8647, 2027: 9546}
+
+
+def income_limit(tax: str, year: int) -> int | None:
+    return LIMIT_WAGES[tax] * MIN_WAGE[year] if tax in LIMIT_WAGES and year in MIN_WAGE else None
+
+
 def iban_valid(s: str) -> bool:
     if not re.fullmatch(r"UA\d{27}", s):
         return False

@@ -70,7 +70,7 @@ class ClientOut(Camel):
     id: uuid.UUID
     name: str
     addresses: list[Address]
-    # money and contracts join with the steps «orders» and «contracts»
+    # contracts join with their step
     balance: float = 0
     orders_count: int = 0
     orders_sum: float = 0
@@ -119,12 +119,24 @@ class CompanyView(CompanyOut):
     members: list[ContactOfCompany]
 
 
+class ClientOrder(Camel):
+    id: uuid.UUID
+    number: str
+    created_at: datetime
+    status: str
+    # old orders come with the import from BAF
+    baf_state: None = None
+    total: float
+    summary: str
+
+
 class ClientRow(Camel):
     id: uuid.UUID
     name: str
     balance: float = 0
     orders_sum: float = 0
     orders_count: int = 0
+    last_order_at: Optional[datetime] = None
     manager_name: Optional[str]
     duplicate_of: Optional[uuid.UUID]
 
@@ -135,7 +147,6 @@ class ContactRow(ClientRow):
     telegram: Optional[str]
     main_company: Optional[str]
     companies_extra: int
-    last_order_at: Optional[datetime] = None
 
 
 class CompanyRow(ClientRow):

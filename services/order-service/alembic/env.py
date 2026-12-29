@@ -7,23 +7,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from src.models.reference import (
-    Roles, Teams, CompanyTypes, MeasurementUnits, DeliveryTypes,
-    PaymentTypes, Sizes, Images, Addresses, DocumentTemplates,
-    Sellers, BankRequisites,
-)
-from src.models.company import Companies
-from src.models.user import Users, Contracts
-from src.models.staff import Branches, Employees, OwnCompanies, RoleRights, Shifts, UserSessions, WorkSchedules
-from src.models.product import Categories, Products, PriceMultipliers, Prices, Gallery
-from src.models.cart import Cart, CartItems, CartItemProducts
-from src.models.order import OrderNumbers, SuperOrders, Orders, OrderPaths, Comments
-from src.models.payment import Payments
-from src.models.delivery import Deliveries
-from src.models.office import DictionaryRows, ExchangeRates, RateRules
-from src.models.equipment import Equipment, EquipmentEvents, EquipmentFolders, StoredFiles
-from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices
-from src.models.constructor import ConstructorEvents, ConstructorProducts
+import src.models  # noqa: F401  every table
 from src.database import Base
 
 config = context.config

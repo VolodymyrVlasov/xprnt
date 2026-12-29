@@ -11,11 +11,8 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import auth, branches, cart, categories, clients, constructor, employees, orders, users
-from src.routes import equipment, modules, nomenclature, office, panel
-from src.routes import comments, deliveries, payments, references, system
-from src.routes import price_multipliers, prices
-from src.routes import super_orders, order_paths
+from src.routes import auth, branches, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
+from src.routes import print_forms, references, system, users
 from src.seeds import seed_reference_data, seed_staff
 from src.services.office import follow_nbu
 from src.services.otp import OTPService
@@ -83,9 +80,8 @@ PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=PREFIX)
 app.include_router(users.router, prefix=PREFIX)
 app.include_router(clients.router, prefix=PREFIX)
-app.include_router(categories.router, prefix=PREFIX)
-app.include_router(cart.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
+app.include_router(print_forms.router, prefix=PREFIX)
 app.include_router(employees.router, prefix=PREFIX)
 app.include_router(branches.router, prefix=PREFIX)
 app.include_router(system.router, prefix=PREFIX)
@@ -96,13 +92,6 @@ app.include_router(equipment.router, prefix=PREFIX)
 app.include_router(nomenclature.router, prefix=PREFIX)
 app.include_router(constructor.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)
-app.include_router(prices.router, prefix=PREFIX)
-app.include_router(price_multipliers.router, prefix=PREFIX)
-app.include_router(deliveries.router, prefix=PREFIX)
-app.include_router(payments.router, prefix=PREFIX)
-app.include_router(comments.router, prefix=PREFIX)
-app.include_router(super_orders.router, prefix=PREFIX)
-app.include_router(order_paths.router, prefix=PREFIX)
 
 
 @app.get("/health", tags=["health"])

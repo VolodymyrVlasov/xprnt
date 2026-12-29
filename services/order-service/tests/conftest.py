@@ -28,10 +28,8 @@ async def api(monkeypatch, capsys, tmp_path):
     memory = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}}
     engine = create_async_engine(url) if url else create_async_engine("sqlite+aiosqlite://", **memory)
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    # SQLite has no sequences, and the articles of products need one
-    tables = [t for name, t in Base.metadata.tables.items() if url or name != "products"]
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all, tables=tables)
+        await conn.run_sync(Base.metadata.create_all)
     monkeypatch.setattr(seeds, "AsyncSessionLocal", sessions)
     monkeypatch.setattr(settings, "ADMIN_EMAIL", BOSS)
     monkeypatch.setattr(settings, "FILES_DIR", str(tmp_path))
