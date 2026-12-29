@@ -4,6 +4,7 @@
  * this type, the screens do not change. Mock contract, ours until there is a backend.
  */
 import type { Channel } from '@/features/chats/types'
+import type { AskAnswer } from '@/features/help/types'
 import type { BankId } from '@/features/money/types'
 
 import type { FileProgram } from './types'
@@ -118,6 +119,8 @@ export interface ModuleFunctions {
   ai: {
     answer(conversationId: string): Promise<{ text: string }>
     recognize(fileId: string): Promise<unknown>
+    /** a question about the program; the knowledge is the help and the published processes, nothing else */
+    help(question: string, page: string): Promise<AskAnswer>
   }
   file: {
     process(fileId: string, values: Record<string, unknown>): Promise<{ fileId: string | null; report: unknown }>
@@ -141,7 +144,7 @@ export type ServerModule<T extends ModuleType = ModuleType> = Extract<SystemModu
 /** ids of the modules the other sections ask about */
 export type ServiceModuleId = 'kasa' | 'liqpay' | 'monopay' | 'terminal' | 'privat' | 'mono' | 'np' | Channel | 'sms' | 'edo' | 'ai' | 'baf' | 'google'
 /** what a section may ask: a module, or one function of the AI module */
-export type Ability = ServiceModuleId | 'ai.invoices'
+export type Ability = ServiceModuleId | 'ai.invoices' | 'ai.help'
 
 /** keys that belong to the whole program or to a company; a key itself never comes back, only its end */
 export interface ModuleKeys {

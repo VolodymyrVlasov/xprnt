@@ -27,6 +27,7 @@ const FEATURES: [AiFeature, string][] = [
   ['requisites', 'Реквізити з файлу'],
   ['flags', 'Позначки «Скарга» і «Терміново»'],
   ['invoices', 'Розпізнавання накладних'],
+  ['help', 'Відповіді в «Довідці»'],
 ]
 
 /** «ШІ» (Mod-AI): the provider and its key, what it may do, when it answers by itself, the log */

@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Довідка»; based on develop f392828)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-b3g6fo (ШІ в «Довідці»; based on develop 39878f6)_
 
 ## Service overview
 | Item | Value |
@@ -79,7 +79,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
 | features/equipment | Обладнання: журнал з папками, картка (опції, навчання, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (`orderMachines.ts`), іконки, `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
-| features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts` |
+| features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts`; «Запитати» — `ask.ts`, `AskParts`; «Процеси» — `ProcessCard`; «Без відповіді» — `QuestionsCard`; запити — `api.ts`, `types.ts`. Моки: `helpStore`, `helpModel` (пошук за словами замість моделі), `data/helpProcesses` (перші тексти), `handlers/help` |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | features/stock | «Склад»: залишки, документи, надходження, списання, переоблік, переміщення між філіями; `model.ts` — чисті правила, `parts.tsx` — спільні частини, `scan.tsx` — «Розпізнати документ» і перегляд файлу |
@@ -127,6 +127,8 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /system/settings/{print, messages, discounts, rates, dictionaries} | Налаштування (admin) |
 | /profile | Профіль (усі ролі) |
 | /help, /help/:topic | Довідка: версія, історія змін, довідка всіх розділів (усі ролі); /about → /help |
+| /help/ask, /help/p-:id | Відповіді ШІ (модуль «ШІ», `ai.help`); процес |
+| /help/new, /help/questions | Новий процес, «Без відповіді» (адміністратор) |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 

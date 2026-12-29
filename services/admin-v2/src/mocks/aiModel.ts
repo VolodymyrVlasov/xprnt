@@ -28,7 +28,7 @@ import { settingsStore, switchedOff } from './settingsStore'
 function settings(): AiSettings {
   const ai = chatStore.get().settings.ai
   if (!switchedOff('ai') && (ai.model === 'local' ? ai.server.trim() : settingsStore.get().services.keys.ai.keyEnd)) return ai
-  return { ...ai, features: { draft: false, summary: false, order: false, check: false, requisites: false, flags: false, invoices: false }, auto: { ...ai.auto, on: false } }
+  return { ...ai, features: { draft: false, summary: false, order: false, check: false, requisites: false, flags: false, invoices: false, help: false }, auto: { ...ai.auto, on: false } }
 }
 const seedOf = (c: StoredChat): ChatAiSeed => CHAT_AI[c.id] ?? {}
 const orderOf = (c: StoredChat) => db.orders.find((o) => o.number === c.orderNumber)
