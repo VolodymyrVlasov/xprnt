@@ -10,10 +10,10 @@ import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { seesAllByDefault, useBranchScope } from '@/features/branches/scope'
 import { WIDGETS, WIDGET_ORDER } from '@/features/dashboard/widgetRegistry'
-import { api } from '@/lib/api'
-import { CAPABILITIES, NAV_ACCESS, NAV_ITEMS, type NavKey } from '@/lib/permissions'
+import { api, ApiError } from '@/lib/api'
+import { DEFAULT_ACCESS, DEFAULT_CAPABILITIES, NAV_ITEMS, type NavKey } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
-import type { Role } from '@/types'
+import type { Role, WidgetId } from '@/types'
 
 import { SettingsTabs } from './SettingsTabs'
 
@@ -90,7 +90,7 @@ function Permissions() {
       // main branch and those where the person also works, or every branch of the system
       ...(multi ? [{ title: '', rows: [{ key: 'branches_all', label: 'Філії, які видно', options: ['Свої', 'Усі'] as [string, string], def: seesAllByDefault }] }] : []),
       // everyone sees the help, there is nothing to switch
-      { title: 'Розділи', rows: NAV_ITEMS.filter((i) => i.key !== 'help').map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => NAV_ACCESS[r].includes(i.key) })) },
+      { title: 'Розділи', rows: NAV_ITEMS.filter((i) => i.key !== 'help').map((i) => ({ key: i.key, label: i.label, sub: SUB[i.key], def: (r: Role) => DEFAULT_ACCESS[r].includes(i.key) })) },
       {
         title: 'Віджети дашборду',
         rows: WIDGET_ORDER.filter((id) => id !== 'schedule_week').map((id) => ({ key: `w:${id}`, label: WIDGETS[id].panelTitle.replace(' · день', ''), sub: WIDGETS[id].category === 'analytics' ? 'аналітичний — лише з «Фінансові дані»' : 'допоміжний', def: (r: Role) => WIDGETS[id].allowed(r) })),
@@ -98,8 +98,8 @@ function Permissions() {
       {
         title: 'Фінансові дані',
         rows: [
-          { key: 'fin:finance', label: 'Фінансові дані', sub: 'собівартість, виручка, множники, аналітика', def: (r: Role) => CAPABILITIES[r].canSeeFinance },
-          { key: 'fin:prices', label: 'Вартість у замовленнях', sub: 'ціни, суми й підсумки в замовленні', def: (r: Role) => CAPABILITIES[r].canSeePrices },
+          { key: 'fin:finance', label: 'Фінансові дані', sub: 'собівартість, виручка, множники, аналітика', def: (r: Role) => DEFAULT_CAPABILITIES[r].canSeeFinance },
+          { key: 'fin:prices', label: 'Вартість у замовленнях', sub: 'ціни, суми й підсумки в замовленні', def: (r: Role) => DEFAULT_CAPABILITIES[r].canSeePrices },
         ],
       },
     ],
@@ -112,7 +112,12 @@ function Permissions() {
     return `«${groups.flatMap((g) => g.rows).find((x) => x.key === key)?.label}» для ${GEN[r] ?? r}`
   }
   const save = async () => {
-    await api.put('/system/permissions', { ...(saved.data ?? {}), ...draft })
+    try {
+      await api.put('/system/permissions', { ...(saved.data ?? {}), ...draft })
+    } catch (e) {
+      toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
+      return
+    }
     await qc.invalidateQueries({ queryKey: ['permissions'] })
     setDraft({})
     toast.success('Права доступу збережено', { description: 'Зміни застосуються при наступному вході користувачів' })
@@ -193,7 +198,7 @@ function Permissions() {
                     {ROLES.map((r) => {
                       const k = `${row.key}:${r.id}`
                       const changed = k in draft && draft[k] !== (saved.data?.[k] ?? row.def(r.id))
-                      const locked = ADMIN_ONLY.has(row.key)
+                      const locked = ADMIN_ONLY.has(row.key) || (row.key.startsWith('w:') && WIDGETS[row.key.slice(2) as WidgetId].category === 'analytics')
                       return (
                         <td key={r.id} className={cn('text-center', changed && 'bg-warning-soft')}>
                           {row.options ? (

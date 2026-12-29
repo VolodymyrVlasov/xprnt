@@ -26,6 +26,8 @@ export interface User {
   role_id: string
   team_id: string | null
   role: RoleResponse
+  /** «Права доступу» of the role, only what differs from the defaults */
+  rights?: Record<string, boolean>
 }
 
 export type OrderStatus =

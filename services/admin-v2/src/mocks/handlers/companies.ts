@@ -7,13 +7,14 @@ import type { CompaniesState, Organization, OwnCompany } from '@/features/compan
 import { now } from '@/lib/clock'
 import type { OrderStatus, User } from '@/types'
 
+import { mayOpen } from '../access'
 import { myBranches } from '../branchScope'
 import { db, planSettingsOf, saveDb } from '../db'
 import { equipmentState } from '../equipmentStore'
 import { incomeOf, openShift } from '../moneyStore'
 import { API, error, handle } from './utils'
 
-const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
+const denied = (u: User, key: 'companies' | 'branches') => (mayOpen(u, key) ? null : error(403, 'Немає доступу до розділу'))
 
 /** short name of an own company by id */
 export const shortNameOf = (id: string) => {
@@ -35,11 +36,11 @@ function organization(c: OwnCompany, user: User): Organization {
 }
 
 export const companyHandlers = [
-  http.get(`${API}/own-companies`, handle(({ user }) => denied(user) ?? HttpResponse.json(state()))),
+  http.get(`${API}/own-companies`, handle(({ user }) => denied(user, 'companies') ?? HttpResponse.json(state()))),
   http.put(
     `${API}/own-companies/:id`,
     handle(async ({ params, request, user }) => {
-      const no = denied(user)
+      const no = denied(user, 'companies')
       if (no) return no
       const isNew = params.id === 'new'
       const c = normalize({ ...((await request.json()) as OwnCompany), id: isNew ? crypto.randomUUID() : String(params.id) })
@@ -70,7 +71,7 @@ export const branchHandlers = [
   http.get(`${API}/branches/mine`, handle(({ user }) => HttpResponse.json(myBranches(user)), { failable: false })),
   http.get(`${API}/branches`, handle(
       ({ user }) =>
-        denied(user) ??
+        denied(user, 'branches') ??
         HttpResponse.json(
           db.branches.map((b): BranchRow => ({ ...b, employees: db.employees.filter((e) => e.branchId === b.id).length, equipment: equipmentState.items.filter((m) => m.branchId === b.id).length })),
         ),
@@ -79,7 +80,7 @@ export const branchHandlers = [
   http.put(
     `${API}/branches/:id`,
     handle(async ({ params, request, user }) => {
-      const no = denied(user)
+      const no = denied(user, 'branches')
       if (no) return no
       const isNew = params.id === 'new'
       const b: Branch = { ...((await request.json()) as Branch), id: isNew ? crypto.randomUUID() : String(params.id) }

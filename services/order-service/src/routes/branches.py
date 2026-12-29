@@ -10,23 +10,24 @@ from src.models.user import Users
 from src.schemas.staff import BranchInput, BranchResponse, BranchRow
 from src.services import staff
 from src.services.access import STAFF_ROLES
+from src.services.rights import require_right
 
 router = APIRouter(tags=["branches"])
 
 
 @router.get("/branches/mine")
 async def mine(db: AsyncSession = Depends(get_db), user: Users = Depends(require_role(*STAFF_ROLES))):
-    own, home = await staff.my_branches(db, user)
+    own, home, sees_all = await staff.my_branches(db, user)
     return {
         "branches": [{"id": str(b.id), "name": b.name, "address": staff.full_address(b)} for b in own],
         "all": len(own) == len(await staff.all_branches(db)),
         "home": home,
-        "initial": staff.ALL if staff.sees_all(user) else home,
+        "initial": staff.ALL if sees_all else home,
     }
 
 
 @router.get("/branches", response_model=list[BranchRow])
-async def list_branches(db: AsyncSession = Depends(get_db), _: Users = Depends(require_role("admin"))):
+async def list_branches(db: AsyncSession = Depends(get_db), _: Users = Depends(require_right("branches"))):
     people = [e.branch_id for e in await staff.all_employees(db)]
     # equipment is still a part of the prototype
     return [
@@ -37,7 +38,7 @@ async def list_branches(db: AsyncSession = Depends(get_db), _: Users = Depends(r
 
 @router.put("/branches/{branch_id}", response_model=BranchResponse)
 async def save_branch(
-    branch_id: str, body: BranchInput, db: AsyncSession = Depends(get_db), _: Users = Depends(require_role("admin"))
+    branch_id: str, body: BranchInput, db: AsyncSession = Depends(get_db), _: Users = Depends(require_right("branches"))
 ):
     branches = await staff.all_branches(db)
     b = next((x for x in branches if str(x.id) == branch_id), None)

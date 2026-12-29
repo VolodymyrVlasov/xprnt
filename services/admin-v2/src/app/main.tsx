@@ -3,7 +3,8 @@ import '@/styles/globals.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import { USE_MOCKS } from '@/lib/env'
+import { refreshMe } from '@/features/auth/api'
+import { REAL_PEOPLE, USE_MOCKS } from '@/lib/env'
 import { initTheme } from '@/lib/uiStore'
 
 import { App } from './App'
@@ -17,7 +18,7 @@ async function enableMocks() {
 
 initTheme()
 
-enableMocks().then(() => {
+enableMocks().then(() => (REAL_PEOPLE ? refreshMe() : undefined)).then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

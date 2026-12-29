@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { applyRights } from '@/lib/permissions'
 import type { Role, User } from '@/types'
 
 interface AuthState {
@@ -23,6 +24,12 @@ export const useAuthStore = create<AuthState>()(
     { name: 'xprnt-auth' },
   ),
 )
+
+// before any component reads the menu: `subscribe` of the store runs in the order of registration
+applyRights(useAuthStore.getState().user)
+useAuthStore.subscribe((s, prev) => {
+  if (s.user !== prev.user) applyRights(s.user)
+})
 
 export function useCurrentUser(): User {
   const user = useAuthStore((s) => s.user)

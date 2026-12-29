@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { canAccessPath } from '@/lib/permissions'
 import type { Role } from '@/types'
 
+import { withRights } from '../access'
 import { NAV_COUNTERS } from '../data/artboard'
 import { chatStore } from '../chatStore'
 import { inBranches, scopeOf } from '../branchScope'
@@ -41,7 +42,7 @@ export const systemHandlers = [
         const user = userByRole(role)
         db.currentUserId = user.id
         saveDb()
-        return HttpResponse.json({ access_token: makeToken(user.id), user })
+        return HttpResponse.json({ access_token: makeToken(user.id), user: withRights(user) })
       },
       { failable: false },
     ),
@@ -67,7 +68,7 @@ export const systemHandlers = [
     handle(
       () => {
         const user = findUser(DEMO_MANAGER_ID)
-        return user ? HttpResponse.json({ access_token: makeToken(user.id), user }) : error(404, 'Другу філію вимкнено')
+        return user ? HttpResponse.json({ access_token: makeToken(user.id), user: withRights(user) }) : error(404, 'Другу філію вимкнено')
       },
       { failable: false },
     ),

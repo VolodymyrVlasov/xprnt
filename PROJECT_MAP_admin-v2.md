@@ -285,9 +285,10 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - Дизайн: docs/admin-design/specs/10-notif.md, screens/Chat-*.
 
 ## Перехід із моків на бекенд (29.12.2026)
-- `lib/env.ts`: `USE_MOCKS`, `REAL_PEOPLE`. `VITE_REAL_API=people` прибирає моки входу, профілю, працівників (крім `/work-ops`) і філій: `mocks/real.ts`, `withoutReal`; решта відповідає MSW як демо-користувач тієї ж ролі (`roleOfJwt`).
+- `lib/env.ts`: `USE_MOCKS`, `REAL_PEOPLE`. `VITE_REAL_API=people` прибирає моки входу, профілю, працівників (крім `/work-ops`), філій, компаній і прав (`/references/*` лишаються моками до кроку «замовлення»): `mocks/real.ts`, `withoutReal`; решта відповідає MSW як демо-користувач тієї ж ролі (`roleOfJwt`).
 - У цьому режимі `lib/clock.ts` іде за справжнім часом, а в «Демо» немає ролей і другої філії. Зміни у «Філіях» не доходять до розділів, які ще на моках.
 - `lib/api.ts`: на 401 один раз оновлює токен (`renew`, один на всі запити) і повторює запит, інакше «Сесія завершилась».
+- Права: `/users/me` віддає `rights` (лише відмінності ролі), `applyRights` (`lib/permissions.ts`) міняє `NAV_ACCESS`, `CAPABILITIES`, `WIDGET_RIGHTS` для поточної людини; стандартні — `DEFAULT_ACCESS`, `DEFAULT_CAPABILITIES`. `permissions.test.ts` звіряє їх із `order-service/src/rights_default.json`.
 - `mocks/access.ts` — та сама логіка входу для прототипу. Тести: `mocks/__tests__/access.test.ts`.
 - `lib/copy.ts`: `copyLater` — копіювання тексту, який ще готує сервер (Safari).
 

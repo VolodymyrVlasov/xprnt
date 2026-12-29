@@ -3,7 +3,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,10 +22,14 @@ from src.schemas.staff import (
 )
 from src.services import staff
 from src.services.access import STAFF_ROLES, close_sessions, drop_link, full_name, link_token, role_of, utcnow
+from src.services.rights import require_right
 from src.services.work_hours import distribute, shift_branch
 
 router = APIRouter(tags=["employees"])
 admin_only = require_role("admin")
+
+# «Працівники» may be given to another role; sign-in and rights of people stay with the admin
+may_edit = require_right("employees")
 
 NOT_FOUND = "Працівника не знайдено"
 
@@ -46,6 +50,20 @@ async def _employee(db: AsyncSession, employee_id: uuid.UUID) -> Employees:
     if not e:
         raise staff.missing(NOT_FOUND)
     return e
+
+
+def _keep_access(body: EmployeeInput, e: Employees | None) -> None:
+    """Without this the right to the section would be a way to become an admin."""
+    if not e:
+        if body.role == "admin":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Права дає лише адміністратор")
+        body.access.enabled = False
+        return
+    contacts = staff.clean_contacts(body.email, body.phone)
+    if e.user.is_active and contacts != (e.user.email or "", e.user.phone1 or ""):
+        # both are a login of the person
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "E-mail і телефон людини, яка входить у систему, змінює адміністратор")
+    body.role, body.access.enabled = role_of(e.user), e.user.is_active
 
 
 async def _save(db: AsyncSession, message: str) -> None:
@@ -69,9 +87,12 @@ async def save_employee(
     body: EmployeeInput,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    me: Users = Depends(admin_only),
+    me: Users = Depends(may_edit),
 ):
     e = None if employee_id == "new" else await _employee(db, _by_id(employee_id))
+    admin = role_of(me) == "admin"
+    if not admin:
+        _keep_access(body, e)
     user = e.user if e else Users(name=body.name, hashed_password=None)
     email, phone = staff.clean_contacts(body.email, body.phone)
     await staff.check_employee(db, body, e and e.id, email, phone)
@@ -84,7 +105,7 @@ async def save_employee(
         raise staff.bad("Такої філії вже немає")
 
     if e:
-        if e.id == me.id and (body.role != "admin" or not body.access.enabled):
+        if admin and e.id == me.id and (body.role != "admin" or not body.access.enabled):
             raise staff.conflict("Не можна забрати доступ адміністратора в себе")
         shifts = (await staff.all_shifts(db, e.id)).get(str(e.id), {})
         lost = [
@@ -124,7 +145,7 @@ async def save_employee(
     await _save(db, "Такий e-mail уже використовується")
     await db.refresh(user)
     await db.refresh(e)
-    return staff.employee_out(e, admin=True)
+    return staff.employee_out(e, admin)
 
 
 async def _link(db: AsyncSession, e: Employees) -> AccessLink:
@@ -163,7 +184,7 @@ async def reset_password(employee_id: uuid.UUID, db: AsyncSession = Depends(get_
 
 @router.put("/work-schedules/{schedule_id}", response_model=WorkSchedule)
 async def save_schedule(
-    schedule_id: str, body: WorkSchedule, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)
+    schedule_id: str, body: WorkSchedule, db: AsyncSession = Depends(get_db), _: Users = Depends(may_edit)
 ):
     staff.check_schedule(body)
     s = None if schedule_id == "new" else await db.get(WorkSchedules, _by_id(schedule_id))
@@ -178,7 +199,7 @@ async def save_schedule(
 
 
 @router.delete("/work-schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_schedule(schedule_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
+async def delete_schedule(schedule_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(may_edit)):
     used = [full_name(e.user) for e in await staff.all_employees(db) if e.schedule_id == schedule_id]
     if used:
         raise staff.conflict(f"За цим графіком працюють: {', '.join(used)}")
@@ -206,7 +227,7 @@ async def save_shift(
     day: date,
     body: ShiftInput,
     db: AsyncSession = Depends(get_db),
-    _: Users = Depends(admin_only),
+    _: Users = Depends(may_edit),
 ):
     e = await _employee(db, employee_id)
     h = body.hours
@@ -227,7 +248,7 @@ async def save_shift(
 
 
 @router.post("/shifts/distribute")
-async def distribute_shifts(body: DistributeInput, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
+async def distribute_shifts(body: DistributeInput, db: AsyncSession = Depends(get_db), _: Users = Depends(may_edit)):
     branch = await db.get(Branches, body.branch_id)
     if not branch:
         raise staff.bad("Виберіть філію")

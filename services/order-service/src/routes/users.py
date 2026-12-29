@@ -8,22 +8,29 @@ from src.dependencies import get_current_user, get_db, require_role
 from src.models.staff import UserSessions
 from src.models.user import Users
 from src.repository.user import user_repo
-from src.schemas.user import UserResponse, UserUpdate
+from src.schemas.user import MeResponse, UserResponse, UserUpdate
 from src.schemas.staff import PasswordInput, ProfileInput, SessionRow, UserAccess
-from src.services.access import STAFF_ROLES, close_sessions, open_sessions, set_password
+from src.services.access import STAFF_ROLES, close_sessions, open_sessions, role_of, set_password
 from src.services.auth import verify_password
+from src.services.rights import changed_rights
 from src.services.staff import bad, check_contacts, clean_contacts, conflict
 from src.services.user import update_user
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.get("/me", response_model=UserResponse)
-async def get_me(current_user: Users = Depends(get_current_user)):
-    return current_user
+async def _me(db: AsyncSession, me: Users) -> MeResponse:
+    out = MeResponse.model_validate(me)
+    out.rights = await changed_rights(db, role_of(me))
+    return out
 
 
-@router.put("/me", response_model=UserResponse)
+@router.get("/me", response_model=MeResponse)
+async def get_me(db: AsyncSession = Depends(get_db), current_user: Users = Depends(get_current_user)):
+    return await _me(db, current_user)
+
+
+@router.put("/me", response_model=MeResponse)
 async def update_me(data: ProfileInput, db: AsyncSession = Depends(get_db), me: Users = Depends(get_current_user)):
     email, phone = clean_contacts(data.email, data.phone)
     if not data.name or not data.lastname:
@@ -38,7 +45,7 @@ async def update_me(data: ProfileInput, db: AsyncSession = Depends(get_db), me: 
     except IntegrityError:
         await db.rollback()
         raise conflict("Такий e-mail уже використовується")
-    return me
+    return await _me(db, me)
 
 
 async def _access(db: AsyncSession, me: Users, current: uuid.UUID) -> UserAccess:
