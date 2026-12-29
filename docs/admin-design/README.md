@@ -268,7 +268,7 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 ### 47. Довідка
 Логіка: [specs/47-about.md](specs/47-about.md)  
-[About](screens/About.html) · [About-History](screens/About-History.html) · [Help-All](screens/Help-All.html) · [Help-About](screens/Help-About.html)
+[About](screens/About.html) · [About-History](screens/About-History.html) · [Help-All](screens/Help-All.html) · [Help-About](screens/Help-About.html) · [Help-Ask](screens/Help-Ask.html) · [Help-Process](screens/Help-Process.html) · [Help-Process-Edit](screens/Help-Process-Edit.html) · [Help-Questions](screens/Help-Questions.html) · [Help-Panel-Ask](screens/Help-Panel-Ask.html)
 
 Реалізація: `services/admin-v2/src/features/help/HelpPage.tsx`, `services/admin-v2/src/features/about/`.
 

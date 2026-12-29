@@ -515,6 +515,9 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | About, -History | `/help` | ✅ ×2 | версії 0.1.1 і 0.2.0 на борді — приклад |
 | Help-All | `/help/:topic` | ✅ | — |
 | Help-About | Sheet | ✅ | — |
+| Help-Ask, Help-Panel-Ask | `/help/ask`, Sheet | ✅ ×2 | відповідає пошук за словами, модель не підключено |
+| Help-Process, -Edit | `/help/p-:id`, `/help/new` | ✅ ×2 | — |
+| Help-Questions | `/help/questions` | ✅ | — |
 
 ## Хід робіт
 
