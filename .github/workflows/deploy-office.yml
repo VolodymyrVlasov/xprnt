@@ -38,6 +38,12 @@ jobs:
           docker exec postgres-order pg_isready -U postgres -d order_db
           docker exec postgres-design pg_isready -U postgres -d design_db
 
+      # `compose run` takes the image of the previous deploy, without the new migrations
+      - name: Build images for migrations
+        run: |
+          cd /opt/xprnt/repo
+          docker compose -f docker-compose.prod.yml build order-service design-service
+
       - name: Run migrations — order-service
         run: |
           cd /opt/xprnt/repo
