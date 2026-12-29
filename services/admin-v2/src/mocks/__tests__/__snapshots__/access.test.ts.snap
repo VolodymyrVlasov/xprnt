@@ -42,6 +42,26 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > cata
 ]
 `;
 
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > delivery 1`] = `
+[
+  "DELETE /delivery-settings/:companyId",
+  "DELETE /orders/:ref/shipment",
+  "GET /delivery-settings",
+  "GET /orders/:ref/shipment",
+  "GET /references/np-cities",
+  "GET /references/np-streets",
+  "GET /references/np-warehouses",
+  "GET /shipments/labels",
+  "POST /delivery-settings/:companyId/check",
+  "POST /orders/:ref/shipment",
+  "POST /shipments/quote",
+  "PUT /delivery-settings",
+  "PUT /delivery-settings/:companyId",
+  "PUT /orders/:ref/shipment",
+  "PUT /orders/:ref/shipment/number",
+]
+`;
+
 exports[`sections of VITE_REAL_API give way to the server, the rest stays > orders 1`] = `
 [
   "DELETE /users/me/table-settings/orders",

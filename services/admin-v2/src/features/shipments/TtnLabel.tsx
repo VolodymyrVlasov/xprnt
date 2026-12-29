@@ -33,8 +33,8 @@ export function Barcode({ digits, height }: { digits: string; height: string }) 
 }
 
 /**
- * Marking 100 × 100 mm of one seat (Ttn-Label). STAND-IN: the backend returns the PDF of Nova Poshta
- * (printMarking), and that one goes on the parcel.
+ * Marking 100 × 100 mm of one seat (Ttn-Label). For the samples only: with the real server
+ * the PDF of Nova Poshta goes on the parcel (MarkingDialog).
  */
 export function TtnLabel({ label: { shipment: s, orderNumber }, seat }: { label: ShipmentLabel; seat: number }) {
   return (

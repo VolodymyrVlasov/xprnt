@@ -47,7 +47,7 @@ it('order-service describes its modules, programs, texts and limits in the same 
   const ai = seedAiSettings()
   const office = seedOffice()
   expect(same).toEqual({
-    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, 'kasa', 'liqpay', 'monopay', 'terminal', 'privat', 'mono'].includes(m.id)),
+    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, 'kasa', 'liqpay', 'monopay', 'terminal', 'privat', 'mono', 'np'].includes(m.id)),
     programText: PROGRAM_TEXT,
     programs: seedModules().filter((p) => p.builtin).map(({ id, name, version, place, params, source }) => ({ id, name, version, place, params, source })),
     // clients get no answers of the AI until the admin switches them on
@@ -60,10 +60,13 @@ it('order-service describes its modules, programs, texts and limits in the same 
 describe('modules', () => {
   it('the server answers for its modules, the samples for the rest', async () => {
     const real = allModules().filter((m) => SERVER_MODULES.includes(m.id) || m.type === 'file').map((m) => (m.id === 'sms' ? { ...m, state: 'works' } : m)) as SystemModule[]
-    const asked = server({ '/modules': real.filter((m) => m.id !== 'halftone') })
+    // «Нова Пошта» of the server waits for VITE_REAL_API=delivery
+    const np = { ...allModules().find((m) => m.id === 'np')!, enabled: false }
+    const asked = server({ '/modules': [np, ...real.filter((m) => m.id !== 'halftone')] })
     const list = (await ask('GET', '/modules')).body as SystemModule[]
     expect(list.find((m) => m.id === 'sms')?.state).toBe('works')
     expect(list.some((m) => m.id === 'kasa')).toBe(true)
+    expect(list.filter((m) => m.id === 'np').map((m) => m.enabled)).toEqual([true])
     expect(list.some((m) => m.id === 'halftone')).toBe(false)
     expect(settingsStore.get().modules.some((m) => m.id === 'halftone')).toBe(false)
     expect((await ask('PUT', '/modules/liqpay', { enabled: false })).status).toBe(200)
@@ -75,9 +78,9 @@ describe('modules', () => {
   })
   it('the samples follow the switches of the server', async () => {
     expect(keyedOn('sms')).toBe(false)
-    server({ '/modules/active': ['sms'] })
+    server({ '/modules/active': ['sms', 'np', 'halftone'] })
     const on = (await ask('GET', '/modules/active')).body as string[]
-    expect(on).toContain('sms')
+    expect(on.filter((x) => ['sms', 'np', 'halftone'].includes(x)).sort()).toEqual(['halftone', 'np', 'sms'])
     expect(on).toContain('liqpay')
     expect(on.filter((x) => x.startsWith('ai'))).toEqual([])
     expect(keyedOn('sms')).toBe(true)

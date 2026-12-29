@@ -8,9 +8,10 @@ import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'ms
 import type { AiSettings } from '@/features/chats/aiTypes'
 import type { SystemModule } from '@/features/modules/contract'
 import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
-import { REAL_MODULES, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
+import { REAL_DELIVERY, REAL_MODULES, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
 
 import { chatStore } from './chatStore'
+import { SERVICE_MODULES } from './data/serviceModules'
 import { navCounters } from './handlers/system'
 import { API } from './handlers/utils'
 import { activeModules, allModules } from './moduleStore'
@@ -18,7 +19,7 @@ import { officeStore } from './officeStore'
 import { settingsStore } from './settingsStore'
 
 /** service modules of order-service that the panel already uses: panel_default.json also has «Каса», its screens are still samples */
-export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google']
+export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_DELIVERY ? ['np'] : [])]
 /** words of /modules/… that are not an id of a module */
 const WORDS = ['active', 'keys', 'programs', 'ai']
 
@@ -42,7 +43,8 @@ export const moduleBridge: RequestHandler[] = [
   http.get(`${API}/modules/active`, async ({ request }) => {
     const r = await ask(request)
     if (!r.ok) return r
-    const real = ((await r.json()) as string[]).filter(owned)
+    // the server may already have a module whose section is still a sample here
+    const real = ((await r.json()) as string[]).filter((id) => owned(id) || !SERVICE_MODULES.some((m) => m.id === id))
     settingsStore.fromServer(SERVER_MODULES, real)
     return HttpResponse.json([...real, ...activeModules().filter((id) => !owned(id))])
   }),

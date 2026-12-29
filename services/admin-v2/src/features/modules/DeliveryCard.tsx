@@ -2,7 +2,7 @@ import { Check, RefreshCw, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
-import { useNpCities, useNpWarehouses, useOrganizations } from '@/components/order/requisites/api'
+import { useOrganizations } from '@/components/order/requisites/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
@@ -142,9 +142,6 @@ function ConnectionDialog({ id, name, saved, onClose }: { id: string; name: stri
   const [f, setF] = useState({ contact: saved?.contact ?? '', phone: formatPhone(saved?.phone ?? ''), city: saved?.city ?? '', point: saved?.point ?? '', locker: saved?.locker ?? '' })
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(null)
-  const cities = useNpCities().data ?? []
-  const points = useNpWarehouses(f.city || null)
-  const names = (points.data ?? []).map((p) => p.name)
   const set = (p: Partial<typeof f>) => {
     setF((x) => ({ ...x, ...p }))
     setChecked(null)
@@ -174,10 +171,10 @@ function ConnectionDialog({ id, name, saved, onClose }: { id: string; name: stri
             <Input className="num" aria-label="Телефон" value={f.phone} onChange={(e) => set({ phone: e.target.value })} />
           </Field>
         </div>
-        <SearchPick label="Місто" value={f.city} options={cities.map((c) => c.name)} onPick={(city) => city !== f.city && set({ city, point: '', locker: '' })} />
+        <SearchPick label="Місто" value={f.city} from={{ name: 'np-cities' }} onPick={(city) => city !== f.city && set({ city, point: '', locker: '' })} />
         <div className="grid grid-cols-2 gap-3">
-          <SearchPick label={KIND_LABEL.branch} value={f.point} text={pointText} options={names.filter((p) => p.startsWith(KIND_LABEL.branch))} loading={points.isFetching} disabled={!f.city} onPick={(point) => set({ point })} />
-          <SearchPick label={KIND_LABEL.locker} value={f.locker} text={pointText} options={names.filter((p) => p.startsWith(KIND_LABEL.locker))} loading={points.isFetching} disabled={!f.city} onPick={(locker) => set({ locker })} />
+          <SearchPick label={KIND_LABEL.branch} value={f.point} text={pointText} from={{ name: 'np-warehouses', city: f.city, kind: 'branch' }} disabled={!f.city} onPick={(point) => set({ point })} />
+          <SearchPick label={KIND_LABEL.locker} value={f.locker} text={pointText} from={{ name: 'np-warehouses', city: f.city, kind: 'locker' }} disabled={!f.city} onPick={(locker) => set({ locker })} />
         </div>
         {checked && <Note tone={checked.ok ? 'ok' : 'bad'}>{checked.text}</Note>}
         <DialogFooter>

@@ -8,18 +8,20 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
-import { useFetchPoints, useQuote, useShipment, useShipmentDialog, useShipmentWrites } from '@/features/shipments/api'
-import { check, fromPoint, KIND_LABEL, merge, PAYER_LABEL, placeOf, pointText, recognize, ttnText, valid } from '@/features/shipments/model'
-import type { Seat, ShipmentInput } from '@/features/shipments/types'
-import { formatDate, formatMoney, plural } from '@/lib/format'
+import { useQuote, useRecognize, useShipment, useShipmentDialog, useShipmentWrites } from '@/features/shipments/api'
+import { check, fromPoint, KIND_LABEL, PAYER_LABEL, placeOf, pointText, ttnText, valid } from '@/features/shipments/model'
+import type { Seat, ShipmentInput, ShipmentState } from '@/features/shipments/types'
+import { formatDate, formatDateTime, formatMoney, plural } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 
-import { useNpCities } from './api'
 import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
 
 const dec = (n: number) => String(n).replace('.', ',')
 const seatText = (s: Seat) => `${dec(s.weight)} кг · ${[s.length, s.width, s.height].map(dec).join(' × ')} см`
+
+/** how far the tracking strip is filled */
+const STAGE: Record<ShipmentState, number> = { created: 1, sent: 2, transit: 3, arrived: 4, courier: 4, refused: 4, received: 5 }
 
 /** ТТН created (Order-Detail-Delivery): number with copy, tracking, address and recipient — read only. */
 export function NpTtnView({ order, ttn, stage, staff, place }: { order: string; ttn: string; stage: number; staff: boolean; place: string }) {
@@ -42,7 +44,12 @@ export function NpTtnView({ order, ttn, stage, staff, place }: { order: string; 
             <Copy />
           </Button>
         </span>
-        <Stages done={stage} steps={[{ label: 'Створено' }, { label: 'Відправлено' }, { label: 'У дорозі' }, { label: 'Прибуло' }, { label: 'Отримано' }]} />
+        <Stages done={s ? STAGE[s.state] : stage} steps={[{ label: 'Створено' }, { label: 'Відправлено' }, { label: 'У дорозі' }, { label: 'Прибуло' }, { label: 'Отримано' }]} />
+        {s?.track && (
+          <span className={cn('num text-xs leading-4 text-muted-foreground', s.state === 'refused' && 'text-destructive')}>
+            {s.track.text} · {formatDateTime(s.track.at)}
+          </span>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <SecHead icon={<MapPin />}>Адреса</SecHead>
@@ -135,15 +142,14 @@ export function NpTtnNew({ order, staff, onRequisites }: { order: string; staff:
   const view = useShipment(staff ? order : null).data
   const writes = useShipmentWrites(order)
   const open = useShipmentDialog((s) => s.open)
-  const cities = (useNpCities().data ?? []).map((c) => c.name)
-  const fetchPoints = useFetchPoints()
+  const recognize = useRecognize()
   const [text, setText] = useState('')
   const [read, setRead] = useState<ShipmentInput | null>(null)
   const [busy, setBusy] = useState(false)
   const f = read ?? view?.draft
   const errors = f && check(f)
   const ok = Boolean(errors && valid(errors))
-  const quote = useQuote(f && ok ? { city: f.city, kind: f.kind, seats: f.seats, declared: f.declared, date: f.date } : null).data
+  const quote = useQuote(f && ok && !view?.blocked ? { city: f.city, kind: f.kind, seats: f.seats, declared: f.declared, date: f.date } : null).data
 
   if (!staff) return <span className="text-[13px] text-muted-foreground">ТТН ще не створено</span>
   if (!view || !f || !errors) return <Skeleton className="col-span-3 h-32" />
@@ -189,10 +195,7 @@ export function NpTtnNew({ order, staff, onRequisites }: { order: string; staff:
           onClick={() =>
             void run(
               'Не розпізнано',
-              (async () => {
-                const r = recognize(text, cities)
-                setRead(merge(f, r, await fetchPoints(r.city ?? f.city)))
-              })(),
+              recognize(f, text).then(setRead),
             )
           }
         >

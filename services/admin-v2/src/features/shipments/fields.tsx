@@ -1,18 +1,30 @@
 import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ApiError } from '@/lib/api'
 import { formatInt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-/** a value from a directory of Nova Poshta, with a search */
-export function SearchPick({ label, value, text = (v) => v, options, loading, disabled, invalid, onPick }: { label: string; value: string; text?: (v: string) => string; options: string[]; loading?: boolean; disabled?: boolean; invalid?: boolean; onPick: (v: string) => void }) {
+import { type Directory, useDirectory } from './api'
+
+/** a value from the directory of Nova Poshta: Kyiv alone has thousands of points, so the server searches. `first` go before the list */
+export function SearchPick({ label, value, text = (v) => v, from, first = [], disabled, invalid, onPick }: { label: string; value: string; text?: (v: string) => string; from: Directory; first?: string[]; disabled?: boolean; invalid?: boolean; onPick: (v: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 250)
+    return () => clearTimeout(t)
+  }, [typed])
+  const list = useDirectory(from, q, open)
+  const options = [...new Set([...(q ? [] : first), ...(list.data ?? [])])]
+  const loading = list.isFetching || typed.trim() !== q
   return (
     <Field label={label}>
-      <Popover open={open} onOpenChange={setOpen} modal>
+      <Popover open={open} onOpenChange={(v) => (setOpen(v), setTyped(''), setQ(''))} modal>
         <PopoverTrigger asChild disabled={disabled}>
           <button
             type="button"
@@ -29,10 +41,10 @@ export function SearchPick({ label, value, text = (v) => v, options, loading, di
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-64 p-0">
-          <Command>
-            <CommandInput placeholder={label} />
+          <Command shouldFilter={false}>
+            <CommandInput placeholder={label} value={typed} onValueChange={setTyped} />
             <CommandList>
-              <CommandEmpty>{loading ? 'Шукаємо…' : 'Нічого не знайдено'}</CommandEmpty>
+              <CommandEmpty>{loading ? 'Шукаємо…' : list.isError ? (list.error instanceof ApiError ? list.error.detail : 'Не вдалося завантажити') : !q && from.name !== 'np-warehouses' ? 'Введіть назву' : 'Нічого не знайдено'}</CommandEmpty>
               {options.map((o) => (
                 <CommandItem key={o} value={o} onSelect={() => (onPick(o), setOpen(false))}>
                   {text(o)}

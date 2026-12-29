@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
-import { useNpCities, useNpWarehouses } from '@/components/order/requisites/api'
 import { DateInput } from '@/components/shared/DateInput'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
@@ -19,9 +18,9 @@ import { formatDayMonth, formatMoney } from '@/lib/format'
 import { now } from '@/lib/clock'
 import { formatPhone, normalizePhone } from '@/lib/phone'
 
-import { useFetchPoints, useQuote, useShipment, useShipmentWrites, useStreets } from './api'
+import { useQuote, useRecognize, useShipment, useShipmentWrites } from './api'
 import { NumberField, SearchPick } from './fields'
-import { chargedWeight, check, editScope, KIND_LABEL, merge, PAYER_LABEL, pointText, recognize, ttnText, valid } from './model'
+import { chargedWeight, check, editScope, KIND_LABEL, PAYER_LABEL, pointText, ttnText, valid } from './model'
 import type { Payer, PointKind, Seat, ShipmentInput, ShipmentView } from './types'
 
 const KINDS: PointKind[] = ['branch', 'locker', 'address']
@@ -54,7 +53,7 @@ export function TtnDialog({ order, draft, onClose }: { order: string; draft?: Sh
 
 function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: ShipmentInput; onClose: () => void }) {
   const was = view.shipment
-  const scope = was ? editScope(was.state) : 'all'
+  const scope = view.scope ?? (was ? editScope(was.state) : 'all')
   const admin = useCurrentUser().role.role === 'admin'
   const writes = useShipmentWrites(view.orderNumber)
   const [f, setF] = useState<ShipmentInput>(was ?? draft ?? view.draft)
@@ -63,11 +62,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
   const set = (p: Partial<ShipmentInput>) => setF((x) => ({ ...x, ...p }))
   const setSeat = (i: number, p: Partial<Seat>) => setF((x) => ({ ...x, seats: x.seats.map((s, k) => (k === i ? { ...s, ...p } : s)) }))
 
-  const cities = (useNpCities().data ?? []).map((c) => c.name)
-  const points = useNpWarehouses(f.city || null)
-  const senderPoints = useNpWarehouses(f.senderCity || null)
-  const streets = useStreets(f.city, f.kind === 'address')
-  const fetchPoints = useFetchPoints()
+  const recognize = useRecognize()
 
   const errors = check(f)
   const miss = (k: string) => errors.missing.has(k)
@@ -76,17 +71,14 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
   const today = now().toLocaleDateString('sv-SE')
   const past = !was && Boolean(f.date) && f.date < today
   const ok = valid(errors) && !past
-  const quote = useQuote(ok && !none ? { city: f.city, kind: f.kind, seats: f.seats, declared: f.declared, date: f.date } : null)
+  const quote = useQuote(ok && !none && !view.blocked ? { city: f.city, kind: f.kind, seats: f.seats, declared: f.declared, date: f.date } : null)
   const price = none ? was : ok ? quote.data : undefined
   const changed = !was || JSON.stringify({ ...was, ...f }) !== JSON.stringify(was)
 
   const read = async () => {
     setBusy(true)
     await attempt('Не розпізнано')(
-      (async () => {
-        const r = recognize(text!, cities)
-        return merge(f, r, await fetchPoints(r.city ?? f.city))
-      })(),
+      recognize(f, text!),
       (next) => {
         setF(next)
         setText(null)
@@ -174,10 +166,10 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
           options={KINDS.map((k) => ({ value: k, label: KIND_LABEL[k] }))}
         />
         <div className={f.kind === 'address' ? 'grid grid-cols-[minmax(0,1.2fr)_minmax(0,1.6fr)_100px_100px] phone:grid-cols-2 gap-3' : 'grid grid-cols-2 gap-3'}>
-          <SearchPick label="Місто" value={f.city} options={cities} disabled={none} invalid={miss('city')} onPick={(city) => city !== f.city && set({ city, point: '', street: '', house: '', flat: '' })} />
+          <SearchPick label="Місто" value={f.city} from={{ name: 'np-cities' }} disabled={none} invalid={miss('city')} onPick={(city) => city !== f.city && set({ city, point: '', street: '', house: '', flat: '' })} />
           {f.kind === 'address' ? (
             <>
-              <SearchPick label="Вулиця" value={f.street} options={(streets.data ?? []).map((s) => s.name)} loading={streets.isFetching} disabled={none || !f.city} invalid={miss('street')} onPick={(street) => set({ street })} />
+              <SearchPick label="Вулиця" value={f.street} from={{ name: 'np-streets', city: f.city }} disabled={none || !f.city} invalid={miss('street')} onPick={(street) => set({ street })} />
               <Field label="Будинок">
                 <Input className="num" aria-label="Будинок" aria-invalid={miss('house') || undefined} disabled={none} value={f.house} onChange={(e) => set({ house: e.target.value })} />
               </Field>
@@ -186,7 +178,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
               </Field>
             </>
           ) : (
-            <SearchPick label={KIND_LABEL[f.kind]} value={f.point} text={pointText} options={(points.data ?? []).map((p) => p.name).filter((p) => p.startsWith(KIND_LABEL[f.kind]))} loading={points.isFetching} disabled={none || !f.city} invalid={miss('point')} onPick={(point) => set({ point })} />
+            <SearchPick label={KIND_LABEL[f.kind]} value={f.point} text={pointText} from={{ name: 'np-warehouses', city: f.city, kind: f.kind }} disabled={none || !f.city} invalid={miss('point')} onPick={(point) => set({ point })} />
           )}
         </div>
 
@@ -243,7 +235,8 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
           <SearchPick
             label="Звідки"
             value={f.senderPoint}
-            options={[...new Set([...view.senderPoints, ...(senderPoints.data ?? []).map((p) => p.name)])]}
+            from={{ name: 'np-warehouses', city: f.senderCity }}
+            first={view.senderPoints}
             disabled={!all || !f.senderCity}
             invalid={miss('senderPoint')}
             onPick={(senderPoint) => set({ senderPoint })}
@@ -258,7 +251,7 @@ function TtnForm({ view, draft, onClose }: { view: ShipmentView; draft?: Shipmen
             <span className="text-muted-foreground">Розрахункова вага </span>
             {String(chargedWeight(f.seats)).replace('.', ',')} кг
             <span className="text-muted-foreground"> · Доставка </span>
-            {price ? `≈ ${formatMoney(price.cost, 0)} · ${formatDayMonth(price.eta)}` : '—'}
+            {price ? `≈ ${formatMoney(price.cost, 0)}${price.eta ? ` · ${formatDayMonth(price.eta)}` : ''}` : '—'}
           </span>
           <Button variant="outline" disabled={busy} onClick={onClose}>
             {none ? 'Закрити' : 'Скасувати'}

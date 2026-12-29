@@ -1,4 +1,4 @@
-/** ТТН of Nova Poshta (docs/admin-design/specs/36-shipments.md). Mock contract, ours until the backend has one. */
+/** ТТН of Nova Poshta (docs/admin-design/specs/36-shipments.md). The backend: order-service src/schemas/shipment.py. */
 
 export type PointKind = 'branch' | 'locker' | 'address'
 export type Payer = 'recipient' | 'sender'
@@ -43,8 +43,10 @@ export interface Shipment extends ShipmentInput {
   state: ShipmentState
   createdAt: string
   cost: number
-  /** yyyy-MM-dd */
-  eta: string
+  /** yyyy-MM-dd; Nova Poshta does not always tell it */
+  eta: string | null
+  /** the last words of Nova Poshta about the parcel */
+  track?: { text: string; at: string } | null
 }
 
 export interface ShipmentView {
@@ -59,11 +61,13 @@ export interface ShipmentView {
   blocked: string | null
   /** not paid, and the payer has no contract */
   unpaid: boolean
+  /** what may still change; without it the state decides (samples) */
+  scope?: 'all' | 'none'
 }
 
 export interface Quote {
   cost: number
-  eta: string
+  eta: string | null
 }
 
 export interface ShipmentLabel {

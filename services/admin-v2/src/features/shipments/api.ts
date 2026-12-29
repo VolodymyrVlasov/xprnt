@@ -4,23 +4,33 @@ import { create } from 'zustand'
 import { api } from '@/lib/api'
 import type { ReferenceItem } from '@/types'
 
-import type { DeliverySettings, NewNpConnection, Quote, ShipmentDefaults, ShipmentInput, ShipmentLabel, ShipmentView } from './types'
+import { merge, recognize } from './model'
+import type { DeliverySettings, NewNpConnection, PointKind, Quote, ShipmentDefaults, ShipmentInput, ShipmentLabel, ShipmentView } from './types'
 
 const enc = encodeURIComponent
 const key = (ref: string) => ['orders', 'shipment', ref] as const
 
 export const useShipment = (ref: string | null) => useQuery({ queryKey: key(ref ?? ''), queryFn: ({ signal }) => api.get<ShipmentView>(`/orders/${enc(ref!)}/shipment`, undefined, signal), enabled: Boolean(ref) })
 
-const reference = (name: string, city: string) => ({
-  queryKey: ['references', name, { city }],
-  queryFn: () => api.get<ReferenceItem[]>(`/references/${name}`, { city }),
-  staleTime: Infinity,
+/** which list of the directory of Nova Poshta */
+export type Directory = { name: 'np-cities' } | { name: 'np-warehouses'; city: string; kind?: PointKind } | { name: 'np-streets'; city: string }
+
+const directory = ({ name, ...where }: Directory, q: Record<string, string>) => ({
+  queryKey: ['references', name, where, q],
+  queryFn: async ({ signal }: { signal: AbortSignal }) => (await api.get<ReferenceItem[]>(`/references/${name}`, { ...where, ...q }, signal)).map((x) => x.name),
+  staleTime: 3_600_000,
 })
-export const useStreets = (city: string, enabled: boolean) => useQuery({ ...reference('np-streets', city), enabled: enabled && Boolean(city) })
-/** points of a city, once: to put a recognised number into the form */
-export function useFetchPoints() {
+export const useDirectory = (from: Directory, q: string, enabled: boolean) => useQuery({ ...directory(from, { q }), enabled, placeholderData: keepPreviousData })
+
+/** a pasted text → the form; the places are looked up in the directory */
+export function useRecognize() {
   const qc = useQueryClient()
-  return async (city: string) => (city ? (await qc.fetchQuery(reference('np-warehouses', city))).map((x) => x.name) : [])
+  return async (f: ShipmentInput, text: string) => {
+    const r = recognize(text, await qc.fetchQuery(directory({ name: 'np-cities' }, { text: text.slice(0, 3000) })))
+    const city = r.city ?? f.city
+    const points = r.point && city ? await qc.fetchQuery(directory({ name: 'np-warehouses', city, kind: r.kind }, { q: r.point.slice(1) })) : []
+    return merge(f, r, points)
+  }
 }
 
 /** cost and day of arrival for what is filled in; null — nothing to ask for yet */
@@ -28,6 +38,10 @@ export const useQuote = (b: Pick<ShipmentInput, 'city' | 'kind' | 'seats' | 'dec
   useQuery({ queryKey: ['shipment-quote', b], queryFn: ({ signal }) => api.post<Quote>('/shipments/quote', b, signal), enabled: Boolean(b), placeholderData: keepPreviousData, staleTime: 60_000 })
 
 export const useLabels = (orders: string[]) => useQuery({ queryKey: ['orders', 'shipment-labels', orders], queryFn: ({ signal }) => api.get<ShipmentLabel[]>('/shipments/labels', { orders: orders.join(',') }, signal) })
+
+/** the PDF of Nova Poshta that goes on the parcels */
+export const useMarking = (orders: string[], copies: number | null) =>
+  useQuery({ queryKey: ['shipment-marking', orders, copies], queryFn: ({ signal }) => api.blob('/shipments/marking', { orders: orders.join(','), copies }, signal), enabled: copies !== null, retry: false, gcTime: 0, staleTime: Infinity })
 
 export function useShipmentWrites(ref: string) {
   const qc = useQueryClient()
