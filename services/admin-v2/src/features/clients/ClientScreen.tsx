@@ -1,11 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Archive, Building2, Check, ChevronDown, ChevronRight, ExternalLink, FileText, History, Link2, LoaderCircle, Merge, Plus, Printer, Search, TrendingUp, Unlink, X } from 'lucide-react'
+import { Building2, Check, ChevronDown, ChevronRight, CircleAlert, ExternalLink, FileText, History, Link2, LoaderCircle, Merge, Plus, Printer, Search, TrendingUp, Unlink, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
-import { useClientSearch } from '@/components/order/requisites/api'
+import { HistorySheet } from '@/components/shared/HistorySheet'
+import { StateBlock } from '@/components/shared/StateBlock'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -21,17 +22,18 @@ import { NewContractDialog } from '@/features/contracts/dialogs'
 import { PAY_LABEL, STATE_LABEL } from '@/features/contracts/model'
 import { OfferAcceptedDialog } from '@/features/contracts/OfferDialog'
 import { openPrint } from '@/features/print-forms/api'
-import { api, ApiError } from '@/lib/api'
+import { ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
+import { REAL_CLIENTS } from '@/lib/env'
 import { formatDate, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
-import type { ClientOrderRow, Company, CompanyView, Contact, ContactPoint, ContactView, DeliveryAddress } from '@/types/clients'
+import type { ClientKind, Company, CompanyView, Contact, ContactPoint, ContactView, DeliveryAddress } from '@/types/clients'
 
-import { archiveClient, createClient, edrLookup, findDuplicates, saveCompany, saveContact, setMember, useCompany, useContact } from './api'
-import { MergeContactsDialog } from './MergeContactsDialog'
+import { createClient, edrLookup, findDuplicates, saveCompany, saveContact, setMember, useClientHistory, useClientOrders, useClientSearch, useCompany, useContact } from './api'
+import { MergeDialog } from './MergeDialog'
 import { ClientAvatar, Messengers } from './parts'
 
 const ROLES = ['контактна особа', 'директор', 'бухгалтер', 'власник', 'менеджер із закупівель']
@@ -49,7 +51,7 @@ interface ContactDraft {
 interface CompanyDraft {
   code: string
   name: string
-  full_name: string
+  fullName: string
   address: string
   email: string
   phone: string
@@ -80,25 +82,25 @@ const contactPayload = (d: ContactDraft) => ({
 const companyDraft = (c?: Company | null): CompanyDraft => ({
   code: c?.code ?? '',
   name: c?.name ?? '',
-  full_name: c?.full_name ?? '',
+  fullName: c?.fullName ?? '',
   address: c?.address ?? '',
   email: c?.email ?? '',
   phone: c?.phone ?? '',
   iban: c?.iban ?? '',
-  vat: c ? c.vat !== 'Неплатник ПДВ' : true,
+  vat: c ? c.vat === true : true,
   tax: c?.tax ?? null,
   edo: c?.edo ?? false,
   addresses: c?.addresses ?? [],
 })
 const companyPayload = (d: CompanyDraft): Partial<Company> & { name: string } => ({
   name: d.name.trim(),
-  full_name: d.full_name,
+  fullName: d.fullName,
   code: d.code || null,
   address: d.address,
   email: d.email || null,
   phone: d.phone || null,
   iban: d.iban || null,
-  vat: d.vat ? 'Платник ПДВ' : 'Неплатник ПДВ',
+  vat: d.vat,
   tax: d.tax,
   edo: d.edo,
   addresses: d.addresses,
@@ -117,6 +119,12 @@ export function ClientScreen() {
   const contactQ = useContact(mode === 'contacts' ? id : null)
   const companyQ = useCompany(mode === 'companies' ? id : null)
   const data = mode === 'contacts' ? contactQ.data : mode === 'companies' ? companyQ.data : null
+  // a merged record answers with the one that was kept
+  const movedTo = data && data.id !== id ? `/clients/${mode}/${data.id}` : null
+  const failed = contactQ.error ?? companyQ.error
+  if (movedTo) return <Navigate to={movedTo} replace />
+  if (mode !== 'new' && !data && failed)
+    return <StateBlock tone="error" icon={<CircleAlert />} title={failed instanceof ApiError && failed.status === 404 ? failed.detail : 'Не вдалося завантажити клієнта'} />
   if (mode !== 'new' && !data)
     return (
       <div className="grid flex-1 grid-cols-[1.45fr_1fr] phone:grid-cols-1 phone:flex-none gap-4">
@@ -126,7 +134,7 @@ export function ClientScreen() {
     )
   return (
     <Screen
-      key={`${mode}-${id}-${data ? 'loaded' : 'new'}`}
+      key={`${mode}-${id}-${data ? 'loaded' : 'new'}-${(location.state as { merged?: number } | null)?.merged ?? ''}`}
       mode={mode}
       contact={mode === 'contacts' ? (data as ContactView) : null}
       company={mode === 'companies' ? (data as CompanyView) : null}
@@ -154,6 +162,7 @@ function Screen({
 }) {
   const navigate = useNavigate()
   const qc = useQueryClient()
+  const location = useLocation()
   // the edited (left) record is a contact unless we are on a company or creating a company
   const leftIsCompany = mode === 'companies' || (mode === 'new' && newKind === 'company')
   const [c, setC] = useState<ContactDraft>(() => contactDraft(contact, leftIsCompany ? '' : newName))
@@ -163,11 +172,13 @@ function Screen({
   const [rightOpen, setRightOpen] = useState<string | null>(mode === 'new' ? (leftIsCompany ? 'new-contact' : null) : null)
   const [newCompany, setNewCompany] = useState<CompanyDraft | null>(null)
   const [newContact, setNewContact] = useState<ContactDraft | null>(mode === 'new' && leftIsCompany ? contactDraft(null) : null)
-  const [roles, setRoles] = useState<Record<string, { role: string; is_main: boolean }>>({})
+  const [roles, setRoles] = useState<Record<string, { role: string; isMain: boolean }>>({})
   const [tab, setTab] = useState<'data' | 'orders' | 'related'>('data')
   const [busy, setBusy] = useState(false)
   const [merge, setMerge] = useState<[string, string] | null>(null)
   const [dupBlock, setDupBlock] = useState<string | null>(null)
+  /** «Це інша людина»: the server saves the same phone or code only with it */
+  const [notDuplicate, setNotDuplicate] = useState(false)
   const dupShown = useRef<string | null>(null)
 
   const title = leftIsCompany ? co.name || 'Нова компанія' : `${c.first} ${c.last}`.trim() || 'Новий клієнт'
@@ -175,34 +186,37 @@ function Screen({
   const editC = (p: Partial<ContactDraft>) => (setC((x) => ({ ...x, ...p })), setDirty(true))
   const editCo = (p: Partial<CompanyDraft>) => (setCo((x) => ({ ...x, ...p })), setDirty(true))
 
-  const related = leftIsCompany ? (company?.members ?? []).map((m) => ({ id: m.contact.id, name: m.contact.name, phone: m.contact.points.find((p) => p.kind === 'phone')?.value ?? null, kinds: (['viber', 'telegram', 'whatsapp'] as const).filter((k) => m.contact.points.some((p) => p.kind === k)), role: m.role, is_main: m.is_main, entity: m.contact as Contact | Company })) : (contact?.companies ?? []).map((x) => ({ id: x.company.id, name: x.company.name, phone: x.company.phone ?? null, kinds: [] as Array<'viber' | 'telegram' | 'whatsapp'>, role: x.role, is_main: x.is_main, entity: x.company as Contact | Company }))
-  const ordersQ = useQuery({
-    queryKey: ['clients', 'orders', mode, contact?.id ?? company?.id],
-    queryFn: () => api.get<ClientOrderRow[]>(`/clients/${mode}/${contact?.id ?? company?.id}/orders`),
-    enabled: mode !== 'new',
-  })
+  const related = leftIsCompany ? (company?.members ?? []).map((m) => ({ id: m.contact.id, name: m.contact.name, phone: m.contact.points.find((p) => p.kind === 'phone')?.value ?? null, kinds: (['viber', 'telegram', 'whatsapp'] as const).filter((k) => m.contact.points.some((p) => p.kind === k)), role: m.role, isMain: m.isMain, entity: m.contact as Contact | Company })) : (contact?.companies ?? []).map((x) => ({ id: x.company.id, name: x.company.name, phone: x.company.phone ?? null, kinds: [] as Array<'viber' | 'telegram' | 'whatsapp'>, role: x.role, isMain: x.isMain, entity: x.company as Contact | Company }))
+  const kind = leftIsCompany ? 'companies' : 'contacts'
+  const recordId = contact?.id ?? company?.id ?? null
+  const likeThis = contact?.duplicateOf ?? company?.duplicateOf ?? null
+  const ordersQ = useClientOrders(kind, recordId)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const historyQ = useClientHistory(kind, historyOpen ? recordId : null)
 
-  // duplicates: right away when the phone is entered, and again on save
-  const checkDuplicates = async (phone: string) => {
-    if (leftIsCompany || phone.replace(/\D/g, '').length < 10) return
-    const hits = await findDuplicates({ phone, name: `${c.first} ${c.last}`.trim(), exclude: contact?.id })
-    const h = hits[0]
+  // duplicates: right away when a phone, an e-mail or a code is entered, and again on save
+  const checkDuplicates = async (q: { phone?: string; email?: string; code?: string }) => {
+    const enough = (q.phone ?? '').replace(/\D/g, '').length >= 10 || (q.email ?? '').includes('@') || (q.code ?? '').length >= 8
+    if (!enough) return
+    // only a hint: the server checks again when the record is saved
+    const [h] = await findDuplicates(kind, { ...q, name: leftIsCompany ? co.name : `${c.first} ${c.last}`.trim(), exclude: recordId ?? undefined }).catch(() => [])
     if (!h || dupShown.current === h.id) return
     dupShown.current = h.id
+    setNotDuplicate(false)
     if (h.exact) setDupBlock(h.id)
-    toast.warning('Схожий контакт уже є', {
+    toast.warning(leftIsCompany ? 'Схожа компанія вже є' : 'Схожий контакт уже є', {
       id: 'duplicate',
       duration: Infinity,
-      description: `${h.name} · ${h.phone ? formatPhone(h.phone) : ''}${h.companies[0] ? ` · ${h.companies[0]}` : ''}`,
-      action: { label: 'Порівняти', onClick: () => (contact ? setMerge([contact.id, h.id]) : navigate(`/clients/contacts/${h.id}`)) },
-      cancel: { label: 'Це інша людина', onClick: () => setDupBlock(null) },
+      description: [h.name, h.phone && formatPhone(h.phone), h.code, h.companies[0]].filter(Boolean).join(' · '),
+      action: { label: 'Порівняти', onClick: () => (recordId ? setMerge([recordId, h.id]) : navigate(`/clients/${kind}/${h.id}`)) },
+      cancel: { label: leftIsCompany ? 'Це інша компанія' : 'Це інша людина', onClick: () => (setDupBlock(null), setNotDuplicate(true)) },
     })
   }
 
   const edr = async (code: string) => {
     try {
       const r = await edrLookup(code)
-      editCo({ name: r.name, full_name: r.full_name, address: r.address, vat: r.vat })
+      editCo({ name: r.name, fullName: r.fullName, address: r.address, vat: r.vat })
       toast.success('Знайдено в ЄДР · поля заповнено', {
         description: r.head ? `Керівник: ${r.head}` : undefined,
         action: r.head
@@ -221,48 +235,72 @@ function Screen({
   }
 
   const save = async (andReturn: boolean) => {
-    if (dupBlock) return void toast.error('Спершу виберіть дію щодо дубля', { description: '«Порівняти» або «Це інша людина»' })
+    if (dupBlock) return void toast.error('Спершу виберіть дію щодо дубля', { description: `«Порівняти» або «${leftIsCompany ? 'Це інша компанія' : 'Це інша людина'}»` })
     if (!leftIsCompany && !c.first.trim()) return void toast.error('Вкажіть імʼя контакту')
     if (leftIsCompany && !co.name.trim()) return void toast.error('Вкажіть назву компанії')
     setBusy(true)
     try {
       let contactId = contact?.id ?? null
       let companyId = company?.id ?? null
+      const ignoreDuplicates = notDuplicate || undefined
       if (mode === 'new') {
         const created = leftIsCompany
-          ? await createClient({ company: companyPayload(co), contact: newContact && newContact.first.trim() ? contactPayload(newContact) : undefined })
-          : await createClient({ contact: contactPayload(c), company: newCompany && newCompany.name.trim() ? companyPayload(newCompany) : undefined })
-        contactId = created.contact_id
-        companyId = created.company_id
-        if (leftIsCompany && !contactId) throw new Error('Компанія з інтерфейсу — щонайменше з 1 контактом')
+          ? await createClient({ company: { ...companyPayload(co), ignoreDuplicates }, contact: newContact && newContact.first.trim() ? contactPayload(newContact) : undefined })
+          : await createClient({ contact: { ...contactPayload(c), ignoreDuplicates }, company: newCompany && newCompany.name.trim() ? companyPayload(newCompany) : undefined })
+        contactId = created.contactId
+        companyId = created.companyId
       } else if (leftIsCompany) {
-        await saveCompany(company!.id, companyPayload(co))
-        if (newContact?.first.trim()) await createClient({ contact: contactPayload(newContact), link_company_id: company!.id })
+        setCo(companyDraft(await saveCompany(company!.id, { ...companyPayload(co), ignoreDuplicates })))
+        if (newContact?.first.trim()) {
+          await createClient({ contact: contactPayload(newContact), linkCompanyId: company!.id })
+          setNewContact(null)
+        }
       } else {
-        await saveContact(contact!.id, contactPayload(c))
+        setC(contactDraft(await saveContact(contact!.id, { ...contactPayload(c), ignoreDuplicates })))
         if (newCompany?.name.trim()) {
-          const r = await createClient({ company: companyPayload(newCompany), link_company_id: undefined, contact: undefined }).catch(() => null)
-          if (r?.company_id) await setMember({ contact_id: contact!.id, company_id: r.company_id })
+          await createClient({ company: companyPayload(newCompany), linkContactId: contact!.id })
+          setNewCompany(null)
         }
       }
-      for (const [rid, v] of Object.entries(roles)) await setMember(leftIsCompany ? { contact_id: rid, company_id: companyId!, ...v } : { contact_id: contactId!, company_id: rid, ...v })
+      for (const [rid, v] of Object.entries(roles)) await setMember(leftIsCompany ? { contactId: rid, companyId: companyId!, role: v.role, isMainContact: v.isMain } : { contactId: contactId!, companyId: rid, ...v })
+      setRoles({})
+      setNotDuplicate(false)
+      toast.dismiss('duplicate')
       await qc.invalidateQueries({ queryKey: ['clients'] })
       setDirty(false)
       toast.success(mode === 'new' ? (leftIsCompany ? 'Компанію створено' : 'Контакт створено') : 'Зміни збережено')
       if (andReturn && returnTo) navigate(returnTo, { state: { pick: { contactId: contactId!, payerCompanyId: leftIsCompany ? companyId : (companyId ?? undefined) } } })
       else if (mode === 'new') navigate(leftIsCompany ? `/clients/companies/${companyId}` : `/clients/contacts/${contactId}`, { replace: true })
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        dupShown.current = null
+        void (leftIsCompany ? checkDuplicates({ code: co.code }) : Promise.all([...c.phones.map((phone) => ({ phone })), ...c.emails.map((email) => ({ email }))].map(checkDuplicates)))
+      }
       toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : e instanceof Error ? e.message : undefined })
     } finally {
       setBusy(false)
     }
   }
 
+  const refresh = () => qc.invalidateQueries({ queryKey: ['clients'] })
   const unlink = async (rid: string) => {
-    const until = format(new Date(), 'yyyy-MM-dd')
-    await setMember(leftIsCompany ? { contact_id: rid, company_id: company!.id, until } : { contact_id: contact!.id, company_id: rid, until })
-    toast.success('Звʼязок завершено', { description: `до ${format(new Date(), 'dd.MM.yyyy')} · історія лишається` })
-    await qc.invalidateQueries({ queryKey: ['clients'] })
+    try {
+      const until = format(new Date(), 'yyyy-MM-dd')
+      await setMember({ contactId: leftIsCompany ? rid : contact!.id, companyId: leftIsCompany ? company!.id : rid, until })
+      toast.success('Звʼязок завершено', { description: `до ${format(new Date(), 'dd.MM.yyyy')} · історія лишається` })
+    } catch (e) {
+      toast.error('Не вдалося відвʼязати', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+    await refresh()
+  }
+  const linkTo = async (rid: string) => {
+    try {
+      await setMember({ contactId: leftIsCompany ? rid : contact!.id, companyId: leftIsCompany ? company!.id : rid })
+      toast.success('Привʼязано')
+    } catch (e) {
+      toast.error('Не вдалося привʼязати', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+    await refresh()
   }
 
   const returnLabel = returnTo ? (returnTo.match(/^\/orders\/([^/]+)$/)?.[1] && returnTo !== '/orders/new' ? returnTo.split('/')[2] : 'замовлення') : null
@@ -303,7 +341,7 @@ function Screen({
             {(
               [
                 ['data', 'Дані', null],
-                ['orders', 'Замовлення', ordersQ.data?.length ?? (leftIsCompany ? company?.orders_count : contact?.orders_count) ?? 0],
+                ['orders', 'Замовлення', ordersQ.data?.length ?? (leftIsCompany ? company?.ordersCount : contact?.ordersCount) ?? 0],
                 ['related', leftIsCompany ? 'Контакти' : 'Компанії', related.length],
               ] as const
             ).map(([k, l, n]) => (
@@ -315,33 +353,26 @@ function Screen({
           </div>
         )}
         <div className="ml-auto flex gap-1">
-          <Button variant="ghost" size="icon" aria-label="Акт звірки" title="Акт звірки" disabled={mode === 'new'} onClick={() => openPrint({ type: 'client', clientId: (leftIsCompany ? company?.id : contact?.id)!, name: title })}>
+          <Button variant="ghost" size="icon" aria-label="Акт звірки" title="Акт звірки" disabled={mode === 'new' || REAL_CLIENTS} onClick={() => openPrint({ type: 'client', clientId: (leftIsCompany ? company?.id : contact?.id)!, name: title })}>
             <Printer />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Хронологія" title="Хронологія" onClick={() => notImplemented('Хронологія дій з клієнтом')}>
+          <Button variant="ghost" size="icon" aria-label="Хронологія" title="Хронологія" disabled={mode === 'new'} onClick={() => setHistoryOpen(true)}>
             <History />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Звіти" title="Звіти по клієнту" onClick={() => notImplemented('Аналітика по клієнту')}>
             <TrendingUp />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Обʼєднати з…" title="Обʼєднати з…" disabled={!contact?.duplicate_of} onClick={() => contact?.duplicate_of && setMerge([contact.id, contact.duplicate_of])}>
-            <Merge />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="В архів"
-            title="В архів"
-            disabled={mode === 'new'}
-            onClick={async () => {
-              await archiveClient(leftIsCompany ? 'companies' : 'contacts', (company?.id ?? contact?.id)!)
-              toast.success(`«${title}» перенесено в архів`, { description: 'Історія замовлень лишається' })
-              await qc.invalidateQueries({ queryKey: ['clients'] })
-              navigate('/clients')
-            }}
-          >
-            <Archive />
-          </Button>
+          {likeThis ? (
+            <Button variant="ghost" size="icon" aria-label="Обʼєднати з…" title="Обʼєднати зі схожим записом" onClick={() => setMerge([recordId!, likeThis])}>
+              <Merge />
+            </Button>
+          ) : (
+            <PickClient kind={kind} exclude={recordId} onPick={(rid) => setMerge([recordId!, rid])}>
+              <Button variant="ghost" size="icon" aria-label="Обʼєднати з…" title="Обʼєднати з…" disabled={mode === 'new'}>
+                <Merge />
+              </Button>
+            </PickClient>
+          )}
         </div>
       </div>
 
@@ -361,7 +392,7 @@ function Screen({
                 <tr key={o.id} onClick={() => navigate(o.status ? `/orders/${o.number}` : `/orders/baf/${o.id}`)} className="cursor-pointer hover:bg-accent/60 [&>td]:h-12 [&>td]:border-b [&>td]:px-3">
                   <td>
                     <span className="mono">{o.number}</span>
-                    <span className="block text-xs text-muted-foreground">{format(new Date(o.created_at), 'dd.MM.yyyy')}</span>
+                    <span className="block text-xs text-muted-foreground">{format(new Date(o.createdAt), 'dd.MM.yyyy')}</span>
                   </td>
                   <td className="max-w-[420px] truncate">{o.summary}</td>
                   <td>
@@ -387,12 +418,12 @@ function Screen({
               <Block
                 open={leftOpen}
                 onToggle={() => setLeftOpen((v) => !v)}
-                collapsed={leftIsCompany ? <Collapsed name={co.name || 'Нова компанія'} phone={co.phone} company /> : <Collapsed name={`${c.first} ${c.last}`.trim() || 'Новий контакт'} phone={c.phones[0] ?? null} kinds={(['viber', 'telegram', 'whatsapp'] as const).filter((k) => contact?.points.some((p) => p.kind === k))} telegram={c.telegram} duplicate={Boolean(contact?.duplicate_of)} />}
+                collapsed={leftIsCompany ? <Collapsed name={co.name || 'Нова компанія'} phone={co.phone} company /> : <Collapsed name={`${c.first} ${c.last}`.trim() || 'Новий контакт'} phone={c.phones[0] ?? null} kinds={(['viber', 'telegram', 'whatsapp'] as const).filter((k) => contact?.points.some((p) => p.kind === k))} telegram={c.telegram} duplicate={Boolean(contact?.duplicateOf)} />}
               >
                 {leftIsCompany ? (
-                  <CompanyForm d={co} onChange={editCo} onEdr={edr} clientId={company?.id ?? null} />
+                  <CompanyForm d={co} onChange={editCo} onEdr={edr} onCheck={(code) => checkDuplicates({ code })} clientId={company?.id ?? null} />
                 ) : (
-                  <ContactForm d={c} onChange={editC} onPhoneBlur={checkDuplicates} clientId={contact?.id ?? null} isNew={mode === 'new'} />
+                  <ContactForm d={c} onChange={editC} onCheck={checkDuplicates} clientId={contact?.id ?? null} isNew={mode === 'new'} />
                 )}
               </Block>
             </Column>
@@ -400,7 +431,7 @@ function Screen({
           <Column title={leftIsCompany ? 'Контакти' : 'Компанії'} count={related.length}>
             {related.map((r) => {
               const isOpen = rightOpen === r.id
-              const role = roles[r.id] ?? { role: r.role, is_main: r.is_main }
+              const role = roles[r.id] ?? { role: r.role, isMain: r.isMain }
               return (
                 <Block
                   key={r.id}
@@ -430,7 +461,7 @@ function Screen({
                         </Select>
                       </Field>
                       <label className="flex h-10 items-center gap-2 text-[13px]">
-                        <input type="radio" checked={role.is_main} onChange={() => (setRoles((x) => ({ ...x, [r.id]: { ...role, is_main: true } })), setDirty(true))} className="accent-[var(--primary)]" />
+                        <input type="radio" checked={role.isMain} onChange={() => (setRoles((x) => ({ ...x, [r.id]: { ...role, isMain: true } })), setDirty(true))} className="accent-[var(--primary)]" />
                         основний
                       </label>
                     </div>
@@ -444,7 +475,7 @@ function Screen({
             })}
             {leftIsCompany && newContact && (
               <Block open={rightOpen === 'new-contact'} onToggle={() => setRightOpen(rightOpen === 'new-contact' ? null : 'new-contact')} collapsed={<Collapsed name={`${newContact.first} ${newContact.last}`.trim() || 'Новий контакт'} phone={newContact.phones[0] ?? null} />}>
-                <ContactForm d={newContact} onChange={(p) => (setNewContact((x) => ({ ...x!, ...p })), setDirty(true))} onPhoneBlur={() => undefined} clientId={null} isNew />
+                <ContactForm d={newContact} onChange={(p) => (setNewContact((x) => ({ ...x!, ...p })), setDirty(true))} onCheck={() => undefined} clientId={null} isNew />
               </Block>
             )}
             {!leftIsCompany && newCompany && (
@@ -452,7 +483,7 @@ function Screen({
                 <CompanyForm d={newCompany} onChange={(p) => (setNewCompany((x) => ({ ...x!, ...p })), setDirty(true))} onEdr={async (code) => {
                   try {
                     const r = await edrLookup(code)
-                    setNewCompany((x) => ({ ...x!, name: r.name, full_name: r.full_name, address: r.address, vat: r.vat }))
+                    setNewCompany((x) => ({ ...x!, name: r.name, fullName: r.fullName, address: r.address, vat: r.vat }))
                     toast.success('Знайдено в ЄДР · поля заповнено')
                   } catch {
                     toast('Немає в ЄДР', { description: 'Заповніть реквізити вручну' })
@@ -477,17 +508,27 @@ function Screen({
                 <Plus />
                 {leftIsCompany ? 'Новий контакт' : 'Нова компанія'}
               </Button>
-              {mode !== 'new' && <LinkExisting kind={leftIsCompany ? 'contact' : 'company'} onPick={async (rid) => {
-                await setMember(leftIsCompany ? { contact_id: rid, company_id: company!.id } : { contact_id: contact!.id, company_id: rid })
-                toast.success('Привʼязано')
-                await qc.invalidateQueries({ queryKey: ['clients'] })
-              }} />}
+              {mode !== 'new' && <LinkExisting kind={leftIsCompany ? 'contact' : 'company'} onPick={linkTo} />}
             </div>
           </Column>
         </div>
       )}
 
-      {merge && <MergeContactsDialog ids={merge} onOpenChange={(v) => !v && setMerge(null)} onMerged={() => (setMerge(null), toast.dismiss('duplicate'), void qc.invalidateQueries({ queryKey: ['clients'] }))} />}
+      <HistorySheet open={historyOpen} context={title} events={historyQ.data} failed={historyQ.isError} onClose={() => setHistoryOpen(false)} />
+      {merge && (
+        <MergeDialog
+          kind={kind}
+          ids={merge}
+          onOpenChange={(v) => !v && setMerge(null)}
+          onMerged={async (kept) => {
+            setMerge(null)
+            toast.dismiss('duplicate')
+            await refresh()
+            // the form is filled once, so the card is opened anew
+            navigate(`/clients/${kind}/${kept}`, { replace: true, state: { ...location.state, merged: Date.now() } })
+          }}
+        />
+      )}
     </>
   )
 }
@@ -543,10 +584,11 @@ function Row({ children, action }: { children: React.ReactNode; action?: React.R
 /** a company: its contract or a new one; a contact: the same, and without a contract the public offer */
 function ContractLink({ clientId, name, company }: { clientId: string | null; name: string; company?: boolean }) {
   const go = useNavigate()
-  const q = useClientContract(clientId)
+  // contracts are still samples and do not know real clients
+  const q = useClientContract(REAL_CLIENTS ? null : clientId)
   const [dialog, setDialog] = useState(false)
   const c = q.data
-  const known = clientId !== null && !q.isLoading
+  const known = !REAL_CLIENTS && clientId !== null && !q.isLoading
   return (
     <Row>
       <Field label="Договір">
@@ -578,7 +620,7 @@ function ContractLink({ clientId, name, company }: { clientId: string | null; na
   )
 }
 
-function ContactForm({ d, onChange, onPhoneBlur, clientId, isNew }: { d: ContactDraft; onChange: (p: Partial<ContactDraft>) => void; onPhoneBlur: (phone: string) => void; clientId: string | null; isNew: boolean }) {
+function ContactForm({ d, onChange, onCheck, clientId, isNew }: { d: ContactDraft; onChange: (p: Partial<ContactDraft>) => void; onCheck: (q: { phone?: string; email?: string }) => void; clientId: string | null; isNew: boolean }) {
   return (
     <div className="flex flex-col gap-3">
       <Row>
@@ -594,7 +636,7 @@ function ContactForm({ d, onChange, onPhoneBlur, clientId, isNew }: { d: Contact
       {d.phones.map((p, i) => (
         <Row key={`ph${i}`} action={<RemoveBtn onClick={() => onChange({ phones: d.phones.filter((_, j) => j !== i) })} />}>
           <Field label="Телефон">
-            <Input className="num" inputMode="tel" value={p} onChange={(e) => onChange({ phones: d.phones.map((x, j) => (j === i ? e.target.value : x)) })} onBlur={(e) => onPhoneBlur(e.target.value)} aria-label="Телефон" placeholder="+380 …" />
+            <Input className="num" inputMode="tel" value={p} onChange={(e) => onChange({ phones: d.phones.map((x, j) => (j === i ? e.target.value : x)) })} onBlur={(e) => onCheck({ phone: e.target.value })} aria-label="Телефон" placeholder="+380 …" />
           </Field>
         </Row>
       ))}
@@ -608,7 +650,7 @@ function ContactForm({ d, onChange, onPhoneBlur, clientId, isNew }: { d: Contact
       {d.emails.map((m, i) => (
         <Row key={`em${i}`} action={<RemoveBtn onClick={() => onChange({ emails: d.emails.filter((_, j) => j !== i) })} />}>
           <Field label="Email">
-            <Input type="email" value={m} onChange={(e) => onChange({ emails: d.emails.map((x, j) => (j === i ? e.target.value : x)) })} aria-label="Email" />
+            <Input type="email" value={m} onChange={(e) => onChange({ emails: d.emails.map((x, j) => (j === i ? e.target.value : x)) })} onBlur={(e) => onCheck({ email: e.target.value })} aria-label="Email" />
           </Field>
         </Row>
       ))}
@@ -619,7 +661,7 @@ function ContactForm({ d, onChange, onPhoneBlur, clientId, isNew }: { d: Contact
   )
 }
 
-function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; clientId: string | null }) {
+function CompanyForm({ d, onChange, onEdr, onCheck, clientId }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; onCheck?: (code: string) => void; clientId: string | null }) {
   const [busy, setBusy] = useState(false)
   const lookup = async (code: string) => {
     setBusy(true)
@@ -634,9 +676,12 @@ function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChan
     <div className="flex flex-col gap-3">
       <Row
         action={
-          <Button variant="outline" size="icon" aria-label="Пошук у ЄДР" title="Пошук у ЄДР" disabled={busy || d.code.length < 8} onClick={() => void lookup(d.code)}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Search />}
-          </Button>
+          // the server has no register to look into yet
+          !REAL_CLIENTS && (
+            <Button variant="outline" size="icon" aria-label="Пошук у ЄДР" title="Пошук у ЄДР" disabled={busy || d.code.length < 8} onClick={() => void lookup(d.code)}>
+              {busy ? <LoaderCircle className="animate-spin" /> : <Search />}
+            </Button>
+          )
         }
       >
         <Field label="ЄДРПОУ / ІПН">
@@ -649,7 +694,10 @@ function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChan
               const code = e.target.value.replace(/\D/g, '')
               onChange({ code })
               // search automatically at 8 / 10 digits
-              if ((code.length === 8 || code.length === 10) && code !== d.code) void lookup(code)
+              if ((code.length === 8 || code.length === 10) && code !== d.code) {
+                if (!REAL_CLIENTS) void lookup(code)
+                onCheck?.(code)
+              }
             }}
             aria-label="ЄДРПОУ / ІПН"
           />
@@ -667,7 +715,7 @@ function CompanyForm({ d, onChange, onEdr, clientId }: { d: CompanyDraft; onChan
       </datalist>
       <Row>
         <Field label="Повна назва">
-          <Input value={d.full_name} onChange={(e) => onChange({ full_name: e.target.value })} aria-label="Повна назва" />
+          <Input value={d.fullName} onChange={(e) => onChange({ fullName: e.target.value })} aria-label="Повна назва" />
         </Field>
       </Row>
       <Row>
@@ -757,7 +805,7 @@ function AddField({ options }: { options: Array<[string, () => void]> }) {
 
 /** Delivery addresses inside the block: rows → Popover editor (service, city, point, recipient, phone, default ✓). */
 function Addresses({ list, onChange }: { list: DeliveryAddress[]; onChange: (l: DeliveryAddress[]) => void }) {
-  const add = () => onChange([...list, { id: crypto.randomUUID(), label: '', type: 'np', is_default: list.length === 0 }])
+  const add = () => onChange([...list, { id: crypto.randomUUID(), label: '', type: 'np', isDefault: list.length === 0 }])
   return (
     <>
       {list.map((a, i) => (
@@ -765,7 +813,7 @@ function Addresses({ list, onChange }: { list: DeliveryAddress[]; onChange: (l: 
           <Field label="Адреса доставки">
             <AddressEditor
               value={a}
-              onChange={(v) => onChange(list.map((x, j) => (j === i ? v : v.is_default ? { ...x, is_default: false } : x)))}
+              onChange={(v) => onChange(list.map((x, j) => (j === i ? v : v.isDefault ? { ...x, isDefault: false } : x)))}
             />
           </Field>
         </Row>
@@ -787,14 +835,14 @@ function AddressEditor({ value, onChange }: { value: DeliveryAddress; onChange: 
   const [type, setType] = useState(value.type)
   const [city, setCity] = useState(parts.city)
   const [point, setPoint] = useState(parts.point)
-  const [def, setDef] = useState(value.is_default)
+  const [def, setDef] = useState(value.isDefault)
   const label = type === 'np' ? `Нова Пошта · ${city}, ${point}` : type === 'pickup' ? `Самовивіз · ${point}` : `Таксі · ${point}`
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-md border border-input-soft bg-background px-3.5 text-left text-[13px]">
           <span className="min-w-0 flex-1 truncate">{value.label || <span className="text-muted-foreground">Нова адреса — виберіть службу й відділення</span>}</span>
-          {value.is_default && <DefaultMark />}
+          {value.isDefault && <DefaultMark />}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-80 flex-col gap-3 p-4">
@@ -825,7 +873,7 @@ function AddressEditor({ value, onChange }: { value: DeliveryAddress; onChange: 
         <Button
           disabled={!point.trim() || (type === 'np' && !city.trim())}
           onClick={() => {
-            onChange({ ...value, type, label, is_default: def })
+            onChange({ ...value, type, label, isDefault: def })
             setOpen(false)
           }}
         >
@@ -837,9 +885,32 @@ function AddressEditor({ value, onChange }: { value: DeliveryAddress; onChange: 
   )
 }
 
-/** «Привʼязати наявну / наявний»: search over clients → pick. */
+/** «Привʼязати наявну / наявний» */
 function LinkExisting({ kind, onPick }: { kind: 'contact' | 'company'; onPick: (id: string) => Promise<void> }) {
+  return (
+    <PickClient kind={kind === 'contact' ? 'contacts' : 'companies'} onPick={onPick}>
+      <Button variant="ghost" size="sm">
+        <Link2 />
+        {kind === 'contact' ? 'Привʼязати наявний' : 'Привʼязати наявну'}
+      </Button>
+    </PickClient>
+  )
+}
+
+/** Search over clients → pick; `children` is the button that opens it. */
+function PickClient({ kind, exclude, onPick, children }: { kind: ClientKind; exclude?: string | null; onPick: (id: string) => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent align="end" className="flex w-80 flex-col gap-2 p-3">
+        <PickList kind={kind} exclude={exclude} onPick={(id) => (setOpen(false), onPick(id))} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function PickList({ kind, exclude, onPick }: { kind: ClientKind; exclude?: string | null; onPick: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [debounced, setDebounced] = useState('')
   useEffect(() => {
@@ -847,37 +918,23 @@ function LinkExisting({ kind, onPick }: { kind: 'contact' | 'company'; onPick: (
     return () => window.clearTimeout(t)
   }, [q])
   const res = useClientSearch(debounced)
-  const hits = kind === 'contact' ? (res.data?.contacts ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.phone ? formatPhone(x.phone) : '' })) : (res.data?.companies ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.code ?? '' }))
+  const all = kind === 'contacts' ? (res.data?.contacts ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.phone ? formatPhone(x.phone) : '' })) : (res.data?.companies ?? []).map((x) => ({ id: x.id, name: x.name, sub: x.code ?? '' }))
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="ghost" size="sm">
-          <Link2 />
-          {kind === 'contact' ? 'Привʼязати наявний' : 'Привʼязати наявну'}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-2 p-3">
-        <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'contact' ? 'ПІБ або телефон' : 'Назва або ЄДРПОУ'} aria-label="Пошук для привʼязки" />
-        <div className="flex max-h-64 flex-col overflow-auto">
-          {hits.map((h) => (
-            <button
-              key={h.id}
-              type="button"
-              onClick={async () => {
-                setOpen(false)
-                await onPick(h.id)
-              }}
-              className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent px-2 py-1.5 text-left hover:bg-accent"
-            >
-              {kind === 'company' ? <Building2 className="size-4 text-muted-foreground" /> : null}
+    <>
+      <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'contacts' ? 'ПІБ або телефон' : 'Назва або ЄДРПОУ'} aria-label="Пошук клієнта" />
+      <div className="flex max-h-64 flex-col overflow-auto">
+        {all
+          .filter((h) => h.id !== exclude)
+          .map((h) => (
+            <button key={h.id} type="button" onClick={() => onPick(h.id)} className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent px-2 py-1.5 text-left hover:bg-accent">
+              {kind === 'companies' ? <Building2 className="size-4 text-muted-foreground" /> : null}
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px]">{h.name}</span>
                 <span className="num truncate text-xs text-muted-foreground">{h.sub}</span>
               </span>
             </button>
           ))}
-        </div>
-      </PopoverContent>
-    </Popover>
+      </div>
+    </>
   )
 }

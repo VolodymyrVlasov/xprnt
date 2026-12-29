@@ -1,32 +1,30 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowRight, Building2, ExternalLink, Merge, Plus, RefreshCw, RotateCcw, SearchX, UserRoundPlus } from 'lucide-react'
+import { ArrowRight, Building2, ExternalLink, Merge, Plus, RefreshCw, RotateCcw, SearchX, UserRoundPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { toast } from 'sonner'
 
 import { FilterPanel, FilterSection } from '@/components/shared/FilterPanel'
+import { HistorySheet } from '@/components/shared/HistorySheet'
 import { JournalFooter } from '@/components/shared/JournalFooter'
 import { RailStack } from '@/components/shared/RightRail'
 import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import { useSelection } from '@/features/orders/useSelection'
 import { formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { useVirtualRows } from '@/lib/useVirtualRows'
 import { rowPress } from '@/lib/rowPress'
 import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import type { ClientKind, CompanyRow, ContactRow } from '@/types/clients'
 
-import { archiveClient, type CompanyCol, type ContactCol, useClientList, useClientsStore, useClientTabs } from './api'
+import { type CompanyCol, type ContactCol, useClientHistory, useClientList, useClientsStore, useClientTabs } from './api'
 import { ClientTabs } from './ClientTabs'
-import { MergeContactsDialog } from './MergeContactsDialog'
+import { MergeDialog } from './MergeDialog'
 import { ClientAvatar, Messengers } from './parts'
 
 const ROW_H = 52
@@ -77,6 +75,8 @@ export function ClientsPage() {
   const selected = items.filter((x) => sel.selected.includes(x.id))
   const [panel, setPanel] = useState(false)
   const [merge, setMerge] = useState<[string, string] | null>(null)
+  const [historyOf, setHistoryOf] = useState<{ id: string; name: string } | null>(null)
+  const history = useClientHistory(kind, historyOf?.id ?? null)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   const phone = usePhone()
   const rowH = phone ? 84 : ROW_H
@@ -91,14 +91,8 @@ export function ClientsPage() {
 
   const cols = (kind === 'contacts' ? CONTACT_COLS : COMPANY_COLS).filter((c) => !(hidden[kind] as string[]).includes(c.id))
   const open = (id: string) => navigate(`/clients/${kind}/${id}`)
-  const active = [filters.q, filters.balance !== 'all', filters.companies !== 'all', filters.archived].filter(Boolean).length
-  const canMerge = kind === 'contacts' && selected.length === 2
-  const archive = async () => {
-    for (const x of selected) await archiveClient(kind, x.id)
-    toast.success(selected.length === 1 ? `«${selected[0].name}» перенесено в архів` : `${selected.length} записи перенесено в архів`, { description: 'Історія замовлень лишається' })
-    sel.clear()
-    await qc.invalidateQueries({ queryKey: ['clients'] })
-  }
+  const active = [filters.q, filters.balance !== 'all', filters.companies !== 'all'].filter(Boolean).length
+  const canMerge = selected.length === 2
 
   return (
     <>
@@ -113,13 +107,10 @@ export function ClientsPage() {
         </Button>
         <ClientTabs value={tab} />
         <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з клієнтом">
-          <Button variant="ghost" size="icon" aria-label="Обʼєднати дублікати" title={canMerge ? 'Обʼєднати дублікати' : 'Виберіть 2 контакти'} disabled={!canMerge} onClick={() => setMerge([selected[0].id, selected[1].id])}>
+          <Button variant="ghost" size="icon" aria-label="Обʼєднати дублікати" title={canMerge ? 'Обʼєднати дублікати' : `Виберіть 2 ${kind === 'contacts' ? 'контакти' : 'компанії'}`} disabled={!canMerge} onClick={() => setMerge([selected[1].id, selected[0].id])}>
             <Merge />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="В архів" title="В архів" disabled={!selected.length} onClick={() => void archive()}>
-            <Archive />
-          </Button>
-          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={selected.length !== 1} onClick={() => notImplemented('Хронологія змін клієнта')}>
+          <Button variant="ghost" size="icon" aria-label="Хронологія змін" title="Хронологія змін" disabled={selected.length !== 1} onClick={() => setHistoryOf(selected[0])}>
             <RotateCcw />
           </Button>
         </div>
@@ -231,16 +222,17 @@ export function ClientsPage() {
             </>
           )}
           {canMerge && (
-            <ContextMenuItem onSelect={() => setMerge([selected[0].id, selected[1].id])}>
+            <ContextMenuItem onSelect={() => setMerge([selected[1].id, selected[0].id])}>
               <Merge />
               Обʼєднати дублікати…
             </ContextMenuItem>
           )}
-          <ContextMenuSeparator />
-          <ContextMenuItem disabled={!selected.length} onSelect={() => void archive()}>
-            <Archive />
-            В архів
-          </ContextMenuItem>
+          {selected.length === 1 && (
+            <ContextMenuItem onSelect={() => setHistoryOf(selected[0])}>
+              <RotateCcw />
+              Хронологія змін
+            </ContextMenuItem>
+          )}
         </ContextMenuContent>
       </ContextMenu>
 
@@ -279,12 +271,6 @@ export function ClientsPage() {
             />
           </FilterSection>
         )}
-        <FilterSection value="archive" title="Архів" summary={filters.archived ? 'Архівні' : 'Активні'} changed={Boolean(filters.archived)}>
-          <label className="flex items-center justify-between text-[13px]">
-            Показати архівні
-            <Switch checked={Boolean(filters.archived)} onCheckedChange={(v) => store.setFilters({ archived: v })} />
-          </label>
-        </FilterSection>
         <FilterSection value="settings" title="Налаштування" summary={`Колонки: ${cols.length}`} changed={false}>
           <span className="anno">Колонки</span>
           {(kind === 'contacts' ? CONTACT_COLS : COMPANY_COLS).slice(1).map((c) => (
@@ -296,7 +282,8 @@ export function ClientsPage() {
         </FilterSection>
       </FilterPanel>
 
-      {merge && <MergeContactsDialog ids={merge} onOpenChange={(v) => !v && setMerge(null)} onMerged={() => (setMerge(null), sel.clear(), void qc.invalidateQueries({ queryKey: ['clients'] }))} />}
+      <HistorySheet open={Boolean(historyOf)} context={historyOf?.name ?? null} events={history.data} failed={history.isError} onClose={() => setHistoryOf(null)} />
+      {merge && <MergeDialog kind={kind} ids={merge} onOpenChange={(v) => !v && setMerge(null)} onMerged={() => (setMerge(null), sel.clear(), void qc.invalidateQueries({ queryKey: ['clients'] }))} />}
     </>
   )
 }
@@ -307,10 +294,10 @@ function ContactCell({ row, col }: { row: ContactRow; col: ContactCol }) {
     case 'contact':
       return (
         <span className="flex min-w-0 items-center gap-2.5">
-          <ClientAvatar name={row.name} duplicate={Boolean(row.duplicate_of)} />
+          <ClientAvatar name={row.name} duplicate={Boolean(row.duplicateOf)} />
           <span className="truncate font-medium">{row.name}</span>
-          {row.duplicate_of && (
-            <button type="button" aria-label="Відкрити схожий запис" title="Можливий дубль — відкрити схожий запис" onClick={(e) => (e.stopPropagation(), navigate(`/clients/contacts/${row.duplicate_of}`))} className="grid flex-none cursor-pointer place-items-center border-none bg-transparent p-0 text-destructive">
+          {row.duplicateOf && (
+            <button type="button" aria-label="Відкрити схожий запис" title="Можливий дубль — відкрити схожий запис" onClick={(e) => (e.stopPropagation(), navigate(`/clients/contacts/${row.duplicateOf}`))} className="grid flex-none cursor-pointer place-items-center border-none bg-transparent p-0 text-destructive">
               <ArrowRight className="size-4" />
             </button>
           )}
@@ -324,10 +311,10 @@ function ContactCell({ row, col }: { row: ContactRow; col: ContactCol }) {
         </span>
       )
     case 'companies':
-      return row.main_company ? (
+      return row.mainCompany ? (
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate rounded-md border px-2 py-0.5 text-xs">{row.main_company}</span>
-          {row.companies_extra > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] text-muted-foreground">+{row.companies_extra}</span>}
+          <span className="truncate rounded-md border px-2 py-0.5 text-xs">{row.mainCompany}</span>
+          {row.companiesExtra > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] text-muted-foreground">+{row.companiesExtra}</span>}
         </span>
       ) : (
         <span className="text-xs text-muted-foreground">особисто</span>
@@ -335,13 +322,13 @@ function ContactCell({ row, col }: { row: ContactRow; col: ContactCol }) {
     case 'balance':
       return money(row.balance)
     case 'sum':
-      return formatMoney(row.orders_sum)
+      return formatMoney(row.ordersSum)
     case 'orders':
-      return formatInt(row.orders_count)
+      return formatInt(row.ordersCount)
     case 'last':
-      return row.last_order_at ? new Date(row.last_order_at).toLocaleDateString('uk-UA') : '—'
+      return row.lastOrderAt ? new Date(row.lastOrderAt).toLocaleDateString('uk-UA') : '—'
     case 'manager':
-      return <span className="truncate">{row.manager_name ?? '—'}</span>
+      return <span className="truncate">{row.managerName ?? '—'}</span>
   }
 }
 
@@ -351,7 +338,7 @@ function CompanyCell({ row, col }: { row: CompanyRow; col: CompanyCol }) {
       const m = row.name.match(/^(ТОВ|ФОП|ГО|АТ|ПП|КП|ПрАТ)\s+(.+)$/u)
       return (
         <span className="flex min-w-0 items-center gap-2.5">
-          <ClientAvatar name={row.name} company duplicate={Boolean(row.duplicate_of)} />
+          <ClientAvatar name={row.name} company duplicate={Boolean(row.duplicateOf)} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-medium">
               {m ? (
@@ -371,10 +358,10 @@ function CompanyCell({ row, col }: { row: CompanyRow; col: CompanyCol }) {
     case 'code':
       return <span className="mono">{row.code ?? '—'}</span>
     case 'contact':
-      return row.main_contact ? (
+      return row.mainContact ? (
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{row.main_contact}</span>
-          {row.contacts_extra > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] text-muted-foreground">+{row.contacts_extra}</span>}
+          <span className="truncate">{row.mainContact}</span>
+          {row.contactsExtra > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] text-muted-foreground">+{row.contactsExtra}</span>}
         </span>
       ) : (
         <span className="rounded-sm bg-destructive-soft px-1.5 py-0.5 text-xs font-medium text-destructive">Немає контакту</span>
@@ -386,10 +373,10 @@ function CompanyCell({ row, col }: { row: CompanyRow; col: CompanyCol }) {
     case 'balance':
       return money(row.balance)
     case 'sum':
-      return formatMoney(row.orders_sum)
+      return formatMoney(row.ordersSum)
     case 'orders':
-      return formatInt(row.orders_count)
+      return formatInt(row.ordersCount)
     case 'manager':
-      return <span className="truncate">{row.manager_name ?? '—'}</span>
+      return <span className="truncate">{row.managerName ?? '—'}</span>
   }
 }

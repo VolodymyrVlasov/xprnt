@@ -477,13 +477,13 @@ export const orderHandlers = [
         if (paid) logDocument(o, user, `Зараховано оплату з BAF · ${formatMoney(paid)} · без чека`)
       }
       db.items[o.id] = nameLayouts(o.number, b.items.map((i) => ({ ...i, id: crypto.randomUUID() })))
-      contact.orders_count++
-      contact.orders_sum += total
-      contact.last_order_at = o.created_at
+      contact.ordersCount++
+      contact.ordersSum += total
+      contact.lastOrderAt = o.created_at
       if (payer) {
-        payer.orders_count++
-        payer.orders_sum += total
-        payer.last_order_at = o.created_at
+        payer.ordersCount++
+        payer.ordersSum += total
+        payer.lastOrderAt = o.created_at
       }
       if (o.status === 'paid') afterPaid(o, user)
       autoDoc(o, user, 'invoice')

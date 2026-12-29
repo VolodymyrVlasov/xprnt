@@ -10,7 +10,7 @@ import * as store from '../mergedStore'
 const at = new Date(2026, 10, 25, 14, 20)
 const order = (n: number, sum: number, p: Partial<Order> = {}) =>
   ({ id: `o${n}`, number: `O-000${n}`, customer_id: 'k', customer_name: 'ТОВ «К»', contact_name: 'Ірина', created_at: new Date(2026, 10, n, 10).toISOString(), total_price: sum.toFixed(2), status: 'execution', payment_status: 'pending', payment_method: 'bank', super_order_id: null, manager_name: 'Олена', finish_at: null, ...p }) as Order
-const company = (id: string, billing?: object) => ({ id, name: `ТОВ «${id}»`, contract: billing ? { id: 'c', type: 'standard', number: '№ 1', date: '', terms: '', limit: 0, billing } : null, archived: false }) as unknown as Company
+const company = (id: string, billing?: object) => ({ id, name: `ТОВ «${id}»`, contract: billing ? { id: 'c', type: 'standard', number: '№ 1', date: '', terms: '', limit: 0, billing } : null }) as unknown as Company
 const make = (orders: Order[]): store.MergedDb => ({ orders, superOrders: [], superOrderNo: 0, contacts: [], members: [], clientCompanies: [company('k', { kind: 'sum', amount: 1000 }), company('x')] })
 const invoice = { companyId: 's', companyName: 'S', date: '2026-11-25', dueDate: '2026-12-02', channels: [] }
 const must = <T,>(r: store.Result<T>): T => {

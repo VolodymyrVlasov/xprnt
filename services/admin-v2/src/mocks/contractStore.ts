@@ -52,7 +52,7 @@ function buyerOf(db: ContractDb, id: string) {
   const company = db.clientCompanies.find((c) => c.id === id)
   const own = company ? null : db.contacts.find((c) => c.id === id)
   if (!company && !own) return null
-  const people = company ? db.members.filter((m) => m.company_id === id && !m.until).sort((a, b) => Number(b.is_main) - Number(a.is_main)).flatMap((m) => db.contacts.find((c) => c.id === m.contact_id) ?? []) : [own!]
+  const people = company ? db.members.filter((m) => m.companyId === id && !m.until).sort((a, b) => Number(b.isMain) - Number(a.isMain)).flatMap((m) => db.contacts.find((c) => c.id === m.contactId) ?? []) : [own!]
   const email = company?.email || people[0]?.points.find((p) => p.kind === 'email')?.value || null
   return { company, contact: people[0] ?? null, people, email, name: (company ?? own)!.name }
 }
@@ -60,7 +60,7 @@ type Buyer = NonNullable<ReturnType<typeof buyerOf>>
 
 /** a payer of VAT buys from a payer of VAT — ASSUMPTION; the others from the default company */
 function sellerFor(db: ContractDb, b: Buyer): OwnCompany {
-  const vat = b.company?.vat === 'Платник ПДВ'
+  const vat = b.company?.vat === true
   return (vat && db.ownCompanies.find((c) => c.vat)) || (db.ownCompanies.find((c) => c.isDefault) ?? db.ownCompanies[0])
 }
 const seller = (db: ContractDb, id: string) => db.ownCompanies.find((c) => c.id === id)
@@ -275,7 +275,7 @@ export function buyers(db: ContractDb, q: string, at: Date, id?: string): Contra
   const digits = need.replace(/\D/g, '')
   const all = [...db.clientCompanies.map((c) => ({ c, kind: 'companies' as const, code: c.code ?? '' })), ...db.contacts.map((c) => ({ c, kind: 'contacts' as const, code: '' }))]
   return all
-    .filter(({ c, code }) => (id ? c.id === id : !c.archived && (c.name.toLowerCase().includes(need) || (digits.length > 3 && code.includes(digits)))))
+    .filter(({ c, code }) => (id ? c.id === id : c.name.toLowerCase().includes(need) || (digits.length > 3 && code.includes(digits))))
     .slice(0, 20)
     .map(({ c, kind, code }) => {
       const b = buyerOf(db, c.id)!
@@ -564,7 +564,7 @@ export function publishOffer(db: ContractDb, b: { from: string; reviewedBy: stri
 /** how a contact has agreed to the offer: every paid order without a contract */
 export function acceptances(db: ContractDb, contactId: string): OfferAcceptance[] {
   const under = new Set(db.contractBook.contracts.filter((c) => c.state === 'signed').map((c) => c.buyerId))
-  const mine = (o: Order) => o.contact_id === contactId || o.customer_id === contactId || db.members.some((m) => m.contact_id === contactId && m.is_main && m.company_id === o.customer_id)
+  const mine = (o: Order) => o.contact_id === contactId || o.customer_id === contactId || db.members.some((m) => m.contactId === contactId && m.isMain && m.companyId === o.customer_id)
   return db.orders
     .filter((o) => o.payment_status === 'paid' && !under.has(o.customer_id) && mine(o))
     .sort((a, b) => b.created_at.localeCompare(a.created_at))

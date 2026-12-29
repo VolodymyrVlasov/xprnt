@@ -21,7 +21,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       const label = d.type === 'np' ? `НП ${d.city}, ${d.point}` : d.type === 'pickup' ? `Самовивіз · ${d.point}` : `Таксі · ${d.point}`
       if (seen.has(label) || out.length >= 3) continue
       seen.add(label)
-      out.push({ id: `addr-${out.length}-${o.id.slice(0, 6)}`, label, type: d.type, is_default: out.length === 0 })
+      out.push({ id: `addr-${out.length}-${o.id.slice(0, 6)}`, label, type: d.type, isDefault: out.length === 0 })
     }
     return out
   }
@@ -47,7 +47,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
   for (const cl of clients) {
     const os = ordersOf(cl.id)
     const last = os[0]
-    const stats = { orders_count: cl.orders_count || os.length, orders_sum: cl.orders_sum || os.reduce((s, o) => s + Number(o.total_price), 0), last_order_at: last?.created_at ?? null, manager_name: last?.manager_name ?? null }
+    const stats = { ordersCount: cl.orders_count || os.length, ordersSum: cl.orders_sum || os.reduce((s, o) => s + Number(o.total_price), 0), lastOrderAt: last?.created_at ?? null, managerName: last?.manager_name ?? null }
     if (cl.kind === 'person') {
       const c0 = cl.contacts[0]
       contacts.push({
@@ -59,8 +59,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
         ...stats,
         since: cl.since,
         note: '',
-        duplicate_of: null,
-        archived: false,
+        duplicateOf: null,
         contract: offer(cl.id, cl.since),
       })
       continue
@@ -71,7 +70,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       code: cl.edrpou,
       iban: cl.iban,
       bank: cl.iban ? 'АТ КБ «ПриватБанк»' : null,
-      vat: cl.vat,
+      vat: cl.vat === 'Платник ПДВ',
       // a guess for the demo: sole traders on the single tax, payers of VAT on the general system
       tax: cl.name.startsWith('ФОП') ? 'single' : cl.vat === 'Платник ПДВ' ? 'general' : null,
       edo: false,
@@ -80,8 +79,7 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       balance: cl.contract ? -cl.contract.debt : 0,
       ...stats,
       since: cl.since,
-      duplicate_of: null,
-      archived: false,
+      duplicateOf: null,
       contract: cl.contract
         ? { id: `contract-${cl.id}`, type: 'standard', number: cl.contract.number, date: cl.since, terms: cl.contract.terms, limit: cl.contract.limit, billing: cl.contract.billing }
         : null,
@@ -93,24 +91,23 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
         points: points(c),
         addresses: i === 0 ? addressOf(os) : [],
         balance: 0,
-        ...(i === 0 ? stats : { orders_count: 0, orders_sum: 0, last_order_at: null, manager_name: stats.manager_name }),
+        ...(i === 0 ? stats : { ordersCount: 0, ordersSum: 0, lastOrderAt: null, managerName: stats.managerName }),
         since: cl.since,
         note: '',
-        duplicate_of: null,
-        archived: false,
+        duplicateOf: null,
         contract: offer(c.id, cl.since),
       })
-      members.push({ contact_id: c.id, company_id: cl.id, role: i === 0 ? 'контактна особа' : 'бухгалтер', is_main: true, since: cl.since, until: null })
+      members.push({ contactId: c.id, companyId: cl.id, role: i === 0 ? 'контактна особа' : 'бухгалтер', isMain: true, since: cl.since, until: null })
     })
   }
 
   // a contact in two companies (the second one is not main) — every 6th company
   companies.forEach((co, i) => {
     if (i % 6 !== 3 || i + 1 >= companies.length) return
-    const m = members.find((x) => x.company_id === co.id)
+    const m = members.find((x) => x.companyId === co.id)
     const next = companies[i + 1]
-    if (m && !members.some((x) => x.contact_id === m.contact_id && x.company_id === next.id))
-      members.push({ contact_id: m.contact_id, company_id: next.id, role: 'бухгалтер', is_main: false, since: next.since, until: null })
+    if (m && !members.some((x) => x.contactId === m.contactId && x.companyId === next.id))
+      members.push({ contactId: m.contactId, companyId: next.id, role: 'бухгалтер', isMain: false, since: next.since, until: null })
   })
 
   // Софія Лисенко: ГО «Відкрите місто» (main) + own ФОП (Order-New-Mega)
@@ -122,19 +119,19 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       name: 'ФОП Лисенко С. О.',
       code: '2934017785',
       iban: 'UA51 3052 9900 0002 6001 0145 7721',
-      vat: 'Неплатник ПДВ',
+      vat: false,
       tax: 'single',
       edo: false,
       address: 'Київ, вул. Січових Стрільців, 12',
       addresses: [],
       balance: 0,
-      orders_count: 2,
-      orders_sum: 3460,
+      ordersCount: 2,
+      ordersSum: 3460,
       contract: null,
-      duplicate_of: null,
+      duplicateOf: null,
     }
     companies.push(fop)
-    members.push({ contact_id: sofia.id, company_id: fop.id, role: 'власник', is_main: false, since: '2025-03-01', until: null })
+    members.push({ contactId: sofia.id, companyId: fop.id, role: 'власник', isMain: false, since: '2025-03-01', until: null })
     const go = companies.find((c) => c.name === 'ГО «Відкрите місто»')
     if (go) go.edo = true
     // possible duplicate: the same phone, name written the other way round
@@ -143,10 +140,10 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
       id: 'ct-dup-lysenko',
       name: 'Лисенко Софія',
       addresses: [],
-      orders_count: 1,
-      orders_sum: 620,
-      last_order_at: '2026-10-02T10:15:00.000Z',
-      duplicate_of: sofia.id,
+      ordersCount: 1,
+      ordersSum: 620,
+      lastOrderAt: '2026-10-02T10:15:00.000Z',
+      duplicateOf: sofia.id,
       contract: null,
     })
   }
@@ -156,17 +153,17 @@ export function buildClientModel(clients: ClientCompany[], orders: Order[]) {
     ...companies[0],
     id: 'co-bank-import-1',
     name: 'ТОВ «Укрпромпостач»',
-    full_name: 'Товариство з обмеженою відповідальністю «Укрпромпостач»',
+    fullName: 'Товариство з обмеженою відповідальністю «Укрпромпостач»',
     code: '40512783',
     source: 'Імпорт банку',
     edo: false,
     balance: 2400,
-    orders_count: 0,
-    orders_sum: 0,
-    last_order_at: null,
+    ordersCount: 0,
+    ordersSum: 0,
+    lastOrderAt: null,
     contract: null,
     addresses: [],
-    duplicate_of: null,
+    duplicateOf: null,
   })
 
   return { contacts, companies, members }

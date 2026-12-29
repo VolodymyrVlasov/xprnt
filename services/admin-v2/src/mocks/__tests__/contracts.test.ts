@@ -248,7 +248,7 @@ describe('public offer', () => {
     const rows = store.offerRows(db, at).filter((r) => r.orders !== null)
     expect(rows.every((r) => r.orders! > 0)).toBe(true)
     const o = db.orders.find((x) => x.payment_status === 'paid' && x.contact_id === null && !db.contractBook.contracts.some((c) => c.buyerId === x.customer_id) && x.created_at > '2026-10-02') ?? db.orders.find((x) => x.payment_status === 'paid')!
-    const contact = db.members.find((m) => m.company_id === o.customer_id)?.contact_id ?? o.customer_id
+    const contact = db.members.find((m) => m.companyId === o.customer_id)?.contactId ?? o.customer_id
     for (const a of store.acceptances(db, contact)) expect(a.version).toBe(a.at.slice(0, 10) >= '2026-10-01' ? 3 : 2)
   })
 })
