@@ -146,7 +146,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 ## CI/CD
 | Workflow | Файл | Тригер | Runner | Що робить |
 |---|---|---|---|---|
-| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service (pytest, Python 3.12); Docker build check (після трьох тестів: збірка order/design/sync); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
+| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service, Test calculator-service (pytest, Python 3.12); Docker build check (після чотирьох тестів: збірка order/design/sync/calculator); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
 | Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted [office] (SVR) | git reset на origin/main → .env.prod → compose down → infra → alembic upgrade (order, design) → compose up --build → curl /health 8000/8001/8002 |
 | Release | `.github/workflows/release.yml` | push → main | ubuntu-latest | Перша версія з `services/admin-v2/src/features/about/releases.json` → позначка `vX.Y.Z` і GitHub Release зі списком змін; якщо позначка вже є, нічого не робить |
 
@@ -154,7 +154,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 - `develop` — інтеграційна гілка, захищена: зміни лише через PR (0 approvals), обов'язкові перевірки — Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2; strict = false; `enforce_admins` = false (адмін репо технічно може змерджити в обхід перевірок).
 - У репо ввімкнено Allow auto-merge і видалення гілок після мерджу. Агент відкриває PR у develop і вмикає автомердж; GitHub зливає, коли всі обов'язкові перевірки зелені.
 - `main` — прод. develop → main мерджить тільки Володимир вручну; push у main запускає деплой на SVR.
-- calculator-service і admin (v1) у CI не перевіряються.
+- admin (v1) у CI не перевіряється.
 
 ## Cross-service dependencies
 | Dependency | From | To | Mechanism |

@@ -10,7 +10,7 @@ _Last updated: 2026-12-30 · order-service calculates every product here_
 | API prefix | /calculate |
 | Dev port | 8002 inside the network of docker-compose (dev and prod), no port on the host |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
-| CI | not in ci.yml: run `pytest` by hand |
+| CI | ci.yml: job «Test calculator-service» and the Docker build check |
 | Status | Calculates every product of the constructor for order-service (CALCULATOR_SERVICE_URL) |
 
 ## File index
@@ -72,4 +72,4 @@ _Last updated: 2026-12-30 · order-service calculates every product here_
 |---|---|
 | Nomenclature, equipment and products from the database | order-service reads them and sends in the request |
 | Production time, layout requirements, preflight | admin-v2 |
-| Auth (only order-service reaches it), CI job | — |
+| Auth (only order-service reaches it) | — |
