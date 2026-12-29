@@ -33,7 +33,7 @@ export function helpKeyFor(pathname: string): string {
   return 'Layout'
 }
 
-/** the topic in the section «Довідка і про програму»; the program itself stands first there */
+/** the topic in the section «Довідка»; the program itself stands first there */
 export const helpPath = (key: string) => (key === 'About' ? '/help' : `/help/${key}`)
 
 /** Topics of the section in the order of the menu. */

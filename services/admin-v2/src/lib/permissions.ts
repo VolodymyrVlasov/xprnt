@@ -146,7 +146,7 @@ export const NAV_GROUPS: NavGroup[] = [
 ]
 
 /** apart from the groups, at the very bottom of the menu; every role */
-export const HELP_ITEM: NavItem = { key: 'help', label: 'Довідка і про програму', path: '/help', icon: CircleHelp }
+export const HELP_ITEM: NavItem = { key: 'help', label: 'Довідка', path: '/help', icon: CircleHelp }
 
 export const NAV_ITEMS: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), HELP_ITEM]
 

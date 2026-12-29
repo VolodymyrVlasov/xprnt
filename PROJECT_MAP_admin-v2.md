@@ -1,5 +1,5 @@
 # PROJECT MAP — admin-v2
-_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Довідка і про програму»; based on develop c7a5f6b)_
+_Last updated: 2026-12-29 · updated in claude/project-thread-lrhsb4 («Довідка»; based on develop f392828)_
 
 ## Service overview
 | Item | Value |
@@ -126,7 +126,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings/{print, messages, discounts, rates, dictionaries} | Налаштування (admin) |
 | /profile | Профіль (усі ролі) |
-| /help, /help/:topic | Довідка і про програму: версія, історія змін, довідка всіх розділів (усі ролі); /about → /help |
+| /help, /help/:topic | Довідка: версія, історія змін, довідка всіх розділів (усі ролі); /about → /help |
 | /system/settings, /admin/purge | Права доступу; очищення даних (admin) |
 | /catalog/clients/*, /system/purge | Редиректи зі старих адрес |
 
