@@ -17,7 +17,7 @@ Moment = DateTime(timezone=True)
 
 
 class OrderCounters(Base):
-    """The last number given: W, O — orders, НР — payments."""
+    """The last number given: W, O — orders, НР — payments, ПП — returned money."""
 
     __tablename__ = "order_counters"
 

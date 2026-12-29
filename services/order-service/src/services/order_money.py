@@ -1,25 +1,34 @@
-"""Money of an order. A person posts it by hand; receipts, services and the bank come with «Каса» and «Банк».
+"""Money of an order. The system and a person post it through the same functions, so nothing is paid or returned twice.
 
 The same rules as admin-v2 mocks/moneyStore.ts: a payment is never made twice, never deleted, and the state of the
-order follows from the money.
+order follows from the money. Receipts are issued in receipts.py.
 """
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Optional
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.money import PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
 from src.models.user import Users
-from src.schemas.order import OrderMoney, Payment, PaymentInput
+from src.schemas.order import OrderMoney, Payment, PaymentInput, Receipt, Refund
+from src.services import modules
 from src.services.access import aware, full_name, utcnow
-from src.services.order_base import METHOD, cents, log, money_text, next_number, short_name, takes
+from src.services.order_base import METHOD, cents, log, money_text, next_number, own_companies, short_name, takes
 from src.services.order_states import DEAD, stage
 from src.services.staff import KYIV, bad, conflict
+
+ZERO = Decimal(0)
+
+
+def needs_receipt(method: str) -> bool:
+    """A transfer to the account needs none."""
+    return method != "bank"
 
 
 async def payments_of(db: AsyncSession, order_id: uuid.UUID) -> list[OrderPayments]:
@@ -32,41 +41,103 @@ async def received(db: AsyncSession, order_id: uuid.UUID) -> Decimal:
     return cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
 
 
+async def refunded(db: AsyncSession, order_id: uuid.UUID) -> Decimal:
+    q = select(func.coalesce(func.sum(PaymentRefunds.amount), 0)).join(OrderPayments, OrderPayments.id == PaymentRefunds.payment_id)
+    return cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
+
+
 async def income_of(db: AsyncSession, companies: list[OwnCompanies], year: int) -> dict[uuid.UUID, Decimal]:
-    """Money received in the year: the limit of the tax group is counted from it. `otherIncome` — what the system does not know."""
+    """Money received in the year without what was returned in it: the limit of the tax group is counted from it.
+
+    `otherIncome` — what the system does not know.
+    """
     start, end = datetime(year, 1, 1, tzinfo=KYIV), datetime(year + 1, 1, 1, tzinfo=KYIV)
+    live = OrderPayments.canceled.is_(None)
     q = select(OrderPayments.company_id, func.sum(OrderPayments.amount)).group_by(OrderPayments.company_id)
-    q = q.where(OrderPayments.canceled.is_(None), OrderPayments.at >= start, OrderPayments.at < end)
-    got = dict((await db.execute(q)).tuples().all())
+    got = dict((await db.execute(q.where(live, OrderPayments.at >= start, OrderPayments.at < end))).tuples().all())
+    q = select(OrderPayments.company_id, func.sum(PaymentRefunds.amount)).group_by(OrderPayments.company_id)
+    q = q.join(PaymentRefunds, PaymentRefunds.payment_id == OrderPayments.id)
+    back = dict((await db.execute(q.where(live, PaymentRefunds.at >= start, PaymentRefunds.at < end))).tuples().all())
     other = {c.id: c.other_income["amount"] if c.other_income["year"] == year else 0 for c in companies}
-    return {c.id: cents(got.get(c.id, 0)) + cents(other[c.id]) for c in companies}
+    return {c.id: cents(got.get(c.id, 0)) - cents(back.get(c.id, 0)) + cents(other[c.id]) for c in companies}
 
 
-def payment_out(p: OrderPayments) -> Payment:
+def payment_out(p: OrderPayments, refunds: Iterable[PaymentRefunds] = ()) -> Payment:
     keys = ("id", "number", "order_id", "company_id", "method", "amount", "external_id", "posting", "canceled")
-    return Payment(**{k: getattr(p, k) for k in keys}, at=aware(p.at))
+    back = [Refund(id=r.id, number=r.number, amount=r.amount, posting=r.posting) for r in refunds]
+    return Payment(**{k: getattr(p, k) for k in keys}, at=aware(p.at), refunds=back)
+
+
+def receipt_values(r: Receipts) -> dict[str, Any]:
+    keys = (
+        "id", "tag", "number", "kind", "state", "company_id", "branch_id", "shift_id", "order_id", "method", "amount", "posting",
+        "outside", "error", "attempts", "source_id", "returned", "comment",
+    )
+    return {**{k: getattr(r, k) for k in keys}, "at": aware(r.at), "sent_at": r.sent_at and aware(r.sent_at)}
+
+
+async def refunds_of(db: AsyncSession, payment_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[PaymentRefunds]]:
+    out: dict[uuid.UUID, list[PaymentRefunds]] = {}
+    q = select(PaymentRefunds).where(PaymentRefunds.payment_id.in_(list(payment_ids))).order_by(PaymentRefunds.at, PaymentRefunds.number)
+    for r in (await db.execute(q)).scalars():
+        out.setdefault(r.payment_id, []).append(r)
+    return out
+
+
+async def ways_on(db: AsyncSession) -> set[str]:
+    """Ways of payment whose modules are on; cash and a transfer need none."""
+    return {m for m in METHOD if m != "card" or await modules.switched_on(db, "terminal")}
+
+
+async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]:
+    ids = [o.id for o in orders]
+    companies = {c.id: c for c in await own_companies(db)}
+    on = await ways_on(db)
+    payments: dict[uuid.UUID, list[OrderPayments]] = {i: [] for i in ids}
+    q = select(OrderPayments).where(OrderPayments.order_id.in_(ids)).order_by(OrderPayments.at, OrderPayments.number)
+    for p in (await db.execute(q)).scalars():
+        payments[p.order_id].append(p)
+    receipts: dict[uuid.UUID, list[Receipts]] = {i: [] for i in ids}
+    for r in (await db.execute(select(Receipts).where(Receipts.order_id.in_(ids)).order_by(Receipts.at, Receipts.created_at))).scalars():
+        receipts[r.order_id].append(r)
+    refunds = await refunds_of(db, [p.id for ps in payments.values() for p in ps])
+    out = []
+    for o in orders:
+        company = companies[o.company_id]
+        live = [p for p in payments[o.id] if not p.canceled]
+        back = {p.id: sum((cents(r.amount) for r in refunds.get(p.id, [])), ZERO) for p in live}
+        got = sum((cents(p.amount) for p in live), ZERO)
+        need = sum((cents(p.amount) - back[p.id] for p in live if needs_receipt(p.method)), ZERO)
+        done = sum(((-1 if r.kind == "return" else 1) * cents(r.amount) for r in receipts[o.id] if r.state == "done"), ZERO)
+        out.append(
+            OrderMoney(
+                order_id=o.id,
+                number=o.number,
+                client=o.payer_name or o.contact_name,
+                company_id=o.company_id,
+                company_name=short_name(company),
+                method=o.payment_method,
+                ways=[m for m in METHOD if takes(company, m) and m in on],
+                total=o.total,
+                received=got,
+                refunded=sum(back.values(), ZERO),
+                due=max(ZERO, cents(o.total) - got),
+                fiscalized=done,
+                missing=max(ZERO, need - done),
+                payments=[payment_out(p, refunds.get(p.id, [])) for p in payments[o.id]],
+                receipts=[Receipt(**receipt_values(r)) for r in receipts[o.id]],
+            )
+        )
+    return out
 
 
 async def money_of(db: AsyncSession, o: Orders) -> OrderMoney:
-    company = await db.get(OwnCompanies, o.company_id)
-    got = await received(db, o.id)
-    return OrderMoney(
-        order_id=o.id,
-        number=o.number,
-        client=o.payer_name or o.contact_name,
-        company_id=o.company_id,
-        company_name=short_name(company),
-        method=o.payment_method,
-        ways=[m for m in METHOD if takes(company, m)],
-        total=o.total,
-        received=got,
-        due=max(Decimal(0), cents(o.total) - got),
-        payments=[payment_out(p) for p in await payments_of(db, o.id)],
-    )
+    return (await money_many(db, [o]))[0]
 
 
-def _posting(user: Users, reason: str) -> dict:
-    out = {"author": full_name(user), "manual": True, "at": utcnow().isoformat()}
+def posting_of(user: Users, reason: str = "") -> dict:
+    """The system has no id: what it posts is not posted by hand."""
+    out = {"author": full_name(user), "manual": user.id is not None, "at": utcnow().isoformat()}
     return {**out, "reason": reason} if reason else out
 
 
@@ -76,12 +147,13 @@ async def _post(
 ) -> OrderPayments:
     p = OrderPayments(
         id=uuid.uuid4(), key=key, number=f"НР-{await next_number(db, 'НР'):05d}", order_id=o.id, company_id=o.company_id,
-        method=method, amount=amount, at=at or utcnow(), external_id=external_id, posting=_posting(user, reason),
+        method=method, amount=amount, at=at or utcnow(), external_id=external_id, posting=posting_of(user, reason),
     )
     db.add(p)
     o.payment_method = method
     why = f" · {reason}" if reason else ""
-    log(db, o, user, "payment", f"Оплату проведено вручну · {p.number} · {METHOD[method]} · {money_text(amount)}{why}")
+    done = "Оплату проведено вручну" if user.id else "Оплату зараховано"
+    log(db, o, user, "payment", f"{done} · {p.number} · {METHOD[method]} · {money_text(amount)}{why}")
     await db.flush()
     return p
 
@@ -96,7 +168,10 @@ def start_paid(db: AsyncSession, user: Users, o: Orders) -> None:
 async def follow_money(db: AsyncSession, user: Users, o: Orders) -> None:
     """The payment state and the stage follow from the money."""
     before = o.status
-    if await received(db, o.id) >= cents(o.total):
+    got = await received(db, o.id)
+    if 0 < got <= await refunded(db, o.id):
+        o.payment_status = "refunded"
+    elif got >= cents(o.total):
         o.payment_status = "paid"
         if stage(o.status) < stage("paid") and o.status not in DEAD:
             o.status = "paid"
@@ -112,7 +187,7 @@ async def follow_money(db: AsyncSession, user: Users, o: Orders) -> None:
 
 async def pay_rest(db: AsyncSession, user: Users, o: Orders) -> None:
     """«Оплачено» chosen as a stage: the rest of the sum becomes a payment, so money is never without a document."""
-    if o.payment_status == "paid":
+    if o.payment_status in ("paid", "refunded"):
         return
     due = cents(o.total) - await received(db, o.id)
     if due > 0:
@@ -123,6 +198,7 @@ async def pay_rest(db: AsyncSession, user: Users, o: Orders) -> None:
 
 
 async def add_payment(db: AsyncSession, user: Users, o: Orders, b: PaymentInput) -> None:
+    """Commits: the payment stays even if the cash register is down."""
     amount = cents(b.amount)
     if b.key:
         same = (await db.execute(select(OrderPayments).where(OrderPayments.key == b.key))).scalar_one_or_none()
@@ -155,6 +231,8 @@ async def add_payment(db: AsyncSession, user: Users, o: Orders, b: PaymentInput)
     company = await db.get(OwnCompanies, o.company_id)
     if not takes(company, b.method):
         raise conflict(f"{short_name(company)} приймає лише оплату на рахунок")
+    if b.method not in await ways_on(db):
+        raise conflict(f"{METHOD[b.method]}: модуль вимкнено")
     if amount < due:
         raise bad(f"Без договору лише повна оплата: {money_text(due)}")
     await _post(db, user, o, b.method, amount, b.reason, b.at, b.key, b.external_id or None)
@@ -172,7 +250,22 @@ async def cancel_payment(db: AsyncSession, user: Users, o: Orders, p: OrderPayme
         raise conflict("Оплату вже скасовано")
     if not reason:
         raise bad("Вкажіть причину")
-    p.canceled = _posting(user, reason)
+    if p.id in await refunds_of(db, [p.id]):
+        raise conflict("За цією оплатою вже є повернення")
+    if needs_receipt(p.method):
+        # first the locks: a receipt that is being issued now is seen as it ends
+        waiting = select(Receipts).where(Receipts.order_id == o.id, Receipts.kind == "sale", Receipts.state == "error")
+        failed = list((await db.execute(waiting.with_for_update().execution_options(populate_existing=True))).scalars())
+        m = await money_of(db, o)
+        # a receipt without the money behind it is a mistake in the tax office
+        if m.fiscalized > 0 and cents(m.missing) < cents(p.amount):
+            raise conflict("На цю оплату є чек: спершу проведіть чек повернення")
+        if any(r.uncertain for r in failed):
+            raise conflict("Каса ще не відповіла, чи видано чек: спершу повторіть його в «Помилках»")
+        for r in failed:
+            # an unissued receipt of this payment is not needed any more
+            await db.delete(r)
+    p.canceled = posting_of(user, reason)
     log(db, o, user, "payment", f"Скасовано {p.number} · {money_text(p.amount)} · {reason}")
     await db.flush()
     await follow_money(db, user, o)

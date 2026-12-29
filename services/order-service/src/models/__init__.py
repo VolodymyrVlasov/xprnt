@@ -27,3 +27,4 @@ from src.models.order import (  # noqa: F401
     Orders,
     OrderViews,
 )
+from src.models.money import CashShifts, MoneyConnections, PaymentRefunds, Receipts  # noqa: F401

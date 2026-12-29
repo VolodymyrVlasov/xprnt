@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, ClientEvents, ClientTabs, CompanyMembers, ContactPoints, Contacts
+from src.models.money import PaymentRefunds
 from src.models.order import OrderPayments, Orders
 from src.models.user import Users
 from src.schemas.clients import (
@@ -196,7 +197,16 @@ def balance(kind: str) -> Any:
         .correlate(model)
         .scalar_subquery()
     )
-    return paid - taken
+    # what is given back for an order that is not made any more is not a prepayment
+    back = (
+        select(func.coalesce(func.sum(PaymentRefunds.amount), 0))
+        .join(OrderPayments, OrderPayments.id == PaymentRefunds.payment_id)
+        .join(Orders, Orders.id == OrderPayments.order_id)
+        .where(own, OrderPayments.canceled.is_(None), Orders.status.in_(DEAD))
+        .correlate(model)
+        .scalar_subquery()
+    )
+    return paid - back - taken
 
 
 async def totals(db: AsyncSession, kind: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:

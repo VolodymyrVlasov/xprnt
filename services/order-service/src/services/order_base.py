@@ -1,7 +1,7 @@
 """What every part of «Замовлення» needs: numbers, who sees an order, its history and the look of an order."""
 import uuid
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Iterable, Optional
 
 from fastapi import HTTPException, status
@@ -30,7 +30,17 @@ def forbidden(detail: str) -> HTTPException:
 
 
 def cents(value: Any) -> Decimal:
-    return Decimal(str(value)).quantize(Decimal("0.01"))
+    return Decimal(str(value)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+def split_sum(total: Decimal, weights: list[Decimal]) -> list[Decimal]:
+    """Splits a sum by weights to a kopeck: the last part takes the rest."""
+    whole, left, out = sum(weights), total, []
+    for n, w in enumerate(weights):
+        part = left if n == len(weights) - 1 else cents(total * w / whole) if whole > 0 else cents(0)
+        left -= part
+        out.append(part)
+    return out
 
 
 def money_text(value: Any) -> str:
@@ -97,7 +107,8 @@ async def find_order(db: AsyncSession, ref: str) -> Orders:
 
 async def order_to_write(db: AsyncSession, user: Users, ref: str, office: bool = False) -> Orders:
     """Locked till the commit. `office` — only for the admin and the manager."""
-    q = select(Orders).where(_by_ref(ref)).with_for_update().execution_options(populate_existing=True)
+    # not FOR UPDATE: that would wait for a receipt being issued now, which writes into the history of the order
+    q = select(Orders).where(_by_ref(ref)).with_for_update(key_share=True).execution_options(populate_existing=True)
     o = (await db.execute(q)).scalar_one_or_none()
     if not o:
         raise missing(NO_ORDER)

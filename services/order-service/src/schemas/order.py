@@ -282,7 +282,7 @@ class History(BaseModel):
 
 class RelatedDoc(BaseModel):
     id: str
-    type: Literal["payment", "repeat", "reprint"]
+    type: Literal["payment", "refund", "fiscal", "fiscal_return", "repeat", "reprint"]
     number: str
     datetime: datetime
     amount: Optional[float]
@@ -291,7 +291,7 @@ class RelatedDoc(BaseModel):
     url: str
     note: Optional[str] = None
     canceled: Optional[bool] = None
-    children: list[Any] = []
+    children: list["RelatedDoc"] = []
 
 
 class Related(BaseModel):
@@ -329,6 +329,9 @@ class PaymentInput(Camel):
     at: Optional[Moment] = None
     external_id: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]] = None
     reason: Text = ""
+    # a receipt at once, and whether the client gets it; None — as the rules say
+    receipt: bool = False
+    send: Optional[bool] = None
 
 
 class CancelInput(Camel):
@@ -340,6 +343,13 @@ class Posting(Camel):
     manual: bool
     at: datetime
     reason: Optional[str] = None
+
+
+class Refund(Camel):
+    id: uuid.UUID
+    number: str
+    amount: float
+    posting: Posting
 
 
 class Payment(Camel):
@@ -354,11 +364,47 @@ class Payment(Camel):
     operation_id: None = None
     posting: Posting
     canceled: Optional[Posting]
-    refunds: list[Any] = []
+    refunds: list[Refund] = []
+
+
+class ServiceError(Camel):
+    code: Optional[int] = None
+    text: str
+
+
+class ReturnedLine(Camel):
+    item_id: str
+    name: str
+    # 0 — not pieces but the materials not used on a started item
+    quantity: int
+    sum: float
+    materials: Optional[bool] = None
+
+
+class Receipt(Camel):
+    id: uuid.UUID
+    tag: str
+    number: Optional[str]
+    kind: Literal["sale", "return", "cashIn", "cashOut"]
+    state: Literal["done", "error"]
+    company_id: uuid.UUID
+    branch_id: uuid.UUID
+    shift_id: Optional[uuid.UUID]
+    order_id: Optional[uuid.UUID]
+    method: Method
+    amount: float
+    at: datetime
+    posting: Posting
+    outside: bool
+    error: Optional[ServiceError]
+    attempts: list[dict[str, Any]]
+    source_id: Optional[uuid.UUID]
+    returned: Optional[list[ReturnedLine]]
+    comment: str
+    sent_at: Optional[datetime]
 
 
 class OrderMoney(Camel):
-    """Receipts, refunds and the bank come with «Каса» and «Банк»: their part is empty."""
 
     order_id: uuid.UUID
     number: str
@@ -375,14 +421,14 @@ class OrderMoney(Camel):
     fiscalized: float = 0
     missing: float = 0
     payments: list[Payment]
-    receipts: list[Any] = []
+    receipts: list[Receipt] = []
     baf: None = None
 
 
 class PaymentResult(Camel):
     money: OrderMoney
     found: bool = False
-    receipt: None = None
+    receipt: Optional[Receipt] = None
 
 
 # ---------------------------------------------------------------- printed forms

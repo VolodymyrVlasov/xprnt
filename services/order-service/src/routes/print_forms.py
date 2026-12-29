@@ -1,14 +1,18 @@
-"""«Друковані форми» of orders. Receipts and the act of reconciliation come with «Каса»."""
+"""«Друковані форми» of orders and receipts."""
+import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.dependencies import get_db
+from src.dependencies import get_current_user, get_db
+from src.models.money import Receipts
 from src.models.user import Users
 from src.schemas.order import IssuedInput
-from src.services import order_docs
+from src.services import cash, order_docs
+from src.services.order_base import forbidden, sees_prices
 from src.services.rights import require_right
+from src.services.staff import conflict, missing
 
 router = APIRouter(prefix="/print-forms", tags=["print forms"])
 
@@ -18,7 +22,24 @@ async def documents(
     refs: str = "", db: AsyncSession = Depends(get_db), user: Users = Depends(require_right("orders"))
 ) -> dict[str, Any]:
     """`refs` — numbers of orders."""
-    return await order_docs.pack(db, user, [r for r in refs.split(",") if r][:100])
+    pack = await order_docs.pack(db, user, [r for r in refs.split(",") if r][:100])
+    # without prices there are no sellers either: a worker prints only labels
+    for d in pack["docs"] if pack["sellers"] else []:
+        d["receipts"] = await cash.printed(db, d["ref"])
+    return pack
+
+
+@router.get("/receipts/{receipt_id}")
+async def receipt(receipt_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: Users = Depends(get_current_user)) -> dict[str, Any]:
+    """The paper copy of one receipt, 58 mm."""
+    if not await sees_prices(db, user):
+        raise forbidden("Немає доступу до цін")
+    r = await db.get(Receipts, receipt_id)
+    if not r:
+        raise missing("Чек не знайдено")
+    if r.state != "done":
+        raise conflict("Чек ще не фіскалізовано")
+    return {**await order_docs.sellers_and_branch(db, r.branch_id), "receipts": [await cash.view(db, r)]}
 
 
 @router.post("/issued", status_code=status.HTTP_204_NO_CONTENT)

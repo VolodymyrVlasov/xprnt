@@ -56,6 +56,13 @@ _Last updated: 2026-12-30 (orders; products of the constructor and calculations)
 | src/services/order_states.py | States and allowed moves, the same as admin-v2 lib/status.ts |
 | src/services/order_base.py | Numbers, visibility by branches, history, the seller of an order |
 | src/services/order_money.py | Payments marked by hand, cancelling, who may start without money |
+| src/routes/cash.py, src/schemas/money.py | «Каса»: receipts, shifts, «Оплата» (`/pos`), connections of the companies |
+| src/services/kasa.py | Client of Вчасно.Каса API v3: requests and what an answer means. Never run with a real register |
+| src/services/receipts.py | Issuing, repeating and sending receipts, shifts, the drawer; a row with a unique tag is saved before every request |
+| src/services/returns.py | Return by items: what may be returned, refunds, receipts of a return |
+| src/services/cash.py | What «Каса» shows: journals, one receipt, shifts, orders of the cashier |
+| src/services/money_settings.py | Keys and checks of the services of every company, rules of «Каса» and «Банк» |
+| src/services/money_worker.py | Every minute: repeats receipts without an answer, closes the shifts of the day |
 | src/services/order_journal.py | Filters, tabs, facets, counters, the dashboard |
 | src/services/order_docs.py, src/services/order_messages.py | Which forms an order has; the text for the client |
 | src/models/reference.py | Roles, Teams |
@@ -69,6 +76,7 @@ _Last updated: 2026-12-30 (orders; products of the constructor and calculations)
 | src/services/google_auth.py | Google OAuth code exchange + userinfo (raw httpx) |
 | src/utils/phone.py | Phone normalisation for SMS login |
 | tests/test_orders.py | From placing an order to «Готово», payments, rights, numbers, merging of clients |
+| tests/test_cash.py | «Каса» with a register played by `Kasa`; `TEST_DB_URL` adds the test of simultaneous requests |
 | FULL_SNAPSHOT.md, SUMMARY.md | Older generated snapshots (07.05.2026) — superseded by this map |
 
 ## Models
@@ -175,6 +183,10 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | order_events | history: at, author, role, group, text, data |
 | order_comments | comments with a file; `system` — written by the program |
 | order_payments | number (НР-…), method, amount, posting JSON, canceled JSON; key — against a double click. Never deleted |
+| payment_refunds | number (ПП-…), paymentId, amount, at, posting: money given back |
+| money_connections | (companyId, service, branch): name, test, account, since, error, info, drawer; the key is in module_keys with the scope `company` or `company:branch` |
+| cash_shifts | number of the register, openedAt, closedAt, closed JSON, drawer; one open shift per company and branch |
+| receipts | tag (unique, sent to the register), number (fiscal), kind sale/return/cashIn/cashOut, state done/error, lines, returned, posting, attempts, uncertain, retryAt |
 | issued_forms | number and day of a printed form; the file itself is not stored |
 | order_views | saved tabs and columns of a person |
 
@@ -279,7 +291,14 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | POST | /orders/{ref}/accept, /repeat, /reprint, /comments, /orders/comments (many) | |
 | GET | /orders/{ref}/history, /related, /documents, /message, /confirmation | POST /confirmation and /notify answer 409: the channels come with «Чати» |
 | POST | /orders/files | layouts and files of comments, up to 200 MB |
-| GET · POST | /orders/{ref}/money, /payments, /payments/check, /returnable; /payments/{id}/cancel | marked by hand; no receipts |
+| GET · POST | /orders/{ref}/money, /payments, /payments/check, /returnable; /payments/{id}/cancel | by hand; `receipt: true` also issues a receipt |
+| POST | /orders/{ref}/return | chosen items or all; several receipts when it was paid in several ways |
+| GET | /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/{id}, /fiscal/orders, /fiscal/lookup | right `cash`, admin and manager |
+| POST | /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/{id}/retry, /{id}/send | a receipt that the register refuses stays with state `error` |
+| GET · POST | /fiscal/shifts, /fiscal/shifts/closed, /fiscal/shifts/{company}/{branch}/cash, /close | |
+| GET | /pos/orders, /pos/orders/{ref} | «Каса» → «Оплата» |
+| GET · PUT | /payment-settings; /payment-settings/{company}/{service}[/check]?branchId= | admin; a key is checked with the service before it is saved and never comes back |
+| GET | /print-forms/receipts/{id} | 58 mm copy |
 | GET · POST | /print-forms/documents, /print-forms/issued | |
 | GET | /dashboard/attention, /references/organizations, /references/delivery-types, /references/payment-types | |
 | GET · PUT | /users/me/order-tabs, /users/me/table-settings/orders | |
@@ -311,6 +330,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 |---|---|
 | Auth | Email + password (bcrypt), SMS OTP (TurboSMS, Redis TTL, cooldown, max attempts → 429), Google OAuth. Access JWT 30 min (type=access, sub, role), refresh JWT 30 days in HttpOnly cookie `refresh_token` |
 | Orders | the state goes only by `order_states.NEXT`, an admin may set any; every change writes an event; «Оплачено» follows the sum of live payments; a paid order starts by itself when its layouts are checked |
+| Receipts | no second receipt for the same money: the row is saved first, an unanswered request is only repeated with the same tag, a refused one may change its content; the drawer and the number of the shift are those of the register |
 | Order numbers | `order_counters`; O- for the panel, W- for the site |
 
 ## Config / Env vars
@@ -358,7 +378,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs |
 | e63f0b9a2c18 | d5a83c1e4f07 | modules, module_keys, file_programs, panel_settings |
 | f27c4a9d6b10 | e63f0b9a2c18 | 27 old tables and 7 enum types are dropped (it stops if they hold orders, payments, products or companies); orders, order_items and their tables. No way back except a backup |
-| e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events (head) |
+| e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events |
+| a3d81f6c2e47 | e7f0a2c95b18 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -373,7 +394,7 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Fiscal receipts, refunds, online payments | step 5 |
+| Bank statements, online payments | next part of step 5 |
 | Merged orders, schedule of the workshop, ready time after payment | mocks of admin-v2 |
 | Nova Post integration | column only |
 | Email notifications | none |

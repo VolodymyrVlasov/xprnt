@@ -3,7 +3,8 @@ import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from types import SimpleNamespace
+from typing import Any, Optional
 
 from fastapi import HTTPException, Request, Response, status
 from jose import JWTError, jwt
@@ -29,6 +30,10 @@ def utcnow() -> datetime:
 def aware(at: datetime) -> datetime:
     """SQLite of the tests returns times without a zone."""
     return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+
+
+# who writes down what nobody has asked for: a payment from the service, a receipt repeated at night
+SYSTEM: Any = SimpleNamespace(id=None, name="Система", lastname="", role=None)
 
 
 def role_of(user: Users) -> str:

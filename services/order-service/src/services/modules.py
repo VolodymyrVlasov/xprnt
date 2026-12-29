@@ -13,11 +13,13 @@ from typing import Any, Optional
 
 import httpx
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.models.module import FilePrograms, ModuleKeys, Modules
+from src.models.money import CashShifts, MoneyConnections, Receipts
+from src.models.order import Orders
 from src.models.staff import OwnCompanies
 from src.schemas.module import AiSettings, CheckResult, KeyInput, Manifest, ProgramInput
 from src.services import connections
@@ -33,6 +35,8 @@ DEFAULT = json.loads((Path(__file__).parent.parent / "panel_default.json").read_
 SERVICES: dict[str, dict] = {m["id"]: m for m in DEFAULT["services"]}
 # modules with a key of their own: PUT /modules/{id}/key
 KEYED = ("sms", "google", "ai", "edo")
+# service of a company (money_connections) → its module; the keys are entered in money_settings.py
+MONEY = {"prro": "kasa"}
 PLACES = tuple(DEFAULT["programText"])
 UNREADABLE = "Ключ не читається: введіть його ще раз"
 MANIFEST_BYTES = 200_000
@@ -159,6 +163,9 @@ async def save_ai(db: AsyncSession, b: AiSettings) -> dict:
 
 
 def _has_connection(module_id: str, row: Optional[Modules], keyed: set[str]) -> bool:
+    if module_id == "terminal":
+        # an app on a phone: there is nothing to connect
+        return True
     if module_id == "ai" and _ai(row)["model"] == "local":
         return bool(_ai(row)["server"])
     return module_id in keyed
@@ -184,6 +191,12 @@ async def is_on(db: AsyncSession, module_id: str) -> bool:
     return has and enabled
 
 
+async def switched_on(db: AsyncSession, module_id: str) -> bool:
+    """The switch alone, whatever the connection."""
+    row = await db.get(Modules, module_id)
+    return row.enabled if row else True
+
+
 async def active(db: AsyncSession) -> list[str]:
     states = await _states(db)
     on = [i for i, (has, enabled, _) in states.items() if has and enabled]
@@ -193,16 +206,18 @@ async def active(db: AsyncSession) -> list[str]:
     return on
 
 
-def _service_out(module_id: str, state: tuple[bool, bool, Optional[Modules]]) -> dict:
+def _service_out(module_id: str, state: tuple[bool, bool, Optional[Modules]], failed: bool) -> dict:
     has, enabled, row = state
-    m = {k: v for k, v in SERVICES[module_id].items() if k not in ("hides", "keeps")}
-    word = "none" if not has else "off" if not enabled else "silent" if row and row.error else "works"
+    m = {k: v for k, v in SERVICES[module_id].items() if k not in ("hides", "keeps", "waiting")}
+    word = "none" if not has else "off" if not enabled else "silent" if failed or (row and row.error) else "works"
     checked = row.checked_at if has and row and row.checked_at else None
     return {**m, "enabled": has and enabled, "checkedAt": checked and aware(checked), "state": word}
 
 
 async def all_modules(db: AsyncSession) -> list[dict]:
-    return [_service_out(i, s) for i, s in (await _states(db)).items()] + [_program_module(p) for p in await programs(db)]
+    failed = set((await db.execute(select(MoneyConnections.service).where(MoneyConnections.error.is_not(None)))).scalars())
+    failed = {MONEY.get(s) for s in failed}
+    return [_service_out(i, s, i in failed) for i, s in (await _states(db)).items()] + [_program_module(p) for p in await programs(db)]
 
 
 async def one(db: AsyncSession, module_id: str) -> dict:
@@ -215,14 +230,41 @@ async def one(db: AsyncSession, module_id: str) -> dict:
 async def impact(db: AsyncSession, module_id: str) -> dict:
     m = await one(db, module_id)
     text = DEFAULT["programText"][m["program"]["place"]] if m["type"] == "file" else SERVICES[module_id]
-    # open cases come with the sections that have them: orders, chats, «Каса»
-    return {"hides": text["hides"], "keeps": text["keeps"], "waiting": None, "blocked": None}
+    n = await _waiting(db, text) if "waiting" in text else 0
+    waiting = {"count": n, "text": plural(n, text["waiting"])} if n else None
+    return {"hides": text["hides"], "keeps": text["keeps"], "waiting": waiting, "blocked": await _blocked(db, module_id)}
+
+
+def plural(n: int, forms: list[str]) -> str:
+    few = n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14)
+    return forms[0 if n % 10 == 1 and n % 100 != 11 else 1 if few else 2]
+
+
+async def _waiting(db: AsyncSession, m: dict) -> int:
+    """Open cases that will stop with the module."""
+    if m["type"] == "fiscal":
+        q = select(func.count()).select_from(Receipts).where(Receipts.state == "error")
+    else:
+        off = ("calculation", "remind", "canceled", "returned", "successful")
+        q = select(func.count()).select_from(Orders).where(
+            Orders.payment_method == m["method"], Orders.payment_status == "pending", Orders.total > 0, Orders.status.not_in(off)
+        )
+    return (await db.execute(q)).scalar_one()
+
+
+async def _blocked(db: AsyncSession, module_id: str) -> Optional[str]:
+    if module_id != "kasa":
+        return None
+    open_shift = await db.execute(select(CashShifts.id).where(CashShifts.closed_at.is_(None)).limit(1))
+    return "Спершу закрийте зміну" if open_shift.first() else None
 
 
 async def switch(db: AsyncSession, module_id: str, enabled: bool) -> dict:
     if module_id in SERVICES:
         if enabled and not await _connected(db, module_id):
             raise conflict("Спершу підключіть модуль")
+        if not enabled and (blocked := await _blocked(db, module_id)):
+            raise conflict(blocked)
         (await _row(db, module_id)).enabled = enabled
     else:
         p = await _program(db, module_id)
@@ -238,6 +280,10 @@ async def switch(db: AsyncSession, module_id: str, enabled: bool) -> dict:
 
 async def _ask(db: AsyncSession, module_id: str) -> Optional[str]:
     """What is wrong with the connection; None — it works."""
+    if module_id in MONEY.values():
+        from src.services import money_settings
+
+        return await money_settings.check_module(db, module_id)
     row = await _row(db, module_id)
     if module_id == "ai" and _ai(row)["model"] == "local":
         return await connections.local_model(_ai(row)["server"])
@@ -263,6 +309,8 @@ async def _ask(db: AsyncSession, module_id: str) -> Optional[str]:
 
 
 async def check_service(db: AsyncSession, module_id: str) -> CheckResult:
+    if module_id == "terminal":
+        return CheckResult(ok=True, text="Звʼязок є")
     if not await _connected(db, module_id):
         return CheckResult(ok=False, text="Модуль не підключено")
     try:

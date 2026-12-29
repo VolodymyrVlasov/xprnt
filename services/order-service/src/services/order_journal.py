@@ -1,6 +1,6 @@
 """The journal of orders: tabs, filters, counters, saved views and the widgets of the dashboard."""
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Iterable, Optional
 
 from fastapi import Request
@@ -50,7 +50,7 @@ def _day(value: Optional[str], end: bool = False) -> Optional[datetime]:
         day = date.fromisoformat(value)
     except ValueError:
         raise bad("Перевірте період")
-    return datetime.combine(day + timedelta(days=end), time(), KYIV)
+    return datetime.combine(day + timedelta(days=end), time(), KYIV).astimezone(timezone.utc)
 
 
 async def _filters(db: AsyncSession, request: Request) -> list[ColumnElement[bool]]:
