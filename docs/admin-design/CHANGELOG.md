@@ -5,7 +5,7 @@
 ## 30.12.2026 · Номенклатура й обладнання: поля, яких бракувало · Новий
 - **Борди:** Nom-Group, Nom-Material, Equip-Card
 - **Що змінено:** Група: «Сторони покриття», «Робота без складу», розділ «Характеристики» з кольорами. Позиція: характеристики, «Товщина», «Матеріал замовника», «Розміри чашки». Опція обладнання: «Друк», «Плотерна різка», «Мін. кількість». Розташування полів — припущення Claude
-- **Для коду:** Зроблено: `features/nomenclature/GroupAttributes.tsx`, `attributes.ts`, `ItemPage.tsx`, `features/equipment/OptionsCard.tsx`; борди ще не перемальовані
+- **Для коду:** Зроблено: `features/nomenclature/GroupAttributes.tsx`, `attributes.ts`, `ItemPage.tsx`, `features/equipment/OptionsCard.tsx`
 
 ## 30.12.2026 · Права доступу діють · Змінено
 - **Борди:** без змін малюнка (Permissions, Br-Perm)
