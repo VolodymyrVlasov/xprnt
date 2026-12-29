@@ -1,23 +1,7 @@
 import uuid
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr
-
-
-class UserBase(BaseModel):
-    name: str
-    middlename: Optional[str] = None
-    lastname: Optional[str] = None
-    phone1: Optional[str] = None
-    phone2: Optional[str] = None
-    email: EmailStr
-    telegram: Optional[str] = None
-
-
-class UserCreate(UserBase):
-    password: str
-    company_id: uuid.UUID
-    role_id: uuid.UUID
+from pydantic import BaseModel, ConfigDict
 
 
 class UserUpdate(BaseModel):
@@ -48,7 +32,6 @@ class UserResponse(BaseModel):
     phone1: Optional[str] = None
     phone2: Optional[str] = None
     telegram: Optional[str] = None
-    company_id: Optional[uuid.UUID] = None
     role_id: uuid.UUID
     team_id: Optional[uuid.UUID] = None
     role: Optional[RoleResponse] = None

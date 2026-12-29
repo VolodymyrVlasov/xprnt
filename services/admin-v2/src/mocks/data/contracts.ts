@@ -45,7 +45,7 @@ export function seedContracts(m: { contacts: Contact[]; clientCompanies: Company
   const contracts = SEEDS.flatMap((s): Contract[] => {
     const buyer = m.clientCompanies.find((c) => c.name === s.buyer)
     if (!buyer) return []
-    const signer = m.contacts.find((c) => m.members.some((x) => x.company_id === buyer.id && x.is_main && x.contact_id === c.id))?.name ?? ''
+    const signer = m.contacts.find((c) => m.members.some((x) => x.companyId === buyer.id && x.isMain && x.contactId === c.id))?.name ?? ''
     const terms: Terms = { pay: { ...DEFAULT_PAY, ...s.pay }, limit: s.limit, until: s.until }
     const values = {
       ...OFFICE,

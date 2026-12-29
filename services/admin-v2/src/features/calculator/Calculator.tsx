@@ -6,7 +6,7 @@ import type { AddPanelContext } from '@/components/order/ItemsCard'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCalculation, useProduct, useSources } from '@/features/constructor/api'
+import { isSampleProduct, useCalculation, useProduct, useSources } from '@/features/constructor/api'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
@@ -62,7 +62,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const [replaceAsk, setReplaceAsk] = useState(false)
   const [replacing, setReplacing] = useState(false)
 
-  const sources = useSources()
+  const sources = useSources(isSampleProduct(productId))
   const ix = sources.ix
   const q = useProduct(productId ?? 'new')
   const product = productId && q.data?.id === productId ? q.data : undefined

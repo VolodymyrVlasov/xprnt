@@ -108,13 +108,18 @@ def ordered(keys: Iterable[K], order: list[K]) -> list[K]:
     return [k for k in order if k in keys] + [k for k in keys if k not in order]
 
 
+def options_of(ix: SourceIndex, kind: Kind, item: SourceItem) -> list[ResolvedOption]:
+    """one option per name: of the first machine by priority"""
+    return list({o.key: o for o in reversed(_options_of(ix, kind, item))}.values())[::-1]
+
+
 def machine_options(ix: SourceIndex, kind: Kind, item: Optional[SourceItem], cfg: OptionsConfig) -> list[ResolvedOption]:
     """what a manager can pick for a material, in the order of the product; every machine is a separate row"""
     if not item:
         return []
     every = _options_of(ix, kind, item)
     # the first machine by priority says whether the option may be switched off
-    first = {o.key: o for o in reversed(every)}
+    first = {o.key: o for o in options_of(ix, kind, item)}
     keys = [k for k in dict.fromkeys(o.key for o in every) if first[k].locked or k not in cfg.disabled_option_keys]
     return [o for k in ordered(keys, cfg.order) for o in every if o.key == k]
 
@@ -148,5 +153,3 @@ def coating_sides(ix: SourceIndex, item: SourceItem) -> int:
 def variant_items(ix: SourceIndex, p: VariantsParam) -> list[SourceItem]:
     """T-shirts or cups of the product: not excluded, no value switched off"""
     return [i for i in enabled_items(ix, p.groups) if all(i.attributes.get(a.key) not in a.disabled_values for a in p.attributes)]
-
-

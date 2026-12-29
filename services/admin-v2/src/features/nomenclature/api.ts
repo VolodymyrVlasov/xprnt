@@ -3,16 +3,21 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api } from '@/lib/api'
 
 import type { NomFilters, NomTab, TreeSelection } from './filters'
-import type { BulkAssign, Equipment, FxRates, Group, GroupSave, Item, ItemsPage, ModeUsage, Movement, NomNode, PriceVersion, Roll, Supplier } from './types'
+import type { BulkAssign, Cost, Equipment, FxRates, Group, GroupSave, Item, ItemsPage, ModeUsage, Movement, NomNode, PriceVersion, Roll, Supplier } from './types'
 
-export interface GroupDetail extends Group {
+/** cost and tiers are null without «Фінансові дані» */
+export interface GroupDetail extends Omit<Group, 'tiers'> {
+  tiers: Group['tiers'] | null
   folderPath: string
-  items: { id: number; name: string; costUah: number; individual: string | null }[]
+  items: { id: number; name: string; costUah: number | null; individual: string | null; attributes?: Record<string, string> }[]
   /** products of the constructor that ask about the option: option id → product names */
   optionProducts: Record<string, string[]>
 }
 
-export interface ItemDetail extends Item {
+export interface ItemDetail extends Omit<Item, 'cost'> {
+  cost: Cost | null
+  /** today's 11 prices */
+  prices: number[]
   priceHistory: PriceVersion[]
 }
 

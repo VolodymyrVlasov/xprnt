@@ -1,182 +1,198 @@
-import enum
+"""«Замовлення»: orders, their items as they were sold, the history, comments, payments and printed documents."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, Numeric, String, Text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSON, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.sql import func
 
 from src.database import Base
-from src.models.base import TimestampMixin
+from src.models.base import TimestampMixin, _utcnow
+
+Uuid = PG_UUID(as_uuid=True)
+Money = Numeric(12, 2)
+Moment = DateTime(timezone=True)
 
 
-class SuperOrderStatus(str, enum.Enum):
-    open = "open"
-    invoiced = "invoiced"
-    paid = "paid"
-    closed = "closed"
-    cancelled = "cancelled"
+class OrderCounters(Base):
+    """The last number given: W, O — orders, НР — payments."""
 
+    __tablename__ = "order_counters"
 
-class OrderStatus(str, enum.Enum):
-    pending = "pending"
-    paid = "paid"
-    execution = "execution"
-    printing = "printing"
-    printed = "printed"
-    postprint = "postprint"
-    done = "done"
-    waiting_delivery = "waiting_delivery"
-    shipped = "shipped"
-    successful = "successful"
-    canceled = "canceled"
-    returned = "returned"
-
-
-class OrderSource(str, enum.Enum):
-    web = "web"
-    office = "office"
-
-
-class CommentEntityType(str, enum.Enum):
-    order = "order"
-
-
-class OrderNumbers(Base):
-    __tablename__ = "order_numbers"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    created_at: Mapped[datetime] = mapped_column(
-        "createdAt", DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
-    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "createdBy", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    source: Mapped[OrderSource] = mapped_column(
-        Enum(OrderSource, name="order_source"),
-        nullable=False,
-        server_default=OrderSource.office.value,
-    )
-
-
-class Comments(TimestampMixin, Base):
-    __tablename__ = "comments"
-
-    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    entity_type: Mapped[CommentEntityType] = mapped_column(
-        "entityType", Enum(CommentEntityType, name="comment_entity_type"), nullable=False
-    )
-    entity_id: Mapped[uuid.UUID] = mapped_column("entityId", PG_UUID(as_uuid=True), nullable=False)
-    text: Mapped[str] = mapped_column(Text, nullable=False)
-    created_by: Mapped[uuid.UUID] = mapped_column(
-        "createdBy", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-
-
-class SuperOrders(TimestampMixin, Base):
-    __tablename__ = "super_orders"
-
-    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    order_number_id: Mapped[int] = mapped_column(
-        "orderNumberId", BigInteger, ForeignKey("order_numbers.id"), unique=True, nullable=False
-    )
-    company_id: Mapped[uuid.UUID] = mapped_column(
-        "companyId", PG_UUID(as_uuid=True), ForeignKey("companies.id"), nullable=False
-    )
-    contact_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "contactUserId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    payment_type_id: Mapped[uuid.UUID] = mapped_column(
-        "paymentTypeId", PG_UUID(as_uuid=True), ForeignKey("payment_types.id"), nullable=False
-    )
-    currency: Mapped[str] = mapped_column(String(3), default="UAH", nullable=False)
-    billing_period_start: Mapped[Optional[datetime]] = mapped_column(
-        "billingPeriodStart", DateTime(timezone=True), nullable=True
-    )
-    billing_period_end: Mapped[Optional[datetime]] = mapped_column(
-        "billingPeriodEnd", DateTime(timezone=True), nullable=True
-    )
-    invoice_number: Mapped[Optional[str]] = mapped_column("invoiceNumber", String, nullable=True)
-    invoice_date: Mapped[Optional[datetime]] = mapped_column(
-        "invoiceDate", DateTime(timezone=True), nullable=True
-    )
-    status: Mapped[SuperOrderStatus] = mapped_column(
-        Enum(SuperOrderStatus, name="super_order_status"), default=SuperOrderStatus.open, nullable=False
-    )
-    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
-
-    orders: Mapped[list["Orders"]] = relationship(
-        "Orders", foreign_keys="Orders.super_order_id", lazy="selectin"
-    )
-
-
-class OrderPaths(TimestampMixin, Base):
-    __tablename__ = "order_paths"
-
-    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    order_id: Mapped[uuid.UUID] = mapped_column(
-        "orderId", PG_UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False
-    )
-    path: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-    docs_path: Mapped[Optional[str]] = mapped_column("docsPath", String, nullable=True)
+    key: Mapped[str] = mapped_column(String(8), primary_key=True)
+    last: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class Orders(TimestampMixin, Base):
     __tablename__ = "orders"
 
-    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    order_number_id: Mapped[int] = mapped_column(
-        "orderNumberId", BigInteger, ForeignKey("order_numbers.id"), unique=True, nullable=False
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # W — from the site, O — made in the office; the number has at least four digits: O-0042
+    source: Mapped[str] = mapped_column(String(1), nullable=False)
+    number_id: Mapped[int] = mapped_column("numberId", Integer, nullable=False)
+    number: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+
+    # «Контакт» and «Платник»; without a payer the contact pays personally. The names are as they were then
+    contact_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        "contactId", Uuid, ForeignKey("contacts.id"), index=True, nullable=True
     )
-    super_order_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "superOrderId", PG_UUID(as_uuid=True), ForeignKey("super_orders.id"), nullable=True
+    payer_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        "payerId", Uuid, ForeignKey("client_companies.id"), index=True, nullable=True
     )
-    seller_id: Mapped[uuid.UUID] = mapped_column(
-        "sellerId", PG_UUID(as_uuid=True), ForeignKey("sellers.id"), nullable=False
+    contact_name: Mapped[str] = mapped_column("contactName", String, nullable=False)
+    payer_name: Mapped[Optional[str]] = mapped_column("payerName", String, nullable=True)
+    # the own company that sells
+    company_id: Mapped[uuid.UUID] = mapped_column("companyId", Uuid, ForeignKey("own_companies.id"), nullable=False)
+    # who accepts and hands over, who makes
+    branch_id: Mapped[uuid.UUID] = mapped_column("branchId", Uuid, ForeignKey("branches.id"), index=True, nullable=False)
+    production_branch_id: Mapped[uuid.UUID] = mapped_column(
+        "productionBranchId", Uuid, ForeignKey("branches.id"), index=True, nullable=False
     )
-    customer_id: Mapped[uuid.UUID] = mapped_column(
-        "customerId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    payment_user_id: Mapped[uuid.UUID] = mapped_column(
-        "paymentUserId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    delivery_user_id: Mapped[uuid.UUID] = mapped_column(
-        "deliveryUserId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False
-    )
-    company_id: Mapped[uuid.UUID] = mapped_column(
-        "companyId", PG_UUID(as_uuid=True), ForeignKey("companies.id"), nullable=False
-    )
-    manager_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "managerId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
-    )
-    payment_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "paymentId", PG_UUID(as_uuid=True), ForeignKey("payments.id"), nullable=True
-    )
-    delivery_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "deliveryId", PG_UUID(as_uuid=True), ForeignKey("deliveries.id"), nullable=True
-    )
-    total_price: Mapped[Decimal] = mapped_column("totalPrice", Numeric(10, 2), default=0, nullable=False)
-    status: Mapped[OrderStatus] = mapped_column(
-        Enum(OrderStatus, name="order_status"), default=OrderStatus.pending, nullable=False
-    )
-    # order_path_id — circular with order_paths, use_alter
-    order_path_id: Mapped[Optional[uuid.UUID]] = mapped_column(
-        "orderPathId",
-        PG_UUID(as_uuid=True),
-        ForeignKey("order_paths.id", use_alter=True, name="fk_orders_order_path"),
-        nullable=True,
-    )
-    cart_id: Mapped[uuid.UUID] = mapped_column(
-        "cartId", PG_UUID(as_uuid=True), ForeignKey("cart.id"), unique=True, nullable=False
-    )
-    finish_at: Mapped[Optional[datetime]] = mapped_column(
-        "finishAt", DateTime(timezone=True), nullable=True
-    )
-    done_at: Mapped[Optional[datetime]] = mapped_column(
-        "doneAt", DateTime(timezone=True), nullable=True
+    # empty — an order of the site nobody has accepted yet
+    manager_id: Mapped[Optional[uuid.UUID]] = mapped_column("managerId", Uuid, ForeignKey("users.id"), index=True, nullable=True)
+    manager_name: Mapped[Optional[str]] = mapped_column("managerName", String, nullable=True)
+
+    status: Mapped[str] = mapped_column(String(20), index=True, nullable=False)
+    payment_status: Mapped[str] = mapped_column("paymentStatus", String(12), default="pending", nullable=False)
+    payment_method: Mapped[Optional[str]] = mapped_column("paymentMethod", String(12), nullable=True)
+    # what the client pays, after every discount; `discount` — the part given to the whole order
+    total: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    discount: Mapped[Decimal] = mapped_column(Money, default=0, nullable=False)
+
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)
+    urgent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # {type, ttn, city, point}
+    delivery: Mapped[dict] = mapped_column(JSON, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+    finish_at: Mapped[Optional[datetime]] = mapped_column("finishAt", Moment, nullable=True)
+    deadline_has_time: Mapped[bool] = mapped_column("deadlineHasTime", Boolean, default=True, nullable=False)
+    ready_at: Mapped[Optional[datetime]] = mapped_column("readyAt", Moment, nullable=True)
+    done_at: Mapped[Optional[datetime]] = mapped_column("doneAt", Moment, nullable=True)
+    canceled_from: Mapped[Optional[str]] = mapped_column("canceledFrom", String(20), nullable=True)
+    # went into work by itself after the payment: a canceled payment takes it back
+    auto_started: Mapped[bool] = mapped_column("autoStarted", Boolean, default=False, nullable=False)
+
+    # the order it was made from; `reprint` — {number, reason, responsible, loss}, only for a reprint
+    origin_id: Mapped[Optional[uuid.UUID]] = mapped_column("originId", Uuid, ForeignKey("orders.id"), index=True, nullable=True)
+    reprint: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+    items: Mapped[list["OrderItems"]] = relationship(
+        order_by="OrderItems.position", cascade="all, delete-orphan", lazy="selectin"
     )
 
-    cart: Mapped["Cart"] = relationship("Cart", foreign_keys=[cart_id], lazy="selectin")  # type: ignore[name-defined]
+    __table_args__ = (UniqueConstraint("source", "numberId"), Index("ix_orders_createdAt", "createdAt"))
+
+
+class OrderItems(Base):
+    """A line as it was sold: a product or a price changed later does not change it."""
+
+    __tablename__ = "order_items"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    params: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    unit: Mapped[str] = mapped_column(String(16), nullable=False)
+    # of the whole line, before its discount
+    price: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    discount: Mapped[Decimal] = mapped_column(Money, default=0, nullable=False)
+    minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    layout_ok: Mapped[bool] = mapped_column("layoutOk", Boolean, default=False, nullable=False)
+    preflight_ok: Mapped[bool] = mapped_column("preflightOk", Boolean, default=False, nullable=False)
+    impose_ok: Mapped[bool] = mapped_column("imposeOk", Boolean, default=False, nullable=False)
+    ready: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # the product of the constructor; it may be deleted there, so there is no foreign key
+    product_id: Mapped[Optional[str]] = mapped_column("productId", String(64), nullable=True)
+    materials: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    consumption: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    work: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    files: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    # the values of the calculator, «Редагувати» opens it with them
+    config: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+
+class OrderEvents(Base):
+    """«Хронологія»."""
+
+    __tablename__ = "order_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    at: Mapped[datetime] = mapped_column(Moment, default=_utcnow, nullable=False)
+    author_id: Mapped[Optional[uuid.UUID]] = mapped_column("authorId", Uuid, ForeignKey("users.id"), nullable=True)
+    author: Mapped[str] = mapped_column(String, nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    group: Mapped[str] = mapped_column(String(16), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    # {from, to, old, new, skipped}: only what the event has
+    data: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class OrderComments(Base):
+    __tablename__ = "order_comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    at: Mapped[datetime] = mapped_column(Moment, default=_utcnow, nullable=False)
+    author_id: Mapped[Optional[uuid.UUID]] = mapped_column("authorId", Uuid, ForeignKey("users.id"), nullable=True)
+    author: Mapped[str] = mapped_column(String, nullable=False)
+    role: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    file: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    # written by the program: a state taken back, a ready item
+    system: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+
+class OrderPayments(Base):
+    """Money of an order. A mistaken payment is canceled, never deleted."""
+
+    __tablename__ = "order_payments"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # of the form: sent twice, it makes one payment
+    key: Mapped[Optional[str]] = mapped_column(String(64), unique=True, nullable=True)
+    number: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    company_id: Mapped[uuid.UUID] = mapped_column("companyId", Uuid, ForeignKey("own_companies.id"), index=True, nullable=False)
+    method: Mapped[str] = mapped_column(String(12), nullable=False)
+    amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    at: Mapped[datetime] = mapped_column(Moment, nullable=False)
+    # number of the transaction or of the bank document
+    external_id: Mapped[Optional[str]] = mapped_column("externalId", String(128), nullable=True)
+    # {author, manual, at, reason}
+    posting: Mapped[dict] = mapped_column(JSON, nullable=False)
+    canceled: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+
+class IssuedForms(Base):
+    """Documents that were printed: only the number and the date, the sheet is made again when needed."""
+
+    __tablename__ = "issued_forms"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    number: Mapped[str] = mapped_column(String(32), nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    company_id: Mapped[uuid.UUID] = mapped_column("companyId", Uuid, ForeignKey("own_companies.id"), nullable=False)
+    at: Mapped[datetime] = mapped_column(Moment, default=_utcnow, nullable=False)
+    author: Mapped[str] = mapped_column(String, nullable=False)
+    # a digest of the order as it was printed: another one — it has changed since
+    state: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    __table_args__ = (UniqueConstraint("orderId", "kind", "number"),)
+
+
+class OrderViews(Base):
+    """The journal as a person has set it: own tabs and columns. NULL — the default."""
+
+    __tablename__ = "order_views"
+
+    user_id: Mapped[uuid.UUID] = mapped_column("userId", Uuid, ForeignKey("users.id"), primary_key=True)
+    tabs: Mapped[Optional[list]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    columns: Mapped[Optional[list]] = mapped_column(JSON(none_as_null=True), nullable=True)

@@ -11,6 +11,7 @@ from src.dependencies import get_db, require_role
 from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.staff import CompaniesState, OwnCompanyInput, OwnCompanyResponse
+from src.services.order_money import income_of
 from src.services.own_companies import company_error, normalize
 from src.services.rights import matrix, require_right, save_matrix
 from src.services.staff import KYIV, bad, conflict, missing
@@ -27,9 +28,8 @@ def _out(c: OwnCompanies) -> OwnCompanyResponse:
 async def list_companies(db: AsyncSession = Depends(get_db), _: Users = Depends(require_right("companies"))):
     rows = (await db.execute(select(OwnCompanies).order_by(OwnCompanies.created_at))).scalars().all()
     year = datetime.now(KYIV).year
-    # money received in the system joins with «Каса» and «Банк»
-    income = {str(c.id): c.other_income["amount"] if c.other_income["year"] == year else 0 for c in rows}
-    return CompaniesState(companies=[_out(c) for c in rows], income=income)
+    income = await income_of(db, list(rows), year)
+    return CompaniesState(companies=[_out(c) for c in rows], income={str(i): n for i, n in income.items()})
 
 
 @router.put("/own-companies/{company_id}", response_model=OwnCompanyResponse)

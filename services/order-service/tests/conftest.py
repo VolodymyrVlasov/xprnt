@@ -1,4 +1,8 @@
-"""The API over an SQLite in memory and a fake Redis; migrations are checked against PostgreSQL by hand."""
+"""The API over an SQLite in memory and a fake Redis; migrations are checked against PostgreSQL by hand.
+
+TEST_DB_URL=postgresql+asyncpg://… runs the same tests on an empty PostgreSQL: its tables are dropped after every test.
+"""
+import os
 import re
 
 import fakeredis.aioredis
@@ -18,16 +22,17 @@ PASSWORD = "correct horse"
 
 
 @pytest.fixture
-async def api(monkeypatch, capsys):
+async def api(monkeypatch, capsys, tmp_path):
     """A client of a fresh installation; `api.link` — the sign-in link of the first admin from the log."""
-    engine = create_async_engine("sqlite+aiosqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    url = os.getenv("TEST_DB_URL")
+    memory = {"poolclass": StaticPool, "connect_args": {"check_same_thread": False}}
+    engine = create_async_engine(url) if url else create_async_engine("sqlite+aiosqlite://", **memory)
     sessions = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
-    # SQLite has no sequences, and the articles of products need one
-    tables = [t for name, t in Base.metadata.tables.items() if name != "products"]
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all, tables=tables)
+        await conn.run_sync(Base.metadata.create_all)
     monkeypatch.setattr(seeds, "AsyncSessionLocal", sessions)
     monkeypatch.setattr(settings, "ADMIN_EMAIL", BOSS)
+    monkeypatch.setattr(settings, "FILES_DIR", str(tmp_path))
     await seeds.seed_reference_data()
     await seeds.seed_staff()
 
@@ -41,6 +46,10 @@ async def api(monkeypatch, capsys):
         client.link = re.search(r"/set-password#(\S+)", capsys.readouterr().out).group(1)
         yield client
     app.dependency_overrides.clear()
+    if url:
+        async with engine.begin() as conn:
+            await conn.exec_driver_sql("DROP SCHEMA public CASCADE")
+            await conn.exec_driver_sql("CREATE SCHEMA public")
     await engine.dispose()
 
 
@@ -62,6 +71,12 @@ def person(**x) -> dict:
         "role": "prepress", "plan": "main", "scheduleId": None, "otherJob": None, "absences": [],
         "branchId": "", "extraBranchIds": [], "access": {"enabled": True}, **x,
     }
+
+
+async def staff_of(api, boss, role: str) -> tuple[dict, dict]:
+    e = (await api.put("/employees/new", json=person(role=role, email=f"{role}@test.example"), headers=boss)).json()
+    token = (await api.post(f"/employees/{e['id']}/link", headers=boss)).json()["token"]
+    return e, bearer(await api.post("/auth/link/accept", json={"token": token, "password": PASSWORD}))
 
 
 def branch(**x) -> dict:

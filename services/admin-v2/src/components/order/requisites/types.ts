@@ -11,7 +11,7 @@ export interface ReqClient {
 }
 
 /** Main company of the contact = default payer; no companies → personally. */
-export const defaultPayer = (c: ContactView) => c.companies.find((x) => x.is_main)?.company.id ?? c.companies[0]?.company.id ?? null
+export const defaultPayer = (c: ContactView) => c.companies.find((x) => x.isMain)?.company.id ?? c.companies[0]?.company.id ?? null
 
 export const payerOf = (c: ReqClient) => c.contact.companies.find((x) => x.company.id === c.payerCompanyId) ?? null
 /** «Софія Лисенко · ГО «Відкрите місто»» / «… · особисто» */

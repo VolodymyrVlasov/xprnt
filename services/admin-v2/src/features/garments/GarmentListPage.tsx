@@ -22,7 +22,7 @@ const WIDTHS = [undefined, 184, 104, 92, 110, 164, 184]
 export function GarmentListPage() {
   const navigate = useNavigate()
   const q = useGarmentTemplates()
-  const { ix } = useSources()
+  const { ix } = useSources(true)
   const open = (id: string) => navigate(`/catalog/constructor/garments/${id}`)
   const ready = Boolean(q.data && ix)
   return (

@@ -44,7 +44,7 @@ function rows(type: PurgeType): PurgeRow[] {
     case 'products':
       return db.cnstProducts.map((p) => ({ id: p.id, number: p.name, title: PRODUCT_STATUS[p.status], created_at: p.updatedAt, status: null, links: p.status === 'enabled' ? 'увімкнено в калькуляторі' : '—', blocked: p.status === 'enabled' ? 'Використовується в калькуляторі' : null, removes: ['параметри виробу', 'код розрахунку', 'тех. вимоги'] }))
     case 'clients':
-      return db.contacts.map((c) => ({ id: c.id, number: c.name, title: c.points.find((p) => p.kind === 'phone')?.value ?? '', created_at: new Date(2025, 0, 1).toISOString(), status: null, links: c.orders_count ? `${c.orders_count} замовлень` : '—', blocked: c.orders_count ? 'Клієнт із замовленнями' : null, removes: ['контактні дані', 'адреси доставки'] }))
+      return db.contacts.map((c) => ({ id: c.id, number: c.name, title: c.points.find((p) => p.kind === 'phone')?.value ?? '', created_at: new Date(2025, 0, 1).toISOString(), status: null, links: c.ordersCount ? `${c.ordersCount} замовлень` : '—', blocked: c.ordersCount ? 'Клієнт із замовленнями' : null, removes: ['контактні дані', 'адреси доставки'] }))
     case 'employees':
       return db.staff.map((s) => ({ id: s.id, number: s.name, title: s.title, created_at: new Date(2024, 5, 1).toISOString(), status: null, links: 'дії в замовленнях', blocked: 'Є дії в хронології — лише деактивація', removes: [] }))
     default:

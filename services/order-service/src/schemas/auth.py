@@ -9,8 +9,6 @@ class RegisterRequest(BaseModel):
     name: str
     lastname: str
     phone1: str
-    company_name: str = ""
-    company_edrpou: str = "00000000"
 
 
 class LoginRequest(BaseModel):

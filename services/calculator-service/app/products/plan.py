@@ -285,7 +285,10 @@ def value_issues(p: Product, v: CalcValues, ix: SourceIndex) -> list[Json]:
 
 def respond(p: Product, chosen: CalcValues, sources: Sources, audience: Audience) -> Json:
     """The site gets no parts of the price."""
-    ix = SourceIndex(sources)
+    return respond_indexed(p, chosen, SourceIndex(sources), audience)
+
+
+def respond_indexed(p: Product, chosen: CalcValues, ix: SourceIndex, audience: Audience) -> Json:
     v = chosen.over(default_values(p, ix))
     built = build_calc(p, v, ix)
     issues = value_issues(p, v, ix)

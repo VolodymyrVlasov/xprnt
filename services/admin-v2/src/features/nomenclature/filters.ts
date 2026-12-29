@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { REAL_CATALOG } from '@/lib/env'
+
 import type { Carrier, Unit } from './types'
 
 export type NomTab = 'all' | 'in_stock' | 'none' | 'under_order'
@@ -73,7 +75,7 @@ interface NomState {
 export const useNomStore = create<NomState>()((set) => ({
   filters: defaultFilters(),
   tab: 'all',
-  selection: { kind: 'group', id: 'g-mondi' },
+  selection: REAL_CATALOG ? null : { kind: 'group', id: 'g-mondi' },
   setFilters: (f) => set((s) => ({ filters: { ...s.filters, ...f } })),
   resetFilters: () => set({ filters: defaultFilters() }),
   setTab: (tab) => set({ tab }),
@@ -92,7 +94,7 @@ export const useNomPrefs = create<PrefsState>()(
   persist(
     (set, get) => ({
       columns: DEFAULT_COLUMNS,
-      expanded: ['f-materials', 'f-paper', 'f-coat', 'f-cut'],
+      expanded: REAL_CATALOG ? [] : ['f-materials', 'f-paper', 'f-coat', 'f-cut'],
       setColumns: (columns) => set({ columns }),
       toggleFolder: (id, open) => {
         const has = get().expanded.includes(id)

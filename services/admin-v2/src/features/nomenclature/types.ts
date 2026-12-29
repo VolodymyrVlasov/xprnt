@@ -91,13 +91,13 @@ export interface Group {
   roll: RollParams | null
   /** DRY_LABEL, hours — a property of the material / coating, never of equipment */
   dryHours: number
-  /** characteristics the items of the group are picked by (shirts: Модель, Колір, Стать, Розмір; cups: Колір) — no UI yet */
+  /** characteristics the items of the group are picked by (shirts: Модель, Колір, Стать, Розмір; cups: Колір) */
   attributes?: string[]
-  /** colours of characteristic values: «Колір» → «Синя» → #hex; two colours — halves, more — a wheel — no UI yet */
+  /** colours of characteristic values: «Колір» → «Синя» → #hex; two colours — halves, more — a wheel */
   swatches?: Swatches
-  /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) — no UI yet */
-  sides?: number
-  /** works: nothing lies on a shelf, no place in «Склад» — no UI yet */
+  /** coating groups: sides covered by one price (2 = hot 1+1, 1 = cold 1+0) */
+  sides?: number | null
+  /** works: nothing lies on a shelf, no place in «Склад» */
   service?: boolean
   /** «Опції»: asked in the calculator together with the item; never change the price or the stock */
   options: GroupOption[]
@@ -190,13 +190,13 @@ export interface Item {
   /** drying hours; null → the group's */
   dryHours: number | null
   underOrder: boolean
-  /** paper thickness, mm (booklet spine) — no UI yet */
+  /** paper thickness, mm (booklet spine) */
   thickness?: number | null
-  /** values of the group characteristics — no UI yet */
+  /** values of the group characteristics */
   attributes?: Record<string, string>
-  /** cups: what the calculator draws — no UI yet */
-  cup?: CupSpec
-  /** «Матеріал замовника»: price 0, only in the admin calculator — no UI yet */
+  /** cups: what the calculator draws */
+  cup?: CupSpec | null
+  /** «Матеріал замовника»: price 0, only in the admin calculator */
   customerOwned?: boolean
   /** code in BAF the item was imported by */
   bafCode?: string
@@ -213,8 +213,9 @@ export interface ItemRow {
   supplierId: string | null
   supplierName: string | null
   carrier: Carrier
-  cost: Cost
-  costUah: number
+  /** null without «Фінансові дані» */
+  cost: Cost | null
+  costUah: number | null
   prices: number[]
   individual: boolean
   /** short names of print and cut machines */
@@ -256,8 +257,9 @@ export interface Supplier {
 
 export interface PriceVersion {
   from: string
-  cost: Cost
-  costUah: number
+  /** null without «Фінансові дані» */
+  cost: Cost | null
+  costUah: number | null
   prices: number[]
 }
 

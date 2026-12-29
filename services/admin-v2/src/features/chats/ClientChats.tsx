@@ -11,7 +11,8 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { MergeContactsDialog } from '@/features/clients/MergeContactsDialog'
+import { MergeDialog } from '@/features/clients/MergeDialog'
+import { SAMPLE_CLIENTS } from '@/lib/env'
 import { openOrderSend } from '@/features/order-send/api'
 import { sendBlock } from '@/features/order-send/model'
 import { formatDayMonth, formatMoney } from '@/lib/format'
@@ -576,7 +577,7 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
       )}
       {dialog === 'link' && <LinkDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
       {dialog === 'new' && <NewContactDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
-      {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeContactsDialog ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
+      {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeDialog kind="contacts" base={SAMPLE_CLIENTS} ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
     </div>
   )
 }

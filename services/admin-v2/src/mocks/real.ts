@@ -6,13 +6,25 @@
  */
 import type { RequestHandler } from 'msw'
 
-import { REAL_PEOPLE } from '@/lib/env'
+import { REAL_CATALOG, REAL_CLIENTS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
-const people = new RegExp(`/api/v1(${PEOPLE.join('|')})`)
+/** «Склад» still counts with the samples: it does not ask these addresses */
+const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', '/exchange-rates', '/dictionaries$', '/files/']
+/** the check of a layout (/products/:id/preflight) stays a sample until the step «files» */
+const PRODUCTS = ['/product-templates$', '/catalog/categories$', '/products$', '/products/(facets|sources|files|:id)$', '/products/:id/(history|status|duplicate|validate|calculate|calculation/preview)$']
 
-export const isPeople = (h: RequestHandler) => people.test(String((h.info as { path?: unknown }).path))
-export const withoutReal = (all: RequestHandler[]) => (REAL_PEOPLE ? all.filter((h) => !isPeople(h)) : all)
+const CLIENTS = /\/api\/v1(\/(contacts|companies|members|clients)$|\/(contacts|companies)\/(:id|duplicates|merge)$|\/clients\/(count|search)$|\/clients\/:kind\/|\/users\/me\/client-tabs$)/
+
+const answers = (paths: string[]) => {
+  const re = new RegExp(`/api/v1(${paths.join('|')})`)
+  return (h: RequestHandler) => re.test(String((h.info as { path?: unknown }).path))
+}
+export const isPeople = answers(PEOPLE)
+export const isCatalog = answers(CATALOG)
+export const isProducts = answers(PRODUCTS)
+export const isClients = (h: RequestHandler) => CLIENTS.test(String((h.info as { path?: unknown }).path))
+export const withoutReal = (all: RequestHandler[]) => all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)))
 
 /** the role in a token of order-service: the mocks answer it as the demo user of the same role */
 export function roleOfJwt(auth: string | null): string | null {

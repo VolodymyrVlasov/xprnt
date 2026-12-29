@@ -1,0 +1,82 @@
+/**
+ * «Модулі» and «Налаштування» on the real server while the sections that use them are still samples. The server answers for
+ * the modules it already has, the mocks for the rest; what the server says is repeated in the stores of the mocks, so the
+ * sample orders and chats follow the real switches, limits and texts.
+ */
+import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'msw'
+
+import type { AiSettings } from '@/features/chats/aiTypes'
+import type { SystemModule } from '@/features/modules/contract'
+import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
+import { REAL_MODULES, REAL_SETTINGS } from '@/lib/env'
+
+import { chatStore } from './chatStore'
+import { API } from './handlers/utils'
+import { activeModules, allModules } from './moduleStore'
+import { officeStore } from './officeStore'
+import { settingsStore } from './settingsStore'
+
+/** service modules of order-service: panel_default.json. The rest come with their sections: «Каса», «Доставка», «Чати». */
+export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google']
+/** words of /modules/… that are not an id of a module */
+const WORDS = ['active', 'keys', 'programs', 'ai']
+
+const ask = (request: Request) => fetch(bypass(request))
+const owned = (id: string) => SERVER_MODULES.includes(id.split('.')[0])
+
+/** the answer goes to the page as it is, `keep` repeats it in a store */
+const mirrored = <T,>(keep: (body: T) => void) => async ({ request }: { request: Request }) => {
+  const r = await ask(request)
+  if (r.ok) keep((await r.clone().json()) as T)
+  return r
+}
+
+export const joinModules = (real: SystemModule[], samples: SystemModule[]): SystemModule[] => [
+  ...samples.filter((m) => m.type !== 'file').map((m) => real.find((r) => r.id === m.id) ?? m),
+  ...real.filter((m) => m.type === 'file'),
+]
+const keepPrograms = (real: SystemModule[]) => settingsStore.set({ modules: real.flatMap((m) => (m.type === 'file' ? [m.program] : [])) })
+
+export const moduleBridge: RequestHandler[] = [
+  http.get(`${API}/modules/active`, async ({ request }) => {
+    const r = await ask(request)
+    if (!r.ok) return r
+    const real = (await r.json()) as string[]
+    settingsStore.fromServer(SERVER_MODULES, real)
+    return HttpResponse.json([...real, ...activeModules().filter((id) => !owned(id))])
+  }),
+  http.get(`${API}/modules`, async ({ request }) => {
+    const r = await ask(request)
+    if (!r.ok) return r
+    const real = (await r.json()) as SystemModule[]
+    keepPrograms(real)
+    return HttpResponse.json(joinModules(real, allModules()))
+  }),
+  ...(['get', 'put'] as const).map((m) => http[m](`${API}/modules/ai/settings`, mirrored<AiSettings>((ai) => {
+    chatStore.get().settings.ai = ai
+    chatStore.save()
+  }))),
+  http.all(`${API}/modules/:id*`, async ({ request, params }) => {
+    const id = String(params.id)
+    // a sample module: the next handler answers
+    if (!WORDS.includes(id) && !owned(id) && allModules().some((m) => m.id === id && m.type !== 'file')) return undefined
+    if (request.method === 'GET') return passthrough()
+    const r = await ask(request)
+    // the editor and the preflight of the samples read the programs from the store
+    if (r.ok) {
+      const list = await fetch(bypass(`${location.origin}${API}/modules`, { headers: { Authorization: request.headers.get('Authorization') ?? '' } }))
+      if (list.ok) keepPrograms((await list.json()) as SystemModule[])
+    }
+    return r
+  }),
+]
+
+export const settingsBridge: RequestHandler[] = [
+  ...(['get', 'put'] as const).flatMap((m) => [
+    http[m](`${API}/message-settings`, mirrored<MessageSettings>((messages) => officeStore.set({ messages }))),
+    http[m](`${API}/discount-settings`, mirrored<DiscountSettings>((discounts) => officeStore.set({ discounts }))),
+    http[m](`${API}/print-settings`, () => passthrough()),
+  ]),
+]
+
+export const bridges = [...(REAL_MODULES ? moduleBridge : []), ...(REAL_SETTINGS ? settingsBridge : [])]

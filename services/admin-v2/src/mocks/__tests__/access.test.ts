@@ -10,7 +10,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, r
 vi.mock('msw', async (load) => ({ ...(await load<typeof import('msw')>()), delay: async () => undefined }))
 
 const { handlers } = await import('../handlers')
-const { isPeople, roleOfJwt } = await import('../real')
+const { isCatalog, isPeople, isProducts, roleOfJwt } = await import('../real')
 const { resetDb, userByRole } = await import('../db')
 const { makeToken } = await import('../handlers/utils')
 
@@ -56,9 +56,11 @@ describe('access of an employee', () => {
   })
 })
 
-it('sign-in, employees and branches give way to the server, the rest stays', () => {
+it('sections of VITE_REAL_API give way to the server, the rest stays', () => {
   const path = (h: (typeof handlers)[number]) => `${(h.info as { method?: string }).method} ${String((h.info as { path?: unknown }).path).replace('/api/v1', '')}`
   expect(handlers.filter(isPeople).map(path).sort()).toMatchSnapshot()
+  expect(handlers.filter(isCatalog).map(path).sort()).toMatchSnapshot('catalog')
+  expect(handlers.filter(isProducts).map(path).sort()).toMatchSnapshot('products')
   expect(roleOfJwt(`Bearer a.${btoa(JSON.stringify({ sub: '1', role: 'manager' }))}.c`.replace(/=/g, ''))).toBe('manager')
   expect(roleOfJwt('Bearer mock')).toBeNull()
 })

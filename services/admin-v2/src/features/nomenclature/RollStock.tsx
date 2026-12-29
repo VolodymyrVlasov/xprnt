@@ -246,7 +246,7 @@ export function PriceHistory({ versions }: { versions: PriceVersion[] }) {
             <tr key={v.from} className={cn(i > 0 && 'text-muted-foreground')}>
               <td className={td}>{dmy(v.from)}</td>
               <td className={td}>
-                {nDec(v.cost.value, 3)} {v.cost.currency} · {uah2(v.costUah)}
+                {v.cost && v.costUah !== null ? `${nDec(v.cost.value, 3)} ${v.cost.currency} · ${uah2(v.costUah)}` : '—'}
               </td>
               {v.prices.map((p, k) => (
                 <td key={k} className={cn(td, 'px-1 text-center', i === 0 && 'font-semibold')}>

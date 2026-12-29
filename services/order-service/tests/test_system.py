@@ -2,7 +2,7 @@
 import pytest
 
 from src.services.own_companies import edrpou_valid, iban_valid, rnokpp_valid
-from tests.conftest import PASSWORD, bearer, branch, person
+from tests.conftest import branch, person, staff_of
 
 
 def company(**x) -> dict:
@@ -11,12 +11,6 @@ def company(**x) -> dict:
         "tax": "single2", "vat": False, "retail": True, "otherIncome": {"year": 0, "amount": 0}, "isDefault": True,
         "accounts": [], **x,
     }
-
-
-async def staff_of(api, boss, role: str) -> tuple[dict, dict]:
-    e = (await api.put("/employees/new", json=person(role=role, email=f"{role}@test.example"), headers=boss)).json()
-    token = (await api.post(f"/employees/{e['id']}/link", headers=boss)).json()["token"]
-    return e, bearer(await api.post("/auth/link/accept", json={"token": token, "password": PASSWORD}))
 
 
 def test_codes():

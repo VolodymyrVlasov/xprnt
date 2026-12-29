@@ -58,7 +58,7 @@ export function GarmentEditPage() {
   const { id = 'new' } = useParams()
   const [search] = useSearchParams()
   const q = useGarmentTemplates()
-  const sources = useSources()
+  const sources = useSources(true)
   const navigate = useNavigate()
   const from = search.get('from')
   if (q.isError || sources.isError || (q.data && id !== 'new' && !q.data.some((t) => t.id === id)))

@@ -17,21 +17,26 @@ import { inputClass } from '@/lib/fieldStyles'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+import { useNomAccess } from './access'
 import { AddSourceDialog, type SourceKind } from './AddSourceDialog'
 import { DRY_LABEL } from './drying'
 import { type GroupDetail, useCreateNode, useEquipment, useGroup, usePatchNode, useSaveGroup, useTree } from './api'
 import { UNIT_LABEL } from './filters'
 import { dmy, nNum, parseNum, tomorrowIso, uah, uah2 } from './format'
 import { coatingGroupsOf, equipmentSummary, folderOptions, getOpenSections, SELECT_TRIGGER, setOpenSections } from './helpers'
+import { GroupAttributesEdit, GroupAttributesView } from './GroupAttributes'
 import { GroupGarments } from './GroupGarments'
 import { GroupOptionsEdit, GroupOptionsView } from './GroupOptions'
 import { optionErrors } from './options'
 import { KV, RemovableChip, ToggleChip, ValueChip } from './parts'
 import { tierPrice } from './pricing'
-import { TIERS, type CoatingBinding, type EquipmentBinding, type Finishing, type Group, type NomNode, type RollParams, type Unit } from './types'
+import { TIERS, type CoatingBinding, type EquipmentBinding, type Finishing, type Group, type NomNode, type RollParams, type Tier, type Unit } from './types'
 import { garmentsSummary, useGroupGarments } from './useGroupGarments'
 
 export type PanelTarget = { kind: 'group'; id: string; edit?: boolean } | { kind: 'new-group'; folderId: string } | { kind: 'folder'; id: string } | null
+
+/** by the number of sides one price covers */
+const SIDES = ['не покриття', '1+0 · одна сторона', '1+1 · обидві сторони']
 
 const DEFAULT_ROLL: RollParams = { loadMm: 70, layoutMarginMm: 20, sideMarginMm: 5, rollWasteMm: 750 }
 
@@ -167,9 +172,9 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
 
 type Draft = Omit<Group, 'id' | 'tiers'> & { tiers: { mult: string; round: string }[]; applyToItems: boolean }
 
-const toDraft = (g: Omit<Group, 'id'>): Draft => ({
+const toDraft = (g: Omit<Group, 'id' | 'tiers'> & { tiers: Tier[] | null }): Draft => ({
   ...structuredClone(g),
-  tiers: g.tiers.map((t) => ({ mult: nNum(t.mult, 3), round: nNum(t.round, 2) })),
+  tiers: (g.tiers ?? []).map((t) => ({ mult: nNum(t.mult, 3), round: nNum(t.round, 2) })),
   applyToItems: true,
 })
 
@@ -220,13 +225,14 @@ function GroupForm({
   onCreated: (id: string) => void
   guardRef: GuardRef
 }) {
+  const { canEdit, canSeeFinance } = useNomAccess()
   const tree = useTree()
   const eq = useEquipment()
   const save = useSaveGroup()
   const create = useCreateNode()
   const garments = useGroupGarments(detail?.id ?? null)
   const initial = useMemo(() => toDraft(detail ?? blankGroup(newFolder!)), [detail, newFolder])
-  const [mode, setMode] = useState<'view' | 'edit'>(startEdit ? 'edit' : 'view')
+  const [mode, setMode] = useState<'view' | 'edit'>(startEdit && canEdit ? 'edit' : 'view')
   const [draft, setDraft] = useState<Draft>(initial)
   const [open, setOpen] = useState<string[]>(getOpenSections)
   const [exampleId, setExampleId] = useState<number | null>(() => detail?.items.find((i) => i.name.includes('200'))?.id ?? detail?.items[0]?.id ?? null)
@@ -270,6 +276,7 @@ function GroupForm({
   })
 
   const items = detail?.items ?? []
+  const attributed = { attributes: draft.attributes ?? [], swatches: draft.swatches ?? {} }
   const example = items.find((i) => i.id === exampleId) ?? items[0]
   const exCost = example?.costUah ?? 0
   const individuals = items.filter((i) => i.individual)
@@ -309,6 +316,10 @@ function GroupForm({
       roll: draft.unit === 'm2' ? (draft.roll ?? DEFAULT_ROLL) : null,
       dryHours: draft.dryHours,
       options: draft.options.map((o) => ({ ...o, name: o.name.trim() })),
+      attributes: draft.attributes ?? [],
+      swatches: draft.swatches ?? {},
+      sides: draft.sides ?? null,
+      service: draft.service ?? false,
       applyToItems: draft.applyToItems,
       keepIndividual: keep,
     }
@@ -340,7 +351,7 @@ function GroupForm({
 
   return (
     <>
-      <PanelHead title={title} onEdit={edit ? undefined : () => setMode('edit')} onClose={() => (requestLeave('close') ? onClose() : undefined)} />
+      <PanelHead title={title} onEdit={edit || !canEdit ? undefined : () => setMode('edit')} onClose={() => (requestLeave('close') ? onClose() : undefined)} />
       <div className="min-h-0 flex-1 overflow-auto text-sm">
         {/* 1 — Параметри групи */}
         <Section id="params" open={open.includes('params')} onToggle={toggle} title="Параметри групи" summary={sumParams}>
@@ -379,9 +390,29 @@ function GroupForm({
                   </Select>
                 </Field>
               </div>
-              <Field label={DRY_LABEL} className="w-[256px]">
-                <InputWithUnit unit="год" aria-label={`${DRY_LABEL}, год`} value={draft.dryHours} onChange={(e) => up({ dryHours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
-              </Field>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label={DRY_LABEL}>
+                  <InputWithUnit unit="год" aria-label={`${DRY_LABEL}, год`} value={draft.dryHours} onChange={(e) => up({ dryHours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
+                </Field>
+                <Field label="Сторони покриття">
+                  <Select value={String(draft.sides ?? 0)} onValueChange={(v) => up({ sides: Number(v) || null })}>
+                    <SelectTrigger className={SELECT_TRIGGER}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[0, 1, 2].map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {SIDES[n]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <label className="flex items-center justify-between gap-3 text-[13px]">
+                Робота без складу
+                <Switch checked={Boolean(draft.service)} onCheckedChange={(service) => up({ service })} />
+              </label>
               <Field label="Опис">
                 <textarea value={draft.description} maxLength={500} rows={3} onChange={(e) => up({ description: e.target.value })} className={cn(inputClass, 'h-auto min-h-[84px] resize-y pt-3.5 leading-5')} />
               </Field>
@@ -393,6 +424,8 @@ function GroupForm({
               <KV label="Папка">{folderLabel}</KV>
               <KV label="Одиниця">{UNIT_LABEL[draft.unit]}</KV>
               <KV label={DRY_LABEL}>{draft.dryHours ? `${draft.dryHours} год` : 'немає'}</KV>
+              {draft.sides && <KV label="Сторони покриття">{SIDES[draft.sides]}</KV>}
+              {draft.service && <KV label="Склад">робота без складу</KV>}
               {draft.description && (
                 <KV label="Опис" block>
                   {draft.description}
@@ -412,69 +445,71 @@ function GroupForm({
           )}
         </Section>
 
-        {/* 2 — Вартість діє з … */}
-        <Section
-          id="price"
-          open={open.includes('price')}
-          onToggle={toggle}
-          title={`Вартість діє з ${dmy(draft.priceFrom)}`}
-          summary={sumPrice}
-          titleExtra={edit ? <PriceDate value={draft.priceFrom} onChange={(priceFrom) => up({ priceFrom })} /> : undefined}
-        >
-          {items.length > 0 && (
-            <Field label="Приклад">
-              <Select value={example ? String(example.id) : ''} onValueChange={(v) => setExampleId(Number(v))}>
-                <SelectTrigger className={SELECT_TRIGGER}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((i) => (
-                    <SelectItem key={i.id} value={String(i.id)}>
-                      {i.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-          <div className="flex flex-col phone:overflow-x-auto">
-            <div className="-mx-5 grid phone:min-w-[480px] min-h-8 grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 bg-muted px-5 text-xs text-muted-foreground [&>span:not(:first-child)]:text-center">
-              <span>Поріг</span>
-              <span>Множник</span>
-              <span>Заокр.</span>
-              <span>Ціна</span>
-              <span>Собівартість</span>
+        {/* 2 — Вартість діє з …: only with «Фінансові дані» */}
+        {canSeeFinance && (
+          <Section
+            id="price"
+            open={open.includes('price')}
+            onToggle={toggle}
+            title={`Вартість діє з ${dmy(draft.priceFrom)}`}
+            summary={sumPrice}
+            titleExtra={edit ? <PriceDate value={draft.priceFrom} onChange={(priceFrom) => up({ priceFrom })} /> : undefined}
+          >
+            {items.length > 0 && (
+              <Field label="Приклад">
+                <Select value={example ? String(example.id) : ''} onValueChange={(v) => setExampleId(Number(v))}>
+                  <SelectTrigger className={SELECT_TRIGGER}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {items.map((i) => (
+                      <SelectItem key={i.id} value={String(i.id)}>
+                        {i.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+            <div className="flex flex-col phone:overflow-x-auto">
+              <div className="-mx-5 grid phone:min-w-[480px] min-h-8 grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 bg-muted px-5 text-xs text-muted-foreground [&>span:not(:first-child)]:text-center">
+                <span>Поріг</span>
+                <span>Множник</span>
+                <span>Заокр.</span>
+                <span>Ціна</span>
+                <span>Собівартість</span>
+              </div>
+              {TIERS.map((t, i) => {
+                const pt = parsedTiers[i]
+                const price = example && pt.mult > 0 && pt.round > 0 ? tierPrice(exCost, pt) : null
+                return (
+                  <div
+                    key={t}
+                    className={cn(
+                      'grid phone:min-w-[480px] grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 border-b border-border/60 text-[13px] last:border-b-0 [&>*:not(:first-child)]:text-center',
+                      edit ? 'py-[3px]' : 'min-h-[31px] py-[5px]',
+                    )}
+                  >
+                    <span className="num text-muted-foreground">{t}+</span>
+                    {edit ? (
+                      <>
+                        <TierInput value={draft.tiers[i].mult} unit="×" invalid={Boolean(errors[`m${i}`])} label={`Множник ${t}+`} onChange={(v) => up({ tiers: draft.tiers.map((x, k) => (k === i ? { ...x, mult: v } : x)) })} />
+                        <TierInput value={draft.tiers[i].round} unit="₴" invalid={Boolean(errors[`r${i}`])} label={`Заокруглення ${t}+`} onChange={(v) => up({ tiers: draft.tiers.map((x, k) => (k === i ? { ...x, round: v } : x)) })} />
+                      </>
+                    ) : (
+                      <>
+                        <span className="num text-muted-foreground">× {draft.tiers[i].mult}</span>
+                        <span className="num text-muted-foreground">{draft.tiers[i].round} ₴</span>
+                      </>
+                    )}
+                    <span className="num font-semibold">{price === null ? '—' : uah(price)}</span>
+                    <span className="num text-muted-foreground">{example ? uah2(exCost) : '—'}</span>
+                  </div>
+                )
+              })}
             </div>
-            {TIERS.map((t, i) => {
-              const pt = parsedTiers[i]
-              const price = example && pt.mult > 0 && pt.round > 0 ? tierPrice(exCost, pt) : null
-              return (
-                <div
-                  key={t}
-                  className={cn(
-                    'grid phone:min-w-[480px] grid-cols-[44px_minmax(0,1fr)_minmax(0,0.8fr)_56px_84px] items-center gap-2.5 border-b border-border/60 text-[13px] last:border-b-0 [&>*:not(:first-child)]:text-center',
-                    edit ? 'py-[3px]' : 'min-h-[31px] py-[5px]',
-                  )}
-                >
-                  <span className="num text-muted-foreground">{t}+</span>
-                  {edit ? (
-                    <>
-                      <TierInput value={draft.tiers[i].mult} unit="×" invalid={Boolean(errors[`m${i}`])} label={`Множник ${t}+`} onChange={(v) => up({ tiers: draft.tiers.map((x, k) => (k === i ? { ...x, mult: v } : x)) })} />
-                      <TierInput value={draft.tiers[i].round} unit="₴" invalid={Boolean(errors[`r${i}`])} label={`Заокруглення ${t}+`} onChange={(v) => up({ tiers: draft.tiers.map((x, k) => (k === i ? { ...x, round: v } : x)) })} />
-                    </>
-                  ) : (
-                    <>
-                      <span className="num text-muted-foreground">× {draft.tiers[i].mult}</span>
-                      <span className="num text-muted-foreground">{draft.tiers[i].round} ₴</span>
-                    </>
-                  )}
-                  <span className="num font-semibold">{price === null ? '—' : uah(price)}</span>
-                  <span className="num text-muted-foreground">{example ? uah2(exCost) : '—'}</span>
-                </div>
-              )
-            })}
-          </div>
-        </Section>
+          </Section>
+        )}
 
         {/* 3 — Обладнання й сумісність */}
         <Section id="equip" open={open.includes('equip')} onToggle={toggle} title="Обладнання й сумісність" summary={sumEquip}>
@@ -584,7 +619,14 @@ function GroupForm({
           </Section>
         )}
 
-        {/* 5 — Лекала: only for clothes and only in the view mode, the rows lead to another page */}
+        {/* 5 — Характеристики: an empty section is not shown in the view mode */}
+        {(edit || attributed.attributes.length > 0) && (
+          <Section id="attributes" open={open.includes('attributes')} onToggle={toggle} title="Характеристики" summary={attributed.attributes.join(' · ') || 'немає'}>
+            {edit ? <GroupAttributesEdit value={attributed} items={items} onChange={up} /> : <GroupAttributesView value={attributed} items={items} />}
+          </Section>
+        )}
+
+        {/* 6 — Лекала: only for clothes and only in the view mode, the rows lead to another page */}
         {!edit && garments && (
           <Section id="garments" open={open.includes('garments')} onToggle={toggle} title="Лекала" summary={garmentsSummary(garments)}>
             <GroupGarments {...garments} />
@@ -726,6 +768,7 @@ function FolderBody({ id, onClose, guardRef }: { id: string; onClose: () => void
 }
 
 function FolderForm({ node, nodes, onClose, guardRef }: { node: NomNode; nodes: NomNode[]; onClose: () => void; guardRef: GuardRef }) {
+  const { canEdit } = useNomAccess()
   const patch = usePatchNode()
   const initial = { name: node.name, parentId: node.parentId ?? 'root', description: node.description }
   const [mode, setMode] = useState<'view' | 'edit'>('view')
@@ -776,7 +819,7 @@ function FolderForm({ node, nodes, onClose, guardRef }: { node: NomNode; nodes: 
 
   return (
     <>
-      <PanelHead title={`Папка «${node.name}»`} onEdit={edit ? undefined : () => setMode('edit')} onClose={() => (requestLeave('close') ? onClose() : undefined)} />
+      <PanelHead title={`Папка «${node.name}»`} onEdit={edit || !canEdit ? undefined : () => setMode('edit')} onClose={() => (requestLeave('close') ? onClose() : undefined)} />
       <div className="min-h-0 flex-1 overflow-auto text-sm">
         <Section id="folder" open={open} onToggle={() => setOpen(!open)} title="Параметри папки" summary={[draft.name, parentLabel].join(' · ')}>
           {edit ? (

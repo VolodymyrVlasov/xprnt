@@ -9,6 +9,7 @@ volumes:
   postgres_design_data:
   minio_data:
   redis_data:
+  order_files:
 
 services:
   order-service:
@@ -16,6 +17,10 @@ services:
     ports:
       - "8000:8000"
     env_file: .env.dev
+    environment:
+      - FILES_DIR=/data/files
+    volumes:
+      - order_files:/data/files
     depends_on:
       postgres-order:
         condition: service_healthy
@@ -59,6 +64,13 @@ services:
     env_file: .env.dev
     environment:
       - ROLE=office
+    networks:
+      - xprnt-network
+    restart: unless-stopped
+
+  # Prices of the products; only order-service asks it, inside the network
+  calculator-service:
+    build: ./services/calculator-service
     networks:
       - xprnt-network
     restart: unless-stopped
@@ -186,10 +198,12 @@ services:
       - ./services/admin-v2/src:/app/src
       - ./services/admin-v2/public:/app/public
     environment:
-      # Clickable prototype: every /api/v1/* call is answered by MSW in the browser.
+      # Clickable prototype: /api/v1/* calls are answered by MSW in the browser.
       - VITE_USE_MOCKS=true
+      # Sections answered by order-service instead, by comma: people. Empty — the whole prototype on samples.
+      - VITE_REAL_API=${VITE_REAL_API:-}
       - VITE_IDLE_MINUTES=15
-      # Used only when mocks are switched off (Vite proxy /api → order-service).
+      # Used by VITE_REAL_API and when mocks are switched off (Vite proxy /api → order-service).
       - VITE_API_TARGET=http://order-service:8000
     networks:
       - xprnt-network

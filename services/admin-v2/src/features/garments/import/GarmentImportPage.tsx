@@ -46,7 +46,7 @@ function recognise(f: SheetFile, ix: SourceIndex): GarmentFile {
 /** /catalog/constructor/garments/import — Tpl-Import-1…4 */
 export function GarmentImportPage() {
   const templates = useGarmentTemplates()
-  const sources = useSources()
+  const sources = useSources(true)
   const navigate = useNavigate()
   if (templates.isError || sources.isError)
     return (

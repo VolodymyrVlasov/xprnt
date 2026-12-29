@@ -13,7 +13,7 @@ import { MultiRunDialog } from '@/features/calculator/MultiRunDialog'
 import { makeItem, storedConfig } from '@/features/calculator/orderItem'
 import { RecentChip } from '@/features/calculator/pickParts'
 import { loadRecent, rememberRecent } from '@/features/calculator/recent'
-import { useCalculation, useProduct, useSources } from '@/features/constructor/api'
+import { isSampleProduct, useCalculation, useProduct, useSources } from '@/features/constructor/api'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
@@ -75,7 +75,7 @@ function QuickCalc({ id, line }: { id: string; line: OrderItem | undefined }) {
   const user = useCurrentUser()
   const { put, setOpen } = useCart()
   const { data: product } = useProduct(id)
-  const sources = useSources()
+  const sources = useSources(isSampleProduct(id))
   const ix = sources.ix
   const [edited, setEdited] = useState<CalcValues | null>(() => storedConfig(line)?.values ?? null)
   const [runsOpen, setRunsOpen] = useState(false)

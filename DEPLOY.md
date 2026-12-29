@@ -92,6 +92,8 @@ JWT_SECRET=CHANGE_THIS_TO_STRONG_SECRET
 JWT_ALGORITHM=HS256
 JWT_ACCESS_TOKEN_EXPIRE_MINUTES=30
 JWT_REFRESH_TOKEN_EXPIRE_DAYS=30
+ADMIN_EMAIL=
+ADMIN_URL=http://<OFFICE_SERVER_IP>:3002
 TURBOSMS_API_KEY=
 TURBOSMS_SENDER=xprnt
 GOOGLE_CLIENT_ID=
@@ -101,7 +103,7 @@ OTP_CODE_LENGTH=6
 OTP_EXPIRE_MINUTES=5
 OTP_MAX_ATTEMPTS=3
 OTP_RESEND_COOLDOWN_SECONDS=60
-DESIGN_SERVICE_URL=http://design-service:8001
+DESIGN_SERVICE_URL=http://design-service:8000
 
 # design-service
 DESIGN_DB_URL=postgresql+asyncpg://postgres:STRONG_PASSWORD@postgres-design:5432/design_db
@@ -113,6 +115,18 @@ MINIO_SECURE=false
 # postgres
 POSTGRES_PASSWORD=STRONG_PASSWORD
 ```
+
+`JWT_SECRET` обовʼязково свій: зі стандартним order-service поза `ENV=dev` не стартує.
+
+Перший вхід: вкажіть `ADMIN_EMAIL`, після старту візьміть одноразове посилання (діє 7 днів):
+
+```bash
+docker logs order-service 2>&1 | grep "Sign-in link" | tail -1
+# якщо адміністратор забув пароль
+docker exec order-service python -m src.admin_link EMAIL
+```
+
+admin-v2 у `docker-compose.prod.yml` ще немає: до її появи посилання відкривається лише в середовищі розробки (:3002).
 
 ### 3. Встановити self-hosted runner
 

@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw'
+import { http, HttpResponse, type RequestHandler } from 'msw'
 
 import { STATUS_LABEL } from '@/features/constructor/labels'
 import { productChanges } from '@/features/constructor/model/history'
@@ -18,7 +18,6 @@ import { API, cursorPage, error, handle } from './utils'
 
 // Конструктор виробів (docs/admin-design/specs/16-cnst.md). Mock contract — names invented here are listed in the PR.
 // Products persist in localStorage (db.cnstProducts); uploaded photos live only as object URLs until reload.
-const P = `${API}/products`
 
 const files = new Map<string, string>()
 const now = () => new Date().toISOString()
@@ -107,20 +106,21 @@ function nextId() {
   return `pr-${String(n).padStart(3, '0')}`
 }
 
-export const productHandlers = [
+/** `base`: with the products of the server the samples answer beside them (lib/env.ts) */
+export const productHandlers = (base = API): RequestHandler[] => [
   http.get(
-    `${API}/product-templates`,
+    `${base}/product-templates`,
     handle(({ user }) => denied(user) ?? HttpResponse.json(productTemplates())),
   ),
   http.get(
-    P,
+    `${base}/products`,
     handle(({ url, user }) => {
       const sort = SORTS[url.searchParams.get('sort') ?? 'updated'] ?? SORTS.updated
       return HttpResponse.json(cursorPage(url, filtered(url).filter((p) => readable(user, p)).sort(sort).map((p) => (url.searchParams.get('calculator') === 'on' ? { ...row(p), fromPrice: fromPrice(p) } : row(p)))))
     }),
   ),
   http.get(
-    `${P}/facets`,
+    `${base}/products/facets`,
     handle(({ url, user }) => {
       const no = denied(user)
       if (no) return no
@@ -132,11 +132,11 @@ export const productHandlers = [
   ),
   // the nomenclature + equipment snapshot the editor derives its lists from (invented: GET /products/sources)
   http.get(
-    `${P}/sources`,
+    `${base}/products/sources`,
     handle(() => HttpResponse.json(productSources())),
   ),
   http.post(
-    `${P}/files`,
+    `${base}/products/files`,
     handle(async ({ request, user }) => {
       const no = denied(user)
       if (no) return no
@@ -152,7 +152,7 @@ export const productHandlers = [
     }),
   ),
   http.post(
-    P,
+    `${base}/products`,
     handle(async ({ request, user }) => {
       const no = denied(user)
       if (no) return no
@@ -184,14 +184,14 @@ export const productHandlers = [
     }),
   ),
   http.get(
-    `${P}/:id`,
+    `${base}/products/:id`,
     handle(({ params, user }) => {
       const p = db.cnstProducts.find((x) => x.id === params.id && readable(user, x))
       return p ? HttpResponse.json(detail(p)) : error(404, 'Виріб не знайдено')
     }),
   ),
   http.get(
-    `${P}/:id/history`,
+    `${base}/products/:id/history`,
     handle(({ params, user }) => {
       const no = denied(user)
       if (no) return no
@@ -201,7 +201,7 @@ export const productHandlers = [
   ),
   // save everything; enabling goes through validation — with errors the changes are saved, the status stays
   http.put(
-    `${P}/:id`,
+    `${base}/products/:id`,
     handle(async ({ params, request, user }) => {
       const no = denied(user)
       if (no) return no
@@ -226,7 +226,7 @@ export const productHandlers = [
     }),
   ),
   http.post(
-    `${P}/:id/duplicate`,
+    `${base}/products/:id/duplicate`,
     handle(({ params, user }) => {
       const no = denied(user)
       if (no) return no
@@ -244,7 +244,7 @@ export const productHandlers = [
   ),
   // the journal switch «Калькулятор»: on = enabled (validated), off = disabled
   http.put(
-    `${P}/:id/status`,
+    `${base}/products/:id/status`,
     handle(async ({ params, request, user }) => {
       const no = denied(user)
       if (no) return no
@@ -265,7 +265,7 @@ export const productHandlers = [
   ),
   // validation of the stored product, or of the draft sent in the body
   http.post(
-    `${P}/:id/validate`,
+    `${base}/products/:id/validate`,
     handle(async ({ params, request, user }) => {
       const no = denied(user)
       if (no) return no
@@ -278,7 +278,7 @@ export const productHandlers = [
   // the calculator: price, layouts and wrong values. An admin may send the unsaved product of the constructor in the body.
   // audience=site — the answer of the public site: no rows of the price and no result fields
   http.post(
-    `${P}/:id/calculate`,
+    `${base}/products/:id/calculate`,
     handle(
       async ({ params, request, user }) => {
         const body = (await request.json()) as { values: CalcValues; audience?: Audience; product?: Product }
@@ -297,7 +297,7 @@ export const productHandlers = [
   ),
   // the code on the test values; works for /products/new — the draft product comes in the body
   http.post(
-    `${P}/:id/calculation/preview`,
+    `${base}/products/:id/calculation/preview`,
     handle(
       async ({ request, user }) => {
         const no = denied(user)

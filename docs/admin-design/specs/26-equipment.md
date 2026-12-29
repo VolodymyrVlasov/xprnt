@@ -59,3 +59,9 @@ Boards: [Help-Equipment](../screens/Help-Equipment.html)
 
 ## Поломка обладнання із замовлення
 Boards: [Orders-Basis-Equip](../screens/Orders-Basis-Equip.html), [Orders-Breakdown](../screens/Orders-Breakdown.html). Логіка — [09-orders.md](09-orders.md), «Створити на підставі».
+
+## Правки 30.12.2026 · Опція обладнання (припущення Claude)
+Boards: [Equip-Card](../screens/Equip-Card.html)
+
+- У розгорнутому рядку опції: «Друк» (— · односторонній · двосторонній), «Плотерна різка» (— · Kiss-cut · Die-cut · Стікерпак), «Мін. кількість» в одиницях машини.
+- API: options[].sides, options[].cutType, options[].minUnits.

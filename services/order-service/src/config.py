@@ -23,13 +23,11 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = ""
     ADMIN_URL: str = "http://localhost:3002"
 
-    # TurboSMS
-    TURBOSMS_API_KEY: str = ""
-    TURBOSMS_SENDER: str = "xprnt"
+    # Keys of the services are entered in «Модулі» and stored encrypted with this secret; empty — with JWT_SECRET.
+    # When it is lost, the keys must be entered again.
+    MODULE_KEYS_SECRET: str = ""
 
-    # Google OAuth
-    GOOGLE_CLIENT_ID: str = ""
-    GOOGLE_CLIENT_SECRET: str = ""
+    # where Google returns a client of the site; an employee returns to ADMIN_URL
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
 
     # OTP
@@ -39,10 +37,15 @@ class Settings(BaseSettings):
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
 
     # Internal service URLs
-    DESIGN_SERVICE_URL: str = "http://design-service:8001"
+    DESIGN_SERVICE_URL: str = "http://design-service:8000"
+    CALCULATOR_SERVICE_URL: str = "http://calculator-service:8002"
 
-    # Exchange rate fallback (EUR → UAH)
+    # Rates until the National Bank has answered or the admin has set the own ones
     EUR_UAH_RATE: Decimal = Decimal("43.50")
+    USD_UAH_RATE: Decimal = Decimal("41.50")
+
+    # Pictures, photos and training files of the admin panel
+    FILES_DIR: str = "files"
 
     @model_validator(mode="after")
     def _own_secret(self) -> "Settings":

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
+import type { AiSettings } from '@/features/chats/aiTypes'
 import { canWrite, fillTemplate } from '@/features/chats/rules'
 import type { Channel, ChatContext, ChatEvent, ChatFile, ChatSettings, IncomingMessage, RoomMessage, RoomRow } from '@/features/chats/types'
 import { now } from '@/lib/clock'
@@ -19,6 +20,7 @@ import { API, error, handle } from './utils'
 // «Чати» (specs/10-notif.md). Mock contract — to be confirmed with the backend.
 
 const store = () => chatStore.get()
+export const aiError = (ai: AiSettings) => (ai.auto.on && !(ai.auto.minutes >= 1 && ai.auto.minutes <= 60) ? 'Відповідь ШІ: через 1–60 хв' : ai.model === 'local' && !ai.server.trim() ? 'Вкажіть адресу локальної моделі' : null)
 const nameOf = (u: Pick<User, 'name' | 'lastname'>) => `${u.name} ${u.lastname ?? ''}`.trim()
 type Ctx = Parameters<Parameters<typeof handle>[0]>[0]
 const saveAll = () => {
@@ -147,8 +149,8 @@ export const chatHandlers = [
       const p = (await request.json()) as Partial<ChatSettings>
       if (p.slaMinutes !== undefined && !(p.slaMinutes >= 1 && p.slaMinutes <= 1440)) return error(422, 'Час нагадування: від 1 до 1 440 хв')
       if (p.templates?.some((t) => !t.name.trim() || !t.text.trim())) return error(422, 'Заповніть назву й текст відповіді')
-      if (p.ai?.auto.on && !(p.ai.auto.minutes >= 1 && p.ai.auto.minutes <= 60)) return error(422, 'Відповідь ШІ: через 1–60 хв')
-      if (p.ai?.model === 'local' && !p.ai.server.trim()) return error(422, 'Вкажіть адресу локальної моделі')
+      const wrong = p.ai && aiError(p.ai)
+      if (wrong) return error(422, wrong)
       if (p.auto?.on && !p.auto.text.trim()) return error(422, 'Напишіть текст автовідповіді')
       Object.assign(store().settings, p)
       chatStore.save()
@@ -362,7 +364,7 @@ export const chatHandlers = [
       let contact = db.contacts.find((x) => x.id === b.contactId)
       if (!contact && b.contact) {
         if (!b.contact.name.trim()) return error(422, 'Вкажіть імʼя')
-        contact = { id: crypto.randomUUID(), name: b.contact.name.trim(), points: b.contact.phone.trim() ? [{ kind: 'phone', value: b.contact.phone.trim() }] : [], addresses: [], balance: 0, orders_count: 0, orders_sum: 0, last_order_at: null, manager_name: nameOf(user), since: now().toISOString().slice(0, 10), note: '', duplicate_of: null, archived: false, contract: null }
+        contact = { id: crypto.randomUUID(), name: b.contact.name.trim(), points: b.contact.phone.trim() ? [{ kind: 'phone', value: b.contact.phone.trim() }] : [], addresses: [], balance: 0, ordersCount: 0, ordersSum: 0, lastOrderAt: null, managerName: nameOf(user), since: now().toISOString().slice(0, 10), note: '', duplicateOf: null, contract: null }
         db.contacts.unshift(contact)
       }
       if (!contact) return error(404, 'Контакт не знайдено')

@@ -5,10 +5,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.database import AsyncSessionLocal
-from src.models.reference import CompanyTypes, DeliveryTypes, MeasurementUnits, Roles, Teams
+from src.models.reference import Roles, Teams
 from src.models.staff import Branches, Employees
 from src.models.user import Users
 from src.services.access import STAFF_ROLES, link_token
+from src.services.modules import seed_programs
+from src.services.office import seed_reasons
 
 logger = logging.getLogger(__name__)
 
@@ -17,9 +19,8 @@ async def seed_reference_data() -> None:
     async with AsyncSessionLocal() as db:
         await _seed_roles(db)
         await _seed_teams(db)
-        await _seed_company_types(db)
-        await _seed_measurement_units(db)
-        await _seed_delivery_types(db)
+        await seed_reasons(db)
+        await seed_programs(db)
 
 
 async def seed_staff() -> None:
@@ -47,53 +48,6 @@ async def _seed_teams(db: AsyncSession) -> None:
         if not result.scalar_one_or_none():
             db.add(Teams(name=name))
             logger.info("Seeded team: %s", name)
-    await db.commit()
-
-
-async def _seed_company_types(db: AsyncSession) -> None:
-    entries = [
-        {"name": "Фізична особа", "short_name": "ФО"},
-        {"name": "ФОП", "short_name": "ФОП"},
-        {"name": "Товариство з обмеженою відповідальністю", "short_name": "ТОВ"},
-        {"name": "Акціонерне товариство", "short_name": "АТ"},
-    ]
-    for entry in entries:
-        result = await db.execute(select(CompanyTypes).where(CompanyTypes.name == entry["name"]))
-        if not result.scalar_one_or_none():
-            db.add(CompanyTypes(**entry))
-            logger.info("Seeded company type: %s", entry["name"])
-    await db.commit()
-
-
-async def _seed_measurement_units(db: AsyncSession) -> None:
-    entries = [
-        {"measurement_unit": "шт", "classifier": "EA"},
-        {"measurement_unit": "м²", "classifier": "MTK"},
-        {"measurement_unit": "м.п.", "classifier": "MTR"},
-        {"measurement_unit": "компл", "classifier": "SET"},
-        {"measurement_unit": "мм", "classifier": "MM"},
-    ]
-    for entry in entries:
-        result = await db.execute(
-            select(MeasurementUnits).where(MeasurementUnits.measurement_unit == entry["measurement_unit"])
-        )
-        if not result.scalar_one_or_none():
-            db.add(MeasurementUnits(**entry))
-            logger.info("Seeded measurement unit: %s", entry["measurement_unit"])
-    await db.commit()
-
-
-async def _seed_delivery_types(db: AsyncSession) -> None:
-    entries = [
-        {"name": "Нова Пошта", "description": "Доставка Новою Поштою"},
-        {"name": "Самовивіз", "description": "Самовивіз з офісу"},
-        {"name": "Кур'єр", "description": "Кур'єрська доставка по Києву"},
-    ]
-    for entry in entries:
-        result = await db.execute(select(DeliveryTypes).where(DeliveryTypes.name == entry["name"]))
-        if not result.scalar_one_or_none():
-            db.add(DeliveryTypes(**entry))
-            logger.info("Seeded delivery type: %s", entry["name"])
     await db.commit()
 
 

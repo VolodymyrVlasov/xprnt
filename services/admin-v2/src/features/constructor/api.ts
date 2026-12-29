@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { useAuthStore, useRole } from '@/features/auth/authStore'
 import { api, API_BASE, ApiError } from '@/lib/api'
+import { SAMPLE_PRODUCTS } from '@/lib/env'
 import type { CursorPage } from '@/types'
 
 import { indexSources } from './model/sources'
@@ -35,6 +36,11 @@ export const productKeys = {
   one: (id: string) => ['products', 'one', id] as const,
 }
 
+/** a product of the seed: only the lines of the sample orders have one */
+export const isSampleProduct = (id: string | null | undefined) => /^pr-\d+$/.test(id ?? '')
+const base = (sample: boolean) => `${sample ? SAMPLE_PRODUCTS : ''}/products`
+const at = (id: string) => `${base(isSampleProduct(id))}/${id}`
+
 const REF = { staleTime: 5 * 60_000 }
 
 export const useTemplates = () => useQuery({ queryKey: ['product-templates'], queryFn: ({ signal }) => api.get<ProductTemplate[]>('/product-templates', undefined, signal), staleTime: Infinity })
@@ -43,8 +49,8 @@ export const useTemplates = () => useQuery({ queryKey: ['product-templates'], qu
 export const useCategories = () => useQuery({ queryKey: ['catalog', 'categories'], queryFn: ({ signal }) => api.get<Category[]>('/catalog/categories', undefined, signal), staleTime: Infinity })
 
 /** nomenclature + equipment snapshot; refetched when the editor opens so new items show up enabled */
-export function useSources() {
-  const q = useQuery({ queryKey: ['products', 'sources'], queryFn: ({ signal }) => api.get<Sources>('/products/sources', undefined, signal), ...REF, refetchOnMount: 'always' })
+export function useSources(sample = false) {
+  const q = useQuery({ queryKey: ['products', 'sources', base(sample)], queryFn: ({ signal }) => api.get<Sources>(`${base(sample)}/sources`, undefined, signal), ...REF, refetchOnMount: 'always' })
   const ix = useMemo(() => (q.data ? indexSources(q.data) : null), [q.data])
   return { ...q, ix }
 }
@@ -67,7 +73,7 @@ export function useProductFacets(f: ProductFilters) {
 }
 
 export function useProduct(id: string) {
-  return useQuery({ queryKey: productKeys.one(id), queryFn: ({ signal }) => api.get<ProductDetail>(`/products/${id}`, undefined, signal), enabled: id !== 'new' })
+  return useQuery({ queryKey: productKeys.one(id), queryFn: ({ signal }) => api.get<ProductDetail>(at(id), undefined, signal), enabled: id !== 'new' })
 }
 
 /** save result: with validation errors the changes are saved, the status stays */
@@ -79,21 +85,21 @@ export interface SaveResult {
 export type ProductInput = Omit<Product, 'id' | 'updatedAt' | 'updatedBy'>
 
 /** «Хронологія змін»: the newest first, admin only */
-export const useProductHistory = (id: string | null) => useQuery({ queryKey: [...productKeys.all, 'history', id], queryFn: ({ signal }) => api.get<ProductEvent[]>(`/products/${id}/history`, undefined, signal), enabled: id !== null })
+export const useProductHistory = (id: string | null) => useQuery({ queryKey: [...productKeys.all, 'history', id], queryFn: ({ signal }) => api.get<ProductEvent[]>(`${at(id!)}/history`, undefined, signal), enabled: id !== null })
 
 export const createProduct = (p: ProductInput) => api.post<SaveResult>('/products', p)
-export const saveProduct = (p: Product) => api.put<SaveResult>(`/products/${p.id}`, p)
-export const setProductStatus = (id: string, status: ProductStatus) => api.put<ProductDetail>(`/products/${id}/status`, { status })
-export const duplicateProduct = (id: string) => api.post<ProductDetail>(`/products/${id}/duplicate`)
-export const validateProduct = (id: string, product?: Product) => api.post<ValidationResult>(`/products/${id}/validate`, product ? { product } : {})
+export const saveProduct = (p: Product) => api.put<SaveResult>(at(p.id), p)
+export const setProductStatus = (id: string, status: ProductStatus) => api.put<ProductDetail>(`${at(id)}/status`, { status })
+export const duplicateProduct = (id: string) => api.post<ProductDetail>(`${at(id)}/duplicate`)
+export const validateProduct = (id: string, product?: Product) => api.post<ValidationResult>(`${at(id)}/validate`, product ? { product } : {})
 export const previewCalculation = (id: string, product: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>, values: CalcValues, signal?: AbortSignal) =>
-  api.post<Preview>(`/products/${id}/calculation/preview`, { product, values }, signal)
+  api.post<Preview>(`${at(id)}/calculation/preview`, { product, values }, signal)
 
 /** one request of the calculator: the same values are asked for once, whoever shows them */
 export const calculationQuery = (id: string, values: CalcValues | null, audience: Audience, product?: Pick<Product, 'params' | 'templateKey' | 'tech' | 'calculation'>) =>
   queryOptions({
     queryKey: ['products', 'calculate', id, audience, values, product],
-    queryFn: ({ signal }) => api.post<CalculateResponse>(`/products/${id}/calculate`, { values, audience, product }, signal),
+    queryFn: ({ signal }) => api.post<CalculateResponse>(`${at(id)}/calculate`, { values, audience, product }, signal),
     enabled: values !== null,
     retry: false,
     staleTime: 60_000,

@@ -1,6 +1,68 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`sign-in, employees and branches give way to the server, the rest stays 1`] = `
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > catalog 1`] = `
+[
+  "DELETE /equipment/folders/:id",
+  "GET /dictionaries",
+  "GET /equipment",
+  "GET /equipment/folders",
+  "GET /equipment/items",
+  "GET /equipment/items/:id",
+  "GET /equipment/items/:id/events",
+  "GET /equipment/usage",
+  "GET /exchange-rates",
+  "GET /nomenclature/groups/:id",
+  "GET /nomenclature/items",
+  "GET /nomenclature/items/:id",
+  "GET /nomenclature/items/:id/movements",
+  "GET /nomenclature/items/:id/rolls",
+  "GET /nomenclature/mode-usage",
+  "GET /nomenclature/tree",
+  "GET /settings/fx",
+  "GET /suppliers",
+  "PATCH /nomenclature/nodes/:id",
+  "POST /equipment/files",
+  "POST /equipment/folders",
+  "POST /equipment/items",
+  "POST /equipment/items/:id/duplicate",
+  "POST /equipment/items/:id/events",
+  "POST /exchange-rates/preview",
+  "POST /nomenclature/items",
+  "POST /nomenclature/items/:id/duplicate",
+  "POST /nomenclature/items/bulk-assign",
+  "POST /nomenclature/nodes",
+  "POST /nomenclature/rolls/:id/close",
+  "PUT /dictionaries",
+  "PUT /equipment/folders/:id",
+  "PUT /equipment/items/:id",
+  "PUT /equipment/items/:id/folder",
+  "PUT /exchange-rates",
+  "PUT /nomenclature/groups/:id",
+  "PUT /nomenclature/items/:id",
+]
+`;
+
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > products 1`] = `
+[
+  "GET /catalog/categories",
+  "GET /product-templates",
+  "GET /products",
+  "GET /products/:id",
+  "GET /products/:id/history",
+  "GET /products/facets",
+  "GET /products/sources",
+  "POST /products",
+  "POST /products/:id/calculate",
+  "POST /products/:id/calculation/preview",
+  "POST /products/:id/duplicate",
+  "POST /products/:id/validate",
+  "POST /products/files",
+  "PUT /products/:id",
+  "PUT /products/:id/status",
+]
+`;
+
+exports[`sections of VITE_REAL_API give way to the server, the rest stays 1`] = `
 [
   "DELETE /users/me/sessions/:id",
   "DELETE /work-schedules/:id",

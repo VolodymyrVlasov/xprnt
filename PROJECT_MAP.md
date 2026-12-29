@@ -5,9 +5,9 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 ## Detailed service maps
 | Service | Map file | State |
 |---|---|---|
-| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API, 30 tables |
+| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API |
 | design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) | Upload, previews, claim |
-| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request; not deployed |
+| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request of order-service |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
 | admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
 | admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site, T-shirt design editor, client contracts and public offer — map 2026-12-28 |
@@ -24,7 +24,7 @@ xprnt/
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
 ├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v63, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
-│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (8 migrations)
+│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
 │   ├── calculator-service/    ← FastAPI, formulas and prices
 │   ├── sync-service/          ← FastAPI stub, src/main.py
@@ -43,7 +43,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 | design-service | Python API | 8001 | FastAPI 0.115.6 / SQLAlchemy 2 / MinIO | PostgreSQL design_db | design-service |
 | sync-service (vps) | Python stub | 8002 | FastAPI 0.115.6 | — | sync-service-vps |
 | sync-service (office) | Python stub | 8003 | FastAPI 0.115.6 | — | sync-service-office |
-| calculator-service | Product calculation | — (not in compose) | FastAPI (unpinned) | — | — |
+| calculator-service | Product calculation | 8002 (inside the network) | FastAPI (unpinned) | — | — |
 | admin (v1) | React SPA | 3001 | React 19 / react-admin 5 / Vite 8 | — | xprnt-admin |
 | admin-v2 | React SPA (prototype) | 3002 | React 19 / TS / Vite 8 / Tailwind 4 / shadcn/ui / MSW | — (mocks) | xprnt-admin-v2 |
 | postgres-order | PostgreSQL | 5432 | postgres:16 | order_db | postgres-order |
@@ -137,8 +137,8 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 
 ## Infrastructure (docker-compose.prod.yml)
 Деталі — DEPLOY.md.
-- Включено: order-service, design-service, sync-service-office, admin (v1), postgres-order, postgres-design, minio, redis.
-- Виключено: sync-service-vps (лише на VPS), pgadmin, admin-v2, calculator-service.
+- Включено: order-service, calculator-service, design-service, sync-service-office, admin (v1), postgres-order, postgres-design, minio, redis.
+- Виключено: sync-service-vps (лише на VPS), pgadmin, admin-v2.
 - Порти прив'язані до 127.0.0.1 (назовні через nginx); `restart: always`; `env_file: .env.prod` (на сервері, не в git).
 - admin (v1) у проді — той самий Vite dev server (Dockerfile.dev), src/ змонтовано read-only з /opt/xprnt/repo.
 - sync-service-office: порт 127.0.0.1:8002:8000 (у dev-compose досі 8003:8002 — баг).
@@ -146,7 +146,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 ## CI/CD
 | Workflow | Файл | Тригер | Runner | Що робить |
 |---|---|---|---|---|
-| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service (pytest, Python 3.12); Docker build check (після трьох тестів: збірка order/design/sync); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
+| CI | `.github/workflows/ci.yml` | push/PR → main, develop | ubuntu-latest | Test order-service, Test design-service, Test sync-service, Test calculator-service (pytest, Python 3.12); Docker build check (після чотирьох тестів: збірка order/design/sync/calculator); Test admin-v2 (Node 22: npm ci, lint, `tsc -b`, `npm run test --if-present`, build) |
 | Deploy → Office Server | `.github/workflows/deploy-office.yml` | push → main | self-hosted [office] (SVR) | git reset на origin/main → .env.prod → compose down → infra → alembic upgrade (order, design) → compose up --build → curl /health 8000/8001/8002 |
 | Release | `.github/workflows/release.yml` | push → main | ubuntu-latest | Перша версія з `services/admin-v2/src/features/about/releases.json` → позначка `vX.Y.Z` і GitHub Release зі списком змін; якщо позначка вже є, нічого не робить |
 

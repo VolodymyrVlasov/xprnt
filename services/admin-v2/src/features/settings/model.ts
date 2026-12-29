@@ -108,7 +108,7 @@ export function discountError(lines: Array<{ price: number; discount?: number }>
 // ---------------------------------------------------------------- rates
 /** the rate of the National Bank with the reserve, always up to a kopiyka */
 export const withReserve = (nbu: number, pct: number) => Math.ceil(nbu * (100 + pct) - 1e-6) / 100
-export const nextRates = (r: RateRule, own: Rates, nbu: Rates): Rates => (r.mode === 'daily' ? { EUR: withReserve(nbu.EUR, r.reservePct), USD: withReserve(nbu.USD, r.reservePct) } : own)
+export const nextRates = (r: RateRule, own: Rates, nbu: Rates | undefined): Rates => (r.mode === 'daily' && nbu ? { EUR: withReserve(nbu.EUR, r.reservePct), USD: withReserve(nbu.USD, r.reservePct) } : own)
 
 // ---------------------------------------------------------------- dictionaries
 export const DICTIONARY_LABEL: Record<DictionaryKey, string> = {

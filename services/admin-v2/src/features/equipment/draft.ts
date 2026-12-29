@@ -6,7 +6,7 @@ import { nInt, nNum, parseNum } from '@/features/nomenclature/format'
 
 import { DEFAULT_ICON } from './icons'
 import { TIERS } from './pricing'
-import type { Carrier, Currency, Equipment, EquipmentDetail, TrainingMaterial } from './types'
+import type { Carrier, Currency, CutType, Equipment, EquipmentDetail, TrainingMaterial } from './types'
 
 export interface OptionDraft {
   key: string
@@ -20,6 +20,13 @@ export interface OptionDraft {
   currency: Currency
   multipliers: string[]
   rounding: string[]
+  /** in the machine unit */
+  minUnits: string
+  /** printed sides; null — not a print */
+  sides: number | null
+  cutType: CutType | null
+  /** the server's prices when the cost is hidden */
+  prices: number[] | null
 }
 
 export interface LengthDraft {
@@ -78,6 +85,10 @@ export function blankOption(): OptionDraft {
     multipliers: TIERS.map(() => '1'),
     // Equip-New: tier 1 — 5 ₴, then 1 ₴
     rounding: TIERS.map((_, i) => (i === 0 ? '5' : '1')),
+    minUnits: '',
+    sides: null,
+    cutType: null,
+    prices: null,
   }
 }
 
@@ -139,10 +150,14 @@ export function toDraft(e: EquipmentDetail): EquipmentDraft {
       required: o.required,
       toggleable: o.toggleable,
       maxLengthMm: txt(o.maxLengthMm),
-      cost: o.cost < 1 ? o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
+      cost: o.cost === null ? '' : o.cost < 1 ? o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : o.cost.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 3 }),
       currency: o.currency,
-      multipliers: o.multipliers.map((m) => nNum(m, 3)),
-      rounding: o.rounding.map((r) => nNum(r, 2)),
+      multipliers: (o.multipliers ?? []).map((m) => nNum(m, 3)),
+      rounding: (o.rounding ?? []).map((r) => nNum(r, 2)),
+      minUnits: txt(o.minUnits || null),
+      sides: o.sides ?? null,
+      cutType: o.cutType ?? null,
+      prices: o.multipliers ? null : (o.prices ?? null),
     })),
     trainingMaterials: e.trainingMaterials.map((m) => ({ ...m })),
   }
@@ -182,6 +197,9 @@ export function fromDraft(d: EquipmentDraft): Partial<Equipment> {
       currency: o.currency,
       multipliers: o.multipliers.map(num),
       rounding: o.rounding.map(num),
+      minUnits: orNull(o.minUnits),
+      sides: o.sides,
+      cutType: o.cutType,
     })),
     trainingMaterials: d.trainingMaterials,
   }

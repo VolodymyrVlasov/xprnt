@@ -23,10 +23,10 @@ export interface LengthUnits {
   units: number
 }
 
-/** One option of a machine (print mode, cut type, post-press operation). Array order = priority; the first is the default. */
 /** kiss — the sticker only, die — also the backing, pack — a sticker pack */
 export type CutType = 'kiss' | 'die' | 'pack'
 
+/** One option of a machine (print mode, cut type, post-press operation). Array order = priority; the first is the default. */
 export interface EquipmentOption {
   id: string
   name: string
@@ -43,12 +43,12 @@ export interface EquipmentOption {
   multipliers: number[]
   /** 11 tiers, ₴ step rounded UP */
   rounding: number[]
-  /** minimal quantity in the machine unit (DTF: metres of film) — no UI yet */
-  minUnits?: number
-  /** printed sides of a print option (4+0 → 1, 4+4 → 2) — no UI yet */
-  sides?: number
-  /** what a plotter option cuts — no UI yet; the sticker formula depends on it */
-  cutType?: CutType
+  /** minimal quantity in the machine unit (DTF: metres of film) */
+  minUnits?: number | null
+  /** printed sides of a print option (4+0 → 1, 4+4 → 2) */
+  sides?: number | null
+  /** what a plotter option cuts; the sticker formula depends on it */
+  cutType?: CutType | null
 }
 
 export interface TrainingMaterial {
@@ -153,8 +153,17 @@ export interface EquipmentPage {
 }
 
 /** Card payload: the machine + the URL of its uploaded picture */
-export interface EquipmentDetail extends Equipment {
+export interface EquipmentDetail extends Omit<Equipment, 'options'> {
   imageUrl: string | null
+  /** without «Фінансові дані» the cost and the multipliers are null; `prices` — the 11 prices the server has counted */
+  options: OptionDetail[]
+}
+
+export type OptionDetail = Omit<EquipmentOption, 'cost' | 'multipliers' | 'rounding'> & {
+  cost: number | null
+  multipliers: number[] | null
+  rounding: number[] | null
+  prices?: number[] | null
 }
 
 /** GET /equipment/usage — where an option is used */

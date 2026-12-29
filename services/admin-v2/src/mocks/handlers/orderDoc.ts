@@ -72,8 +72,8 @@ export function clientOf(o: Order) {
   if (o.contact_id !== undefined && o.contact_id !== null) return { contact_id: o.contact_id, payer_company_id: o.payer_company_id ?? null }
   const company = db.clientCompanies.find((c) => c.id === o.customer_id)
   if (company) {
-    const m = db.members.find((x) => x.company_id === company.id && x.is_main) ?? db.members.find((x) => x.company_id === company.id)
-    return { contact_id: m?.contact_id ?? null, payer_company_id: company.id }
+    const m = db.members.find((x) => x.companyId === company.id && x.isMain) ?? db.members.find((x) => x.companyId === company.id)
+    return { contact_id: m?.contactId ?? null, payer_company_id: company.id }
   }
   return { contact_id: db.contacts.some((c) => c.id === o.customer_id) ? o.customer_id : null, payer_company_id: null }
 }

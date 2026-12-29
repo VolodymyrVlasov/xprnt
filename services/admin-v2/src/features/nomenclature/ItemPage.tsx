@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Copy, History, Plus, SearchX, Undo2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -19,16 +19,18 @@ import { notImplemented } from '@/lib/notImplemented'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
+import { useNomAccess } from './access'
 import { AddSourceDialog, type SourceKind } from './AddSourceDialog'
+import { attributeValuesOf, colorValues } from './attributes'
 import { DRY_LABEL } from './drying'
 import { type GroupDetail, type ItemDetail, useDuplicateItem, useEquipment, useFx, useGroup, useItem, useModeUsage, useSaveItem, useSuppliers, useTree } from './api'
 import { UNIT_LABEL } from './filters'
 import { nDec, nInt, nNum, parseNum, pct, uah2 } from './format'
 import { coatingGroupsOf, SELECT_TRIGGER } from './helpers'
-import { CardRule, Grip, NomCard, RemovableChip, SortableRows } from './parts'
+import { CardRule, Grip, NomCard, RemovableChip, SortableRows, ValueChip } from './parts'
 import { costUah, kRoll, margin, tierPrice } from './pricing'
 import { PriceHistory, StockTab } from './RollStock'
-import { TIERS, type Currency, type Equipment, type Finishing, type Item, type NomNode, type RollParams } from './types'
+import { TIERS, type Currency, type Equipment, type Finishing, type CupSpec, type Item, type NomNode, type RollParams } from './types'
 
 type Tab = 'data' | 'stock' | 'history'
 type TierText = { mult: string; round: string }[]
@@ -36,6 +38,16 @@ type TierText = { mult: string; round: string }[]
 const DISABLED = 'disabled:bg-background disabled:text-muted-foreground'
 const UNIT_INPUT = 'pl-3.5 pr-12 text-left'
 const tierText = (t: { mult: number; round: number }[]): TierText => t.map((x) => ({ mult: nNum(x.mult, 3), round: nNum(x.round, 2) }))
+
+/** goods and works are counted by the piece: a format is not required */
+const pieces = (g: GroupDetail | undefined) => g?.unit === 'pcs' || g?.unit === 'op'
+const BLANK_CUP: CupSpec = { heightMm: 0, diameterMm: 0, printWidthMm: 0, printHeightMm: 0, colorHandle: false }
+const CUP_FIELDS = [
+  ['heightMm', 'Висота'],
+  ['diameterMm', 'Діаметр'],
+  ['printWidthMm', 'Друк · ширина'],
+  ['printHeightMm', 'Друк · висота'],
+] as const
 
 function blankItem(groupId: string, group: GroupDetail | undefined): Item {
   const roll = group?.unit === 'm2'
@@ -50,7 +62,7 @@ function blankItem(groupId: string, group: GroupDetail | undefined): Item {
     cost: { value: 0, currency: 'EUR' },
     tiers: null,
     finishing: null,
-    sizes: roll ? [] : [{ id: 's0', w: 320, h: 450, stock: 0 }],
+    sizes: roll || group?.service ? [] : [{ id: 's0', w: pieces(group) ? 0 : 320, h: pieces(group) ? 0 : 450, stock: 0 }],
     rollWidths: roll ? [{ id: 'w0', width: 610, lengthM: 30, restMp: 0 }] : [],
     roll: null,
     dryHours: null,
@@ -64,6 +76,7 @@ export function ItemPage() {
   const [params] = useSearchParams()
   const isNew = id === 'new'
   const q = useItem(isNew ? null : Number(id))
+  const { canEdit } = useNomAccess()
   const tree = useTree()
   const groupId = isNew ? (params.get('groupId') ?? tree.data?.find((n) => n.kind === 'group')?.id ?? null) : (q.data?.groupId ?? null)
   const group = useGroup(groupId)
@@ -71,8 +84,10 @@ export function ItemPage() {
   const [tab, setTab] = useState<Tab>(params.get('tab') === 'stock' && !isNew ? 'stock' : 'data')
 
   if (!isNew && q.isError) return <StateBlock icon={<SearchX className="size-7" />} tone="error" title="Позицію не знайдено" text={(q.error as Error).message} />
+  if (isNew && (!canEdit || (tree.data && !groupId))) return <Navigate to="/catalog/nomenclature" replace />
   if ((!isNew && !q.data) || !group.data || !groupId) return <ItemSkeleton />
-  return <ItemForm key={`${id}:${q.dataUpdatedAt}`} detail={q.data ?? null} initial={q.data ?? blankItem(groupId, group.data)} tab={tab} setTab={setTab} />
+  const initial = q.data ? { ...q.data, cost: q.data.cost ?? { value: 0, currency: 'UAH' as const } } : blankItem(groupId, group.data)
+  return <ItemForm key={`${id}:${q.dataUpdatedAt}`} detail={q.data ?? null} initial={initial} tab={tab} setTab={setTab} />
 }
 
 function ItemSkeleton() {
@@ -88,6 +103,7 @@ function ItemSkeleton() {
 }
 
 function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null; initial: Item; tab: Tab; setTab: (t: Tab) => void }) {
+  const { canEdit, canSeeFinance } = useNomAccess()
   const navigate = useNavigate()
   const isNew = detail === null
   const [draft, setDraft] = useState<Item>(() => structuredClone(initial))
@@ -103,15 +119,17 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
 
   const [costText, setCostText] = useState(() => (initial.cost.value ? nDec(initial.cost.value, initial.cost.value < 1 ? 3 : 2) : ''))
   const [tiersText, setTiersText] = useState<TierText>(() => tierText(initial.tiers ?? g?.tiers ?? []))
+  const [thickText, setThickText] = useState(() => (initial.thickness ? nNum(initial.thickness, 3) : ''))
   const [warn, setWarn] = useState<{ mode: string; machine: string; products: string[] }[] | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   usePageTitle(draft.name || (isNew ? 'Нова позиція' : null))
 
   const up = (p: Partial<Item>) => setDraft((d) => ({ ...d, ...p }))
   const roll = draft.carrier === 'roll'
+  const cup = pieces(g) ? (draft.cup ?? null) : null
   const individual = draft.tiers !== null
   const rates = fx.data ?? { EUR: 55, USD: 50, UAH: 1 }
-  const cost = parseNum(costText)
+  const cost = draft.customerOwned ? 0 : parseNum(costText)
   const cu = cost >= 0 ? costUah({ value: cost, currency: draft.cost.currency }, rates) : NaN
   const groupRoll = g?.roll ?? null
   const rollParams: RollParams | null = draft.roll ?? groupRoll
@@ -126,6 +144,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
     setDraft(structuredClone(initial))
     setCostText(initial.cost.value ? nDec(initial.cost.value, initial.cost.value < 1 ? 3 : 2) : '')
     setTiersText(tierText(initial.tiers ?? g?.tiers ?? []))
+    setThickText(initial.thickness ? nNum(initial.thickness, 3) : '')
     setErrors({})
   }
 
@@ -151,6 +170,10 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
       cost: { ...draft.cost, value: cost },
       tiers: individual ? tiers : null,
       finishing: draft.finishing,
+      ...(g?.service ? { sizes: [], rollWidths: [], carrier: 'sheet' as const } : {}),
+      thickness: parseNum(thickText) > 0 ? parseNum(thickText) : null,
+      attributes: Object.fromEntries((g?.attributes ?? []).map((key) => [key, (draft.attributes?.[key] ?? '').trim()]).filter(([, v]) => v)),
+      cup,
       isNew,
     }
     save.mutate(body, {
@@ -167,8 +190,9 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
     if (!draft.name.trim()) e.name = 'Вкажіть назву'
     if (!(cost >= 0)) e.cost = 'Вкажіть собівартість'
     if (individual) tiers.forEach((t, i) => (!(t.mult > 0) || !(t.round > 0)) && (e[`t${i}`] = '!'))
-    if (!roll && draft.sizes.some((s) => !(s.w > 0) || !(s.h > 0))) e.sizes = 'Вкажіть розміри'
-    if (roll && draft.rollWidths.some((w) => !(w.width > 0) || !(w.lengthM > 0))) e.sizes = 'Вкажіть ширину й довжину рулону'
+    if (!g?.service && !roll && draft.sizes.some((s) => (pieces(g) ? s.w > 0 !== s.h > 0 : !(s.w > 0) || !(s.h > 0)))) e.sizes = 'Вкажіть розміри'
+    if (cup && CUP_FIELDS.some(([key]) => !(cup[key] > 0))) e.cup = 'Вкажіть розміри чашки'
+    if (!g?.service && roll && draft.rollWidths.some((w) => !(w.width > 0) || !(w.lengthM > 0))) e.sizes = 'Вкажіть ширину й довжину рулону'
     setErrors(e)
     if (Object.keys(e).length) {
       setTab('data')
@@ -185,13 +209,17 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
     <>
       {/* ---- action row ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={submit} disabled={save.isPending || !usage.data}>
-          <Check />
-          Зберегти
-        </Button>
-        <Button variant="ghost" onClick={resetToServer}>
-          Скасувати
-        </Button>
+        {canEdit && (
+          <>
+            <Button onClick={submit} disabled={save.isPending || !usage.data}>
+              <Check />
+              Зберегти
+            </Button>
+            <Button variant="ghost" onClick={resetToServer}>
+              Скасувати
+            </Button>
+          </>
+        )}
         <PageTabs
           value={tab}
           onChange={setTab}
@@ -205,7 +233,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
           <IconAction
             label="Дублювати"
             icon={Copy}
-            disabled={isNew}
+            disabled={isNew || !canEdit}
             onClick={() =>
               detail &&
               duplicate.mutate(detail.id, {
@@ -213,6 +241,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                   toast.success(`Створено копію «${detail.name}»`)
                   navigate(`/catalog/nomenclature/${c.id}`)
                 },
+                onError: (e) => toast.error('Не вдалося дублювати', { description: e.message }),
               })
             }
           />
@@ -226,110 +255,168 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
         {tab === 'data' && (
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
             {/* ---- left: Назва і облік ---- */}
-            <NomCard title="Назва і облік">
-              <Field label="Назва" error={errors.name}>
-                <Input value={draft.name} onChange={(e) => up({ name: e.target.value })} aria-invalid={Boolean(errors.name)} autoFocus={isNew} />
-              </Field>
-              <Field label="Коротка назва">
-                <Input value={draft.shortName} onChange={(e) => up({ shortName: e.target.value })} />
-              </Field>
-              <Field label="Група">
-                <Select value={draft.groupId} onValueChange={(groupId) => up({ groupId })}>
-                  <SelectTrigger className={SELECT_TRIGGER}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {groups.map((x) => (
-                      <SelectItem key={x.id} value={x.id}>
-                        {x.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <div className="grid grid-cols-2 phone:grid-cols-1 gap-4">
-                <Field label="ID">
-                  <Input value={isNew ? '' : String(draft.id)} disabled className={DISABLED} />
+            {/* native controls inside of a disabled fieldset are read-only */}
+            <fieldset disabled={!canEdit} className="m-0 min-w-0 border-none p-0 [&_[data-slot=field]_:is(input,button):disabled]:bg-background [&_[data-slot=field]_:is(input,button):disabled]:text-muted-foreground [&_[data-slot=field]_:is(input,button):disabled]:opacity-100">
+              <NomCard title="Назва і облік">
+                <Field label="Назва" error={errors.name}>
+                  <Input value={draft.name} onChange={(e) => up({ name: e.target.value })} aria-invalid={Boolean(errors.name)} autoFocus={isNew} />
                 </Field>
-                <Field label="Постачальник">
-                  <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
+                <Field label="Коротка назва">
+                  <Input value={draft.shortName} onChange={(e) => up({ shortName: e.target.value })} />
                 </Field>
-              </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_256px] phone:grid-cols-1 gap-4">
-                <Field label="Артикул">
-                  <Input value={draft.article} onChange={(e) => up({ article: e.target.value })} />
+                <Field label="Група">
+                  <Select value={draft.groupId} onValueChange={(groupId) => up({ groupId })}>
+                    <SelectTrigger className={SELECT_TRIGGER}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {groups.map((x) => (
+                        <SelectItem key={x.id} value={x.id}>
+                          {x.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
-                <Field label={DRY_LABEL}>
-                  {/* empty = the group's value (shown as the placeholder); a value overrides it */}
-                  <InputWithUnit
-                    unit="год"
-                    aria-label={`${DRY_LABEL}, год`}
-                    placeholder={String(g?.dryHours ?? 0)}
-                    value={draft.dryHours ?? ''}
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/\D/g, '')
-                      up({ dryHours: v === '' ? null : Number(v) })
-                    }}
-                    className={UNIT_INPUT}
-                  />
-                </Field>
-              </div>
-              <CardRule />
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs leading-4 font-medium text-field-label">Носій</span>
-                <WideSegmented
-                  value={draft.carrier}
-                  onChange={(carrier) =>
-                    up({
-                      carrier,
-                      sizes: carrier === 'sheet' && !draft.sizes.length ? [{ id: `s${Date.now()}`, w: 320, h: 450, stock: 0 }] : draft.sizes,
-                      rollWidths: carrier === 'roll' && !draft.rollWidths.length ? [{ id: `w${Date.now()}`, width: 610, lengthM: 30, restMp: 0 }] : draft.rollWidths,
-                    })
-                  }
-                  options={[
-                    { value: 'sheet', label: 'Аркуш' },
-                    { value: 'roll', label: 'Рулон' },
-                  ]}
-                />
-              </div>
-              {roll ? (
-                <RollRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
-              ) : (
-                <SizeRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
-              )}
-              {roll && rollParams && (
-                <>
-                  <CardRule />
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">Відходи</span>
-                    <label className="flex items-center gap-2.5 text-[13px]">
-                      Як у групі
-                      <Switch checked={draft.roll === null} onCheckedChange={(v) => up({ roll: v ? null : { ...(groupRoll ?? rollParams) } })} />
+                <div className="grid grid-cols-2 phone:grid-cols-1 gap-4">
+                  <Field label="ID">
+                    <Input value={isNew ? '' : String(draft.id)} disabled className={DISABLED} />
+                  </Field>
+                  <Field label="Постачальник">
+                    <SupplierPicker value={draft.supplierId} options={sup.data ?? []} onChange={(supplierId) => up({ supplierId })} />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_256px] phone:grid-cols-1 gap-4">
+                  <Field label="Артикул">
+                    <Input value={draft.article} onChange={(e) => up({ article: e.target.value })} />
+                  </Field>
+                  <Field label={DRY_LABEL}>
+                    {/* empty = the group's value (shown as the placeholder); a value overrides it */}
+                    <InputWithUnit
+                      unit="год"
+                      aria-label={`${DRY_LABEL}, год`}
+                      placeholder={String(g?.dryHours ?? 0)}
+                      value={draft.dryHours ?? ''}
+                      onChange={(e) => {
+                        const v = e.target.value.replace(/\D/g, '')
+                        up({ dryHours: v === '' ? null : Number(v) })
+                      }}
+                      className={UNIT_INPUT}
+                    />
+                  </Field>
+                </div>
+                {(g?.attributes?.length ?? 0) > 0 && (
+                  <>
+                    <CardRule />
+                    <div className="grid grid-cols-2 gap-4">
+                      {g!.attributes!.map((key, n) => (
+                        <Field key={key} label={key}>
+                          <Input list={`attr-${n}`} aria-label={key} value={draft.attributes?.[key] ?? ''} onChange={(e) => up({ attributes: { ...draft.attributes, [key]: e.target.value } })} />
+                          <datalist id={`attr-${n}`}>
+                            {(g!.swatches?.[key] ? colorValues({ attributes: g!.attributes!, swatches: g!.swatches }, g!.items, key) : attributeValuesOf(g!.items, key)).map((v) => (
+                              <option key={v} value={v} />
+                            ))}
+                          </datalist>
+                        </Field>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {pieces(g) && (
+                  <>
+                    <CardRule />
+                    <label className="flex items-center justify-between text-sm font-semibold">
+                      Розміри чашки
+                      <Switch checked={cup !== null} onCheckedChange={(v) => up({ cup: v ? { ...BLANK_CUP } : null })} />
                     </label>
-                  </div>
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-                    {(
-                      [
-                        ['loadMm', 'Заправка на сеанс'],
-                        ['layoutMarginMm', 'Поле на розкладку'],
-                        ['sideMarginMm', 'Поля по ширині'],
-                        ['rollWasteMm', 'Відхід на рулон'],
-                      ] as [keyof RollParams, string][]
-                    ).map(([key, label]) => (
-                      <Field key={key} label={label}>
-                        <InputWithUnit
-                          unit="мм"
-                          disabled={draft.roll === null}
-                          className={cn(UNIT_INPUT, DISABLED)}
-                          value={rollParams[key]}
-                          onChange={(e) => up({ roll: { ...rollParams, [key]: Number(e.target.value.replace(/\D/g, '')) || 0 } })}
-                        />
+                    {cup && (
+                      <>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                          {CUP_FIELDS.map(([key, label]) => (
+                            <Field key={key} label={label}>
+                              <InputWithUnit unit="мм" aria-label={label} value={cup[key] || ''} onChange={(e) => up({ cup: { ...cup, [key]: Number(e.target.value.replace(/\D/g, '')) || 0 } })} className={UNIT_INPUT} />
+                            </Field>
+                          ))}
+                        </div>
+                        {errors.cup && <p className="m-0 text-xs text-destructive">{errors.cup}</p>}
+                        <label className="flex items-center justify-between text-[13px]">
+                          Ручка в колір чашки
+                          <Switch checked={cup.colorHandle} onCheckedChange={(colorHandle) => up({ cup: { ...cup, colorHandle } })} />
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
+                {!g?.service && (
+                  <>
+                    <CardRule />
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs leading-4 font-medium text-field-label">Носій</span>
+                      <WideSegmented
+                        value={draft.carrier}
+                        onChange={(carrier) =>
+                          up({
+                            carrier,
+                            sizes: carrier === 'sheet' && !draft.sizes.length ? [{ id: `s${Date.now()}`, w: 320, h: 450, stock: 0 }] : draft.sizes,
+                            rollWidths: carrier === 'roll' && !draft.rollWidths.length ? [{ id: `w${Date.now()}`, width: 610, lengthM: 30, restMp: 0 }] : draft.rollWidths,
+                          })
+                        }
+                        options={[
+                          { value: 'sheet', label: 'Аркуш' },
+                          { value: 'roll', label: 'Рулон' },
+                        ]}
+                      />
+                    </div>
+                    {roll ? (
+                      <RollRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
+                    ) : (
+                      <SizeRows draft={draft} unit={pieces(g) ? 'шт' : 'арк'} isNew={isNew} up={up} error={errors.sizes} />
+                    )}
+                    {!roll && !pieces(g) && (
+                      <Field label="Товщина" className="w-[180px]">
+                        <InputWithUnit unit="мм" aria-label="Товщина" inputMode="decimal" value={thickText} onChange={(e) => setThickText(e.target.value.replace(/[^\d.,]/g, ''))} className={UNIT_INPUT} />
                       </Field>
-                    ))}
-                  </div>
-                </>
-              )}
-            </NomCard>
+                    )}
+                    <label className="flex items-center justify-between text-[13px]">
+                      Матеріал замовника
+                      <Switch checked={Boolean(draft.customerOwned)} onCheckedChange={(customerOwned) => up({ customerOwned })} />
+                    </label>
+                  </>
+                )}
+                {roll && rollParams && (
+                  <>
+                    <CardRule />
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">Відходи</span>
+                      <label className="flex items-center gap-2.5 text-[13px]">
+                        Як у групі
+                        <Switch checked={draft.roll === null} onCheckedChange={(v) => up({ roll: v ? null : { ...(groupRoll ?? rollParams) } })} />
+                      </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                      {(
+                        [
+                          ['loadMm', 'Заправка на сеанс'],
+                          ['layoutMarginMm', 'Поле на розкладку'],
+                          ['sideMarginMm', 'Поля по ширині'],
+                          ['rollWasteMm', 'Відхід на рулон'],
+                        ] as [keyof RollParams, string][]
+                      ).map(([key, label]) => (
+                        <Field key={key} label={label}>
+                          <InputWithUnit
+                            unit="мм"
+                            disabled={draft.roll === null}
+                            className={cn(UNIT_INPUT, DISABLED)}
+                            value={rollParams[key]}
+                            onChange={(e) => up({ roll: { ...rollParams, [key]: Number(e.target.value.replace(/\D/g, '')) || 0 } })}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </NomCard>
+            </fieldset>
 
             {/* ---- right: Ціна + Оздоблення ---- */}
             <div className="flex min-w-0 flex-col gap-[14px]">
@@ -342,7 +429,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                   </>
                 }
                 actions={
-                  individual ? (
+                  individual && canEdit ? (
                     <Button variant="ghost" size="sm" onClick={() => up({ tiers: null })}>
                       <Undo2 />
                       Скинути до групи
@@ -351,43 +438,45 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                 }
                 bodyClassName="gap-0 p-0"
               >
-                <div className="flex items-center gap-2 px-4 pt-3 pb-2">
-                  <Field label="Собівартість" error={errors.cost} className="w-[130px]">
-                    <Input value={costText} inputMode="decimal" onChange={(e) => setCostText(e.target.value)} aria-invalid={Boolean(errors.cost)} />
-                  </Field>
-                  <Field label="Валюта" className="w-[96px]">
-                    <Select value={draft.cost.currency} onValueChange={(c) => up({ cost: { ...draft.cost, currency: c as Currency } })}>
-                      <SelectTrigger className={SELECT_TRIGGER}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {(['EUR', 'USD', 'UAH'] as Currency[]).map((c) => (
-                          <SelectItem key={c} value={c}>
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                  <span className="num pt-2 pl-2 text-xs text-muted-foreground">
-                    = {Number.isFinite(cu) ? uah2(cu) : '—'}
-                    {roll ? '/м²' : ''}
-                  </span>
-                  <label className="ml-auto flex items-center gap-2.5 pt-2 text-[13px]">
-                    Індивідуальні множники
-                    <Switch
-                      checked={individual}
-                      onCheckedChange={(v) => {
-                        if (v) setTiersText(tierText(g?.tiers ?? []))
-                        up({ tiers: v ? (g?.tiers ?? []).map((t) => ({ ...t })) : null })
-                      }}
-                    />
-                  </label>
-                </div>
-                <PriceTable unitLabel={unitLabel} tiers={tiers} tiersText={tiersText} individual={individual} cost={cu} errors={errors} onTier={(i, p) => setTiersText((t) => t.map((x, j) => (j === i ? { ...x, ...p } : x)))} />
+                {canSeeFinance && (
+                  <fieldset disabled={!canEdit} className="m-0 flex min-w-0 items-center gap-2 border-none px-4 pt-3 pb-2">
+                    <Field label="Собівартість" error={errors.cost} className="w-[130px]">
+                      <Input value={draft.customerOwned ? '0' : costText} disabled={draft.customerOwned} className={DISABLED} inputMode="decimal" onChange={(e) => setCostText(e.target.value)} aria-invalid={Boolean(errors.cost)} />
+                    </Field>
+                    <Field label="Валюта" className="w-[96px]">
+                      <Select value={draft.cost.currency} onValueChange={(c) => up({ cost: { ...draft.cost, currency: c as Currency } })}>
+                        <SelectTrigger className={SELECT_TRIGGER}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(['EUR', 'USD', 'UAH'] as Currency[]).map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {c}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <span className="num pt-2 pl-2 text-xs text-muted-foreground">
+                      = {Number.isFinite(cu) ? uah2(cu) : '—'}
+                      {roll ? '/м²' : ''}
+                    </span>
+                    <label className="ml-auto flex items-center gap-2.5 pt-2 text-[13px]">
+                      Індивідуальні множники
+                      <Switch
+                        checked={individual}
+                        onCheckedChange={(v) => {
+                          if (v) setTiersText(tierText(g?.tiers ?? []))
+                          up({ tiers: v ? (g?.tiers ?? []).map((t) => ({ ...t })) : null })
+                        }}
+                      />
+                    </label>
+                  </fieldset>
+                )}
+                <PriceTable known={canSeeFinance ? null : (detail?.prices ?? [])} unitLabel={unitLabel} tiers={tiers} tiersText={tiersText} individual={individual && canEdit} cost={cu} errors={errors} onTier={(i, p) => setTiersText((t) => t.map((x, j) => (j === i ? { ...x, ...p } : x)))} />
               </NomCard>
 
-              <FinishingCard fin={fin} setFin={setFin} equipment={eq.data ?? []} coatingGroups={coatingGroupsOf(tree.data ?? [])} />
+              <FinishingCard canEdit={canEdit} fin={fin} setFin={setFin} equipment={eq.data ?? []} coatingGroups={coatingGroupsOf(tree.data ?? [])} />
             </div>
           </div>
         )}
@@ -423,7 +512,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
 
 // ---------------------------------------------------------------- left card parts
 
-function SizeRows({ draft, isNew, up, error }: { draft: Item; isNew: boolean; up: (p: Partial<Item>) => void; error?: string }) {
+function SizeRows({ draft, unit, isNew, up, error }: { draft: Item; unit: string; isNew: boolean; up: (p: Partial<Item>) => void; error?: string }) {
   const set = (id: string, p: Partial<Item['sizes'][number]>) => up({ sizes: draft.sizes.map((s) => (s.id === id ? { ...s, ...p } : s)) })
   const num = (v: string) => Number(v.replace(/\D/g, '')) || 0
   return (
@@ -437,7 +526,7 @@ function SizeRows({ draft, isNew, up, error }: { draft: Item; isNew: boolean; up
             <InputWithUnit unit="мм" value={s.h || ''} onChange={(e) => set(s.id, { h: num(e.target.value) })} className={UNIT_INPUT} />
           </Field>
           <Field label="Залишок">
-            <InputWithUnit unit="арк" disabled={!isNew} value={nInt(s.stock)} onChange={(e) => set(s.id, { stock: num(e.target.value) })} className={cn(UNIT_INPUT, DISABLED)} />
+            <InputWithUnit unit={unit} disabled={!isNew} value={nInt(s.stock)} onChange={(e) => set(s.id, { stock: num(e.target.value) })} className={cn(UNIT_INPUT, DISABLED)} />
           </Field>
           <Button variant="ghost" size="icon" aria-label="Прибрати розмір" disabled={draft.sizes.length === 1} onClick={() => up({ sizes: draft.sizes.filter((x) => x.id !== s.id) })}>
             <X />
@@ -532,6 +621,7 @@ function SupplierPicker({ value, options, onChange }: { value: string | null; op
 // ---------------------------------------------------------------- right card parts
 
 function PriceTable({
+  known,
   unitLabel,
   tiers,
   tiersText,
@@ -540,6 +630,8 @@ function PriceTable({
   errors,
   onTier,
 }: {
+  /** the server's prices when the cost and the multipliers are hidden */
+  known: number[] | null
   unitLabel: string
   tiers: { mult: number; round: number }[]
   tiersText: TierText
@@ -548,7 +640,7 @@ function PriceTable({
   errors: Record<string, string>
   onTier: (i: number, p: Partial<TierText[number]>) => void
 }) {
-  const prices = tiers.map((t) => (Number.isFinite(cost) && t.mult > 0 && t.round > 0 ? tierPrice(cost, t) : null))
+  const prices = known ?? tiers.map((t) => (Number.isFinite(cost) && t.mult > 0 && t.round > 0 ? tierPrice(cost, t) : null))
   const cellIn = 'h-[26px] w-full rounded-md border border-input-soft bg-background px-1 text-right text-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive'
   const td = 'h-[26px] px-1 text-center'
   return (
@@ -570,31 +662,35 @@ function PriceTable({
         </tr>
       </thead>
       <tbody className="[&>tr>td:last-child]:pr-3">
-        <tr className="border-b">
-          <td className="h-[30px] pl-4 text-muted-foreground">Множник</td>
-          {tiers.map((t, i) => (
-            <td key={i} className={cn(td, !individual && 'text-muted-foreground')}>
-              {individual ? (
-                <input aria-label={`Множник ${TIERS[i]}+`} aria-invalid={Boolean(errors[`t${i}`])} className={cellIn} value={tiersText[i]?.mult ?? ''} onChange={(e) => onTier(i, { mult: e.target.value })} />
-              ) : (
-                nNum(t.mult, 3)
-              )}
-            </td>
-          ))}
-        </tr>
-        <tr className="border-b">
-          <td className="h-[30px] pl-4 text-muted-foreground">Заокр., ₴</td>
-          {tiers.map((t, i) => (
-            <td key={i} className={cn(td, !individual && 'text-muted-foreground')}>
-              {individual ? (
-                <input aria-label={`Заокруглення ${TIERS[i]}+`} aria-invalid={Boolean(errors[`t${i}`])} className={cellIn} value={tiersText[i]?.round ?? ''} onChange={(e) => onTier(i, { round: e.target.value })} />
-              ) : (
-                nNum(t.round, 2)
-              )}
-            </td>
-          ))}
-        </tr>
-        <tr className="border-b">
+        {!known && (
+          <>
+            <tr className="border-b">
+              <td className="h-[30px] pl-4 text-muted-foreground">Множник</td>
+              {tiers.map((t, i) => (
+                <td key={i} className={cn(td, !individual && 'text-muted-foreground')}>
+                  {individual ? (
+                    <input aria-label={`Множник ${TIERS[i]}+`} aria-invalid={Boolean(errors[`t${i}`])} className={cellIn} value={tiersText[i]?.mult ?? ''} onChange={(e) => onTier(i, { mult: e.target.value })} />
+                  ) : (
+                    nNum(t.mult, 3)
+                  )}
+                </td>
+              ))}
+            </tr>
+            <tr className="border-b">
+              <td className="h-[30px] pl-4 text-muted-foreground">Заокр., ₴</td>
+              {tiers.map((t, i) => (
+                <td key={i} className={cn(td, !individual && 'text-muted-foreground')}>
+                  {individual ? (
+                    <input aria-label={`Заокруглення ${TIERS[i]}+`} aria-invalid={Boolean(errors[`t${i}`])} className={cellIn} value={tiersText[i]?.round ?? ''} onChange={(e) => onTier(i, { round: e.target.value })} />
+                  ) : (
+                    nNum(t.round, 2)
+                  )}
+                </td>
+              ))}
+            </tr>
+          </>
+        )}
+        <tr className={cn(!known && 'border-b')}>
           <td className="h-[26px] pl-4 text-muted-foreground">Ціна, ₴</td>
           {prices.map((p, i) => (
             <td key={i} className={cn(td, 'font-semibold')}>
@@ -602,20 +698,22 @@ function PriceTable({
             </td>
           ))}
         </tr>
-        <tr>
-          <td className="h-[26px] pl-4 text-muted-foreground">Маржа</td>
-          {prices.map((p, i) => (
-            <td key={i} className={cn(td, 'text-muted-foreground')}>
-              {p === null ? '—' : pct(margin(p, cost))}
-            </td>
-          ))}
-        </tr>
+        {!known && (
+          <tr>
+            <td className="h-[26px] pl-4 text-muted-foreground">Маржа</td>
+            {prices.map((p, i) => (
+              <td key={i} className={cn(td, 'text-muted-foreground')}>
+                {p === null ? '—' : pct(margin(p, cost))}
+              </td>
+            ))}
+          </tr>
+        )}
       </tbody>
     </table>
   )
 }
 
-function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishing; setFin: (fn: (f: Finishing) => Finishing) => void; equipment: Equipment[]; coatingGroups: NomNode[] }) {
+function FinishingCard({ canEdit, fin, setFin, equipment, coatingGroups }: { canEdit: boolean; fin: Finishing; setFin: (fn: (f: Finishing) => Finishing) => void; equipment: Equipment[]; coatingGroups: NomNode[] }) {
   const [tab, setTab] = useState<'print' | 'cut' | 'coat'>('print')
   const [machine, setMachine] = useState<Record<string, string>>({})
   const [adding, setAdding] = useState<SourceKind | null>(null)
@@ -649,16 +747,19 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
         <div className="flex flex-wrap items-center gap-1.5 py-1">
           {fin.coatings.map((c) => {
             const name = coatingGroups.find((g) => g.id === c.groupId)?.name ?? c.groupId
+            if (!canEdit) return <ValueChip key={c.groupId}>{name}</ValueChip>
             return (
               <RemovableChip key={c.groupId} label={`Прибрати «${name}»`} onRemove={() => setFin((f) => ({ ...f, coatings: f.coatings.filter((x) => x.groupId !== c.groupId) }))}>
                 {name}
               </RemovableChip>
             )
           })}
-          <Button variant="outline" size="sm" className="h-[26px] rounded-[5px] px-2 text-xs" onClick={() => setAdding('coat')}>
-            <Plus />
-            Покриття
-          </Button>
+          {canEdit && (
+            <Button variant="outline" size="sm" className="h-[26px] rounded-[5px] px-2 text-xs" onClick={() => setAdding('coat')}>
+              <Plus />
+              Покриття
+            </Button>
+          )}
         </div>
       ) : (
         <>
@@ -679,14 +780,16 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
                   </button>
                 )
               })}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button type="button" aria-label="Додати обладнання" onClick={() => setAdding(tab)} className="inline-flex size-[26px] cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-muted-foreground hover:text-foreground">
-                    <Plus className="size-4" />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>Додати обладнання</TooltipContent>
-              </Tooltip>
+              {canEdit && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" aria-label="Додати обладнання" onClick={() => setAdding(tab)} className="inline-flex size-[26px] cursor-pointer items-center justify-center rounded-md border-none bg-transparent text-muted-foreground hover:text-foreground">
+                      <Plus className="size-4" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>Додати обладнання</TooltipContent>
+                </Tooltip>
+              )}
             </span>
           </div>
           {m && active ? (
@@ -700,12 +803,12 @@ function FinishingCard({ fin, setFin, equipment, coatingGroups }: { fin: Finishi
                   const name = mode?.name ?? id
                   return (
                     <div className="flex h-7 items-center gap-2 px-4 text-[13px]">
-                      <Grip h={h} label={`Перемістити «${name}»`} />
+                      {canEdit && <Grip h={h} label={`Перемістити «${name}»`} />}
                       <span className={cn('flex min-w-0 flex-1 items-center gap-1 truncate', !on && 'text-muted-foreground')}>
                         {name}
                         {tab === 'print' && active.modes[0] === id && <DefaultMark />}
                       </span>
-                      <Switch checked={on} disabled={locked} aria-label={name} onCheckedChange={(v) => setModes(v ? [...active.modes, id] : active.modes.filter((x) => x !== id))} />
+                      <Switch checked={on} disabled={locked || !canEdit} aria-label={name} onCheckedChange={(v) => setModes(v ? [...active.modes, id] : active.modes.filter((x) => x !== id))} />
                     </div>
                   )
                 }}

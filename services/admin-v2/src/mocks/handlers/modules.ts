@@ -1,12 +1,15 @@
 import { http, HttpResponse } from 'msw'
 
+import type { AiSettings } from '@/features/chats/aiTypes'
 import type { ModuleKeys, ServiceModuleId } from '@/features/modules/contract'
 import type { ModuleInput, ModuleManifest, ModuleValues, FileProgram } from '@/features/modules/types'
 
+import { chatStore } from '../chatStore'
 import { PROGRAMS } from '../data/modules'
 import { SERVICE_MODULES } from '../data/serviceModules'
 import { activeModules, allModules, checkService, impactOf, switchService } from '../moduleStore'
 import { settingsStore } from '../settingsStore'
+import { aiError } from './chats'
 import { shortNameOf } from './companies'
 import { API, error, handle } from './utils'
 
@@ -44,6 +47,18 @@ export const moduleHandlers = [
   // no secrets, and the login page asks it too
   http.get(`${API}/modules/active`, handle(() => HttpResponse.json(activeModules()), { auth: false, failable: false })),
   http.get(`${API}/modules/keys`, admin(() => HttpResponse.json(settingsStore.get().services.keys))),
+  http.get(`${API}/modules/ai/settings`, admin(() => HttpResponse.json(chatStore.get().settings.ai))),
+  http.put(
+    `${API}/modules/ai/settings`,
+    admin(async ({ request }) => {
+      const ai = (await request.json()) as AiSettings
+      const wrong = aiError(ai)
+      if (wrong) return error(422, wrong)
+      chatStore.get().settings.ai = ai
+      chatStore.save()
+      return HttpResponse.json(ai)
+    }),
+  ),
   http.get(`${API}/modules/:id/impact`, admin(({ params }) => {
     const found = impactOf(String(params.id))
     return found ? HttpResponse.json(found) : error(404, 'Модуль не знайдено')

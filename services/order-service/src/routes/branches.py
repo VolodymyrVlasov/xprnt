@@ -9,6 +9,7 @@ from src.models.staff import Branches
 from src.models.user import Users
 from src.schemas.staff import BranchInput, BranchResponse, BranchRow
 from src.services import staff
+from src.services.equipment import all_machines
 from src.services.access import STAFF_ROLES
 from src.services.rights import require_right
 
@@ -29,9 +30,9 @@ async def mine(db: AsyncSession = Depends(get_db), user: Users = Depends(require
 @router.get("/branches", response_model=list[BranchRow])
 async def list_branches(db: AsyncSession = Depends(get_db), _: Users = Depends(require_right("branches"))):
     people = [e.branch_id for e in await staff.all_employees(db)]
-    # equipment is still a part of the prototype
+    machines = [e.branch_id for e in await all_machines(db)]
     return [
-        BranchRow(**BranchResponse.model_validate(b).model_dump(), employees=people.count(b.id), equipment=0)
+        BranchRow(**BranchResponse.model_validate(b).model_dump(), employees=people.count(b.id), equipment=machines.count(b.id))
         for b in await staff.all_branches(db)
     ]
 
@@ -45,6 +46,11 @@ async def save_branch(
     if branch_id != "new" and not b:
         raise staff.missing("Філію не знайдено")
     staff.check_branch(body, [x for x in branches if x is not b])
+    if b and b.workshop and not body.workshop:
+        # unfinished orders join with their step
+        machines = sum(e.branch_id == b.id for e in await all_machines(db))
+        if machines:
+            raise staff.conflict(f"Цех не можна вимкнути: обладнання — {machines}")
     if not b:
         b = Branches(id=uuid.uuid4())
         db.add(b)
