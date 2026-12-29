@@ -6,13 +6,19 @@
  */
 import type { RequestHandler } from 'msw'
 
-import { REAL_PEOPLE } from '@/lib/env'
+import { REAL_CATALOG, REAL_PEOPLE } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
-const people = new RegExp(`/api/v1(${PEOPLE.join('|')})`)
+/** the calculators, the constructor and «Склад» still count with the samples: they do not ask these addresses */
+const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', '/exchange-rates', '/dictionaries$', '/files/']
 
-export const isPeople = (h: RequestHandler) => people.test(String((h.info as { path?: unknown }).path))
-export const withoutReal = (all: RequestHandler[]) => (REAL_PEOPLE ? all.filter((h) => !isPeople(h)) : all)
+const answers = (paths: string[]) => {
+  const re = new RegExp(`/api/v1(${paths.join('|')})`)
+  return (h: RequestHandler) => re.test(String((h.info as { path?: unknown }).path))
+}
+export const isPeople = answers(PEOPLE)
+export const isCatalog = answers(CATALOG)
+export const withoutReal = (all: RequestHandler[]) => all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CATALOG && isCatalog(h)))
 
 /** the role in a token of order-service: the mocks answer it as the demo user of the same role */
 export function roleOfJwt(auth: string | null): string | null {

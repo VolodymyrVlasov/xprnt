@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import { optionErrors } from '@/features/nomenclature/options'
 import { costUah, tierPrices } from '@/features/nomenclature/pricing'
+import type { ItemDetail } from '@/features/nomenclature/api'
 import type { BulkAssign, EquipmentBinding, Finishing, Group, GroupSave, Item, ItemRow, ItemsPage, NomNode, PriceVersion, Roll } from '@/features/nomenclature/types'
 
 import { FX, PRICE_HISTORY_STEPS, SUPPLIERS } from '../data/nomenclature'
@@ -93,6 +94,8 @@ function row(i: Item): ItemRow {
     scheduled: g.priceFrom > now().toISOString().slice(0, 10),
   }
 }
+
+const itemDetail = (i: Item): ItemDetail => ({ ...withRest(i), prices: tierPrices(costUah(i.cost, FX), tiersOf(i)), priceHistory: priceHistory(i) })
 
 function tree(): NomNode[] {
   return s.nodes
@@ -191,7 +194,7 @@ function filterItems(url: URL): { list: Item[]; base: Item[] } {
   if (mb > 0)
     list = list.filter((i) => {
       const r = row(i)
-      return r.prices[0] > 0 && ((r.prices[0] - r.costUah) / r.prices[0]) * 100 < mb
+      return r.prices[0] > 0 && ((r.prices[0] - costUah(i.cost, FX)) / r.prices[0]) * 100 < mb
     })
   if (p.get('scheduled') === 'true') list = list.filter((i) => row(i).scheduled)
 
@@ -432,7 +435,7 @@ export const nomenclatureHandlers = [
     `${N}/items/:id`,
     handle(({ params }) => {
       const i = s.items.find((x) => x.id === Number(params.id))
-      return i ? HttpResponse.json({ ...withRest(i), priceHistory: priceHistory(i) }) : error(404, 'Позицію не знайдено')
+      return i ? HttpResponse.json(itemDetail(i)) : error(404, 'Позицію не знайдено')
     }),
   ),
 
@@ -450,7 +453,7 @@ export const nomenclatureHandlers = [
         id: i.id,
         sizes: b.sizes.map((x) => ({ ...x, stock: i.sizes.find((o) => o.id === x.id)?.stock ?? 0 })),
       })
-      return HttpResponse.json({ ...withRest(i), priceHistory: priceHistory(i) })
+      return HttpResponse.json(itemDetail(i))
     }),
   ),
 

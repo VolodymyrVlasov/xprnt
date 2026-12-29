@@ -76,7 +76,8 @@ export interface RateRule {
 }
 export interface ExchangeRates extends RateRule {
   rates: Rates
-  nbu: { date: string; rates: Rates }
+  /** null — the National Bank has not answered yet */
+  nbu: { date: string; rates: Rates } | null
   history: Array<{ at: string; rates: Rates; author: string }>
 }
 export interface RatesPreview {

@@ -11,6 +11,7 @@ import { useSelection } from '@/features/orders/useSelection'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
+import { useNomAccess } from './access'
 import { useCreateNode, useDuplicateItem, useItems, useTree } from './api'
 import { BulkAssignDialog } from './BulkAssignDialog'
 import { activeFilterCount, type NomTab, useNomPrefs, useNomStore } from './filters'
@@ -27,6 +28,8 @@ const TABS: { key: NomTab; label: string }[] = [
   { key: 'under_order', label: 'Під замовлення' },
 ]
 
+const ADMIN_ONLY = 'Лише для адміністратора'
+
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 /** /catalog/nomenclature — Nom-List: action row, then the table card + the tree card «Папки й групи». */
@@ -34,6 +37,7 @@ export function NomenclaturePage() {
   const navigate = useNavigate()
   const { filters, tab, selection, setTab, select, resetFilters } = useNomStore()
   const prefs = useNomPrefs()
+  const { canEdit } = useNomAccess()
   const tree = useTree()
   const q = useItems(filters, selection, tab)
   const createNode = useCreateNode()
@@ -105,14 +109,18 @@ export function NomenclaturePage() {
     <>
       {/* ---- action row ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={() => navigate(`/catalog/nomenclature/new${selNode?.kind === 'group' ? `?groupId=${selNode.id}` : ''}`)}>
-          <Plus />
-          Нова позиція
-        </Button>
-        <Button variant="outline" disabled={!folderForNew} onClick={() => folderForNew && setTarget({ kind: 'new-group', folderId: folderForNew })}>
-          <Folder />
-          Група
-        </Button>
+        {canEdit && (
+          <>
+            <Button disabled={!nodes.some((x) => x.kind === 'group')} onClick={() => navigate(`/catalog/nomenclature/new${selNode?.kind === 'group' ? `?groupId=${selNode.id}` : ''}`)}>
+              <Plus />
+              Нова позиція
+            </Button>
+            <Button variant="outline" disabled={!folderForNew} onClick={() => folderForNew && setTarget({ kind: 'new-group', folderId: folderForNew })}>
+              <Folder />
+              Група
+            </Button>
+          </>
+        )}
         <div role="tablist" aria-label="Залишок" className="ml-1 inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
           {TABS.map((t) => {
             const on = tab === t.key
@@ -146,12 +154,12 @@ export function NomenclaturePage() {
           </span>
         )}
         <div className="ml-auto flex items-center gap-1" role="group" aria-label="Дії з позиціями">
-          <IconButton label="Масове призначення" hint="Виберіть позиції" icon={ListChecks} disabled={n === 0} onClick={() => setBulkOpen(true)} />
+          <IconButton label="Масове призначення" hint={canEdit ? 'Виберіть позиції' : ADMIN_ONLY} icon={ListChecks} disabled={n === 0 || !canEdit} onClick={() => setBulkOpen(true)} />
           <IconButton
             label="Дублювати"
-            hint="Виберіть одну позицію"
+            hint={canEdit ? 'Виберіть одну позицію' : ADMIN_ONLY}
             icon={Copy}
-            disabled={!one}
+            disabled={!one || !canEdit}
             onClick={() =>
               one &&
               duplicate.mutate(one.id, {
@@ -182,12 +190,14 @@ export function NomenclaturePage() {
           onRowOpen={(r) => openItem(r.id)}
           onResetFilters={resetFilters}
           hasFilters={nFilters > 0 || tab !== 'all'}
+          emptyText={selNode?.kind === 'group' ? 'У групі ще немає позицій' : 'Позицій ще немає'}
         />
         <PhonePane label="Папки й групи" pick={selection ? `${selection.kind}:${selection.id}` : null}>
           <TreeCard
             nodes={nodes}
             selection={selection}
             expanded={prefs.expanded}
+            canEdit={canEdit}
             onToggle={prefs.toggleFolder}
             onSelectGroup={(id) => select({ kind: 'group', id })}
             onSettings={(node) => setTarget(node.kind === 'folder' ? { kind: 'folder', id: node.id } : { kind: 'group', id: node.id })}

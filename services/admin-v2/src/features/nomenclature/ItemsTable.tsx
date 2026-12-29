@@ -43,6 +43,7 @@ export function ItemsTable({
   onRowOpen,
   onResetFilters,
   hasFilters,
+  emptyText,
 }: {
   rows: ItemRow[]
   columns: NomColumnId[]
@@ -56,6 +57,7 @@ export function ItemsTable({
   onRowOpen: (r: ItemRow) => void
   onResetFilters: () => void
   hasFilters: boolean
+  emptyText: string
 }) {
   const phone = usePhone()
   const cols = columns.flatMap((id): Col[] =>
@@ -84,9 +86,9 @@ export function ItemsTable({
       case 'stock':
         return <StockCell r={r} />
       case 'cost':
-        return uah2(r.costUah)
+        return r.costUah === null ? '—' : uah2(r.costUah)
       case 'margin':
-        return r.prices[0] ? pct((r.prices[0] - r.costUah) / r.prices[0]) : '—'
+        return r.prices[0] && r.costUah !== null ? pct((r.prices[0] - r.costUah) / r.prices[0]) : '—'
       case 'article':
         return r.article
       case 'id':
@@ -165,7 +167,7 @@ export function ItemsTable({
               <div className="grid size-16 place-items-center rounded-full bg-muted text-muted-foreground">
                 <SearchX className="size-7" />
               </div>
-              <h2 className="m-0 text-base leading-6 font-semibold">{state === 'error' ? 'Не вдалося завантажити позиції' : hasFilters ? 'Немає позицій за вибраними критеріями' : 'У групі ще немає позицій'}</h2>
+              <h2 className="m-0 text-base leading-6 font-semibold">{state === 'error' ? 'Не вдалося завантажити позиції' : hasFilters ? 'Немає позицій за вибраними критеріями' : emptyText}</h2>
               {hasFilters && state === 'empty' && (
                 <Button variant="outline" onClick={onResetFilters}>
                   <RefreshCw />

@@ -153,8 +153,17 @@ export interface EquipmentPage {
 }
 
 /** Card payload: the machine + the URL of its uploaded picture */
-export interface EquipmentDetail extends Equipment {
+export interface EquipmentDetail extends Omit<Equipment, 'options'> {
   imageUrl: string | null
+  /** without «Фінансові дані» the cost and the multipliers are null; `prices` — the 11 prices the server has counted */
+  options: OptionDetail[]
+}
+
+export type OptionDetail = Omit<EquipmentOption, 'cost' | 'multipliers' | 'rounding'> & {
+  cost: number | null
+  multipliers: number[] | null
+  rounding: number[] | null
+  prices?: number[] | null
 }
 
 /** GET /equipment/usage — where an option is used */
