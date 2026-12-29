@@ -43,7 +43,8 @@ def subtract(parts: list[Interval], cut: Interval) -> list[Interval]:
     a, b = cut
     out: list[Interval] = []
     for x, y in parts:
-        if b <= x or a >= y:
+        # no lunch does not divide the day
+        if b <= x or a >= y or a == b:
             out.append((x, y))
         else:
             out.extend((p, q) for p, q in ((x, a), (b, y)) if q > p)
@@ -59,16 +60,36 @@ def is_absent(e: dict, day: date) -> bool:
     return any(a["from"] <= d <= a["to"] for a in e["absences"])
 
 
-def shift_branch(e: dict, day: date, hours: dict, schedules: dict[str, dict], shifts: dict[str, dict]) -> Optional[str]:
-    """Id of the branch the person works in on a day; None — does not work. `hours` — of the main branch."""
+def shift_of(e: dict, day: date, hours: dict, schedules: dict[str, dict], shifts: dict[str, dict]) -> Optional[dict]:
+    """{start, end, branchId} of a day: set by hand, else by the schedule in the main branch. `hours` — of the main branch."""
     if is_absent(e, day):
         return None
     own = shifts.get(e["id"], {})
     d = day.isoformat()
     if d in own:
-        return (own[d].get("branchId") or e["branchId"]) if own[d] else None
+        return {**own[d], "branchId": own[d].get("branchId") or e["branchId"]} if own[d] else None
     rule = schedules.get(e["scheduleId"] or "")
-    return e["branchId"] if rule and day.isoweekday() in hours["days"] and rule_hours(rule, day) else None
+    h = rule_hours(rule, day) if rule and day.isoweekday() in hours["days"] else None
+    return h and {**h, "branchId": e["branchId"]}
+
+
+def shift_branch(e: dict, day: date, hours: dict, schedules: dict[str, dict], shifts: dict[str, dict]) -> Optional[str]:
+    """Id of the branch the person works in on a day; None — does not work."""
+    h = shift_of(e, day, hours, schedules, shifts)
+    return h and h["branchId"]
+
+
+def work_intervals(
+    e: dict, day: date, branches: dict[str, dict], schedules: dict[str, dict], shifts: dict[str, dict], branch_id: str
+) -> list[Interval]:
+    """Working time in one branch: the shift inside its hours, without lunch. `branches` — hours by id."""
+    h = shift_of(e, day, branches[e["branchId"]], schedules, shifts)
+    if not h or h["branchId"] != branch_id:
+        return []
+    b = branches[branch_id]
+    start, end = max(to_min(h["start"]), to_min(b["start"])), min(to_min(h["end"]), to_min(b["end"]))
+    lunch = to_min(b["lunchStart"])
+    return subtract([(start, end)], (lunch, lunch + b["lunchMinutes"])) if end > start else []
 
 
 def free_window(e: dict, day: date, branch: dict) -> Optional[Interval]:

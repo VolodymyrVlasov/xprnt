@@ -191,7 +191,7 @@ class CalculatedLine(Camel):
     price: float
     materials: list[LineMaterial]
     consumption: list[LineConsumption]
-    # 0 until the norms of time are on the server: they are counted from `work`
+    # by the norms of «Операції й норми»; 0 — they are not set
     minutes: float
     work: LineWork
     # the answer of the calculator: OrderItem.config.calc

@@ -1,9 +1,10 @@
 import { http, HttpResponse } from 'msw'
 
+import type { OpNormInput } from '@/features/employees/api'
 import { canWorkAt } from '@/features/employees/view'
 import { distribute } from '@/features/production/model/shifts'
 import { branchHours, shiftOf, toMin, ymd } from '@/features/production/model/calendar'
-import type { DistributeInput, Employee, Hours, ShiftHours, SkillLevel, WorkSchedule, Ymd } from '@/features/production/types'
+import type { DistributeInput, Employee, Hours, ShiftHours, WorkSchedule, Ymd } from '@/features/production/types'
 import { now } from '@/lib/clock'
 import type { User } from '@/types'
 
@@ -201,13 +202,13 @@ export const employeeHandlers = [
     handle(async ({ request, user }) => {
       const no = denied(user)
       if (no) return no
-      const body = (await request.json()) as { key: string; setupMin: number; perHour: number | null; people: Record<string, SkillLevel> }[]
+      const body = (await request.json()) as OpNormInput[]
       const ops = new Map(workOps().map((o) => [o.key, o]))
       for (const o of body) {
         if (!ops.has(o.key)) return error(422, 'Операції вже немає')
         if (!(o.setupMin >= 0) || (o.perHour !== null && !(o.perHour > 0))) return error(422, `${ops.get(o.key)!.name}: перевірте норму часу`)
       }
-      for (const o of body) db.workNorms[o.key] = { ...db.workNorms[o.key], setupMin: o.setupMin, perHour: o.perHour, people: o.people }
+      for (const o of body) db.workNorms[o.key] = { ...db.workNorms[o.key], setupMin: o.setupMin, perHour: o.perHour, people: o.people, ...(o.machineId !== undefined && o.key.startsWith('nom:') ? { machineId: o.machineId ?? undefined } : {}) }
       saveDb()
       return HttpResponse.json(workOps())
     }),

@@ -141,7 +141,7 @@ class OrderOut(BaseModel):
     production_branch_id: uuid.UUID
     manager_id: Optional[uuid.UUID]
     manager_name: Optional[str]
-    # who made it: joins with the schedule of the workshop
+    # who works on it, by the plan of the workshop
     executor_ids: list[str] = []
     executor_names: list[str] = []
     status: Status

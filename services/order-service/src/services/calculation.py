@@ -11,6 +11,7 @@ from src.services import calculator
 from src.services import nomenclature as nom
 from src.services.constructor import calculable, product_of
 from src.services.equipment import all_machines
+from src.services.production import work_minutes
 from src.services.sources import build_sources
 from src.services.staff import bad, conflict, missing
 
@@ -58,6 +59,7 @@ async def answer(db: AsyncSession, product: Json, values: Json, audience: str) -
     r["minutes"] = 0
     if audience == "admin":
         r["work"] = (await work_of(db, r["rows"])).model_dump(by_alias=True)
+        r["minutes"] = await work_minutes(db, r["work"])
     return r
 
 
@@ -116,7 +118,7 @@ async def calculate_line(db: AsyncSession, product_id: uuid.UUID, values: Json) 
         price=r["total"],
         materials=materials,
         consumption=consumption,
-        minutes=0,
+        minutes=r["minutes"],
         work=r["work"],
         calc=r,
     )
