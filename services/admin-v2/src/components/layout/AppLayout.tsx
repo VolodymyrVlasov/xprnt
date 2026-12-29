@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 import { BusyStack } from '@/components/shared/BusyStack'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PrintOffer } from '@/features/money/PrintOffer'
+import { OrderSend } from '@/features/order-send/OrderSendDialog'
 import { PrintForms } from '@/features/print-forms/PrintDialog'
 import { SessionOverlays } from '@/features/auth/SessionOverlays'
 import { usePhone } from '@/lib/usePhone'
@@ -81,6 +82,7 @@ export function AppLayout() {
       <ChatToasts />
       <PrintOffer />
       <PrintForms />
+      <OrderSend />
       <BusyStack />
       <SessionOverlays />
     </div>

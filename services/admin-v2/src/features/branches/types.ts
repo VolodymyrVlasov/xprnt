@@ -6,6 +6,10 @@ export interface Branch {
   name: string
   city: string
   address: string
+  /** what is written at the entrance; the client reads it after the address */
+  sign?: string
+  /** link to the map */
+  map?: string
   phone: string
   /** number of the messengers */
   messengerPhone: string

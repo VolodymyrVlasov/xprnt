@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, Eye, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, UserCheck } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, Eye, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, Send, UserCheck } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -53,6 +53,9 @@ import type { DocItem, OrderDoc } from '@/types/orderDoc'
 import { useDocWrites, useOrderDoc } from './api'
 import { CommentsSheet } from './CommentsSheet'
 import { QuoteDialog } from './QuoteDialog'
+import { openOrderSend } from '@/features/order-send/api'
+import { sendBlock } from '@/features/order-send/model'
+
 import { CancelDialog, NotifyDialog, ReprintDialog, StateBackDialog, type WriteOff } from './dialogs'
 import { StateButtons, StateStepper } from './StateControls'
 
@@ -175,6 +178,8 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   // the state is changed whether the client is told or not
   const offerMessage = async (status: OrderStatus) => {
     const event = eventOf(status, doc.delivery.type)
+    // the calculation has become an order: the client confirms it
+    if (!event && caps.canEditOrder && (doc.status === 'calculation' || doc.status === 'remind') && !sendBlock({ ...doc, status })) return openOrderSend({ order: doc.number, offer: true })
     if (!event || !caps.canEditOrder || doc.is_reprint) return
     const message = await writes.message(event).catch(() => null)
     if (message?.mode === 'manual') setNotify({ event, message })
@@ -205,6 +210,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       await api.post(`/orders/${encodeURIComponent(doc.number)}/accept`)
       await writes.requisites({}).catch(() => undefined)
       toast.success(`Замовлення ${doc.number} прийнято`, { description: 'Ви — відповідальний менеджер' })
+      if (!sendBlock(doc)) openOrderSend({ order: doc.number, offer: true })
     } catch (e) {
       toast.error('Не вдалося прийняти замовлення', { description: e instanceof ApiError ? e.detail : undefined })
     } finally {
@@ -326,6 +332,11 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               <PrintItems kind="dropdown" selected={[doc]} />
             </DropdownMenuContent>
           </DropdownMenu>
+          {caps.canEditOrder && !doc.view_only && (
+            <Button variant="ghost" size="icon" disabled={Boolean(sendBlock(doc))} aria-label="Надіслати клієнту" title={sendBlock(doc) ? `Надіслати клієнту: ${sendBlock(doc)}` : 'Надіслати клієнту'} onClick={() => openOrderSend({ order: doc.number })}>
+              <Send />
+            </Button>
+          )}
           <Button variant="ghost" size="icon" aria-label="Повʼязані документи" title="Повʼязані документи" onClick={() => navigate(`/orders/${doc.number}/documents`)}>
             <Link2 />
           </Button>

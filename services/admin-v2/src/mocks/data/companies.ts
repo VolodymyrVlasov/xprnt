@@ -28,6 +28,8 @@ export const SEED_BRANCHES: Branch[] = [
     name: 'Поділ',
     city: 'Київ',
     address: 'вул. Ярославська, 20/14',
+    sign: 'PAPERFOX',
+    map: 'https://goo.gl/maps/uZC1NpJb58CPoCi5A',
     phone: '0800332042',
     messengerPhone: '+380730472212',
     pickup: true,

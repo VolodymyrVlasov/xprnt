@@ -6,7 +6,7 @@ import { FX, SUPPLIERS } from './data/nomenclature'
 import { seedOffice } from './data/office'
 
 const KEY = 'xprnt-mock-office'
-const VERSION = 1
+const VERSION = 2
 export interface Office {
   version: number
   /** by branch id */

@@ -24,6 +24,7 @@ import type { MoneyData } from '@/features/money/types'
 import type { IssuedForm } from '@/features/print-forms/types'
 import type { DeliverySettings } from '@/features/shipments/types'
 import type { Branch } from '@/features/branches/types'
+import type { OrderSend } from '@/features/settings/types'
 import type { OwnCompany } from '@/features/companies/types'
 
 import { buildClientModel } from './data/clients'
@@ -41,7 +42,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 46
+const VERSION = 47
 const SEED = 20261125
 
 export interface MockCategory {
@@ -72,6 +73,8 @@ export interface MockDb {
   /** order id → items (orders created in the prototype) */
   items: Record<string, MockItem[]>
   comments: MockComment[]
+  /** «Надіслати клієнту»: when, by whom and what state of the order was sent */
+  orderSends?: Record<string, Array<OrderSend & { state: string }>>
   history: MockEvent[]
   dashboards: Record<string, DashboardLayout>
   /** user id → journal table settings */

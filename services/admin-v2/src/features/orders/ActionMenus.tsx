@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Repeat,
   RotateCcw,
+  Send,
   Settings,
   SquareArrowOutUpRight,
   Tag,
@@ -33,6 +34,8 @@ import { useOrderDoc } from '@/features/order-doc/api'
 import { openPrint } from '@/features/print-forms/api'
 import { FORM_LABEL } from '@/features/print-forms/model'
 import type { OrderForm } from '@/features/print-forms/types'
+import { openOrderSend } from '@/features/order-send/api'
+import { sendBlock } from '@/features/order-send/model'
 import { useShipmentDialog } from '@/features/shipments/api'
 import {
   ContextMenuItem,
@@ -160,6 +163,20 @@ function AddToMergedItem({ kind, a }: { kind: MenuKind; a: MenuActions }) {
   )
 }
 
+/** «Надіслати клієнту…» (Order-Send): one order, disabled with a reason */
+function SendItem({ kind, a }: { kind: MenuKind; a: MenuActions }) {
+  const P = PRIMS[kind]
+  const one = a.selected.length === 1 ? a.selected[0] : null
+  if (!CAPABILITIES[useRole()].canEditOrder) return null
+  const reason = one && sendBlock(one)
+  return (
+    <P.Item disabled={!one || Boolean(reason)} onSelect={() => one && openOrderSend({ order: one.number })}>
+      <Send />
+      <Two title="Надіслати клієнту…" sub={reason ?? undefined} />
+    </P.Item>
+  )
+}
+
 /** Групові дії: Змінити стан ▸ · Обʼєднати у зведене… · Додати коментар… */
 export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions }) {
   const P = PRIMS[kind]
@@ -178,6 +195,7 @@ export function GroupActionsItems({ kind, a }: { kind: MenuKind; a: MenuActions 
       ) : (
         <AddToMergedItem kind={kind} a={a} />
       )}
+      <SendItem kind={kind} a={a} />
       <P.Item onSelect={a.onComment}>
         <MessageSquarePlus />
         Додати коментар…
@@ -378,6 +396,7 @@ export function ContextItems({ a }: { a: MenuActions }) {
           Обʼєднати у зведене…
         </P.Item>
       )}
+      <SendItem kind="context" a={a} />
       <P.Item onSelect={a.onComment}>
         <MessageSquarePlus />
         Додати коментар…

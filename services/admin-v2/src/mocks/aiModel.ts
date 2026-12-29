@@ -1,6 +1,5 @@
 import { compareForm, isGreeting, topicOf } from '@/features/chats/ai'
 import type { AiOrder, AiRequisites, AiTopic, AiView, ChatFlag, FormDiff } from '@/features/chats/aiTypes'
-import type { OrderForm } from '@/features/chats/types'
 import { dayTime } from '@/features/chats/view'
 import { makeItem } from '@/features/calculator/orderItem'
 import { defaultValues } from '@/features/constructor/model/inputs'
@@ -73,7 +72,7 @@ function log(c: StoredChat, kind: 'auto' | 'forced', text: string, author: strin
   const client = db.contacts.find((x) => x.id === c.contactId)?.name ?? c.identities[0]?.address ?? ''
   chatStore.get().aiLog.unshift({ id: crypto.randomUUID(), at: now().toISOString(), chatId: c.id, client, kind, text, author })
 }
-export const logForced = (c: StoredChat, author: string, diffs: FormDiff[]) => log(c, 'forced', `Форма ${c.orderNumber}: ${diffs.map((d) => `${d.label.toLowerCase()} ${d.said} / ${d.form}`).join('; ')}`, author)
+export const logForced = (c: StoredChat, author: string, diffs: FormDiff[]) => log(c, 'forced', `Замовлення ${c.orderNumber}: ${diffs.map((d) => `${d.label.toLowerCase()} ${d.said} / ${d.form}`).join('; ')}`, author)
 
 /** stands in for the timer of the server: sends the answers whose time has come */
 export function runAuto() {
@@ -160,15 +159,4 @@ export function aiView(c: StoredChat, canReply: boolean): AiView {
   }
 }
 
-/** what the client gets to confirm */
-export function formOf(o: Order): OrderForm {
-  const d = o.delivery
-  return {
-    orderNumber: o.number,
-    items: orderItemsOf(o.number).map(({ name, params, qty, unit }) => ({ name, params, qty, unit })),
-    total: o.total_price,
-    finishAt: o.finish_at,
-    delivery: d.type === 'np' ? [...new Set(['Нова Пошта', d.city, d.point])].filter(Boolean).join(', ') : d.type === 'pickup' ? `Самовивіз, ${workshop().address}` : `Таксі, ${d.point ?? ''}`,
-  }
-}
 export const checkForm = (c: StoredChat, o: Order): FormDiff[] => (settings().features.check ? compareForm(seedOf(c).facts ?? [], o, orderItemsOf(o.number)) : [])

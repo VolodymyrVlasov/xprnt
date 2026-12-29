@@ -1,6 +1,6 @@
 import { PanelRight, Check, ClipboardList, Clock, ExternalLink, FileText, Link2, LoaderCircle, Merge, Plus, SendHorizontal, Sparkles, Unlink } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { Segmented } from '@/components/shared/Segmented'
@@ -12,14 +12,15 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MergeContactsDialog } from '@/features/clients/MergeContactsDialog'
+import { openOrderSend } from '@/features/order-send/api'
+import { sendBlock } from '@/features/order-send/model'
 import { formatDayMonth, formatMoney } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
 import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
-import { AiOrderDialog, DraftBox, FlagBadge, FormStopDialog, FormTile, RequisitesDialog, SummaryPanel } from './AiParts'
-import type { FormDiff } from './aiTypes'
-import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useSendForm, useUnlinkChannel } from './api'
+import { AiOrderDialog, DraftBox, FlagBadge, RequisitesDialog, SummaryPanel } from './AiParts'
+import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
 import { BackButton, chatFrame, sideFrame, AttachButton, ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { SentPanel } from './SentPanel'
@@ -131,6 +132,14 @@ function Conversation({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext;
   const [text, setText] = useState('')
   const [ordering, setOrdering] = useState(false)
   const [jump, setJump] = useState<string | null>(null)
+  // «Показати повідомлення» in a window outside of the conversation
+  const { state, key } = useLocation()
+  useEffect(() => {
+    if (state?.message) {
+      setView(null)
+      setJump(state.message as string)
+    }
+  }, [state, key])
   const only = feedChannel(chat.messages, view)
   useEffect(() => {
     if (!jump) return
@@ -263,7 +272,7 @@ function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { o
           const mine = m.direction === 'out'
           return (
             <div className={cn('flex max-w-[78%] phone:max-w-[88%] flex-col gap-1', mine ? 'items-end self-end' : 'items-start')}>
-              {m.text && <span className={bubble(mine)}><LinkedText text={m.text} /></span>}
+              {m.text && <span className={cn(bubble(mine), m.confirm && 'whitespace-pre-wrap')}><LinkedText text={m.text} /></span>}
               {m.file && <FileTile file={m.file} />}
               {chat.ai.requisites[m.id] && (
                 <Button variant="outline" size="sm" onClick={() => setReading(m.id)}>
@@ -271,7 +280,6 @@ function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { o
                   Заповнити картку з файлу
                 </Button>
               )}
-              {m.form && <FormTile form={m.form} />}
               <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
                 <ChannelMark channel={m.channel} size={16} />
                 {[mine && (m.ai ? 'ШІ' : m.auto ? 'Автовідповідь' : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
@@ -287,7 +295,7 @@ function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { o
 }
 
 /** `channel`: where the client wrote last or the channel shown in the feed; the answer goes there until the manager picks another. */
-function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: { chat: ChatView; ctx: ChatContext; channel: Channel; picked: string | null; onPick: (key: string) => void } & TextState) {
+function Composer({ chat, ctx, channel, picked, onPick, text, onText, }: { chat: ChatView; ctx: ChatContext; channel: Channel; picked: string | null; onPick: (key: string) => void } & Omit<TextState, 'onJump'>) {
   const key = (i: { channel: Channel; address: string }) => `${i.channel} ${i.address}`
   const to = chat.identities.find((i) => key(i) === picked) ?? chat.identities.find((i) => i.channel === channel) ?? chat.identities[0]
   const [file, setFile] = useState<ChatFile | null>(null)
@@ -295,8 +303,6 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
   const [ready, setReady] = useState('')
   const send = useSend(chat.id)
   const auto = useAutoReply(chat.id)
-  const form = useSendForm(chat.id)
-  const [diffs, setDiffs] = useState<FormDiff[] | null>(null)
   /** the proposal the manager has used or removed */
   const [hidden, setHidden] = useState<string | null>(null)
   const { draft } = chat.ai
@@ -325,17 +331,6 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
       onError: failed,
     })
   }
-  const sendForm = (force = false) =>
-    form.mutate(
-      { channel: to.channel, force },
-      {
-        onSuccess: (r) => {
-          setDiffs(r.sent ? null : r.diffs)
-          if (r.sent) toast.success('Форму замовлення надіслано')
-        },
-        onError: failed,
-      },
-    )
   return (
     <div className="flex flex-none flex-col gap-3 border-t px-5 py-4 phone:gap-2 phone:px-3 phone:py-2.5">
       <div className="flex items-center gap-3">
@@ -415,6 +410,11 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
             {send.isPending ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
             {template ? 'Надіслати шаблон' : 'Надіслати'}
           </Button>
+          {order && !sendBlock({ ...order, is_reprint: false }) && (
+            <Button variant="ghost" size="icon" className="order-last" aria-label="Надіслати замовлення клієнту" title="Надіслати замовлення клієнту" onClick={() => openOrderSend({ order: order.number, channel: to.channel })}>
+              <ClipboardList />
+            </Button>
+          )}
           {template ? (
             <span className="ml-2 text-xs text-muted-foreground">≈ 0,03 $</span>
           ) : (
@@ -434,27 +434,9 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, onJump }: 
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {chat.orderNumber && (
-                <Button variant="ghost" size="icon" aria-label="Надіслати форму замовлення" title="Надіслати форму замовлення" disabled={form.isPending} onClick={() => sendForm()}>
-                  {form.isPending ? <LoaderCircle className="animate-spin" /> : <ClipboardList />}
-                </Button>
-              )}
             </>
           )}
         </div>
-      )}
-      {diffs && (
-        <FormStopDialog
-          chat={chat}
-          diffs={diffs}
-          busy={form.isPending}
-          onClose={() => setDiffs(null)}
-          onForce={() => sendForm(true)}
-          onJump={(id) => {
-            setDiffs(null)
-            onJump(id)
-          }}
-        />
       )}
     </div>
   )

@@ -7,6 +7,7 @@ import { takes } from '@/features/companies/model'
 import { EVENTS, eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageChannel, MessageEvent } from '@/features/settings/types'
 import { now } from '@/lib/clock'
+import { sendBlock } from '@/features/order-send/model'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
 import type { ChatFile } from '@/features/chats/types'
@@ -20,7 +21,10 @@ import { autoCollect, find as findMerged, infoFor, onContract, removeOrder } fro
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { officeStore } from '../officeStore'
-import { messageFor, quietNow } from '../orderMessages'
+import { messageFor, putInChat, quietNow, stateOf } from '../orderMessages'
+import { checkForm, logForced } from '../aiModel'
+import { viewOf } from '../chatModel'
+import { chatStore } from '../chatStore'
 import { missingAt, planItemsOf } from '../production'
 import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
@@ -155,6 +159,12 @@ export function collect(o: Order, user: User) {
   if (s) logMerged(o, user, `Додано у зведене ${s.number} · за договором`)
 }
 
+function refusal(o: Order, user: User) {
+  if (user.role.role !== 'admin' && user.role.role !== 'manager') return error(403, 'Недостатньо прав')
+  if (!visibleOrder(o, user)) return error(403, 'Замовлення іншої філії можна лише переглядати')
+  const reason = sendBlock(o)
+  return reason ? error(409, `Не можна надіслати: ${reason}`) : null
+}
 const editable = (o: Order, user: User) => (user.role.role === 'admin' || user.role.role === 'manager') && EDITABLE_STATUSES.includes(o.status)
 
 const branchName = (id: string) => db.branches.find((b) => b.id === id)?.name ?? '—'
@@ -223,7 +233,7 @@ export const orderDocHandlers = [
         log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
       } else {
         log(o, user, { group: 'status', text: 'Стан змінено', from, to: b.status, skipped: skipped.length ? skipped : undefined })
-        autoMessage(o, user, eventOf(b.status, o.delivery.type) ?? (from === 'calculation' || from === 'remind' ? 'accepted' : null))
+        autoMessage(o, user, eventOf(b.status, o.delivery.type))
       }
       saveDb()
       return HttpResponse.json(buildDoc(o, user))
@@ -378,6 +388,7 @@ export const orderDocHandlers = [
       const { channel, text } = (await request.json()) as { channel: MessageChannel; text: string }
       if (!text.trim() || /\{[^{}]*\}/.test(text)) return error(422, 'Заповніть текст повідомлення')
       await delay(700)
+      if (putInChat(clientOf(o).contact_id, channel, { text: text.trim(), author: nameOf(user), orderNumber: o.number })) chatStore.save()
       log(o, user, { group: 'comments', text: `Клієнту надіслано повідомлення · ${MESSAGE_CHANNEL[channel]}` })
       saveDb()
       return HttpResponse.json({ ok: true })
@@ -394,6 +405,65 @@ export const orderDocHandlers = [
       if (!(event in EVENTS)) return error(422, 'Невідома подія')
       const { mode, text, channel, channels } = messageFor(o, clientOf(o).contact_id, event)
       return HttpResponse.json({ mode, text, channel, channels })
+    }),
+  ),
+
+  // «Надіслати клієнту» (Order-Send): the order for confirmation, by hand
+  http.get(
+    `${API}/orders/:ref/confirmation`,
+    handle(({ params, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const refused = refusal(o, user)
+      if (refused) return refused
+      const { contact_id } = clientOf(o)
+      const { mode, text, channel, channels } = messageFor(o, contact_id, 'accepted')
+      const last = db.orderSends?.[o.id]?.at(-1)
+      const { state, ...sent } = last ?? { state: '' }
+      return HttpResponse.json({ mode, text, channel, channels, client: db.contacts.find((c) => c.id === contact_id)?.name ?? o.customer_name, sent: last ? sent : null, changed: Boolean(last && state !== stateOf(o)) })
+    }),
+  ),
+  // goes only when it agrees with the conversation, or when the manager insists
+  http.post(
+    `${API}/orders/:ref/confirmation`,
+    handle(async ({ params, request, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const refused = refusal(o, user)
+      if (refused) return refused
+      const b = (await request.json()) as { channel: MessageChannel; text: string; force?: boolean }
+      const text = b.text.trim()
+      if (!text || /\{[^{}]*\}/.test(text)) return error(422, 'Заповніть текст повідомлення')
+      const { contact_id } = clientOf(o)
+      const to = messageFor(o, contact_id, 'accepted').channels.find((c) => c.channel === b.channel)
+      if (!to) return error(422, 'Канал зараз не приймає повідомлень')
+      const talk = chatStore.get().chats.find((c) => c.contactId === contact_id && c.orderNumber === o.number)
+      const diffs = talk ? checkForm(talk, o) : []
+      if (talk && diffs.length) {
+        if (!b.force) return HttpResponse.json({ sent: false, diffs, chat: viewOf(talk, user) })
+        logForced(talk, nameOf(user), diffs)
+      }
+      const c = putInChat(contact_id, b.channel, { text, author: nameOf(user), orderNumber: o.number, confirm: true })
+      if (c) c.readAt[user.id] = now().toISOString()
+      if (c || diffs.length) chatStore.save()
+      const sends = ((db.orderSends ??= {})[o.id] ??= [])
+      log(o, user, { group: 'comments', text: `Замовлення надіслано клієнту${sends.length ? ' ще раз' : ''} · ${MESSAGE_CHANNEL[b.channel]}` })
+      sends.push({ at: now().toISOString(), author: nameOf(user), channel: b.channel, address: to.address, state: stateOf(o) })
+      saveDb()
+      return HttpResponse.json({ sent: true }, { status: 201 })
+    }),
+  ),
+  // copied to the clipboard: nobody knows whether it was sent
+  http.post(
+    `${API}/orders/:ref/confirmation/copied`,
+    handle(({ params, user }) => {
+      const o = findOrder(decodeURIComponent(String(params.ref)))
+      if (!o) return error(404, 'Замовлення не знайдено')
+      const refused = refusal(o, user)
+      if (refused) return refused
+      log(o, user, { group: 'comments', text: 'Скопійовано текст замовлення для клієнта' })
+      saveDb()
+      return new HttpResponse(null, { status: 204 })
     }),
   ),
 

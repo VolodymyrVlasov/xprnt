@@ -111,7 +111,7 @@ function TextDialog({ template, onDone, onClose }: { template: MessageTemplate; 
   return (
     <FormDialog title={EVENTS[template.event].label} onClose={onClose} action={{ label: 'Готово', icon: <Check />, disabled: Boolean(wrong), run: async () => onDone({ ...template, text: text.trim() }) }}>
       <Field label="Текст" error={wrong ?? undefined}>
-        <textarea ref={box} autoFocus rows={4} maxLength={600} aria-label="Текст" aria-invalid={Boolean(wrong) || undefined} className={textareaClass} value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea ref={box} autoFocus rows={text.split('\n').length > 4 ? 12 : 4} maxLength={2000} aria-label="Текст" aria-invalid={Boolean(wrong) || undefined} className={textareaClass} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>
       <div className="flex flex-wrap gap-1.5">
         {varsOf(template.event).map((v) => (
@@ -121,7 +121,7 @@ function TextDialog({ template, onDone, onClose }: { template: MessageTemplate; 
         ))}
       </div>
       <Field label="Приклад" plain>
-        <p className="num m-0 rounded-md bg-muted px-3.5 py-3 text-sm break-words whitespace-pre-wrap">{fillMessage(text, SAMPLE).text}</p>
+        <p className="num m-0 max-h-60 overflow-auto rounded-md bg-muted px-3.5 py-3 text-sm break-words whitespace-pre-wrap">{fillMessage(text, SAMPLE).text}</p>
       </Field>
     </FormDialog>
   )

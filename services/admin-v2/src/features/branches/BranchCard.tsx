@@ -68,9 +68,9 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
         onError: (x) => toast.error('Не вдалося зберегти', { description: x instanceof ApiError ? x.detail : undefined }),
       },
     )
-  const text = (key: 'name' | 'city' | 'address' | 'shelf', label: string, more?: React.ComponentProps<'input'>) => (
+  const text = (key: 'name' | 'city' | 'address' | 'shelf' | 'sign' | 'map', label: string, more?: React.ComponentProps<'input'>) => (
     <Field label={label}>
-      <Input value={b[key]} aria-label={label} onChange={(x) => up({ [key]: x.target.value })} {...more} />
+      <Input value={b[key] ?? ''} aria-label={label} onChange={(x) => up({ [key]: x.target.value })} {...more} />
     </Field>
   )
   const time = (key: 'start' | 'end' | 'lunchStart', label: string) => (
@@ -100,6 +100,8 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
                 {text('city', 'Місто')}
                 {text('address', 'Адреса')}
               </div>
+              {text('sign', 'Вивіска')}
+              {text('map', 'Посилання на мапу', { inputMode: 'url' })}
             </NomCard>
             <NomCard title="Контакти">
               <PhoneField label="Телефон" value={b.phone} onChange={(phone) => up({ phone })} />

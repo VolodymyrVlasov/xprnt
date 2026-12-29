@@ -43,9 +43,9 @@ export function printError(s: PrintSettings): string | null {
 
 // ---------------------------------------------------------------- messages
 const NO_PERSON: MessageMode[] = ['auto', 'off']
-/** «accepted» and «paid» often happen with nobody at the order, so there is no one to send them by hand */
+/** «accepted» goes only from the window «Надіслати клієнту»; «paid» often happens with nobody at the order */
 export const EVENTS: Record<MessageEvent, { label: string; modes: MessageMode[] }> = {
-  accepted: { label: 'Замовлення прийнято', modes: NO_PERSON },
+  accepted: { label: 'Підтвердження й оплата', modes: ['manual', 'off'] },
   paid: { label: 'Оплату отримано', modes: NO_PERSON },
   readyPickup: { label: 'Готове, самовивіз', modes: ['auto', 'manual', 'off'] },
   readyDelivery: { label: 'Готове, доставка', modes: ['auto', 'manual', 'off'] },
@@ -55,9 +55,9 @@ export const EVENTS: Record<MessageEvent, { label: string; modes: MessageMode[] 
 export const EVENT_KEYS = Object.keys(EVENTS) as MessageEvent[]
 export const MODE_LABEL: Record<MessageMode, string> = { auto: 'Автоматично', manual: 'Вручну', off: 'Не надсилати' }
 export const MESSAGE_CHANNEL: Record<MessageChannel, string> = { telegram: 'Telegram', whatsapp: 'WhatsApp', viber: 'Viber', instagram: 'Instagram', email: 'E-mail', sms: 'SMS' }
-export const VAR_LABEL: Record<MessageVar, string> = { client: 'Імʼя', order: 'Номер', sum: 'Сума', ready: 'Готовність', ttn: 'ТТН', address: 'Адреса', hours: 'Години' }
-export const varsOf = (e: MessageEvent) => (Object.keys(VAR_LABEL) as MessageVar[]).filter((v) => v !== 'ttn' || e === 'shipped')
-export const SAMPLE: Record<MessageVar, string> = { client: 'Ірина', order: 'W-2481', sum: '4 120,00 ₴', ready: '28.11.2026 18:00', ttn: '20 4508 1234 5678', address: 'Київ, вул. Ярославська, 20/14', hours: 'пн–пт 10:00–19:00' }
+export const VAR_LABEL: Record<MessageVar, string> = { client: 'Імʼя', order: 'Номер', sum: 'Сума', ready: 'Готовність', ttn: 'ТТН', address: 'Адреса', hours: 'Години', map: 'Мапа', items: 'Склад', delivery: 'Доставка', pay: 'Оплата' }
+export const varsOf = (e: MessageEvent) => (Object.keys(VAR_LABEL) as MessageVar[]).filter((v) => (v === 'ttn' ? e === 'shipped' : !['items', 'delivery', 'pay'].includes(v) || e === 'accepted'))
+export const SAMPLE: Record<MessageVar, string> = { client: 'Ірина', order: 'W-2481', sum: '4 120,00 ₴', ready: '28.11.2026 18:00', ttn: '20 4508 1234 5678', address: 'Київ, вул. Ярославська, 20/14 (вивіска PAPERFOX)', hours: 'пн–пт 10:00–19:00', map: 'https://maps.example/podil', items: '1/1 НАЛІПКИ КРУГЛІ\n· Ø 50 мм\n· 4+0\n· Кількість: 1 000 шт\n· Вартість: 4 120,00 ₴', delivery: 'Самовивіз, Київ, вул. Ярославська, 20/14 (вивіска PAPERFOX)', pay: 'Оплата карткою будь-якого банку за посиланням: https://pay.example/W-2481' }
 
 /** which text goes with a stage of the order */
 export function eventOf(status: string, delivery: string): MessageEvent | null {

@@ -53,16 +53,8 @@ export interface ChatMessage {
   orderNumber?: string | null
   /** the AI answered a typical question by itself */
   ai?: boolean
-  /** the order form sent to the client */
-  form?: OrderForm
-}
-/** What the client gets to confirm; a snapshot of the order. */
-export interface OrderForm {
-  orderNumber: string
-  items: { name: string; params: string; qty: number; unit: string }[]
-  total: string | null
-  finishAt: string | null
-  delivery: string
+  /** the order sent for confirmation: its text has prices */
+  confirm?: boolean
 }
 
 export interface ChatRow {

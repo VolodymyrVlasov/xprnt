@@ -26,6 +26,7 @@ export function branchError(b: Branch, all: Branch[]): string | null {
   if (!b.name.trim()) return 'Вкажіть назву'
   if (others.some((x) => x.name.trim().toLowerCase() === b.name.trim().toLowerCase())) return 'Філія з такою назвою вже є'
   if (!b.address.trim()) return 'Вкажіть адресу'
+  if (b.map?.trim() && !/^https:\/\/\S+$/.test(b.map.trim())) return 'Посилання на мапу має починатися з https://'
   if ([b.phone, b.messengerPhone].some((p) => p && !phoneValid(p))) return 'Перевірте номер телефону'
   if (!b.workshop && !others.some((x) => x.workshop)) return 'Цех має бути хоча б в одній філії'
   if (!b.pickup && !others.some((x) => x.pickup)) return 'Видавати замовлення має хоча б одна філія'

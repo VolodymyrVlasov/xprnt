@@ -7,7 +7,7 @@ import { formatMoney } from '@/lib/format'
 import type { User } from '@/types'
 import type { Contact } from '@/types/clients'
 
-import { checkForm, formOf, logForced, runAuto, sendAuto } from '../aiModel'
+import { runAuto, sendAuto } from '../aiModel'
 import { accessOf, chatsFor, contactOption, linkChat, openOrders, receive, replyOf, rowOf, unlinkChannel, unreadOf, viewOf } from '../chatModel'
 import { chatStore } from '../chatStore'
 import type { StoredChat, StoredRoom } from '../data/chats'
@@ -351,23 +351,6 @@ export const chatHandlers = [
       if (act === 'send') c.readAt[user.id] = now().toISOString()
       chatStore.save()
       return HttpResponse.json(viewOf(c, user))
-    }),
-  ),
-  // the order form goes to the client only when it agrees with the conversation, or when the manager insists
-  http.post(
-    `${API}/chats/:id/order-form`,
-    chat(async ({ request, user }, c) => {
-      const b = (await request.json()) as { channel: Channel; force?: boolean }
-      const o = db.orders.find((x) => x.number === c.orderNumber)
-      if (!o) return error(422, 'Виберіть замовлення розмови')
-      if (!c.identities.some((i) => i.channel === b.channel) || !canWrite(replyOf(c, b.channel))) return error(422, 'Канал зараз не приймає повідомлень')
-      const diffs = checkForm(c, o)
-      if (diffs.length && !b.force) return HttpResponse.json({ sent: false, diffs })
-      if (diffs.length) logForced(c, nameOf(user), diffs)
-      c.messages.push({ id: crypto.randomUUID(), channel: b.channel, direction: 'out', text: '', at: now().toISOString(), author: nameOf(user), orderNumber: o.number, form: formOf(o) })
-      c.readAt[user.id] = now().toISOString()
-      saveAll()
-      return HttpResponse.json({ sent: true, chat: viewOf(c, user) }, { status: 201 })
     }),
   ),
   http.post(
