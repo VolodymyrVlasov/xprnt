@@ -2,7 +2,7 @@
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,7 +39,8 @@ from src.schemas.order import (
     TableSettings,
     Transition,
 )
-from src.services import order_docs, order_journal, order_messages, order_money, orders
+from src.schemas.money import ReceiptRow, ReturnInput, SaleInput
+from src.services import cash, modules, order_docs, order_journal, order_messages, order_money, orders, receipts, returns
 from src.services.files import file_url, save_file
 from src.services.order_base import OFFICE, find_order, forbidden, order_to_write, orders_out, sees_prices
 from src.services.access import role_of
@@ -249,17 +250,34 @@ async def order_money_of(ref: str, db: AsyncSession = Depends(get_db), _: Users 
 
 
 @router.get("/orders/{ref}/returnable")
-async def order_returnable(ref: str, db: AsyncSession = Depends(get_db), _: Users = Depends(money_reader)):
-    """A return is a receipt of a return, and there are no receipts yet."""
-    o = await find_order(db, ref)
-    return {"orderId": o.id, "number": o.number, "left": 0, "lines": [], "sources": []}
+async def order_returnable(ref: str, db: AsyncSession = Depends(get_db), _: Users = Depends(money_reader)) -> dict[str, Any]:
+    r = await returns.returnable(db, await find_order(db, ref))
+    lines = [{**x, "value": float(x["value"]), "rest": float(x["rest"])} for x in r["lines"]]
+    return {**r, "left": float(r["left"]), "lines": lines, "sources": [{**x, "left": float(x["left"])} for x in r["sources"]]}
+
+
+@router.post("/orders/{ref}/return", response_model=list[ReceiptRow], status_code=status.HTTP_201_CREATED)
+async def return_order(ref: str, body: ReturnInput, db: AsyncSession = Depends(get_db), user: Users = Depends(money_reader)):
+    o = await order_to_write(db, user, ref, office=True)
+    return await cash.rows(db, await returns.return_order(db, user, o, body))
 
 
 @router.post("/orders/{ref}/payments", response_model=PaymentResult, status_code=status.HTTP_201_CREATED)
 async def post_payment(ref: str, body: PaymentInput, db: AsyncSession = Depends(get_db), user: Users = Depends(money_reader)):
     o = await order_to_write(db, user, ref, office=True)
     await order_money.add_payment(db, user, o, body)
-    return PaymentResult(money=await order_money.money_of(db, o))
+    receipt = None
+    if body.receipt and order_money.needs_receipt(body.method) and await modules.is_on(db, "kasa"):
+        o = await order_to_write(db, user, ref)
+        sale = SaleInput(key=body.key, order_id=ref, method=body.method, amount=body.amount, reason=body.reason, send=body.send)
+        try:
+            receipt = await receipts.issue_sale(db, user, o, sale)
+        except HTTPException:
+            # the payment stays: it is seen in «Фіскалізувати чек»
+            await db.rollback()
+        o = await find_order(db, ref)
+    money = await order_money.money_of(db, o)
+    return PaymentResult(money=money, receipt=next((r for r in money.receipts if receipt and r.id == receipt.id), None))
 
 
 @router.post("/orders/{ref}/payments/check")

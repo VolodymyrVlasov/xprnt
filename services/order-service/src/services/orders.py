@@ -24,6 +24,9 @@ from src.schemas.order import (
     ItemsInput,
     OrderDoc,
     OrderInput,
+    OrderMoney,
+    Posting,
+    Receipt,
     Related,
     RelatedDoc,
     ReprintInput,
@@ -56,7 +59,7 @@ from src.services.order_base import (
     summary_of,
     visible_ids,
 )
-from src.services.order_money import follow_money, pay_rest, payments_of, received, start_paid
+from src.services.order_money import follow_money, money_of, pay_rest, payments_of, received, start_paid
 from src.services.order_states import DEAD, EDITABLE, LABEL, LIFECYCLE, document_refusal, journal_move, stage
 from src.services.panel import discount_settings
 from src.services.production import executors_of
@@ -620,21 +623,46 @@ async def history(db: AsyncSession, user: Users, ref: str, types: list[str]) -> 
     )
 
 
+def _by(p: Posting) -> Optional[str]:
+    return f"Вручну · {p.author}" if p.manual else None
+
+
+def _money_nodes(m: OrderMoney) -> list[RelatedDoc]:
+    """Payments with what was returned, receipts with their returns."""
+    def receipt(r: Receipt) -> RelatedDoc:
+        back, failed = r.kind == "return", r.state == "error"
+        return RelatedDoc(
+            id=str(r.id), type="fiscal_return" if back else "fiscal", number=f"ФН {r.number}" if r.number else "без номера",
+            datetime=r.at, amount=-r.amount if back else r.amount, state="Не фіскалізовано" if failed else "Фіскалізовано",
+            canceled=True if failed else None, source=f"ПРРО · {m.company_name}", url=f"/cash/{r.id}",
+            note=r.error.text if r.error else _by(r.posting), children=[receipt(x) for x in m.receipts if x.source_id == r.id],
+        )
+
+    out = []
+    for p in m.payments:
+        url, way, off = f"/orders/{m.number}", METHOD[p.method], p.canceled
+        out.append(
+            RelatedDoc(
+                id=str(p.id), type="payment", number=p.number, datetime=p.at, amount=p.amount, canceled=True if off else None,
+                state="Скасовано" if off else "Проведено", source=way, url=url, note=f"{off.reason} · {off.author}" if off else _by(p.posting),
+                children=[
+                    RelatedDoc(
+                        id=str(r.id), type="refund", number=r.number, datetime=r.posting.at, amount=-r.amount, state="Проведено",
+                        source=way, url=url, note=r.posting.reason,
+                    )
+                    for r in p.refunds
+                ],
+            )
+        )
+    return out + [receipt(r) for r in m.receipts if not r.source_id]
+
+
 async def related(db: AsyncSession, user: Users, ref: str) -> Related:
     """Payments and the orders made from this one."""
     o = await find_order(db, ref)
     prices = await sees_prices(db, user)
-    tree: list[RelatedDoc] = []
-    for p in await payments_of(db, o.id) if prices else []:
-        off = p.canceled
-        why = off or p.posting
-        tree.append(
-            RelatedDoc(
-                id=str(p.id), type="payment", number=p.number, datetime=aware(p.at), amount=p.amount,
-                state="Скасовано" if off else "Проведено", canceled=True if off else None, source=METHOD[p.method],
-                url=f"/orders/{o.number}", note=f"{off['reason']} · {off['author']}" if off else f"Вручну · {why['author']}",
-            )
-        )
+    money = await money_of(db, o) if prices else None
+    tree = _money_nodes(money) if money else []
     made = select(Orders).where(Orders.origin_id == o.id).order_by(Orders.created_at)
     for d in (await db.execute(made)).scalars():
         note = f"Передрук (брак) · {d.reprint['reason']}" if d.reprint else "Повтор"
@@ -645,6 +673,7 @@ async def related(db: AsyncSession, user: Users, ref: str) -> Related:
                 url=f"/orders/{d.number}", note=note,
             )
         )
-    got = await received(db, o.id) if prices else 0
-    summary = {"received": got, "refunded": 0, "balance": got, "fiscalized": 0, "carried": 0}
+    got, back = (money.received, money.refunded) if money else (0, 0)
+    fiscalized = money.fiscalized if money else 0
+    summary = {"received": got, "refunded": back, "balance": round(got - back, 2), "fiscalized": fiscalized, "carried": 0}
     return Related(number=o.number, summary=summary, tree=tree)

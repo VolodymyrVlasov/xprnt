@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import uuid
 from datetime import date
 from typing import Any, Optional
 
@@ -15,9 +16,9 @@ from src.models.user import Users
 from src.schemas.order import DocRow, IssuedInput
 from src.services.access import aware, full_name, utcnow
 from src.services.clients import phone_of
-from src.services.order_base import cents, forbidden, log, order_to_write, own_companies, sees_prices, short_name
+from src.services.order_base import cents, forbidden, log, order_to_write, own_companies, sees_prices, short_name, split_sum
 from src.services.order_states import stage
-from src.services.staff import KYIV, all_branches, bad, conflict, full_address, missing
+from src.services.staff import KYIV, all_branches, bad, full_address, missing
 
 LABEL = {
     "invoice": "Рахунок-фактура", "waybill": "Видаткова накладна", "ttn": "Товарно-транспортна накладна",
@@ -152,17 +153,14 @@ NOBODY = {"name": "", "shortName": "", "code": None, "address": None, "phone": N
 
 def _lines(o: Orders, prices: bool) -> list[dict[str, Any]]:
     """The lines add up to the total: the discount of the order is spread over them."""
-    weights = [cents(i.price) - cents(i.discount) for i in o.items]
-    whole, left = sum(weights), cents(o.total)
-    out = []
-    for n, (i, w) in enumerate(zip(o.items, weights)):
-        part = left if n == len(weights) - 1 else cents(o.total * w / whole) if whole else cents(0)
-        left -= part
-        out.append({
+    parts = split_sum(cents(o.total), [cents(i.price) - cents(i.discount) for i in o.items])
+    return [
+        {
             "name": goods_name(i.name, i.params), "label": label_name(i.name, i.params), "quantity": i.qty,
             "unit": i.unit, "sum": float(part) if prices else None,
-        })
-    return out
+        }
+        for i, part in zip(o.items, parts)
+    ]
 
 
 async def pack(db: AsyncSession, user: Users, refs: list[str]) -> dict[str, Any]:
@@ -193,10 +191,18 @@ async def pack(db: AsyncSession, user: Users, refs: list[str]) -> dict[str, Any]
             "total": float(o.total) if prices else None, "ttn": d.get("ttn"),
             "dates": {k: doc_date(o, k) for k in ("invoice", "waybill")},
             "deliveryAddress": (taxi or buyer["address"] or "") if prices else "", "invoice": None,
-            "issued": forms if prices else [], "receipts": [],
+            "issued": forms if prices else [], 
+            # filled in by routes/print_forms.py
+            "receipts": [],
         })
     phone = next(iter(branches.values())).phone
     return {"sellers": [seller_out(c, phone) for c in await own_companies(db)] if prices else [], "docs": docs}
+
+
+async def sellers_and_branch(db: AsyncSession, branch_id: uuid.UUID) -> dict[str, Any]:
+    branches = await all_branches(db)
+    branch = next((b for b in branches if b.id == branch_id), branches[0])
+    return {"sellers": [seller_out(c, branches[0].phone) for c in await own_companies(db)], "branch": branch_out(branch)}
 
 
 async def issue(db: AsyncSession, user: Users, forms: list[IssuedInput]) -> None:
@@ -210,8 +216,6 @@ async def issue(db: AsyncSession, user: Users, forms: list[IssuedInput]) -> None
         o = await order_to_write(db, user, f.ref)
         if f.company_id not in companies:
             raise bad("Виберіть організацію")
-        if f.kind == "receipt":
-            raise conflict("Чеки зʼявляться з розділом «Каса»")
         same = (IssuedForms.order_id == o.id, IssuedForms.kind == f.kind, IssuedForms.number == f.number)
         row: Optional[IssuedForms] = (await db.execute(select(IssuedForms).where(*same))).scalar_one_or_none()
         again = row is not None

@@ -1,0 +1,200 @@
+"""Connections of the own companies: cash registers, LiqPay and monopay, bank statements, and the rules of «Каса» and «Банк».
+
+A key is stored encrypted in `module_keys` and never comes back; it is checked with the service before it is saved.
+"""
+import re
+import uuid
+from datetime import date
+from typing import Any, Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.module import ModuleKeys
+from src.models.money import CashShifts, MoneyConnections, Receipts
+from src.models.staff import Branches, OwnCompanies
+from src.schemas.module import CheckResult
+from src.schemas.money import ConnectionInput, MoneyRules
+from src.services import kasa, modules, panel
+from src.services.access import utcnow
+from src.services.order_base import short_name
+from src.services.receipts import rules_of
+from src.services.staff import bad, conflict, missing
+
+NO_CONNECTION = "Підключення не знайдено"
+SERVICES = ("prro",)
+BANKS = ("privat", "mono")
+
+
+def scope(company_id: Any, branch: str) -> str:
+    return f"{company_id}:{branch}" if branch else str(company_id)
+
+
+async def stored(db: AsyncSession, service: Optional[str] = None) -> list[MoneyConnections]:
+    q = select(MoneyConnections).order_by(MoneyConnections.created_at)
+    return list((await db.execute(q.where(MoneyConnections.service == service) if service else q)).scalars())
+
+
+async def connection(db: AsyncSession, company_id: Any, service: str, branch: str = "", lock: bool = False) -> Optional[MoneyConnections]:
+    q = select(MoneyConnections).where(
+        MoneyConnections.company_id == company_id, MoneyConnections.service == service, MoneyConnections.branch == branch
+    )
+    q = q.with_for_update().execution_options(populate_existing=True) if lock else q
+    return (await db.execute(q)).scalar_one_or_none()
+
+
+async def key_of(db: AsyncSession, c: MoneyConnections) -> Optional[str]:
+    return await modules.secret_of(db, modules.MONEY[c.service], scope(c.company_id, c.branch))
+
+
+# ---------------------------------------------------------------- the page
+
+async def view(db: AsyncSession) -> dict[str, Any]:
+    ends = {(k.module_id, k.scope): k.key_end for k in (await db.execute(select(ModuleKeys))).scalars()}
+    connections: dict[str, dict[str, Any]] = {}
+    registers: dict[str, Any] = {}
+    for c in await stored(db):
+        own = scope(c.company_id, c.branch)
+        out = {
+            "state": "error" if c.error else "on", "keyEnd": ends.get((modules.MONEY[c.service], own), ""), "name": c.name,
+            "test": c.test, "account": c.account, "from": c.since, "error": c.error,
+        }
+        if c.service == "prro":
+            registers[own] = out
+        else:
+            connections.setdefault(str(c.company_id), {})[c.service] = out
+    return {"rules": await rules_of(db), "connections": connections, "registers": registers}
+
+
+async def save_rules(db: AsyncSession, b: MoneyRules) -> None:
+    if not 1 <= b.poll_minutes <= 60:
+        raise bad("Оновлювати виписку можна кожні 1–60 хв")
+    await panel._save(db, "money", b.model_dump(by_alias=True))
+
+
+# ---------------------------------------------------------------- what a service says about a key
+
+Found = tuple[Optional[str], dict[str, Any]]
+
+
+async def _register(db: AsyncSession, company: OwnCompanies, branch: str, key: str, b: ConnectionInput) -> Found:
+    a = await kasa.execute(key, kasa.STATUS)
+    if not a.ok:
+        return a.text, {}
+    fiscal, code = a.info.get("isFis") == 1, str(a.info.get("edrpou") or "")
+    if fiscal and b.test:
+        return "Це справжня каса: вимкніть «Тестова каса»", {}
+    if not fiscal and not b.test:
+        return "Це тестова каса: увімкніть «Тестова каса»", {}
+    if fiscal and company.code and code and code != company.code:
+        return f"Каса належить іншій компанії: код {code}", {}
+    number = str(a.info.get("fisid") or "")
+    for c in await stored(db, "prro"):
+        if number and c.info.get("fisid") == number and (c.company_id, c.branch) != (company.id, branch):
+            return "Цю касу вже підключено", {}
+    return None, {"fisid": number, "drawer": a.drawer}
+
+
+async def _ask(db: AsyncSession, company: OwnCompanies, service: str, branch: str, key: str, b: ConnectionInput) -> Found:
+    return await _register(db, company, branch, key, b)
+
+
+async def _target(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str]) -> tuple[OwnCompanies, str]:
+    try:
+        company = await db.get(OwnCompanies, uuid.UUID(company_id))
+        # a company without a cash register needs only the statements
+        if not company or service not in SERVICES or not (company.retail or service in BANKS):
+            raise ValueError
+        if service != "prro":
+            return company, ""
+        branch = await db.get(Branches, uuid.UUID(branch_id or ""))
+        if not branch:
+            raise ValueError
+    except ValueError:
+        raise missing(NO_CONNECTION)
+    return company, str(branch.id)
+
+
+async def _probe(db: AsyncSession, company: OwnCompanies, service: str, branch: str, b: ConnectionInput) -> tuple[Optional[str], dict[str, Any], str]:
+    key = b.key
+    if key and not re.fullmatch(r"[\x21-\x7e]{8,}", key):
+        return "Ключ закороткий" if len(key) < 8 else "У ключі зайві знаки", {}, ""
+    if not key:
+        saved = await connection(db, company.id, service, branch)
+        if not saved:
+            return "Вкажіть ключ", {}, ""
+        key = await key_of(db, saved) or ""
+        if not key:
+            return modules.UNREADABLE, {}, ""
+    problem, info = await _ask(db, company, service, branch, key, b)
+    return problem, info, key
+
+
+async def check(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str], b: ConnectionInput) -> CheckResult:
+    company, branch = await _target(db, company_id, service, branch_id)
+    problem, _, _ = await _probe(db, company, service, branch, b)
+    return CheckResult(ok=not problem, text=problem or "Звʼязок є")
+
+
+async def _busy(db: AsyncSession, company_id: uuid.UUID, branch: str) -> Optional[str]:
+    """Why a register cannot be changed for another one or taken away now."""
+    branch_id = uuid.UUID(branch)
+    shift = select(CashShifts.id).where(CashShifts.company_id == company_id, CashShifts.branch_id == branch_id, CashShifts.closed_at.is_(None))
+    if (await db.execute(shift)).first():
+        return "Спершу закрийте зміну"
+    hung = select(Receipts.id).where(Receipts.company_id == company_id, Receipts.branch_id == branch_id, Receipts.state == "error", Receipts.uncertain)
+    return "Є чеки без відповіді каси: спершу повторіть їх у «Помилках»" if (await db.execute(hung.limit(1))).first() else None
+
+
+async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str], b: ConnectionInput) -> None:
+    company, branch = await _target(db, company_id, service, branch_id)
+    if not b.name:
+        raise bad("Вкажіть назву")
+    problem, info, key = await _probe(db, company, service, branch, b)
+    if problem:
+        raise bad(problem)
+    c = await connection(db, company.id, service, branch, lock=True)
+    if c and service == "prro" and c.info.get("fisid") != info["fisid"] and (busy := await _busy(db, company.id, branch)):
+        raise conflict(busy)
+    if not c:
+        c = MoneyConnections(company_id=company.id, service=service, branch=branch, drawer=0)
+        db.add(c)
+    drawer = info.pop("drawer", None)
+    if drawer is not None:
+        c.drawer = drawer
+    c.name, c.test, c.info, c.error, c.asked_at = b.name, b.test, info, None, utcnow()
+    c.account, c.since = None, _since(service, b.from_)
+    if b.key:
+        await modules.save_secret(db, modules.MONEY[service], key, scope(company.id, branch))
+    await db.commit()
+
+
+def _since(service: str, day: Optional[date]) -> Optional[date]:
+    return day if service in BANKS else None
+
+
+async def disconnect(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str]) -> None:
+    company, branch = await _target(db, company_id, service, branch_id)
+    c = await connection(db, company.id, service, branch, lock=True)
+    if not c:
+        return
+    if service == "prro" and (busy := await _busy(db, company.id, branch)):
+        raise conflict(busy)
+    if row := await db.get(ModuleKeys, (modules.MONEY[service], scope(company.id, branch))):
+        await db.delete(row)
+    await db.delete(c)
+    await db.commit()
+
+
+async def check_module(db: AsyncSession, module_id: str) -> Optional[str]:
+    """Asks about every connection of a module; the first problem."""
+    first = None
+    for c in await stored(db):
+        if modules.MONEY[c.service] != module_id:
+            continue
+        company = await db.get(OwnCompanies, c.company_id)
+        problem, _, _ = await _probe(db, company, c.service, c.branch, ConnectionInput(name=c.name, test=c.test, account=c.account))
+        c.error, c.asked_at = {"code": None, "text": problem} if problem else None, utcnow()
+        if problem and not first:
+            first = f"{short_name(company)}: {problem}"
+    return first

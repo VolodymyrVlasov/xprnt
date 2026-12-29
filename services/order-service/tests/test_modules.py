@@ -78,8 +78,9 @@ async def test_only_the_admin(api, boss, call):
     for method, path in (("GET", "/modules"), ("GET", "/modules/keys"), ("PUT", "/modules/sms/key"), ("POST", "/modules/sms/check"),
                          ("GET", "/modules/ai/settings"), ("POST", "/modules/programs"), ("GET", "/message-settings")):
         await call(method, path, {}, 403, his)
-    assert await call("GET", "/modules/active", headers={}) == []
-    assert {m["state"] for m in await call("GET", "/modules") if m["type"] != "file"} == {"none"}
+    # the terminal is an app on a phone: there is nothing to connect
+    assert await call("GET", "/modules/active", headers={}) == ["terminal"]
+    assert {m["state"] for m in await call("GET", "/modules") if m["type"] != "file" and m["id"] != "terminal"} == {"none"}
 
 
 async def test_key_is_encrypted_and_never_comes_back(call, outside):
@@ -91,12 +92,12 @@ async def test_key_is_encrypted_and_never_comes_back(call, outside):
     row = (await rows(ModuleKeys))[0]
     assert KEY not in row.secret and vault.unseal(row.secret) == KEY
     assert KEY not in json.dumps([await call("GET", p) for p in ("/modules", "/modules/keys", "/modules/active")])
-    assert await call("GET", "/modules/active", headers={}) == ["sms"] and await state_of(call, "sms") == "works"
+    assert await call("GET", "/modules/active", headers={}) == ["terminal", "sms"] and await state_of(call, "sms") == "works"
     # the sender changes without the key
     assert (await call("PUT", "/modules/sms/key", {"key": "", "name": "PAPERFOX"}))["sms"] == {"sender": "PAPERFOX", "keyEnd": "7890"}
     assert (await call("GET", "/modules/sms/impact"))["hides"]
     assert (await call("PUT", "/modules/sms", {"enabled": False}))["state"] == "off"
-    assert await call("GET", "/modules/active", headers={}) == []
+    assert await call("GET", "/modules/active", headers={}) == ["terminal"]
     await call("DELETE", "/modules/sms/key")
     assert await state_of(call, "sms") == "none" and await rows(ModuleKeys) == []
     await call("PUT", "/modules/kasa/key", {"key": KEY}, 404)
@@ -144,17 +145,17 @@ async def test_ai(call, outside):
     await call("PUT", "/modules/ai/settings", {**s, "auto": {**s["auto"], "on": True, "minutes": 0}}, 422)
     await call("PUT", "/modules/ai/key", {"key": KEY})
     await call("PUT", "/modules/ai/settings", {**s, "features": {**s["features"], "help": False}})
-    assert await call("GET", "/modules/active") == ["ai", "ai.invoices"]
+    assert await call("GET", "/modules/active") == ["terminal", "ai", "ai.invoices"]
     # the local model needs no key
     await call("DELETE", "/modules/ai/key")
-    assert await call("GET", "/modules/active") == []
+    assert await call("GET", "/modules/active") == ["terminal"]
     await call("PUT", "/modules/ai/settings", {**s, "model": "local", "server": "http://10.0.0.5:8000"})
     assert "ai.help" in await call("GET", "/modules/active") and await state_of(call, "ai") == "silent"
 
 
 async def test_programs(call, outside):
     works = {m["id"] for m in await call("GET", "/modules") if m["state"] == "works"}
-    assert works == {"background", "halftone", "imposition", "preflight"}
+    assert works == {"background", "halftone", "imposition", "preflight", "terminal"}
     address = {"url": "http://192.168.1.20:8090/", "key": "secret-of-it"}
     for wrong in ("ftp://a", "nothing", "http://user:1@192.168.1.20", "http://192.168.1.21"):
         await call("POST", "/modules/programs/check", {"url": wrong}, 422)

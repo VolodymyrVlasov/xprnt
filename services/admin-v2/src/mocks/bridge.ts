@@ -17,7 +17,7 @@ import { activeModules, allModules } from './moduleStore'
 import { officeStore } from './officeStore'
 import { settingsStore } from './settingsStore'
 
-/** service modules of order-service: panel_default.json. The rest come with their sections: «Каса», «Доставка», «Чати». */
+/** service modules of order-service that the panel already uses: panel_default.json also has «Каса», its screens are still samples */
 export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google']
 /** words of /modules/… that are not an id of a module */
 const WORDS = ['active', 'keys', 'programs', 'ai']
@@ -33,7 +33,7 @@ const mirrored = <T,>(keep: (body: T) => void) => async ({ request }: { request:
 }
 
 export const joinModules = (real: SystemModule[], samples: SystemModule[]): SystemModule[] => [
-  ...samples.filter((m) => m.type !== 'file').map((m) => real.find((r) => r.id === m.id) ?? m),
+  ...samples.filter((m) => m.type !== 'file').map((m) => (owned(m.id) && real.find((r) => r.id === m.id)) || m),
   ...real.filter((m) => m.type === 'file'),
 ]
 const keepPrograms = (real: SystemModule[]) => settingsStore.set({ modules: real.flatMap((m) => (m.type === 'file' ? [m.program] : [])) })
@@ -42,7 +42,7 @@ export const moduleBridge: RequestHandler[] = [
   http.get(`${API}/modules/active`, async ({ request }) => {
     const r = await ask(request)
     if (!r.ok) return r
-    const real = (await r.json()) as string[]
+    const real = ((await r.json()) as string[]).filter(owned)
     settingsStore.fromServer(SERVER_MODULES, real)
     return HttpResponse.json([...real, ...activeModules().filter((id) => !owned(id))])
   }),
