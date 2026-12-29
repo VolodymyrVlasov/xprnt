@@ -9,11 +9,13 @@ import { join } from 'node:path'
 
 import { amortPerUnit, optionPrices, sheetUnits } from '@/features/equipment/pricing'
 import { newInsert, setBinding } from '@/features/constructor/model/change'
-import { defaultPart, defaultValues, newWork } from '@/features/constructor/model/inputs'
+import { defaultPart, defaultValues, newWork, runProduct } from '@/features/constructor/model/inputs'
 import { getParam } from '@/features/constructor/model/params'
 import { respond } from '@/features/constructor/model/plan'
-import { availableCoatings, availableOptions, enabledItems, machineOptions, type SourceIndex, variantItems } from '@/features/constructor/model/sources'
-import type { CalcValues, Product } from '@/features/constructor/types'
+import { productChanges } from '@/features/constructor/model/history'
+import { checkExample, validateProduct } from '@/features/constructor/model/validate'
+import { availableCoatings, availableOptions, enabledItems, indexSources, machineOptions, type SourceIndex, variantItems } from '@/features/constructor/model/sources'
+import type { CalcValues, Param, Product } from '@/features/constructor/types'
 import { tierPrices } from '@/features/nomenclature/pricing'
 import { rollLayout } from '@/features/nomenclature/rollLayout'
 import { CalcError, plain, runCode } from '@/lib/calculation'
@@ -24,6 +26,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, r
 
 const FULL = Boolean(process.env.FULL)
 const OUT = join(__dirname, '../tests/golden')
+const ORDER = join(__dirname, '../../order-service')
 // Infinity and NaN are not JSON
 const json = (x: unknown, space?: number) => JSON.stringify(x, (_, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v), space)
 const save = (name: string, x: unknown) => writeFileSync(join(OUT, name), `${json(x)}\n`)
@@ -141,6 +144,131 @@ it('products', () => {
   console.log(products.length, 'products,', cases.length, 'cases,', cases.filter((c) => c.expected.total !== null).length, 'with a price')
   expect(cases.length).toBeGreaterThan(200)
 })
+
+/** every number, switch and list of the settings is changed once; ids stay */
+const flip = (x: unknown, key = ''): unknown => {
+  if (/id$|ids$|^key$|^type$|^name$|preset$/i.test(key)) return x
+  if (typeof x === 'number') return x + 1
+  if (typeof x === 'boolean') return !x
+  if (Array.isArray(x)) return x.map((v) => flip(v))
+  return x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, flip(v, k)])) : x
+}
+/** products with mistakes of every kind */
+function broken(p: Product): Record<string, Product> {
+  const out: Record<string, Product> = { same: p }
+  const put = (name: string, edit: (x: Product) => void) => {
+    const x = structuredClone(p)
+    edit(x)
+    out[name] = x
+  }
+  const all = (x: unknown, key: string, v: (was: never) => unknown): void => {
+    if (Array.isArray(x)) x.forEach((y) => all(y, key, v))
+    else if (x && typeof x === 'object') for (const [k, y] of Object.entries(x)) k === key ? ((x as Record<string, unknown>)[k] = v(y as never)) : all(y, key, v)
+  }
+  put('flipped', (x) => ((x.params = flip(x.params) as Param[]), (x.tech = flip(x.tech) as Product['tech'])))
+  put('empty', (x) => {
+    x.name = ' '
+    x.categoryId = null
+    for (const key of ['groups', 'items', 'frames', 'presets']) all(x.params, key, () => [])
+    Object.assign(x.tech, { bleedMm: -1, safeMm: -1, minDpi: 0, tacMax: 0, colorModels: [], formats: [], rules: [{ id: 'r', optionKey: 'cut:Kiss-cut: x', requirement: 'dpi', value: ' ', level: 'error' }] })
+  })
+  put('defaults', (x) => {
+    all(x.params, 'defaultItemId', () => 999999)
+    all(x.params, 'defaultFrameId', () => 999999)
+    all(x.params, 'defaultOptionKey', () => 'Немає')
+    all(x.params, 'step', () => 0)
+    all(x.params, 'multiple', () => 0)
+    all(x.params, 'wrapMm', () => -1)
+    all(x.params, 'seamGapMm', () => -1)
+    all(x.params, 'askCount', () => true)
+    all(x.params, 'defaultCount', () => 50)
+    all(x.params, 'allowCustom', () => false)
+    all(x.params, 'maxPages', () => 1)
+  })
+  put('ranges', (x) => {
+    all(x.params, 'min', () => 5000)
+    all(x.params, 'default', (v) => (typeof v === 'number' ? v + 0.5 : v))
+    all(x.params, 'defaultCount', () => 0)
+    all(x.params, 'askCount', () => true)
+  })
+  put('off', (x) => {
+    all(x.params, 'enabled', () => false)
+    all(x.params, 'disabledOptionKeys', () => [...new Set(ix.src.machines.flatMap((m) => m.options.map((o) => o.name)))])
+    all(x.params, 'required', () => true)
+  })
+  put('code', (x) => {
+    x.calculation.code = `${x.calculation.code}\nresult.bad = nothing;`
+    x.calculation.extras = [{ name: 'мʼяч', itemId: null }, { name: 'result', itemId: 999999 }, { name: 'own', itemId: 1843 }, { name: 'own', itemId: 1839 }]
+  })
+  put('examples', (x) => {
+    const d = defaultValues(p, ix)
+    const total = runProduct(p, d, ix)
+    const prices = Object.fromEntries(total.rows.filter((r) => r.priced).map((r) => [r.field, r.price! * 2]))
+    const stored = total.rows.reduce((a, r) => (r.priced ? a + Math.round(r.qty! * r.price! * 2 * 100) / 100 : a), 0)
+    x.calculation.examples = [
+      { id: 'a', label: 'без ціни', values: {}, expected: null, prices: {} },
+      { id: 'b', label: 'збіглось', values: d, expected: total.total, prices: {} },
+      { id: 'c', label: 'ціни', values: d, expected: Math.round(stored * 100) / 100, prices },
+      { id: 'd', label: 'не те', values: d, expected: 12345.6, prices },
+    ]
+    x.calculation.extras = [...x.calculation.extras, { name: 'notUsed', itemId: 1843 }]
+  })
+  put('reversed', (x) => {
+    x.params.reverse().pop()
+    all(x.params, 'excludedItemIds', () => ix.src.items.filter((_, i) => i % 3 === 0).map((i) => i.id))
+    all(x.params, 'order', (v) => [...(v as unknown[])].reverse())
+    all(x.params, 'coating', () => null)
+    x.calculation.code = x.calculation.code.split('\n').filter((l) => !/^\s*\/\//.test(l)).concat('// кінець').join('\n')
+    Object.assign(x, { description: 'Опис', icon: 'mail', imageId: 'x', categoryId: null, status: 'disabled' })
+  })
+  return out
+}
+
+it('check, preview and history of a product', () => {
+  // materials without a price, on the way to an empty shelf, a machine in repair
+  const src = structuredClone(ix.src)
+  src.items.forEach((x, i) => {
+    if (i % 7 === 0) x.prices = x.prices.map(() => 0)
+    if (i % 5 === 0) x.stock = x.reserve
+  })
+  src.machines.forEach((m, i) => {
+    if (i % 2) m.status = 'repair'
+    m.options.forEach((o, k) => k % 4 === 3 && (o.prices = o.prices.map(() => 0)))
+  })
+  const poor = indexSources(src)
+  save('sources-poor.json', src)
+  const seeds = seedConstructorProducts(new Date('2026-12-29T00:00:00Z'))
+  const one = seeds.filter((p, i) => FULL || seeds.findIndex((x) => x.templateKey === p.templateKey) === i || p.name === 'Стікерпаки')
+  const products: unknown[] = []
+  const changes: { was: unknown; cases: unknown[] }[] = []
+  for (const p of one) {
+    const group = { was: strip(p), cases: [] as unknown[] }
+    changes.push(group)
+    for (const [name, x] of Object.entries(broken(p))) {
+      const d = defaultValues(x, ix)
+      const o = runProduct(x, d, ix)
+      products.push({
+        name: `${p.name}: ${name}`,
+        product: x,
+        good: validateProduct(x, ix),
+        poor: validateProduct(x, poor),
+        preview: { result: o.error ? null : o.result, lines: o.lines, rows: o.rows, total: o.total, perItem: o.perItem, errors: o.error ? [o.error] : [], examples: o.error ? [] : x.calculation.examples.map((e) => checkExample(x, e, ix)), units: o.units },
+      })
+      if (name !== 'same') group.cases.push({ name, now: strip(x), changes: productChanges(p, x, ix, (id) => id ?? '') })
+    }
+  }
+  saveLines('check.json', products)
+  // order-service writes the history; it knows only the names
+  const names = {
+    groups: ix.src.groups.map((g) => ({ id: g.id, name: g.name, options: g.options })),
+    items: ix.src.items.map((i) => ({ id: i.id, name: i.name })),
+    machines: ix.src.machines.map((m) => ({ id: m.id, name: m.name })),
+  }
+  writeFileSync(join(ORDER, 'tests/data/product_changes.json'), `${json({ names, products: changes })}\n`)
+  console.log(products.length, 'checks,', products.filter((x) => !(x as { good: { errors: unknown[] } }).good.errors.length).length, 'without errors')
+})
+/** the look of the calculator is long and only «changed» is written about it */
+const strip = (p: Product) => ({ ...p, view: {} })
 
 const HEAD = 'const result = { x: 0 };\n'
 /** code that runs or fails: the language of the calculators */

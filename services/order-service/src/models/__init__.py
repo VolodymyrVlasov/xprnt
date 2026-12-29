@@ -7,6 +7,7 @@ from src.models.staff import Branches, Employees, OwnCompanies, RoleRights, Shif
 from src.models.office import DictionaryRows, ExchangeRates, RateRules  # noqa: F401
 from src.models.equipment import Equipment, EquipmentEvents, EquipmentFolders, StoredFiles  # noqa: F401
 from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices  # noqa: F401
+from src.models.constructor import ConstructorEvents, ConstructorProducts  # noqa: F401
 from src.models.client import (  # noqa: F401
     ClientCompanies,
     ClientEvents,

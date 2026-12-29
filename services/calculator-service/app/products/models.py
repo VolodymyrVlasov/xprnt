@@ -100,6 +100,11 @@ class SourceItem(Model):
     roll: Optional[RollWaste] = None
     #: 11 tier prices, ₴
     prices: list[Num] = Field(min_length=11, max_length=11)
+    #: on the shelf and reserved by orders: only for the warnings of the check
+    stock: Num = 0
+    reserve: Num = 0
+    #: the paper of the client costs nothing
+    customer_owned: bool = False
 
 
 class SourceOption(Model):
@@ -142,6 +147,7 @@ class SourceMachine(Model):
     margins: Margins
     length_units: list[LengthUnits]
     unit: str
+    status: Literal["working", "repair"] = "working"
     options: list[SourceOption]
 
 
@@ -157,6 +163,7 @@ class Sources(Model):
 class Range(Model):
     min: Num
     max: Num
+    step: Num = 1
 
 
 class SizeField(Range):
@@ -164,6 +171,7 @@ class SizeField(Range):
 
 
 class SizePreset(Model):
+    name: str = ""
     width: Num
     height: Num
     diameter: Num
@@ -182,6 +190,7 @@ class SizeParam(Model):
     fields: SizeFields
     presets: list[SizePreset]
     default_preset: Optional[int] = None
+    allow_custom: bool = True
 
 
 class GroupRef(Model):
@@ -251,9 +260,15 @@ class WorksParam(Model):
     groups: list[WorkGroup]
 
 
+class MultiRun(Model):
+    enabled: bool = False
+    presets: list[Num] = []
+
+
 class QuantityParam(Range):
     type: Literal["quantity", "sets"]
     default: Num
+    multi_run: MultiRun = MultiRun()
 
 
 class PagesRange(Range):
@@ -317,6 +332,7 @@ class PlacePreset(Model):
 class PlacesParam(Model):
     type: Literal["places"]
     items: list[PlaceItem]
+    seam_gap_mm: Num = 0
     #: the plate of the heat press limits one print together with the printer
     press_id: Optional[str] = None
     presets: list[PlacePreset] = []
@@ -384,6 +400,8 @@ class Tech(Model):
 
 
 class Product(Model):
+    """what a price depends on"""
+
     template_key: Optional[Literal["sheet", "booklet", "sticker", "wide", "tshirt", "cup", "canvas"]] = None
     #: each type at most once
     params: list[Param]
@@ -490,3 +508,44 @@ class CalcValues(Model):
     def over(self, defaults: "CalcValues") -> "CalcValues":
         """these values on top of the defaults"""
         return defaults.model_copy(update={name: getattr(self, name) for name in self.model_fields_set})
+
+
+# ---------------------------------------------------------------- the whole product: its check before it is switched on
+
+
+class Example(Model):
+    """a control example with the price entered by hand"""
+
+    id: str
+    label: str
+    values: CalcValues
+    expected: Optional[Num] = None
+    #: unit prices (field → ₴) of the day the expected price was entered
+    prices: dict[str, Num] = {}
+
+
+class CheckedCalculation(Calculation):
+    examples: list[Example] = Field(default=[], max_length=50)
+
+
+class TechRule(Model):
+    option_key: str
+    value: str
+
+
+class CheckedTech(Tech):
+    safe_mm: Num
+    size_tolerance_mm: Num
+    min_dpi: Num
+    tac_max: Num
+    color_models: list[str]
+    formats: list[str]
+    spring_zone_mm: Num
+    rules: list[TechRule] = []
+
+
+class CheckedProduct(Product):
+    name: str = ""
+    category_id: Optional[str] = None
+    calculation: CheckedCalculation
+    tech: CheckedTech

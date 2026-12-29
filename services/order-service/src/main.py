@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import auth, branches, clients, employees, equipment, modules, nomenclature, office, orders, panel
+from src.routes import auth, branches, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
 from src.routes import print_forms, references, system, users
 from src.seeds import seed_reference_data, seed_staff
 from src.services.office import follow_nbu
@@ -90,6 +90,7 @@ app.include_router(modules.router, prefix=PREFIX)
 app.include_router(panel.router, prefix=PREFIX)
 app.include_router(equipment.router, prefix=PREFIX)
 app.include_router(nomenclature.router, prefix=PREFIX)
+app.include_router(constructor.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)
 
 

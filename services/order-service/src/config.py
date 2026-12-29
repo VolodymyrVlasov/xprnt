@@ -38,6 +38,7 @@ class Settings(BaseSettings):
 
     # Internal service URLs
     DESIGN_SERVICE_URL: str = "http://design-service:8000"
+    CALCULATOR_SERVICE_URL: str = "http://calculator-service:8002"
 
     # Rates until the National Bank has answered or the admin has set the own ones
     EUR_UAH_RATE: Decimal = Decimal("43.50")
