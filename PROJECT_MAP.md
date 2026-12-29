@@ -5,7 +5,7 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 ## Detailed service maps
 | Service | Map file | State |
 |---|---|---|
-| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API, 30 tables |
+| order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API |
 | design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) | Upload, previews, claim |
 | calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request; not deployed |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
@@ -24,7 +24,7 @@ xprnt/
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
 ├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v63, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
-│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (8 migrations)
+│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
 │   ├── calculator-service/    ← FastAPI, formulas and prices
 │   ├── sync-service/          ← FastAPI stub, src/main.py

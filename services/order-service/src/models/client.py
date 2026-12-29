@@ -1,6 +1,6 @@
 """«Клієнти»: contacts (people), their companies (payers) and the journal of changes.
 
-The old tables `users` (role client) and `companies` still serve the old orders; the step «orders» moves them here.
+The old table `companies` has gone together with the old orders.
 """
 import uuid
 from datetime import date, datetime

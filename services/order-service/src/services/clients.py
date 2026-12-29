@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, ClientEvents, ClientTabs, CompanyMembers, ContactPoints, Contacts
+from src.models.order import OrderPayments, Orders
 from src.models.user import Users
 from src.schemas.clients import (
     Address,
@@ -34,6 +35,7 @@ from src.schemas.clients import (
 )
 from src.services.access import aware, email_valid, full_name
 from src.services.own_companies import edrpou_valid, iban_valid, rnokpp_valid
+from src.services.order_states import DEAD, QUOTES
 from src.services.staff import KYIV, bad, conflict, missing, today
 from src.utils.phone import normalize_phone, validate_phone
 
@@ -159,6 +161,64 @@ async def _manager_names(db: AsyncSession, rows: Iterable[Client]) -> dict[uuid.
     return {i: f"{name} {lastname or ''}".strip() for i, name, lastname in found.all()}
 
 
+# ---------------------------------------------------------------- orders of a client
+
+def _orders_of(kind: str) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
+    """Orders of a client, and those the client pays for itself: what a company pays is not a debt of its contact."""
+    if kind == "companies":
+        return Orders.payer_id == ClientCompanies.id, Orders.payer_id == ClientCompanies.id
+    mine = Orders.contact_id == Contacts.id
+    return mine, and_(mine, Orders.payer_id.is_(None))
+
+
+def _of_orders(kind: str, what: Any) -> Any:
+    """Counted over the orders of a client; quotes and canceled orders do not count."""
+    return select(what).where(_orders_of(kind)[0], Orders.status.not_in((*QUOTES, *DEAD))).correlate(MODEL[kind]).scalar_subquery()
+
+
+def orders_count(kind: str) -> Any:
+    return _of_orders(kind, func.count())
+
+
+def balance(kind: str) -> Any:
+    """Money received less the orders that are paid or already in work: below zero — a debt, above — a prepayment."""
+    own, model = _orders_of(kind)[1], MODEL[kind]
+    paid = (
+        select(func.coalesce(func.sum(OrderPayments.amount), 0))
+        .join(Orders, Orders.id == OrderPayments.order_id)
+        .where(own, OrderPayments.canceled.is_(None))
+        .correlate(model)
+        .scalar_subquery()
+    )
+    taken = (
+        select(func.coalesce(func.sum(Orders.total), 0))
+        .where(own, Orders.status.not_in((*QUOTES, *DEAD, "pending")))
+        .correlate(model)
+        .scalar_subquery()
+    )
+    return paid - taken
+
+
+async def totals(db: AsyncSession, kind: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+    model = MODEL[kind]
+    found = await db.execute(
+        select(
+            model.id, orders_count(kind), _of_orders(kind, func.coalesce(func.sum(Orders.total), 0)),
+            _of_orders(kind, func.max(Orders.created_at)), balance(kind),
+        ).where(model.id.in_(list(ids)))
+    )
+    return {
+        i: {"orders_count": n, "orders_sum": total, "last_order_at": last and aware(last), "balance": round(float(left), 2)}
+        for i, n, total, last, left in found.all()
+    }
+
+
+async def orders_of(db: AsyncSession, kind: str, client_id: uuid.UUID) -> list[Orders]:
+    column = Orders.contact_id if kind == "contacts" else Orders.payer_id
+    q = select(Orders).where(column == client_id).order_by(Orders.created_at.desc()).limit(500)
+    return list((await db.execute(q)).scalars())
+
+
 def _common(c: Client, managers: dict[uuid.UUID, str]) -> dict[str, Any]:
     return {
         "id": c.id,
@@ -212,16 +272,19 @@ async def _links(db: AsyncSession, kind: str, ids: Iterable[uuid.UUID]) -> dict[
 async def view(db: AsyncSession, kind: str, c: Any) -> ContactView | CompanyView:
     links = (await _links(db, kind, [c.id])).get(c.id, [])
     managers = await _manager_names(db, [c, *(x for _, x in links)])
+    money = (await totals(db, kind, [c.id])).get(c.id, {})
+    others = await totals(db, "companies" if kind == "contacts" else "contacts", [x.id for _, x in links])
     if kind == "contacts":
-        companies = [CompanyOfContact(company=company_out(x, managers), role=m.role, is_main=m.is_main) for m, x in links]
-        return ContactView(**contact_out(c, managers).model_dump(), companies=companies)
-    members = [ContactOfCompany(contact=contact_out(x, managers), role=m.role, is_main=m.is_main_contact) for m, x in links]
-    return CompanyView(**company_out(c, managers).model_dump(), members=members)
+        companies = [CompanyOfContact(company=company_out(x, managers).model_copy(update=others[x.id]), role=m.role, is_main=m.is_main) for m, x in links]
+        return ContactView(**{**contact_out(c, managers).model_dump(), **money}, companies=companies)
+    members = [ContactOfCompany(contact=contact_out(x, managers).model_copy(update=others[x.id]), role=m.role, is_main=m.is_main_contact) for m, x in links]
+    return CompanyView(**{**company_out(c, managers).model_dump(), **money}, members=members)
 
 
 async def rows(db: AsyncSession, kind: str, found: list[Any]) -> list[Any]:
     links = await _links(db, kind, [c.id for c in found])
     managers = await _manager_names(db, found)
+    money = await totals(db, kind, [c.id for c in found])
     out: list[Any] = []
     for c in found:
         linked = [x.name for _, x in links.get(c.id, [])]
@@ -232,6 +295,7 @@ async def rows(db: AsyncSession, kind: str, found: list[Any]) -> list[Any]:
             out.append(
                 ContactRow(
                     **_common(c, managers),
+                    **money[c.id],
                     phone=phone_of(c),
                     messengers=[k for k in MESSENGERS if k in has],
                     telegram=telegram,
@@ -243,6 +307,7 @@ async def rows(db: AsyncSession, kind: str, found: list[Any]) -> list[Any]:
             out.append(
                 CompanyRow(
                     **_common(c, managers),
+                    **money[c.id],
                     code=c.code,
                     main_contact=main,
                     contacts_extra=extra,
@@ -262,7 +327,7 @@ def _has(column: Any, q: str) -> ColumnElement[bool]:
     return and_(*(column.contains(w, autoescape=True) for w in words))
 
 
-def _matches(kind: str, q: str) -> ColumnElement[bool]:
+def matches(kind: str, q: str) -> ColumnElement[bool]:
     """The record itself or what it is linked with: a contact by its company, a company by its contact."""
     model = MODEL[kind]
     if not fold(q):
@@ -282,20 +347,21 @@ async def tabs_of(db: AsyncSession, user_id: uuid.UUID) -> list[Tab]:
 
 
 async def filtered(
-    db: AsyncSession, user: Users, tab: str, q: str, balance: Optional[str], companies: Optional[str]
+    db: AsyncSession, user: Users, tab: str, q: str, debt: Optional[str], companies: Optional[str]
 ) -> tuple[str, ColumnElement[bool]]:
     """The kind of records of a tab and the condition; what is chosen in the panel goes before the saved filter."""
     saved = None if tab in MODEL else next((t for t in await tabs_of(db, user.id) if t.id == tab), None)
     if tab not in MODEL and not saved:
         raise missing("Вкладку не знайдено")
     kind, f = (saved.kind, saved.filter) if saved else (tab, TabFilter())
-    model = MODEL[kind]
-    where = [_matches(kind, q)]
+    where = [matches(kind, q)]
     if f.q:
-        where.append(_matches(kind, f.q))
-    # nobody has orders and debts here until the step «orders»
-    if (balance or f.balance) != "all" or f.min_orders:
-        where.append(model.id.is_(None))
+        where.append(matches(kind, f.q))
+    owes = debt or f.balance
+    if owes != "all":
+        where.append(balance(kind) < 0 if owes == "debt" else balance(kind) > 0)
+    if f.min_orders:
+        where.append(orders_count(kind) >= f.min_orders)
     linked = companies or f.companies
     if kind == "contacts" and linked != "all":
         has = exists().where(CompanyMembers.contact_id == Contacts.id, CompanyMembers.until.is_(None))
@@ -329,8 +395,8 @@ async def _contact_hits(db: AsyncSession, found: list[Contacts]) -> list[Contact
 
 
 async def search(db: AsyncSession, q: str) -> ClientSearch:
-    contacts = await portion(db, "contacts", _matches("contacts", q), 0, 6)
-    companies = await portion(db, "companies", _matches("companies", q), 0, 6)
+    contacts = await portion(db, "contacts", matches("contacts", q), 0, 6)
+    companies = await portion(db, "companies", matches("companies", q), 0, 6)
     links = await _links(db, "companies", [c.id for c in companies])
     return ClientSearch(
         contacts=await _contact_hits(db, contacts),
@@ -652,7 +718,9 @@ def _merge_points(keep: Contacts, drop: Contacts, taken: set[str]) -> None:
 
 
 async def _move_links(db: AsyncSession, kind: str, keep_id: uuid.UUID, drop_id: uuid.UUID) -> int:
-    """Everything that refers to a client. The step «orders» adds orders, payments, contracts and chats here."""
+    """Everything that refers to a client. Contracts and chats join with their steps."""
+    link = Orders.contact_id if kind == "contacts" else Orders.payer_id
+    await db.execute(update(Orders).where(link == drop_id).values({link: keep_id}))
     mine, other, main_there = (
         ("contact_id", "company_id", "is_main_contact") if kind == "contacts" else ("company_id", "contact_id", "is_main")
     )
