@@ -41,14 +41,14 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    email: str
+    email: Optional[str] = None
     name: str
     middlename: Optional[str] = None
     lastname: Optional[str] = None
     phone1: Optional[str] = None
     phone2: Optional[str] = None
     telegram: Optional[str] = None
-    company_id: uuid.UUID
+    company_id: Optional[uuid.UUID] = None
     role_id: uuid.UUID
     team_id: Optional[uuid.UUID] = None
     role: Optional[RoleResponse] = None

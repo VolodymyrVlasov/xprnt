@@ -430,7 +430,7 @@ Runs at every startup (idempotent — skips existing records):
 
 **`seed_admin_user()`:**
 - Creates company `xprnt` with `edrpou_code = "00000000"` if not exists
-- Creates user `admin@xprnt.com` / `Admin123!` with `admin` role
+- Creates user admin без пароля (див. PROJECT_MAP_order-service.md, First admin) with `admin` role
 - Skips if any admin-role user already exists
 
 ---

@@ -1,0 +1,259 @@
+"""«Працівники»: people, their sign-in, schedules and shifts. The admin edits, everyone of the workshop sees who works when."""
+import uuid
+from datetime import date
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.dependencies import get_db, require_role
+from src.models.staff import Branches, Employees, Shifts, WorkSchedules
+from src.models.user import Users
+from src.schemas.staff import (
+    AccessLink,
+    DistributeInput,
+    EmployeeInput,
+    EmployeeResponse,
+    EmployeesState,
+    ShiftInput,
+    WorkSchedule,
+)
+from src.services import staff
+from src.services.access import STAFF_ROLES, close_sessions, drop_link, full_name, link_token, role_of, utcnow
+from src.services.work_hours import distribute, shift_branch
+
+router = APIRouter(tags=["employees"])
+admin_only = require_role("admin")
+
+NOT_FOUND = "Працівника не знайдено"
+
+
+def _dump(model: Any) -> Any:
+    return model.model_dump(mode="json", by_alias=True)
+
+
+def _by_id(value: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(value)
+    except ValueError:
+        raise staff.missing("Запис не знайдено")
+
+
+async def _employee(db: AsyncSession, employee_id: uuid.UUID) -> Employees:
+    e = await db.get(Employees, employee_id)
+    if not e:
+        raise staff.missing(NOT_FOUND)
+    return e
+
+
+async def _save(db: AsyncSession, message: str) -> None:
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise staff.conflict(message)
+
+
+@router.get("/employees", response_model=EmployeesState)
+async def list_employees(
+    request: Request, db: AsyncSession = Depends(get_db), user: Users = Depends(require_role(*STAFF_ROLES))
+):
+    return await staff.employees_state(db, user, request)
+
+
+@router.put("/employees/{employee_id}", response_model=EmployeeResponse)
+async def save_employee(
+    employee_id: str,
+    body: EmployeeInput,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    me: Users = Depends(admin_only),
+):
+    e = None if employee_id == "new" else await _employee(db, _by_id(employee_id))
+    user = e.user if e else Users(name=body.name, hashed_password=None)
+    email, phone = staff.clean_contacts(body.email, body.phone)
+    await staff.check_employee(db, body, e and e.id, email, phone)
+
+    branches = {str(b.id): b.name for b in await staff.all_branches(db)}
+    scope = await staff.scope_of(db, me, request)
+    branch_id = body.branch_id or (scope[0] if len(scope) == 1 else (await staff.my_branches(db, me))[1])
+    extra = [str(x) for x in dict.fromkeys(body.extra_branch_ids) if str(x) != branch_id]
+    if branch_id not in branches or any(x not in branches for x in extra):
+        raise staff.bad("Такої філії вже немає")
+
+    if e:
+        if e.id == me.id and (body.role != "admin" or not body.access.enabled):
+            raise staff.conflict("Не можна забрати доступ адміністратора в себе")
+        shifts = (await staff.all_shifts(db, e.id)).get(str(e.id), {})
+        lost = [
+            (d, str(h.branch_id or e.branch_id))
+            for d, h in shifts.items()
+            if h
+            and d >= staff.today().isoformat()
+            and not staff.can_work_at(body.role, branch_id, extra, h.branch_id or e.branch_id)
+        ]
+        if lost:
+            days = ", ".join(f"{d[8:]}.{d[5:7]}" for d, _ in lost)
+            raise staff.conflict(f"Є зміни у філії «{branches[lost[0][1]]}»: {days}. Спершу зніміть їх")
+
+    was_active = user.is_active if e else None
+    user.name, user.lastname = body.name, body.lastname
+    user.email, user.phone1 = email or None, phone or None
+    user.role_id = await staff.role_id(db, body.role)
+    user.is_active = body.access.enabled
+    if not e:
+        db.add(user)
+        try:
+            await db.flush()
+        except IntegrityError:
+            await db.rollback()
+            raise staff.conflict("Такий e-mail уже використовується")
+        e = Employees(id=user.id)
+        db.add(e)
+    e.title, e.plan, e.schedule_id = body.title, body.plan, body.schedule_id
+    e.other_job = _dump(body.other_job) if body.other_job else None
+    e.absences = [_dump(a) for a in body.absences]
+    e.branch_id, e.extra_branch_ids = uuid.UUID(branch_id), extra
+    if was_active != user.is_active:
+        e.access_changed_at, e.access_changed_by = utcnow(), full_name(me)
+        if not user.is_active:
+            drop_link(e)
+            await close_sessions(db, user.id)
+    await _save(db, "Такий e-mail уже використовується")
+    await db.refresh(user)
+    await db.refresh(e)
+    return staff.employee_out(e, admin=True)
+
+
+async def _link(db: AsyncSession, e: Employees) -> AccessLink:
+    token = link_token(e)
+    await db.commit()
+    return AccessLink(token=token, employee=staff.employee_out(e, admin=True))
+
+
+@router.post("/employees/{employee_id}/link", response_model=AccessLink)
+async def copy_link(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
+    """The link for the first password; the same one while it is valid."""
+    e = await _employee(db, employee_id)
+    if not e.user.is_active:
+        raise staff.conflict("Вхід вимкнено")
+    if e.user.hashed_password:
+        raise staff.conflict("Працівник уже має пароль")
+    return await _link(db, e)
+
+
+@router.post("/employees/{employee_id}/reset", response_model=AccessLink)
+async def reset_password(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), me: Users = Depends(admin_only)):
+    """Drops the password, closes every session of the person and gives a new link."""
+    e = await _employee(db, employee_id)
+    if e.id == me.id:
+        raise staff.conflict("Свій пароль можна змінити в профілі")
+    if not e.user.is_active:
+        raise staff.conflict("Вхід вимкнено")
+    e.user.hashed_password = None
+    e.user.password_changed_at = utcnow()
+    drop_link(e)
+    await close_sessions(db, e.id)
+    return await _link(db, e)
+
+
+# ---------------------------------------------------------------- schedules
+
+@router.put("/work-schedules/{schedule_id}", response_model=WorkSchedule)
+async def save_schedule(
+    schedule_id: str, body: WorkSchedule, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)
+):
+    staff.check_schedule(body)
+    s = None if schedule_id == "new" else await db.get(WorkSchedules, _by_id(schedule_id))
+    if schedule_id != "new" and not s:
+        raise staff.missing("Графік не знайдено")
+    if not s:
+        s = WorkSchedules()
+        db.add(s)
+    s.name, s.rule = body.name, _dump(body.rule)
+    await _save(db, "Графік з такою назвою вже є")
+    return WorkSchedule(id=str(s.id), name=s.name, rule=s.rule)
+
+
+@router.delete("/work-schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_schedule(schedule_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
+    used = [full_name(e.user) for e in await staff.all_employees(db) if e.schedule_id == schedule_id]
+    if used:
+        raise staff.conflict(f"За цим графіком працюють: {', '.join(used)}")
+    s = await db.get(WorkSchedules, schedule_id)
+    if s:
+        await db.delete(s)
+        await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- shifts
+
+async def _put_shift(db: AsyncSession, employee_id: uuid.UUID, day: date, hours: dict | None, branch_id: uuid.UUID | None) -> None:
+    row = await db.get(Shifts, (employee_id, day))
+    if not row:
+        row = Shifts(employee_id=employee_id, day=day)
+        db.add(row)
+    row.start, row.end = (hours["start"], hours["end"]) if hours else (None, None)
+    row.branch_id = branch_id if hours else None
+
+
+@router.put("/shifts/{employee_id}/{day}")
+async def save_shift(
+    employee_id: uuid.UUID,
+    day: date,
+    body: ShiftInput,
+    db: AsyncSession = Depends(get_db),
+    _: Users = Depends(admin_only),
+):
+    e = await _employee(db, employee_id)
+    h = body.hours
+    if h and not staff.hours_ok(h):
+        raise staff.bad("Кінець зміни має бути пізніше за початок")
+    if h and h.branch_id:
+        known = await db.get(Branches, h.branch_id)
+        if not known or not staff.can_work_at(role_of(e.user), e.branch_id, e.extra_branch_ids, h.branch_id):
+            raise staff.bad("Працівник не працює в цій філії")
+    if "hours" in body.model_fields_set:
+        # the branch is written at once, so the shift stays there when the main branch changes
+        await _put_shift(db, e.id, day, h and h.model_dump(), h and (h.branch_id or e.branch_id))
+    elif row := await db.get(Shifts, (e.id, day)):
+        await db.delete(row)
+    await db.commit()
+    # work put on a person by hand is still a part of the prototype, nothing to unpin
+    return {"unpinned": 0}
+
+
+@router.post("/shifts/distribute")
+async def distribute_shifts(body: DistributeInput, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
+    branch = await db.get(Branches, body.branch_id)
+    if not branch:
+        raise staff.bad("Виберіть філію")
+    if not body.ids:
+        raise staff.bad("Виберіть працівників")
+    if not 0 <= (body.to - body.from_).days <= 62:
+        raise staff.bad("Перевірте період")
+    everybody = {e.id: e for e in await staff.all_employees(db)}
+    people = [_dump(staff.employee_out(everybody[i], admin=False)) for i in dict.fromkeys(body.ids) if i in everybody]
+    hours = {str(b.id): b.hours for b in await staff.all_branches(db)}
+    schedules = {s.id: _dump(s.rule) for s in await staff.all_schedules(db)}
+    shifts = {
+        person: {d: h and _dump(h) for d, h in days.items()} for person, days in (await staff.all_shifts(db)).items()
+    }
+    at = str(branch.id)
+
+    def busy(e: dict, day: date) -> bool:
+        return (shift_branch(e, day, hours[e["branchId"]], schedules, shifts) or at) != at
+
+    # seconds of counting for a long period: not in the loop that answers everybody else
+    result = await run_in_threadpool(
+        distribute, people, branch.hours, body.model_dump(by_alias=True), busy
+    )
+    if body.apply:
+        for person, days in result["shifts"].items():
+            for d, h in days.items():
+                await _put_shift(db, uuid.UUID(person), date.fromisoformat(d), h, branch.id)
+        await db.commit()
+    return result

@@ -1,7 +1,8 @@
 import uuid
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -23,15 +24,17 @@ class Users(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    company_id: Mapped[uuid.UUID] = mapped_column(
-        "companyId", PG_UUID(as_uuid=True), ForeignKey("companies.id"), nullable=False
+    # clients only; an employee has none
+    company_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        "companyId", PG_UUID(as_uuid=True), ForeignKey("companies.id"), nullable=True
     )
     name: Mapped[str] = mapped_column(String, nullable=False)
     middlename: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     lastname: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     phone1: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     phone2: Mapped[Optional[str]] = mapped_column(String, nullable=True)
-    email: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    # an employee who does not sign in may have no e-mail
+    email: Mapped[Optional[str]] = mapped_column(String, unique=True, nullable=True)
     telegram: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     role_id: Mapped[uuid.UUID] = mapped_column(
         "roleId", PG_UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False
@@ -62,9 +65,15 @@ class Users(TimestampMixin, Base):
     auth_provider: Mapped[str] = mapped_column(
         "authProvider", String(32), default="email", nullable=False, server_default="email"
     )
+    # False: the person cannot sign in, open sessions stop working
+    is_active: Mapped[bool] = mapped_column("isActive", Boolean, default=True, nullable=False, server_default="true")
+    last_login_at: Mapped[Optional[datetime]] = mapped_column("lastLoginAt", DateTime(timezone=True), nullable=True)
+    password_changed_at: Mapped[Optional[datetime]] = mapped_column(
+        "passwordChangedAt", DateTime(timezone=True), nullable=True
+    )
 
     # Relationships
     role: Mapped["Roles"] = relationship("Roles", foreign_keys=[role_id], lazy="selectin")  # type: ignore[name-defined]
-    company: Mapped["Companies"] = relationship(  # type: ignore[name-defined]
+    company: Mapped[Optional["Companies"]] = relationship(  # type: ignore[name-defined]
         "Companies", foreign_keys=[company_id], back_populates="users", lazy="selectin"
     )

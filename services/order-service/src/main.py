@@ -10,11 +10,11 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import engine
-from src.routes import auth, cart, categories, companies, orders, products, users
+from src.routes import auth, branches, cart, categories, companies, employees, orders, products, users
 from src.routes import comments, deliveries, payments, references
 from src.routes import price_multipliers, prices
 from src.routes import super_orders, order_paths
-from src.seeds import seed_admin_user, seed_reference_data
+from src.seeds import seed_reference_data, seed_staff
 from src.services.google_auth import GoogleAuthService
 from src.services.otp import OTPService
 from src.services.sms import TurboSMSService
@@ -40,7 +40,7 @@ async def lifespan(app: FastAPI):
     async with engine.connect() as conn:
         await conn.execute(text("SELECT 1"))
     await seed_reference_data()
-    await seed_admin_user()
+    await seed_staff()
     logger.info("✅ xprnt order-service ready")
     yield
 
@@ -90,6 +90,8 @@ app.include_router(products.router, prefix=PREFIX)
 app.include_router(categories.router, prefix=PREFIX)
 app.include_router(cart.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
+app.include_router(employees.router, prefix=PREFIX)
+app.include_router(branches.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)
 app.include_router(prices.router, prefix=PREFIX)
 app.include_router(price_multipliers.router, prefix=PREFIX)

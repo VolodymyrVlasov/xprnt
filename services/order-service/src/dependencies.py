@@ -1,3 +1,4 @@
+from datetime import timedelta
 from typing import AsyncGenerator, Optional
 
 from fastapi import Depends, HTTPException, Request, status
@@ -7,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.database import AsyncSessionLocal
 from src.models.user import Users
 from src.repository.user import user_repo
+from src.services.access import aware, session_of, utcnow
 from src.services.auth import verify_token
 
 security = HTTPBearer()
@@ -18,32 +20,36 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-async def get_current_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
-    db: AsyncSession = Depends(get_db),
-) -> Users:
-    payload = verify_token(credentials.credentials, token_type="access")
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
-    user = await user_repo.get(db, user_id)
-    if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+async def _authenticate(token: str, request: Request, db: AsyncSession) -> Users:
+    """The session and the switch of the person are checked on every request, so access closes at once."""
+    session = await session_of(db, verify_token(token, token_type="access"))
+    user = await user_repo.get(db, session.user_id) if session else None
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session closed")
+    if utcnow() - aware(session.seen_at) > timedelta(minutes=5):
+        session.seen_at = utcnow()
+        await db.commit()
+    request.state.session_id = session.id
     return user
 
 
+async def get_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: AsyncSession = Depends(get_db),
+) -> Users:
+    return await _authenticate(credentials.credentials, request, db)
+
+
 async def get_current_user_optional(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_optional),
     db: AsyncSession = Depends(get_db),
 ) -> Optional[Users]:
     if not credentials:
         return None
     try:
-        payload = verify_token(credentials.credentials, token_type="access")
-        user_id = payload.get("sub")
-        if not user_id:
-            return None
-        return await user_repo.get(db, user_id)
+        return await _authenticate(credentials.credentials, request, db)
     except HTTPException:
         return None
 
