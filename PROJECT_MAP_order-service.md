@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 (orders; products of the constructor and calculations)_
+_Last updated: 2026-12-30 (schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-30 (orders; products of the constructor and calculations)
 | Dev port | 8000 (host) → 8000 (container) |
 | Health | GET /health → {"status": "ok", "service": "order-service"} |
 | Docs | /docs, /redoc |
-| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand |
+| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand, schedule of the workshop and the ready time |
 
 ## File index
 | File | Responsibility |
@@ -58,6 +58,10 @@ _Last updated: 2026-12-30 (orders; products of the constructor and calculations)
 | src/services/order_money.py | Payments marked by hand, cancelling, who may start without money |
 | src/services/order_journal.py | Filters, tabs, facets, counters, the dashboard |
 | src/services/order_docs.py, src/services/order_messages.py | Which forms an order has; the text for the client |
+| src/models,schemas,routes/production.py | Norms, rules of the plan, moves by hand, the saved plan; /production/*, /work-ops |
+| src/services/plan.py | The planner without a database: port of admin-v2 `production/model/plan.ts`; `settle` keeps what has begun |
+| src/services/production.py | `load_shop` (people, machines, orders, norms), `ready_by_schedule`, `advance` (the plan of this minute), `follow_clock` |
+| tests/test_plan.py, tests/data/plan_vectors.json, tests/test_production.py | The planner against the answers of the TS code; queue, deadline, clock, rights |
 | src/models/reference.py | Roles, Teams |
 | src/repository/*.py | BaseRepository[T] and the repository of users |
 | src/routes/*.py | HTTP layer, one file per prefix (see Endpoints) |
@@ -178,6 +182,14 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | issued_forms | number and day of a printed form; the file itself is not stored |
 | order_views | saved tabs and columns of a person |
 
+### Schedule of the workshop (`src/models/production.py`)
+| Table | What is in it |
+|---|---|
+| work_norms | key PK (`eq:machine/option`, `nom:group`, `pack`) · setupMin, perHour · people JSON {employeeId: main / backup} · machineId (only for `nom:`) |
+| plan_settings | branchId PK · payment until, ready at, reserve, backup gain, work of the reserve |
+| work_pins | a move by hand: task id · employeeId, start |
+| work_tasks | (id, branchId) PK: the last plan, so that begun operations stay in place |
+
 ## Enums
 States of an order are strings, see `src/services/order_states.py`. No enum types in the database.
 
@@ -284,6 +296,15 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /dashboard/attention, /references/organizations, /references/delivery-types, /references/payment-types | |
 | GET · PUT | /users/me/order-tabs, /users/me/table-settings/orders | |
 
+### Schedule of the workshop (30.12.2026, camelCase)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /production/plan | right `schedule` | from, to; plans by branches, queue, what cannot be planned |
+| POST | /production/ready | staff | items with `work`, optional order and branches → readyAt, workEnd, standardAt, blocked |
+| PUT | /production/tasks/{id} | admin | employeeId, start; {} — back to the automatic plan; 409 when it has begun |
+| GET · PUT | /production/settings | who may see the schedule · admin | rules and working day of a branch |
+| GET · PUT | /work-ops | right `employees` | norms, people and `machineId`; the list comes from nomenclature and equipment |
+
 ### /api/v1/users
 | Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
@@ -307,6 +328,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Keys (`services/vault.py`):** Fernet with MODULE_KEYS_SECRET, else JWT_SECRET; both are tried when a key is opened. If the secret is lost, the keys are entered again.
 - **Sign-in by SMS and Google** works only through the modules (409 when off). SMS goes only to a phone of an existing user. `GET /auth/google?panel=true` — for employees: returns to ADMIN_URL/auth/google/callback, an unknown e-mail gets 403 and no account.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
+- **Plan (`services/production.py`):** counted on request from orders in work; `follow_clock` saves the plan every minute. The state of an order is stronger than the clock: print that is not marked «Друк» is planned again, a marked one trims what is past.
+- **Deadline:** `start_paid` (async) sets the exact ready time after the payment; a later day chosen by the manager stays; without norms or people the deadline does not change. Before the payment the text says «за оплати протягом години», for bank transfer and long orders — N working days.
 | Area | Logic |
 |---|---|
 | Auth | Email + password (bcrypt), SMS OTP (TurboSMS, Redis TTL, cooldown, max attempts → 429), Google OAuth. Access JWT 30 min (type=access, sub, role), refresh JWT 30 days in HttpOnly cookie `refresh_token` |
@@ -358,7 +381,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs |
 | e63f0b9a2c18 | d5a83c1e4f07 | modules, module_keys, file_programs, panel_settings |
 | f27c4a9d6b10 | e63f0b9a2c18 | 27 old tables and 7 enum types are dropped (it stops if they hold orders, payments, products or companies); orders, order_items and their tables. No way back except a backup |
-| e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events (head) |
+| e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events |
+| a9d3e5f71c26 | e7f0a2c95b18 | work_norms, plan_settings, work_pins, work_tasks (head); only new tables, checked on a filled database |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -374,11 +398,12 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Feature | Status |
 |---|---|
 | Fiscal receipts, refunds, online payments | step 5 |
-| Merged orders, schedule of the workshop, ready time after payment | mocks of admin-v2 |
+| Merged orders | mocks of admin-v2 |
 | Nova Post integration | column only |
 | Email notifications | none |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
 | Modules «Вчасно.Каса», LiqPay, Monopay, terminal, bank feeds, Нова Пошта, chat channels, BAF | come with their sections |
 | Search in ЄДР, contracts of clients | no source of data yet |
+| Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Rolls and stock movements | «Склад» (step 7) |
 | Deleting positions, groups and folders of nomenclature | not in the panel either |
