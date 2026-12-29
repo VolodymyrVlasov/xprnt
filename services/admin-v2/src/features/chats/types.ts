@@ -37,6 +37,9 @@ export interface ChatFile {
   size: number
   /** small picture of an image, made by the server */
   preview?: string
+  /** the stored file */
+  id?: string
+  url?: string
 }
 export interface ChatMessage {
   id: string

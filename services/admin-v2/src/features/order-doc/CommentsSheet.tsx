@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/order/requisites/parts'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { uploadOrderFile } from '@/features/calculator/api'
 import { AttachButton, FileTile, PickedFile } from '@/features/chats/parts'
 import type { ChatFile } from '@/features/chats/types'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatDateTime } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
@@ -108,7 +110,7 @@ export function CommentsSheet({
           </div>
         )}
         <div className={cn('flex items-end gap-2 p-3', !file && 'border-t')}>
-          <AttachButton onPick={setFile} />
+          <AttachButton onPick={setFile} upload={REAL_ORDERS ? uploadOrderFile : undefined} />
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}

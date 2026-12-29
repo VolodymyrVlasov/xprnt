@@ -1,12 +1,12 @@
 /**
- * Orders, cash and forms of the prototype keep the sample branches and companies, so /references/* stays on mocks until
- * the step «orders».
+ * /references/* go with the orders: before that the orders, cash and forms of the prototype keep the sample branches and
+ * companies.
  *
  * Endpoints of the sections that already work with the real order-service (VITE_REAL_API): their mocks are taken out.
  */
 import type { RequestHandler } from 'msw'
 
-import { REAL_CATALOG, REAL_CLIENTS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
+import { REAL_CATALOG, REAL_CLIENTS, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
 /** «Склад» still counts with the samples: it does not ask these addresses */
@@ -16,6 +16,14 @@ const PRODUCTS = ['/product-templates$', '/catalog/categories$', '/products$', '
 
 const CLIENTS = /\/api\/v1(\/(contacts|companies|members|clients)$|\/(contacts|companies)\/(:id|duplicates|merge)$|\/clients\/(count|search)$|\/clients\/:kind\/|\/users\/me\/client-tabs$)/
 
+/** Nova Poshta, refunds and documents to the chat come with their steps: /shipment, /return, /documents/:kind/send stay */
+const ORDERS = [
+  '/orders/?$', '/orders/(count|facets|transitions|participants/search|ready-for-pickup|bulk-status|comments)$', '/orders/:\\w+$',
+  '/orders/:\\w+/(status|items|items/:\\w+|accept|comments|repeat|reprint|history|related|message|notify|confirmation|confirmation/copied|money|returnable|payments|payments/check|documents)$',
+  '/payments/:id/cancel$', '/users/me/order-tabs$', '/users/me/table-settings/orders$', '/dashboard/attention$', '/print-forms/(documents|issued)$',
+  '/references/(organizations|branches|delivery-types|payment-types)$',
+]
+
 const answers = (paths: string[]) => {
   const re = new RegExp(`/api/v1(${paths.join('|')})`)
   return (h: RequestHandler) => re.test(String((h.info as { path?: unknown }).path))
@@ -24,7 +32,9 @@ export const isPeople = answers(PEOPLE)
 export const isCatalog = answers(CATALOG)
 export const isProducts = answers(PRODUCTS)
 export const isClients = (h: RequestHandler) => CLIENTS.test(String((h.info as { path?: unknown }).path))
-export const withoutReal = (all: RequestHandler[]) => all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)))
+export const isOrders = answers(ORDERS)
+export const withoutReal = (all: RequestHandler[]) =>
+  all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)) && !(REAL_ORDERS && isOrders(h)))
 
 /** the role in a token of order-service: the mocks answer it as the demo user of the same role */
 export function roleOfJwt(auth: string | null): string | null {

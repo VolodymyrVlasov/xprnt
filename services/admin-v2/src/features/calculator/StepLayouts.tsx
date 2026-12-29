@@ -8,13 +8,18 @@ import type { SourceIndex } from '@/features/constructor/model/sources'
 import type { CalcValues, Product } from '@/features/constructor/types'
 import { designPlaces } from '@/features/constructor/model/places'
 import { Requirements } from '@/features/constructor/view/CalcView'
+import { ApiError } from '@/lib/api'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatInt, plural } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
-import { runPreflight } from './api'
+import { runPreflight, uploadOrderFile } from './api'
 import { expectedFiles, needsVdp } from './orderItem'
 import type { LayoutFile, PreflightResult, VdpFile } from './types'
+
+/** the server only stores the layout: the preflight comes with its module, till then the manager looks at the file */
+const STORED: PreflightResult = { ok: true, dpi: 0, colorModel: '', contour: null, pages: 0, sizeMb: 0, dims: '', warnings: [] }
 
 const SideLayouts = lazy(() => import('@/features/designer/SideLayouts'))
 
@@ -64,6 +69,17 @@ export function StepLayouts({
     const picked = Array.from(list).slice(0, Math.max(1, expected - files.length) || 1)
     const fresh = picked.map((f) => ({ name: f.name, size: f.size, preflight: null as PreflightResult | null }))
     setFiles((prev) => [...prev, ...fresh].slice(-Math.max(expected, 1)))
+    if (REAL_ORDERS) {
+      picked.forEach((f, i) => {
+        void uploadOrderFile(f)
+          .then((r) => setFiles((prev) => prev.map((x) => (x === fresh[i] ? { ...r, preflight: STORED } : x))))
+          .catch((e: unknown) => {
+            setFiles((prev) => prev.filter((x) => x !== fresh[i]))
+            toast.error(`Не вдалося завантажити «${f.name}»`, { description: e instanceof ApiError ? e.detail : undefined })
+          })
+      })
+      return
+    }
     // fake upload → preflight right away
     for (const f of fresh)
       void runPreflight(product.id, { fileName: f.name, sizeBytes: f.size, bleedSize, cut: cut !== '' })
@@ -129,16 +145,21 @@ export function StepLayouts({
                   <Image className="size-4" />
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <a href="#" onClick={(e) => e.preventDefault()} className="truncate">
+                  <a {...(f.url ? { href: f.url, target: '_blank', rel: 'noreferrer' } : { href: '#', onClick: (e: React.MouseEvent) => e.preventDefault() })} className="truncate">
                     {f.name}
                   </a>
                   <span className="num text-xs text-muted-foreground">
-                    {(f.size / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 }) || '0,1'} МБ · 1 сторінка · {bleedSize}
+                    {(f.size / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 }) || '0,1'} МБ{!REAL_ORDERS && ` · 1 сторінка · ${bleedSize}`}
                   </span>
                   {!f.preflight ? (
                     <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                       <LoaderCircle className="size-3.5 animate-spin" />
-                      Префлайт виконується…
+                      {REAL_ORDERS ? 'Завантажується…' : 'Префлайт виконується…'}
+                    </span>
+                  ) : REAL_ORDERS ? (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-success">
+                      <Check className="size-3.5" />
+                      Завантажено
                     </span>
                   ) : f.preflight.ok ? (
                     <span className="flex flex-wrap items-center gap-x-2 text-[13px]">

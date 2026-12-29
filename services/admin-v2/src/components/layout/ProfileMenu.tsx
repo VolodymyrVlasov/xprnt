@@ -23,7 +23,7 @@ import { useSessionStore } from '@/features/auth/sessionStore'
 import { refreshChats } from '@/features/chats/api'
 import { api } from '@/lib/api'
 import { useDemoStore } from '@/lib/demo'
-import { REAL_PEOPLE } from '@/lib/env'
+import { REAL_ORDERS, REAL_PEOPLE } from '@/lib/env'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import type { Role } from '@/types'
 
@@ -135,15 +135,17 @@ export function ProfileMenu() {
                 Увійти як менеджер «Оболоні»
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              onSelect={async () => {
-                await api.post('/__demo/new-order')
-                await queryClient.invalidateQueries({ queryKey: ['orders'] })
-              }}
-            >
-              <Globe />
-              Нове замовлення з сайту
-            </DropdownMenuItem>
+            {!REAL_ORDERS && (
+              <DropdownMenuItem
+                onSelect={async () => {
+                  await api.post('/__demo/new-order')
+                  await queryClient.invalidateQueries({ queryKey: ['orders'] })
+                }}
+              >
+                <Globe />
+                Нове замовлення з сайту
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={async () => {
                 await api.post('/__demo/client-message')

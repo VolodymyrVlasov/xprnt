@@ -4,6 +4,8 @@
  * `clients` — «Клієнти»; needs `people`, whose sign-in the server knows.
  * `catalog` — «Номенклатура», «Обладнання», «Курси валют», «Довідники»; needs `people` too.
  * `products` — «Конструктор виробів», «Вироби» and the calculator of an order; needs `people` and `catalog`.
+ * `orders` — «Замовлення», money marked by hand, printed forms of an order; needs `people`, `clients` and `products`:
+ *   the server counts every line itself.
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
  */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
@@ -12,9 +14,12 @@ export const REAL_PEOPLE = real('people')
 export const REAL_CLIENTS = real('clients')
 export const REAL_CATALOG = real('catalog')
 export const REAL_PRODUCTS = real('products')
+export const REAL_ORDERS = real('orders')
 export const REAL_MODULES = real('modules')
 export const REAL_SETTINGS = real('settings')
-/** orders, chats and contracts keep the sample clients until their steps: mocks/browser.ts answers them here */
+/** chats and contracts keep the sample clients until their steps: mocks/browser.ts answers them here */
 export const SAMPLE_CLIENTS = USE_MOCKS && REAL_CLIENTS ? '/__demo' : ''
 /** the sample orders and shirts keep the sample products, nomenclature and equipment */
 export const SAMPLE_PRODUCTS = USE_MOCKS && REAL_PRODUCTS ? '/__demo' : ''
+/** the same for orders, while they are samples */
+export const ORDER_CLIENTS = REAL_ORDERS ? '' : SAMPLE_CLIENTS

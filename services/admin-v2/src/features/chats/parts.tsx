@@ -1,9 +1,11 @@
 import { isSameDay } from 'date-fns'
 import { ArrowLeft, FileText, Paperclip, Search, UserRound, X } from 'lucide-react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import { Avatar } from '@/components/order/requisites/parts'
 import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/api'
 import { fileSize } from '@/lib/format'
 import { inputClass } from '@/lib/fieldStyles'
 import { cn } from '@/lib/utils'
@@ -70,15 +72,26 @@ export const FileTile = ({ file }: { file: ChatFile }) => file.preview ? <img sr
   <span className="flex max-w-full min-w-0 items-center gap-2.5 rounded-md border bg-card px-3 py-2 text-foreground">
     <FileText className="size-4 flex-none" />
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-[13px]">{file.name}</span>
+      {file.url ? <a href={file.url} target="_blank" rel="noreferrer" className="truncate text-[13px]">{file.name}</a> : <span className="truncate text-[13px]">{file.name}</span>}
       <span className="num text-xs text-muted-foreground">{fileSize(file.size)}</span>
     </span>
   </span>
 )
 
 /** The clip: one file for the next message. */
-export function AttachButton({ onPick, className }: { onPick: (f: ChatFile) => void; className?: string }) {
+export function AttachButton({ onPick, upload, className }: { onPick: (f: ChatFile) => void; /** stores the file */ upload?: (f: File) => Promise<ChatFile>; className?: string }) {
   const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const store = async (f: File) => {
+    setBusy(true)
+    try {
+      onPick(await upload!(f))
+    } catch (e) {
+      toast.error(`Не вдалося завантажити «${f.name}»`, { description: e instanceof ApiError ? e.detail : undefined })
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <>
       <input
@@ -88,11 +101,12 @@ export function AttachButton({ onPick, className }: { onPick: (f: ChatFile) => v
         aria-label="Файл"
         onChange={(e) => {
           const f = e.target.files?.[0]
-          if (f) onPick({ name: f.name, size: f.size })
+          if (f && upload) void store(f)
+          else if (f) onPick({ name: f.name, size: f.size })
           e.target.value = ''
         }}
       />
-      <Button variant="ghost" size="icon" className={className} aria-label="Додати файл" title="Додати файл" onClick={() => input.current?.click()}>
+      <Button variant="ghost" size="icon" className={className} disabled={busy} aria-busy={busy || undefined} aria-label="Додати файл" title="Додати файл" onClick={() => input.current?.click()}>
         <Paperclip />
       </Button>
     </>

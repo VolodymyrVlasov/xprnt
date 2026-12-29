@@ -15,6 +15,7 @@ import { qtyText, UNIT, validQty } from '@/features/stock/model'
 import { useReasons } from '@/features/settings/api'
 import { EVENTS, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageChannel, MessageEvent, OrderMessage } from '@/features/settings/types'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatInt, formatMoney } from '@/lib/format'
 import type { OrderStatus } from '@/types'
 import type { DocItem, OrderDoc } from '@/types/orderDoc'
@@ -181,7 +182,7 @@ export function CancelDialog({ order, open, onClose, onConfirm }: { order: strin
           </Button>
           <Button
             variant="destructive"
-            disabled={!reason || busy || !materials.data || rows.some((m) => m.bad)}
+            disabled={!reason || busy || (!REAL_ORDERS && !materials.data) || rows.some((m) => m.bad)}
             onClick={async () => {
               setBusy(true)
               try {

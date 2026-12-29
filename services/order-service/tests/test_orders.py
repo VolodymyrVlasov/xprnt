@@ -3,17 +3,35 @@ import re
 
 import pytest
 
+from src.schemas.constructor import CalculatedLine
+from src.services import orders
 from tests.conftest import branch, staff_of
 
 IBAN = "UA620000000000000000000000001"
 
 
+PRODUCT = "11111111-1111-4111-8111-111111111111"
+
+
 def line(**x) -> dict:
+    values = {"quantity": x.get("qty", 1000), "price": x.get("price", 1200)}
     return {
         "name": "Наліпка кругла", "params": "Ø 50 мм · 4+0 · плотерна порізка", "qty": 1000, "unit": "шт", "price": 1200,
-        "discount": 0, "productId": "p1", "config": {"values": {"quantity": 1000}, "calc": {"total": 1200}},
+        "discount": 0, "productId": PRODUCT, "config": {"values": values},
         "files": {"layout": None, "layouts": [{"label": "Перед", "original": "logo.pdf", "name": ""}] * 2}, **x,
     }
+
+
+@pytest.fixture(autouse=True)
+def calculator(monkeypatch):
+    """The price is asked of the calculator; its own answers are checked in test_constructor.py."""
+    async def answer(_, product_id, values):
+        return CalculatedLine(
+            product_id=product_id, product_name="", template_key="sheet", unit="шт", qty=values["quantity"], price=values["price"],
+            materials=[{"name": "Папір", "qty": "10 арк."}], consumption=[{"itemId": 1, "qty": 10}], minutes=0,
+            work={"steps": [], "dryHours": 0}, calc={"total": values["price"]},
+        )
+    monkeypatch.setattr(orders, "calculate_line", answer)
 
 
 class Shop:
@@ -99,6 +117,18 @@ async def test_form_is_checked(shop):
     assert (await no(contact_id="00000000-0000-0000-0000-000000000000"))[0] == 404
     # a failed form takes no number
     assert (await shop.order())["number"] == "O-0001"
+
+
+async def test_price_comes_from_the_calculator(shop):
+    cheap = {**line(), "price": 1, "qty": 5, "materials": [], "config": {**line()["config"], "calc": {"total": 1}}}
+    o = await shop.order(items=[cheap])
+    it = (await shop("GET", f"/orders/{o['number']}"))["items"][0]
+    assert (o["total_price"], it["price"], it["qty"], it["config"]["calc"]) == ("1200.00", 1200, 1000, {"total": 1200})
+    assert it["materials"] and it["consumption"] == [{"itemId": 1, "qty": 10}]
+    # the same line with another price is only calculated again
+    again = await shop("PUT", f"/orders/{o['number']}/items", {"items": [{**it, "price": 2}]})
+    assert (again["total_price"], len(again["items"])) == ("1200.00", 1)
+    assert (await shop.no("POST", "/orders", {**shop.form, "items": [line(productId="p1")]}))[0] == 422
 
 
 async def test_nobody_without_a_login(api, shop):

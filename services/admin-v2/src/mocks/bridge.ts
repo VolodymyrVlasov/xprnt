@@ -8,9 +8,10 @@ import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'ms
 import type { AiSettings } from '@/features/chats/aiTypes'
 import type { SystemModule } from '@/features/modules/contract'
 import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
-import { REAL_MODULES, REAL_SETTINGS } from '@/lib/env'
+import { REAL_MODULES, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
 
 import { chatStore } from './chatStore'
+import { navCounters } from './handlers/system'
 import { API } from './handlers/utils'
 import { activeModules, allModules } from './moduleStore'
 import { officeStore } from './officeStore'
@@ -79,4 +80,15 @@ export const settingsBridge: RequestHandler[] = [
   ]),
 ]
 
-export const bridges = [...(REAL_MODULES ? moduleBridge : []), ...(REAL_SETTINGS ? settingsBridge : [])]
+/** the numbers of the menu: new orders are counted by the server, the rest are samples */
+export const orderBridge: RequestHandler[] = [
+  http.get(`${API}/nav/counters`, async ({ request }) => {
+    const headers = { Authorization: request.headers.get('Authorization') ?? '', 'X-Branch-Id': request.headers.get('X-Branch-Id') ?? '' }
+    const [samples, fresh] = await Promise.all([navCounters({ request, params: {} }), fetch(bypass(`${location.origin}${API}/orders/?group=new&limit=1`, { headers }))])
+    if (!samples || !fresh.ok) return undefined
+    const counters = (await samples.json()) as Record<string, number>
+    return HttpResponse.json('orders' in counters ? { ...counters, orders: ((await fresh.json()) as { total: number }).total } : counters)
+  }),
+]
+
+export const bridges = [...(REAL_ORDERS ? orderBridge : []), ...(REAL_MODULES ? moduleBridge : []), ...(REAL_SETTINGS ? settingsBridge : [])]

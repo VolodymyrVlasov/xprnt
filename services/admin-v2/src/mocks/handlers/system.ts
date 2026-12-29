@@ -17,20 +17,22 @@ import { unreadChats } from './chats'
 import { createSiteOrder } from './orders'
 import { API, error, handle, makeToken } from './utils'
 
+/** Sidebar counters and the bell badge */
+export const navCounters = handle((ctx) => {
+  const role = ctx.user.role.role
+  const ids = scopeOf(ctx)
+  const mine = db.orders.filter((o) => inBranches(o, ids)).length / db.orders.length
+  const counters = NAV_COUNTERS[role]
+  return HttpResponse.json({
+    ...counters,
+    ...('orders' in counters && { orders: Math.round(counters.orders * mine) }),
+    preflight: canAccessPath(role, '/production/preflight') ? openErrors(preflightRows((o) => ids.includes(o.production_branch_id))) : 0,
+    chats: Object.values(unreadChats(ctx.user)).reduce((a, b) => a + b),
+  })
+})
+
 export const systemHandlers = [
-  // Sidebar counters and the bell badge
-  http.get(`${API}/nav/counters`, handle((ctx) => {
-    const role = ctx.user.role.role
-    const ids = scopeOf(ctx)
-    const mine = db.orders.filter((o) => inBranches(o, ids)).length / db.orders.length
-    const counters = NAV_COUNTERS[role]
-    return HttpResponse.json({
-      ...counters,
-      ...('orders' in counters && { orders: Math.round(counters.orders * mine) }),
-      preflight: canAccessPath(role, '/production/preflight') ? openErrors(preflightRows((o) => ids.includes(o.production_branch_id))) : 0,
-      chats: Object.values(unreadChats(ctx.user)).reduce((a, b) => a + b),
-    })
-  })),
+  http.get(`${API}/nav/counters`, navCounters),
 
   // ---- Prototype-only (Profile → Демо). Not affected by the error flag. ----
   http.post(
