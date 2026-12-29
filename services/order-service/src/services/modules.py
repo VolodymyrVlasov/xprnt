@@ -36,7 +36,7 @@ SERVICES: dict[str, dict] = {m["id"]: m for m in DEFAULT["services"]}
 # modules with a key of their own: PUT /modules/{id}/key
 KEYED = ("sms", "google", "ai", "edo")
 # service of a company (money_connections) → its module; the keys are entered in money_settings.py
-MONEY = {"prro": "kasa"}
+MONEY = {"prro": "kasa", "privat": "privat", "mono": "mono"}
 PLACES = tuple(DEFAULT["programText"])
 UNREADABLE = "Ключ не читається: введіть його ще раз"
 MANIFEST_BYTES = 200_000

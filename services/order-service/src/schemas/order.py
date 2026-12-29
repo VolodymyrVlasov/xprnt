@@ -361,8 +361,9 @@ class Payment(Camel):
     amount: float
     at: datetime
     external_id: Optional[str]
-    operation_id: None = None
+    operation_id: Optional[uuid.UUID] = None
     posting: Posting
+    confirmed_at: Optional[datetime] = None
     canceled: Optional[Posting]
     refunds: list[Refund] = []
 

@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 (schedule of the workshop; orders; products of the constructor)_
+_Last updated: 2026-12-30 («Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -62,7 +62,12 @@ _Last updated: 2026-12-30 (schedule of the workshop; orders; products of the con
 | src/services/returns.py | Return by items: what may be returned, refunds, receipts of a return |
 | src/services/cash.py | What «Каса» shows: journals, one receipt, shifts, orders of the cashier |
 | src/services/money_settings.py | Keys and checks of the services of every company, rules of «Каса» and «Банк» |
-| src/services/money_worker.py | Every minute: repeats receipts without an answer, closes the shifts of the day |
+| src/services/money_worker.py | Every minute: repeats receipts without an answer, closes the shifts of the day, asks the banks |
+| src/models/bank.py, src/schemas/bank.py, src/routes/bank.py | «Банк»: operations and their allocations to orders |
+| src/services/banks.py | Requests to «Автоклієнт» of ПриватБанк and the personal API of monobank. Never run with a real token |
+| src/services/bank_feed.py | When a statement is asked for and what is done with new operations; the place it has stopped at is in `money_connections.info` |
+| src/services/bank.py | Allocation, hints, refunds, payouts of LiqPay and monopay, the journal and the accounts |
+| src/services/bank_rules.py | Numbers of orders, fees and days in the purpose of a payment |
 | src/services/order_journal.py | Filters, tabs, facets, counters, the dashboard |
 | src/services/order_docs.py, src/services/order_messages.py | Which forms an order has; the text for the client |
 | src/models,schemas,routes/production.py | Norms, rules of the plan, moves by hand, the saved plan; /production/*, /work-ops |
@@ -80,6 +85,7 @@ _Last updated: 2026-12-30 (schedule of the workshop; orders; products of the con
 | src/services/google_auth.py | Google OAuth code exchange + userinfo (raw httpx) |
 | src/utils/phone.py | Phone normalisation for SMS login |
 | tests/test_orders.py | From placing an order to «Готово», payments, rights, numbers, merging of clients |
+| tests/test_bank.py | «Банк» with both banks played by `Banks` |
 | tests/test_cash.py | «Каса» with a register played by `Kasa`; `TEST_DB_URL` adds the test of simultaneous requests |
 | FULL_SNAPSHOT.md, SUMMARY.md | Older generated snapshots (07.05.2026) — superseded by this map |
 
@@ -186,8 +192,10 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | order_items | position, name, params, qty, unit, price of the whole line, discount, minutes · layoutOk, preflightOk, imposeOk, ready · productId · materials, consumption, work, files, config JSON |
 | order_events | history: at, author, role, group, text, data |
 | order_comments | comments with a file; `system` — written by the program |
-| order_payments | number (НР-…), method, amount, posting JSON, canceled JSON; key — against a double click. Never deleted |
+| order_payments | number (НР-…), method, amount, posting JSON, canceled JSON; key — against a double click; operationId, confirmedAt — proven by the bank or the service. Never deleted |
 | payment_refunds | number (ПП-…), paymentId, amount, at, posting: money given back |
+| bank_operations | externalId (unique in a company; `manual-…` until the statement has it), kind income/payout/expense/refund, state and left follow from the allocations, refunds JSON |
+| bank_allocations | operation → order and its payment |
 | money_connections | (companyId, service, branch): name, test, account, since, error, info, drawer; the key is in module_keys with the scope `company` or `company:branch` |
 | cash_shifts | number of the register, openedAt, closedAt, closed JSON, drawer; one open shift per company and branch |
 | receipts | tag (unique, sent to the register), number (fiscal), kind sale/return/cashIn/cashOut, state done/error, lines, returned, posting, attempts, uncertain, retryAt |
@@ -309,6 +317,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | POST | /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/{id}/retry, /{id}/send | a receipt that the register refuses stays with state `error` |
 | GET · POST | /fiscal/shifts, /fiscal/shifts/closed, /fiscal/shifts/{company}/{branch}/cash, /close | |
 | GET | /pos/orders, /pos/orders/{ref} | «Каса» → «Оплата» |
+| GET | /bank/operations, /bank/operations/new/count, /bank/operations/{id}, /bank/targets, /bank/accounts | right `bank`, admin and manager; the sums of the accounts only for the admin |
+| POST | /bank/operations, /bank/sync, /bank/operations/{id}/allocate, /unallocate, /refund | a refund is only prepared, a person signs it in the bank |
 | GET · PUT | /payment-settings; /payment-settings/{company}/{service}[/check]?branchId= | admin; a key is checked with the service before it is saved and never comes back |
 | GET | /print-forms/receipts/{id} | 58 mm copy |
 | GET · POST | /print-forms/documents, /print-forms/issued | |
@@ -403,7 +413,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | f27c4a9d6b10 | e63f0b9a2c18 | 27 old tables and 7 enum types are dropped (it stops if they hold orders, payments, products or companies); orders, order_items and their tables. No way back except a backup |
 | e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events |
 | a9d3e5f71c26 | e7f0a2c95b18 | work_norms, plan_settings, work_pins, work_tasks; only new tables, checked on a filled database |
-| a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base (head) |
+| a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base |
+| b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -418,7 +429,7 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Bank statements, online payments | next part of step 5 |
+| Online payments | next part of step 5 |
 | Merged orders | mocks of admin-v2 |
 | Nova Post integration | column only |
 | Email notifications | none |
