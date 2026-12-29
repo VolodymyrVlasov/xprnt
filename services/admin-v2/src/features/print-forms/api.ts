@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
@@ -7,7 +7,7 @@ import type { FormKey } from '@/features/settings/types'
 import { api } from '@/lib/api'
 
 import { COPIES, type LabelSize } from './model'
-import type { IssuedForm, PrintPack, PrintReceipts, PrintTarget, Reconciliation } from './types'
+import type { IssuedForm, OrderDocKind, OrderDocRow, PrintPack, PrintReceipts, PrintTarget, Reconciliation } from './types'
 
 /** the window lives in the layout, so any menu may open it */
 export const usePrintTarget = create<{ target: PrintTarget | null }>()(() => ({ target: null }))
@@ -47,11 +47,21 @@ export interface ReconQuery {
 export const useReconciliation = (p: ReconQuery) =>
   useQuery({ queryKey: ['print-forms', 'reconciliation', p], queryFn: () => api.get<Reconciliation>('/print-forms/reconciliation', { ...p }), enabled: Boolean(p.from && p.to && p.from <= p.to), placeholderData: keepPreviousData, gcTime: 0 })
 
+/** the invoice and the waybill of an order paid by bank transfer */
+export const useOrderDocs = (number: string) => useQuery({ queryKey: ['orders', 'documents', number], queryFn: ({ signal }) => api.get<OrderDocRow[]>(`/orders/${encodeURIComponent(number)}/documents`, undefined, signal), staleTime: 0 })
+export function useSendDoc(number: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (kind: OrderDocKind) => api.post<OrderDocRow[]>(`/orders/${encodeURIComponent(number)}/documents/${kind}/send`),
+    onSuccess: () => Promise.all(['orders', 'outbox'].map((k) => qc.invalidateQueries({ queryKey: [k] }))),
+  })
+}
+
 /** writes the printed forms into the history of their orders */
 export function useIssue() {
   const qc = useQueryClient()
   return async (forms: Array<Omit<IssuedForm, 'at' | 'author'>>) => {
     await api.post('/print-forms/issued', forms)
-    await Promise.all(['orders', 'super-orders'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
+    await Promise.all(['orders', 'super-orders', 'outbox'].map((k) => qc.invalidateQueries({ queryKey: [k] })))
   }
 }

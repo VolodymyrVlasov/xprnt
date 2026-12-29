@@ -12,8 +12,8 @@ const { handlers } = await import('../handlers')
 const mock = await import('../db')
 const { chatStore } = await import('../chatStore')
 const { officeStore } = await import('../officeStore')
+const { workOps } = await import('../production')
 const { makeToken } = await import('../handlers/utils')
-const clock = await import('@/lib/clock')
 
 async function ask<T>(role: 'manager' | 'prepress', method: string, path: string, body?: unknown): Promise<{ status: number; body: T }> {
   const r = await getResponse(handlers, new Request(`http://localhost/api/v1${path}`, { method, headers: { Authorization: `Bearer ${makeToken(mock.userByRole(role).id)}` }, body: body === undefined ? undefined : JSON.stringify(body) }), { baseUrl: 'http://localhost' })
@@ -44,19 +44,22 @@ describe('order for confirmation', () => {
     expect(history(o).filter((t) => /надіслано|чекає/.test(t))).toEqual([])
     const m = await read(o)
     expect(m).toMatchObject({ mode: 'manual', client: 'Ірина Мельник', sent: null, changed: false })
-    for (const part of ['1/1 ЛИСТІВКА', '· 85 × 85 мм', 'Кількість: 100 шт', '292,00', '28.11.2026 о 18:00 за оплати сьогодні до', 'Самовивіз, Київ, вул. Ярославська, 20/14 (вивіска PAPERFOX)', 'за посиланням: https://']) expect(m.text).toContain(part)
+    for (const part of ['1/1 ЛИСТІВКА', '· 85 × 85 мм', 'Кількість: 100 шт', '292,00', '28.11.2026 о 18:00 за оплати протягом години', 'Самовивіз, Київ, вул. Ярославська, 20/14 (вивіска PAPERFOX)', 'за посиланням: https://']) expect(m.text).toContain(part)
     expect(m.text).not.toMatch(/[{}]/)
   })
 
-  it.each([
-    [new Date(2026, 10, 25, 9, 0), 'сьогодні до 12:00'],
-    [new Date(2026, 10, 25, 14, 20), 'сьогодні до 19:00'],
-    [new Date(2026, 10, 25, 20, 0), 'завтра до 12:00'],
-    [new Date(2026, 10, 27, 20, 0), '30.11.2026 до 12:00'],
-  ])('pay till: %s → %s', async (at, till) => {
-    const o = await create()
-    vi.spyOn(clock, 'now').mockReturnValue(at)
-    expect((await read(o)).text).toContain(`за оплати ${till}`)
+  it('bank transfer of any sum: working days after the payment, not a date', async () => {
+    // Wednesday 25.11 → Tuesday 01.12
+    expect((await read(await create({ payment_method: 'bank', deadline: '2026-12-01T18:00:00' }))).text).toContain('Готовність: 4 робочі дні після оплати')
+    expect((await read(await create({ payment_method: 'bank', deadline: '2026-11-26T18:00:00' }))).text).toContain('1 робочий день після оплати')
+  })
+
+  it('the workshop is busy: a retail order gets the days it really takes', async () => {
+    const work = (kind: string) => ({ op: workOps().find((x) => x.kind === kind && !x.broken)!.key, qty: 1 })
+    const make = (dryHours: number) => create({ deadline: '2026-11-26T18:00:00', items: [{ name: 'Листівка', qty: 100, unit: 'шт', price: 292, discount: 0, params: 'А6', files: {}, layoutOk: true, preflightOk: true, work: { steps: [work('print'), work('post')], dryHours } }] })
+    expect((await read(await make(0))).text).toContain('26.11.2026 о 18:00 за оплати протягом години')
+    const o = await make(72)
+    expect((await read(o)).text).toMatch(/Готовність: \d робоч\S+ д\S+ після оплати/)
   })
 
   it.each([

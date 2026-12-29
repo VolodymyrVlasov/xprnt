@@ -1,4 +1,4 @@
-import { addDays, format, getISODay } from 'date-fns'
+import { format } from 'date-fns'
 
 import type { ChatMessage } from '@/features/chats/types'
 import { canWrite } from '@/features/chats/rules'
@@ -6,19 +6,20 @@ import { fullAddress, hoursText } from '@/features/branches/model'
 import { fillMessage, varsOf } from '@/features/settings/model'
 import type { MessageChannel, MessageEvent, MessageVar, OrderMessage } from '@/features/settings/types'
 import { now } from '@/lib/clock'
-import { formatDate, formatInt, formatMoney } from '@/lib/format'
+import { formatDate, formatInt, formatMoney, plural } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
-import { toMin } from '@/features/production/model/calendar'
+import { daysBetween, isoDay } from '@/features/production/model/calendar'
 import type { Branch } from '@/features/branches/types'
 import type { Order } from '@/types'
 
 import { replyOf } from './chatModel'
 import { chatStore } from './chatStore'
 import type { StoredChat } from './data/chats'
-import { db, planSettingsOf } from './db'
+import { db } from './db'
 import { orderItemsOf } from './handlers/orderDoc'
 import { onContract } from './mergedStore'
 import { officeStore } from './officeStore'
+import { readyBySchedule } from './production'
 import { keyedOn, switchedOff } from './settingsStore'
 
 /** where the client can be written to, the last used channel first */
@@ -36,22 +37,25 @@ function channelsOf(contactId: string | null): OrderMessage['channels'] {
     .map(({ channel, address }) => ({ channel, address }))
 }
 
+const dateTime = (at: string) => `${formatDate(at)} о ${format(new Date(at), 'HH:mm')}`
 /** «28.11.2026 о 18:00» */
-const readyText = (o: Order) => (o.finish_at ? `${formatDate(o.finish_at)}${o.deadline_has_time ? ` о ${format(new Date(o.finish_at), 'HH:mm')}` : ''}` : undefined)
+const readyText = (o: Order) => (!o.finish_at ? undefined : o.deadline_has_time ? dateTime(o.finish_at) : formatDate(o.finish_at))
 const placeText = (b: Branch | undefined) => b && [fullAddress(b), b.sign && `(вивіска ${b.sign})`].filter(Boolean).join(' ')
 
-/** till when to pay for the ready time to hold: the cut-off of the workshop, after it — the end of the day, then the next working day */
-function payTill(o: Order, b: Branch): string {
-  const at = now()
-  const { cutoff } = planSettingsOf(o.production_branch_id)
-  for (let i = 0; i < 14; i++) {
-    const day = addDays(at, i)
-    if (!b.hours.days.includes(getISODay(day))) continue
-    const minutes = i ? -1 : at.getHours() * 60 + at.getMinutes()
-    const till = [cutoff, b.hours.end].find((t) => toMin(t) > minutes)
-    if (till) return `${i === 0 ? 'сьогодні' : i === 1 ? 'завтра' : formatDate(day)} до ${till}`
-  }
-  return ''
+/**
+ * The ready time before the payment (Володимир, 29.12.2026). Any bank transfer, and what the workshop cannot make in the
+ * standard time, counts from the payment in working days; the rest keep their time if paid soon. «Within an hour» is
+ * conditional: the queue may grow, so the time is checked here and once more when the money comes.
+ */
+function readyIfPaid(o: Order, b: Branch): string | undefined {
+  const { at, standard } = readyBySchedule(o)
+  if (!at) return undefined
+  if (standard && o.payment_method !== 'bank') return `${dateTime(at)} за оплати протягом години`
+  const today = format(now(), 'yyyy-MM-dd')
+  const last = at.slice(0, 10)
+  const days = last > today ? daysBetween(today, last).slice(1).filter((d) => b.hours.days.includes(isoDay(d))).length : 0
+  const n = Math.max(1, days)
+  return `${n} ${plural(n, ['робочий день', 'робочі дні', 'робочих днів'])} після оплати`
 }
 
 function itemsText(o: Order): string {
@@ -117,7 +121,7 @@ export function messageFor(o: Order, contactId: string | null, event: MessageEve
     client: contact?.name.split(' ')[0],
     order: o.number,
     sum: formatMoney(o.total_price),
-    ready: event === 'accepted' && unpaid && ready && branch ? `${ready} за оплати ${payTill(o, branch)}` : ready,
+    ready: event === 'accepted' && unpaid && branch ? readyIfPaid(o, branch) : ready,
     ttn: o.delivery.ttn ?? undefined,
     address: placeText(branch),
     map: branch?.map,

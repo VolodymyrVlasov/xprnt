@@ -1,22 +1,22 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Pause, Send, X } from 'lucide-react'
+import { Check, Pause, Printer, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { EVENTS, MESSAGE_CHANNEL } from '@/features/settings/model'
+import { openPrint } from '@/features/print-forms/api'
 import { api, ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-import { leftText, type OutboxAction, type OutboxItem } from './outbox'
+import { channelLabel, eventLabel, isDoc, leftText, type OutboxAction, type OutboxItem } from './outbox'
 
 const TOAST = 'auto-messages'
 /** more than this are shown as short rows, with one button for all */
 const FULL = 2
 
-/** Automatic messages to clients before they go (Auto-Message): 30 seconds to cancel or hold, on any page */
+/** Automatic messages and documents before they go (Auto-Message, Doc-Offer): 30 seconds to cancel or hold, on any page */
 export function AutoMessages() {
   const user = useCurrentUser()
   const qc = useQueryClient()
@@ -47,9 +47,9 @@ export function AutoMessages() {
       await qc.cancelQueries({ queryKey: key })
       const r = await api.post<{ late: string[]; items: OutboxItem[] }>('/outbox', { ids, action })
       qc.setQueryData(key, r.items)
-      if (r.late.length && action !== 'send') toast.warning('Повідомлення вже надіслано', { description: r.late.join(', ') })
+      if (r.late.length && action !== 'send') toast.warning('Уже надіслано', { description: r.late.join(', ') })
     } catch (e) {
-      toast.error(action === 'send' ? 'Повідомлення не надіслано' : 'Повідомлення не зупинено', { description: e instanceof ApiError ? e.detail : undefined })
+      toast.error(action === 'send' ? 'Не надіслано' : 'Не скасовано', { description: e instanceof ApiError ? e.detail : undefined })
     } finally {
       setBusy(false)
     }
@@ -80,12 +80,13 @@ interface CardProps {
 }
 function Card({ items, at, open, busy, onOpen, onAct, onHide, onOrder }: CardProps) {
   const short = items.length > FULL
-  const live = items.filter((x) => x.state !== 'sent').map((x) => x.id)
+  const live = items.filter((x) => x.state !== 'sent' && x.state !== 'print').map((x) => x.id)
+  const title = items.some((x) => isDoc(x.event)) ? 'Повідомлення й документи' : 'Повідомлення клієнтам'
   return (
-    <section aria-label="Повідомлення клієнтам" className="flex w-[380px] flex-col rounded-md border bg-popover text-sm text-popover-foreground shadow-lg phone:w-full">
+    <section aria-label={title} className="flex w-[380px] flex-col rounded-md border bg-popover text-sm text-popover-foreground shadow-lg phone:w-full">
       {short && (
         <div className="flex items-center justify-between border-b px-4 py-2">
-          <b className="font-medium">Повідомлення клієнтам · {items.length}</b>
+          <b className="font-medium">{title} · {items.length}</b>
           {live.length > 0 && (
             <Button variant="outline" size="sm" disabled={busy} onClick={() => onAct(live, 'cancel')}>
               Скасувати всі
@@ -102,10 +103,10 @@ function Card({ items, at, open, busy, onOpen, onAct, onHide, onOrder }: CardPro
                   <button type="button" onClick={() => onOrder(x.order)} className="num m-0 cursor-pointer border-0 bg-transparent p-0 font-medium text-primary hover:underline">
                     {x.order}
                   </button>{' '}
-                  · {EVENTS[x.event].label}
+                  · {eventLabel(x.event)}
                 </div>
                 <div className="truncate text-[13px] text-muted-foreground">
-                  {MESSAGE_CHANNEL[x.channel]} · {x.client}
+                  {x.state === 'print' ? x.client : `${channelLabel(x.channel)} · ${x.client}`}
                 </div>
               </div>
               <State item={x} at={at} />
@@ -115,7 +116,8 @@ function Card({ items, at, open, busy, onOpen, onAct, onHide, onOrder }: CardPro
                 </Button>
               )}
             </div>
-            {!short && x.state !== 'sent' && (
+            {!short && x.state !== 'sent' && isDoc(x.event) && <div className="num text-[13px]">{x.text}</div>}
+            {!short && x.state !== 'sent' && !isDoc(x.event) && (
               <button type="button" aria-expanded={open === x.id} title={open === x.id ? 'Згорнути текст' : 'Показати текст'} onClick={() => onOpen(x.id)} className={cn('m-0 cursor-pointer border-0 bg-transparent p-0 text-left text-[13px] break-words whitespace-pre-wrap', open !== x.id && 'line-clamp-2')}>
                 {open === x.id ? x.text : x.text.replace(/\s+/g, ' ')}
               </button>
@@ -142,6 +144,7 @@ function State({ item, at }: { item: OutboxItem; at: number }) {
         <Check className="size-4" /> Надіслано
       </span>
     )
+  if (item.state === 'print') return <span className="flex-none text-[13px] text-muted-foreground">до друку</span>
   if (item.state === 'paused') return <span className="flex-none text-[13px] text-warning">На паузі</span>
   if (item.state === 'morning') return <span className="num flex-none text-[13px] text-muted-foreground">о {item.from}</span>
   return (
@@ -153,6 +156,30 @@ function State({ item, at }: { item: OutboxItem; at: number }) {
 
 function Actions({ item, short, busy, onAct }: { item: OutboxItem; short: boolean; busy: boolean; onAct: (a: OutboxAction) => void }) {
   const counting = item.state === 'count'
+  const { event, order } = item
+  if (item.state === 'print' && isDoc(event)) {
+    const print = () => openPrint({ type: 'orders', form: event, refs: [order] })
+    return short ? (
+      <div className="flex flex-none gap-1">
+        <Button variant="ghost" size="icon-sm" aria-label={`Друкувати ${order}`} title="Друкувати" onClick={print}>
+          <Printer />
+        </Button>
+        <Button variant="ghost" size="icon-sm" disabled={busy} aria-label={`Без друку ${order}`} title="Без друку" onClick={() => onAct('cancel')}>
+          <X />
+        </Button>
+      </div>
+    ) : (
+      <div className="flex gap-2">
+        <Button size="sm" onClick={print}>
+          <Printer />
+          Друкувати
+        </Button>
+        <Button variant="outline" size="sm" disabled={busy} onClick={() => onAct('cancel')}>
+          Без друку
+        </Button>
+      </div>
+    )
+  }
   if (short)
     return (
       <div className="flex flex-none gap-1">

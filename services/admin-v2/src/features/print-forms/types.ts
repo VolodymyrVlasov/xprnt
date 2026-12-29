@@ -76,6 +76,26 @@ export interface IssuedForm {
   companyId: string
   at: string
   author: string
+  /** sent to the client through Вчасно.ЕДО */
+  sent?: { at: string; author: string }
+  /** the order as it was then, for the server only */
+  state?: string
+  /** the order has changed since */
+  changed?: boolean
+}
+
+export type OrderDocKind = 'invoice' | 'waybill'
+/** the documents of an order paid by bank transfer (Doc-Order) */
+export interface OrderDocRow {
+  kind: OrderDocKind
+  number: string
+  /** yyyy-MM-dd; null — the waybill of an order that is not ready yet */
+  date: string | null
+  made: { at: string; author: string } | null
+  sent: { at: string; author: string } | null
+  changed: boolean
+  /** may go through Вчасно.ЕДО */
+  edo: boolean
 }
 
 export interface PrintDoc {
@@ -91,6 +111,8 @@ export interface PrintDoc {
   lines: PrintLine[]
   total: number | null
   ttn: string | null
+  /** yyyy-MM-dd the forms are made with first; without one — today */
+  dates?: Partial<Record<FormKind, string>>
   /** where the goods go, for the ТТН of an own car */
   deliveryAddress: string
   /** the invoice of a super-order: issued there, nothing in it changes here */

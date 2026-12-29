@@ -15,7 +15,7 @@ import { DeliveryMega } from '@/components/order/requisites/DeliveryMega'
 import { branchValue } from '@/components/order/requisites/helpers'
 import { MegaMenu, type ReqCell } from '@/components/order/requisites/MegaMenu'
 import { PaymentMega } from '@/components/order/requisites/PaymentMega'
-import { PaymentPaid, Payments } from '@/components/order/requisites/PaymentPaid'
+import { BankDocs, PaymentPaid, Payments } from '@/components/order/requisites/PaymentPaid'
 import { CHANNEL_REQ_LABEL, clientValue, PAYMENT_LABEL, type ReqChannel, type ReqClient, type ReqDelivery, type ReqKey } from '@/components/order/requisites/types'
 import { useEmployees } from '@/features/employees/api'
 import { fullName } from '@/features/employees/view'
@@ -426,6 +426,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
                       </Button>
                     )}
                     {money && <Payments money={money} editable={caps.canEditOrder} />}
+                    {doc.payment_method === 'bank' && caps.canSeePrices && <BankDocs number={doc.number} />}
                   </>
                 }
               />
