@@ -9,6 +9,7 @@ from src.models.reference import CompanyTypes, DeliveryTypes, MeasurementUnits, 
 from src.models.staff import Branches, Employees
 from src.models.user import Users
 from src.services.access import STAFF_ROLES, link_token
+from src.services.office import seed_reasons
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ async def seed_reference_data() -> None:
         await _seed_company_types(db)
         await _seed_measurement_units(db)
         await _seed_delivery_types(db)
+        await seed_reasons(db)
 
 
 async def seed_staff() -> None:

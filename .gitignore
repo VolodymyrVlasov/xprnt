@@ -64,3 +64,6 @@ OFFICE_SERVER.md
 # Design packages: single copy lives in docs/admin-design/
 /admin-design/
 *.zip
+
+# Files uploaded in the admin panel (FILES_DIR)
+services/order-service/files/

@@ -101,7 +101,7 @@ OTP_CODE_LENGTH=6
 OTP_EXPIRE_MINUTES=5
 OTP_MAX_ATTEMPTS=3
 OTP_RESEND_COOLDOWN_SECONDS=60
-DESIGN_SERVICE_URL=http://design-service:8001
+DESIGN_SERVICE_URL=http://design-service:8000
 
 # design-service
 DESIGN_DB_URL=postgresql+asyncpg://postgres:STRONG_PASSWORD@postgres-design:5432/design_db

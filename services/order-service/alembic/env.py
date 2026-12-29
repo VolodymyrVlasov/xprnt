@@ -20,6 +20,9 @@ from src.models.cart import Cart, CartItems, CartItemProducts
 from src.models.order import OrderNumbers, SuperOrders, Orders, OrderPaths, Comments
 from src.models.payment import Payments
 from src.models.delivery import Deliveries
+from src.models.office import DictionaryRows, ExchangeRates, RateRules
+from src.models.equipment import Equipment, EquipmentEvents, EquipmentFolders, StoredFiles
+from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices
 from src.database import Base
 
 config = context.config

@@ -1,12 +1,12 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-17 · scanned from develop (14c6d86)_
+_Last updated: 2026-12-30 (nomenclature, equipment, rates, dictionaries)_
 
 ## Service overview
 | Item | Value |
 |---|---|
 | Location | services/order-service/ |
 | Runtime | Python 3.12 (CI) / FastAPI 0.115.6 / SQLAlchemy 2.0.36 async + asyncpg |
-| Database | PostgreSQL 16 — `order_db` (container postgres-order); 37 ORM tables + `alembic_version` |
+| Database | PostgreSQL 16 — `order_db` (container postgres-order); 48 ORM tables + `alembic_version` |
 | Cache | Redis 7 — OTP codes, Google OAuth state |
 | API prefix | /api/v1 |
 | Dev port | 8000 (host) → 8000 (container) |
@@ -18,7 +18,7 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 | File | Responsibility |
 |---|---|
 | src/config.py | Pydantic settings (env vars below); env_file `.env.dev` |
-| src/main.py | App factory, lifespan (Redis, OTP/SMS/Google services, seeding), CORS, 18 routers under /api/v1 |
+| src/main.py | App factory, lifespan (Redis, OTP/SMS/Google services, seeding), CORS, 21 routers under /api/v1 |
 | src/database.py | Async engine, session factory, DeclarativeBase |
 | src/dependencies.py | get_db, get_current_user, get_current_user_optional, require_role(*roles), app-state accessors |
 | src/seeds.py | Startup seed: roles, teams, company types, measurement units, delivery types, the first branch, employee cards, link of the first admin |
@@ -29,7 +29,14 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86)_
 | src/services/rights.py, src/services/own_companies.py, src/routes/system.py | «Права доступу», «Компанії» |
 | src/services/work_hours.py | Working time, even distribution of shifts |
 | src/routes/employees.py, src/routes/branches.py | «Працівники», «Філії» |
-| tests/conftest.py | API over SQLite in memory and fakeredis |
+| src/models,schemas/{nomenclature,equipment,office}.py | Tables and camelCase JSON of «Номенклатура», «Обладнання», «Курси валют», «Довідники» |
+| src/routes/nomenclature.py, src/services/nomenclature.py | Tree, groups, positions; versions of tiers, history of prices, cleaning of references |
+| src/routes/equipment.py, src/services/equipment.py | Equipment, folders, breakdowns, uploads |
+| src/routes/office.py, src/services/office.py | Rates and the National Bank, dictionaries, files |
+| src/services/pricing.py | Prices by 11 tiers: material and equipment option |
+| src/services/files.py | Uploaded files in FILES_DIR |
+| tests/conftest.py | API over SQLite in memory (or PostgreSQL by TEST_DB_URL) and fakeredis |
+| tests/test_catalog.py, tests/data/prices.json | The new sections; prices counted by the code of admin-v2 |
 | src/models/base.py | TimestampMixin — createdAt / updatedAt |
 | src/models/user.py | Contracts, Users |
 | src/models/company.py | Companies |
@@ -517,6 +524,20 @@ Relationships: `role` → Roles, `company` → Companies
 
 `users` also has isActive, lastLoginAt, passwordChangedAt; companyId and email may be NULL (an employee has no company).
 
+### Nomenclature, equipment, rates (`src/models/nomenclature.py`, `equipment.py`, `office.py`)
+| Table | What is in it |
+|---|---|
+| nom_nodes | folders and groups of the tree: parentId, kind, name, position |
+| nom_groups | id = FK → nom_nodes.id; unit, tierVersions JSON [{from, tiers}], finishing, roll, dryHours, options, attributes, swatches, sides, service |
+| nom_items | integer id; groupId, supplierId, cost + currency, tiers NULL (NULL — the tiers of the group), finishing, roll, dryHours, sizes, rollWidths, thickness, attributes, cup, customerOwned |
+| nom_prices | history: itemId, the day it works from, cost in ₴, 11 prices; a row in the future is a planned price |
+| equipment, equipment_folders, equipment_events | machines of a branch with options JSON; folders; breakdowns, repairs, moves |
+| stored_files | name, type, size of a file in FILES_DIR |
+| exchange_rates, rate_rules | history of rates; mode (daily, manual), reserve, the last answer of the National Bank |
+| dictionary_rows | suppliers and four lists of reasons |
+
+The old `categories`, `products`, `prices`, `price_multipliers` stay until carts and orders are rebuilt (step 4): both have foreign keys to them.
+
 ## Enums
 | Enum | Values |
 |---|---|
@@ -550,11 +571,27 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 | PUT | /shifts/{employeeId}/{day} | right `employees` | hours, null — day off, not sent — by the schedule |
 | POST | /shifts/distribute | right `employees` | `apply` saves; up to 63 days |
 | GET | /branches/mine, /references/branches | staff | |
-| GET · PUT | /branches, /branches/{id\|new} | right `branches` | `equipment` is always 0 until step 2 |
+| GET · PUT | /branches, /branches/{id\|new} | right `branches` | `equipment` is the number of machines; 409 when the workshop with machines is switched off |
 | GET · PUT | /own-companies, /own-companies/{id\|new} | right `companies` | income is only `otherIncome` of this year until «Каса» and «Банк» |
 | GET · PUT | /system/permissions | admin | {`section:role`: bool}, only the changes; {} — back to the defaults |
 | PUT | /users/me | self | name, phone, e-mail, telegram |
 | GET · POST · DELETE | /users/me/access, /password, /sessions/{id} | self | |
+
+### Nomenclature, equipment, rates (30.12.2026, camelCase)
+Reads need the right of the section; writes are the admin's. Costs, multipliers and amortisation are null without `fin:finance`.
+| Method | Path | Notes |
+|---|---|---|
+| GET · POST · PATCH | /nomenclature/tree, /nodes, /nodes/{id} | a group lives only in a folder |
+| GET · PUT | /nomenclature/groups/{id} | `priceFrom` in the future keeps today's prices until that day |
+| GET · POST · PUT | /nomenclature/items, /items/{id}, /items/{id}/duplicate, /items/bulk-assign | filters and `next_cursor`; the balance is set only on creation |
+| GET | /nomenclature/items/{id}/rolls, /movements, /nomenclature/mode-usage | empty until «Склад» and the constructor |
+| GET | /nomenclature/sources | right `products`; the body `sources` of calculator-service |
+| GET · POST · PUT | /equipment, /equipment/items…, /folders…, /usage | of the branches the employee sees |
+| GET · POST | /equipment/items/{id}/events | breakdown and repair: everyone with the right `equipment` |
+| POST | /equipment/files | 200 MB for the admin, 10 MB for others |
+| GET | /files/{id} | no sign-in: the random id is the key; not a picture or PDF — a download |
+| GET · PUT | /exchange-rates, /exchange-rates/preview, /settings/fx | `nbu` is null until the National Bank has answered |
+| GET · PUT | /dictionaries, /suppliers | 409 when a used supplier is removed |
 
 ### /api/v1/auth
 | Method | Path | Handler | Auth | Roles |
@@ -641,18 +678,18 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 ### /api/v1/price-multipliers
 | Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
-| GET | /api/v1/price-multipliers/ | list_price_multipliers | No | — |
+| GET | /api/v1/price-multipliers/ | list_price_multipliers | Yes | manager, admin |
 | POST | /api/v1/price-multipliers/ | create_price_multiplier | Yes | admin |
-| GET | /api/v1/price-multipliers/{id} | get_price_multiplier | No | — |
+| GET | /api/v1/price-multipliers/{id} | get_price_multiplier | Yes | manager, admin |
 | PUT | /api/v1/price-multipliers/{id} | update_price_multiplier | Yes | admin |
 
 ### /api/v1/prices
 | Method | Path | Handler | Auth | Roles |
 |---|---|---|---|---|
 | POST | /api/v1/prices/ | create_price | Yes | manager, admin |
-| GET | /api/v1/prices/product/{product_id} | get_price_history | No | — |
-| GET | /api/v1/prices/product/{product_id}/active | get_active_price | No | — |
-| GET | /api/v1/prices/{id} | get_price | No | — |
+| GET | /api/v1/prices/product/{product_id} | get_price_history | Yes | manager, admin |
+| GET | /api/v1/prices/product/{product_id}/active | get_active_price | Yes | manager, admin |
+| GET | /api/v1/prices/{id} | get_price | Yes | manager, admin |
 
 ### /api/v1/products
 | Method | Path | Handler | Auth | Roles |
@@ -714,7 +751,7 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 ### Endpoint notes
 - `GET /api/v1/products/` — query: skip (0), limit (20), category_id, in_stock. `DELETE /products/{id}` is a soft delete (inStock=false).
 - `POST /api/v1/products/import` — multipart `file`, max 5 MB, `text/csv` / `application/csv` or `.xlsx`. Columns: article, name, shortName, description, category (name, case- and space-insensitive, cached per import; 0 matches or >1 match → row error), isDeliverable, inStock, measurementUnit (default «шт»), primeCostEUR, width, height, rollWidth, price_1, price_5, price_10, price_20, price_50, price_100. Upsert by `article`; sizes are found or created (mm); a new Prices row with `values=[{"from": qty, "price": "…"}]` and `fxRateUsed=EUR_UAH_RATE` becomes the product's active price. Each row runs in a SAVEPOINT; response ImportReport {total, created, updated, skipped, errors, rows[]}.
-- `POST /api/v1/prices/` closes the previous active price (finishAt, nextPriceId), links previousPriceId and sets products.activePriceId. See Known issues — this route currently fails.
+- `POST /api/v1/prices/` closes the previous active price (finishAt, nextPriceId), links previousPriceId and sets products.activePriceId.
 - `GET /api/v1/orders/` — staff see all, client role sees own company.
 - `POST /api/v1/orders/{order_id}/payment` — auto-advances order to paid when payment.status == paid.
 - `POST /api/v1/cart/{cart_id}/claim` — also calls design-service `POST /designs/claim` (failure is logged, not raised).
@@ -725,6 +762,9 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 - **First admin (`seeds.py`):** while no admin has a password, the start prints a one-time link (ADMIN_EMAIL, ADMIN_URL); later `python -m src.admin_link EMAIL`. The old password of admin@xprnt.com is removed by the migration.
 - **Branches (`services/staff.py`):** `scope_of` — «Філії, які видно» (`branches_all`): admin and manager see all by default, others their own.
 - **Rights (`services/rights.py`):** `require_right("section")` on every endpoint of a new section; defaults in src/rights_default.json. The old endpoints (orders, prices, products) still use `require_role` until they are rebuilt.
+- **Prices (`services/pricing.py`):** material `ceil(cost × mult / round) × round`, option `ceil((cost × mult + amortisation) / round) × round`. Counted on the server on every change of a cost, tiers or rates (`reprice`), today's and planned rows.
+- **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
+- **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
 | Area | Logic |
 |---|---|
@@ -750,8 +790,10 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 | TURBOSMS_API_KEY / TURBOSMS_SENDER | "" / xprnt | SMS OTP |
 | GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI | "" / "" / http://localhost:8000/api/v1/auth/google/callback | Google OAuth |
 | OTP_CODE_LENGTH / OTP_EXPIRE_MINUTES / OTP_MAX_ATTEMPTS / OTP_RESEND_COOLDOWN_SECONDS | 6 / 5 / 3 / 60 | OTP |
-| DESIGN_SERVICE_URL | http://design-service:8001 | Cart claim → design-service (note: in compose the container listens on 8000) |
-| EUR_UAH_RATE | 43.50 | Fallback EUR→UAH rate stored as fxRateUsed on imported prices |
+| DESIGN_SERVICE_URL | http://design-service:8000 | Cart claim → design-service |
+| FILES_DIR | files | Uploaded files; needs a volume in Docker |
+| EUR_UAH_RATE | 43.50 | Rate until the National Bank answers; also fxRateUsed on imported prices |
+| USD_UAH_RATE | 41.50 | The same for the dollar |
 
 ## External services
 | Service | Used for | Files | Status |
@@ -759,6 +801,7 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 | TurboSMS (api.turbosms.ua) | SMS OTP | src/services/sms.py | Active; failure non-fatal |
 | Google OAuth | Social login | src/services/google_auth.py, src/routes/auth.py | Active |
 | design-service (HTTP) | Claim guest designs | src/routes/cart.py | Active; failure non-fatal |
+| bank.gov.ua | Rates of EUR and USD, hourly | src/services/office.py | Active; failure non-fatal |
 | Redis | OTP, OAuth state | src/services/otp.py | Active |
 
 ## Migrations (alembic/versions)
@@ -771,7 +814,8 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 | 2a85eeaaf683 | a88b21717708 | products.article (sequence product_article_seq from 1000), products.sku; order_numbers.source |
 | e1361449d10b | 2a85eeaaf683 | Drop prices.priceMultiplierId |
 | b7d21f0c5a10 | e1361449d10b | branches, employees, work_schedules, shifts, user_sessions; users.isActive, lastLoginAt, passwordChangedAt, companyId and email nullable |
-| c41e9a7b2d63 | b7d21f0c5a10 | own_companies, role_rights (head) |
+| c41e9a7b2d63 | b7d21f0c5a10 | own_companies, role_rights |
+| d52b8c3e7f14 | c41e9a7b2d63 | nomenclature, equipment, files, rates, dictionaries (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -779,16 +823,13 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## Known issues and TODOs
 | Location | Note |
 |---|---|
-| src/routes/prices.py:39 | `create_price` reads `data.price_multiplier_id`, but PriceCreate has no such field (column dropped in e1361449d10b) → AttributeError, `POST /api/v1/prices/` returns 500. Also passes `start_at`/`finish_at` as ISO strings to DateTime columns |
 | src/schemas/price.py | PriceMultiplier `values` typed as list[float], model column is JSON dict-typed (`Optional[dict]`) |
 | src/utils/pagination.py | PaginatedResponse unused; list endpoints return bare arrays without total |
 | src/services/cart.py | Deprecated `datetime.utcnow()` |
 | src/routes/auth.py | POST /register does not check that phone1 is free; only employees and profiles do |
 | src/models/user.py | novaPostUserId UUID without FK or code |
-| src/config.py | DESIGN_SERVICE_URL defaults to http://design-service:8001 and is not in .env.example, but inside xprnt-network design-service listens on 8000 → cart claim call fails (non-fatal, logged) unless the env sets :8000 |
 | requirements.txt | authlib listed but unused |
 | order_numbers.source | Defaults to office; VPS (web) instance must set web |
-| Project docs | Instructions say «32 таблиці»; code has 30 ORM tables |
 
 ## What is NOT implemented
 | Feature | Status |
@@ -801,5 +842,6 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Product image upload | images table only |
 | Refunds | statuses only |
 | Contacts ↔ companies many-to-many, client merge, duplicates | needed by admin-v2 (mocked there) |
-| Nomenclature (folders, groups, items, rolls, equipment modes) | designed and mocked in admin-v2; no tables yet |
+| Rolls and stock movements | «Склад» (step 7) |
+| Deleting positions, groups and folders of nomenclature | not in the panel either |
 | Admin-v2 contracts (order tabs, facets, cursor journal, bulk status, analytics, notifications, purge, permissions) | mocked in admin-v2 only — see PROJECT_MAP_admin-v2.md |
