@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { CalcValues } from '@/features/constructor/types'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -108,10 +109,15 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                   <span className="truncate text-xs leading-4 text-muted-foreground">{it.params}</span>
                   <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
                     <StateLink ok={it.layoutOk} label="Макет" title="Відкрити файл макета" />
-                    <span className="text-muted-foreground">·</span>
-                    <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" href={reportLinks?.(idx).preflight} />
-                    <span className="text-muted-foreground">·</span>
-                    <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
+                    {/* the server has no preflight and imposition yet */}
+                    {!REAL_ORDERS && (
+                      <>
+                        <span className="text-muted-foreground">·</span>
+                        <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" href={reportLinks?.(idx).preflight} />
+                        <span className="text-muted-foreground">·</span>
+                        <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
+                      </>
+                    )}
                   </span>
                 </div>
                 {renderNote?.(it.id)}
@@ -227,14 +233,14 @@ function StateLink({ ok, label, title, href }: { ok: boolean; label: string; tit
   )
 }
 
-function FileRow({ icon: Icon, label, file }: { icon: typeof FileText; label: string; file: string | null }) {
+function FileRow({ icon: Icon, label, file, url }: { icon: typeof FileText; label: string; file: string | null; url?: string }) {
   return (
     <li className="relative pl-5 before:absolute before:top-0 before:left-0 before:h-[17px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l before:border-input after:absolute after:top-[17px] after:bottom-0 after:left-0 after:border-l after:border-input last:after:hidden">
       <div className="flex min-h-[34px] items-center gap-2.5 border-b border-border/70 pr-1">
         <Icon className="size-4 flex-none text-muted-foreground" />
         <span className="w-[110px] flex-none text-muted-foreground">{label}</span>
         {file ? (
-          <a href="#" onClick={(e) => e.preventDefault()} className="truncate" title={`Відкрити ${file}`}>
+          <a {...(url ? { href: url, target: '_blank', rel: 'noreferrer' } : { href: '#', onClick: (e: React.MouseEvent) => e.preventDefault() })} className="truncate" title={`Відкрити ${file}`}>
             {file}
           </a>
         ) : (
@@ -281,7 +287,7 @@ function ItemTree({ item }: { item: OrderItem }) {
             </>
           ) : (
             <>
-              <FileRow icon={FileText} label="Макет клієнта" file={item.files.layout} />
+              <FileRow icon={FileText} label="Макет клієнта" file={item.files.layout} url={item.files.layoutUrl} />
               <FileRow icon={LayoutGrid} label="Спуск" file={item.files.imposition} />
             </>
           )}

@@ -11,6 +11,7 @@ import type { Calendar } from '@/features/production/model/calendar'
 import { buildPlan, isoMinute, opMinutes, PACK_OP, type PlanInput, promise, sortedSteps, standardFrom, standardReady } from '@/features/production/model/plan'
 import type { BranchReady, ItemWork, OpKind, PlanItem, PlanOrder, PlanTask, WorkOp } from '@/features/production/types'
 import { DEMO_NOW, now } from '@/lib/clock'
+import { REAL_ORDERS } from '@/lib/env'
 import type { Order, OrderStatus } from '@/types'
 
 import { db, planSettingsOf, saveDb } from './db'
@@ -163,13 +164,13 @@ function seedLog(branchId: string): PlanTask[] {
 }
 
 /** the plan of one branch: its people, machines, hours and the orders it makes */
-export function currentPlan(branchId: string) {
+export function currentPlan(branchId: string, queue = db.orders) {
   const own = branchOps(branchId)
   const at = now()
   db.workLog ??= workshops().flatMap(seedLog)
   const mine = new Set(db.orders.filter((o) => o.production_branch_id === branchId).map((o) => o.number))
   const log = db.workLog.filter((t) => mine.has(t.order))
-  const orders = db.orders.filter((o) => mine.has(o.number) && ACTIVE.includes(o.status)).map((o) => toPlan(o, (k) => (LEFT[o.status] ? LEFT[o.status]!.includes(k) : true), own))
+  const orders = queue.filter((o) => mine.has(o.number) && ACTIVE.includes(o.status)).map((o) => toPlan(o, (k) => (LEFT[o.status] ? LEFT[o.status]!.includes(k) : true), own))
   const plan = buildPlan({ ...input(branchId, at, orders, own.ops), pins: db.workPins, started: log })
   // what has started by now stays where it is: the plan moves only the rest
   const known = new Set(log.map((t) => t.id))
@@ -186,7 +187,8 @@ export function branchesReady(branchId: string, items: PlanItem[], order?: strin
   const paidAt = now()
   return workshops().map((id) => {
     const missing = missingAt(id, items)
-    const plan = currentPlan(id)
+    // real orders do not stand in the queue of the samples
+    const plan = currentPlan(id, REAL_ORDERS ? [] : undefined)
     const { keyOf } = branchOps(id)
     // an order in the queue already has its own time there, a new one goes after everything
     const queued = order !== undefined && [...plan.orders, ...plan.blocked].some((x) => x.order === order)

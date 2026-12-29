@@ -204,3 +204,20 @@ async def test_without_the_calculator(call, draft, product, monkeypatch):  # noq
     assert (await call("POST", "/products", {**draft, "name": "Нова"}, 201))["product"]["status"] == "draft"
     await call("PUT", url, {**product, "name": "Інша"}, 503)
     assert (await call("GET", url))["name"] == "Листівки"  # nothing is half-saved
+
+
+async def test_an_order_is_sold_at_the_price_of_the_calculator(api, boss, call, product):  # noqa: F811
+    own = {
+        "form": "fop", "name": "Тестовий Тест", "code": "", "vatCode": "", "address": "", "director": "", "tax": "single2",
+        "vat": False, "retail": True, "otherIncome": {"year": 2026, "amount": 0}, "isDefault": True, "accounts": [],
+    }
+    await call("PUT", "/own-companies/new", own)
+    client = (await call("POST", "/clients", {"contact": {"name": "Клієнт", "points": [{"kind": "phone", "value": "0671112233"}]}}, 201))["contactId"]
+    values = {"quantity": 100}
+    x = await line(product["id"], values)
+    item_ = {"name": "Листівки", "qty": 1, "price": 1, "productId": product["id"], "config": {"values": values}}
+    form = {"contact_id": client, "payment_method": "cash", "channel": "offline", "delivery": {"type": "pickup"}, "items": [item_]}
+    o = await call("POST", "/orders", form, 201)
+    assert float(o["total_price"]) == x.price > 1
+    sold = (await call("GET", f"/orders/{o['number']}"))["items"][0]
+    assert (sold["qty"], sold["work"]["steps"][0]["op"]) == (x.qty, x.work.steps[0].op)

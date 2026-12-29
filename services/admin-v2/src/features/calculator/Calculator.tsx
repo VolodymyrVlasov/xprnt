@@ -12,6 +12,7 @@ import type { CalcValues } from '@/features/constructor/types'
 import { CalcView } from '@/features/constructor/view/CalcView'
 import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
 import { ApiError } from '@/lib/api'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -113,6 +114,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
     toast.success(editing ? 'Зміни позиції збережено' : 'Виріб додано до замовлення', { description: `${product.name} · ${formatInt(item.qty)} шт${showPrices ? ` · ${formatMoney(item.price - item.discount)}` : ''}` })
   }
 
+  const uploading = REAL_ORDERS && files.some((f) => !f.preflight)
   const okFiles = files.filter((f) => f.preflight?.ok).length
   const s1 = product?.name ?? 'Оберіть виріб'
   const s2 = sold
@@ -125,13 +127,13 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
       ? `${readySides.length} з ${sides.length} · префлайт ${readySides.every(layoutOk) ? '✓' : 'з помилками'}`
       : sides.length ? `не завантажено · потрібно ${sides.length}` : 'без друку'
     : files.length
-    ? `${files.length} ${plural(files.length, ['файл', 'файли', 'файлів'])} · префлайт ${okFiles === files.length ? '✓' : `${files.length - okFiles} з помилками`}${vdpFile ? ` · VDP ${formatInt(vdpFile.records)}` : ''}`
+    ? `${files.length} ${plural(files.length, ['файл', 'файли', 'файлів'])}${REAL_ORDERS ? '' : ` · префлайт ${okFiles === files.length ? '✓' : `${files.length - okFiles} з помилками`}`}${vdpFile ? ` · VDP ${formatInt(vdpFile.records)}` : ''}`
     : product && ix && values && expectedFiles(product, values, ix) > 1
       ? `не завантажено · потрібно ${expectedFiles(product, values, ix)}`
       : 'не завантажено'
 
   const save = (
-    <Button onClick={() => submit(true)} disabled={!ready}>
+    <Button onClick={() => submit(true)} disabled={!ready || uploading}>
       <Check />
       {editing ? 'Зберегти зміни' : 'Додати до замовлення'}
     </Button>

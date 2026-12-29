@@ -42,6 +42,55 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > cata
 ]
 `;
 
+exports[`sections of VITE_REAL_API give way to the server, the rest stays > orders 1`] = `
+[
+  "DELETE /users/me/table-settings/orders",
+  "GET /dashboard/attention",
+  "GET /orders",
+  "GET /orders/",
+  "GET /orders/:ref",
+  "GET /orders/:ref/confirmation",
+  "GET /orders/:ref/documents",
+  "GET /orders/:ref/history",
+  "GET /orders/:ref/message",
+  "GET /orders/:ref/money",
+  "GET /orders/:ref/related",
+  "GET /orders/:ref/returnable",
+  "GET /orders/count",
+  "GET /orders/facets",
+  "GET /orders/participants/search",
+  "GET /orders/ready-for-pickup",
+  "GET /orders/transitions",
+  "GET /print-forms/documents",
+  "GET /references/branches",
+  "GET /references/delivery-types",
+  "GET /references/organizations",
+  "GET /references/payment-types",
+  "GET /users/me/order-tabs",
+  "GET /users/me/table-settings/orders",
+  "PATCH /orders/:ref/items/:itemId",
+  "POST /orders",
+  "POST /orders/:ref/accept",
+  "POST /orders/:ref/comments",
+  "POST /orders/:ref/confirmation",
+  "POST /orders/:ref/confirmation/copied",
+  "POST /orders/:ref/notify",
+  "POST /orders/:ref/payments",
+  "POST /orders/:ref/payments/check",
+  "POST /orders/:ref/repeat",
+  "POST /orders/:ref/reprint",
+  "POST /orders/bulk-status",
+  "POST /orders/comments",
+  "POST /payments/:id/cancel",
+  "POST /print-forms/issued",
+  "PUT /orders/:ref",
+  "PUT /orders/:ref/items",
+  "PUT /orders/:ref/status",
+  "PUT /users/me/order-tabs",
+  "PUT /users/me/table-settings/orders",
+]
+`;
+
 exports[`sections of VITE_REAL_API give way to the server, the rest stays > products 1`] = `
 [
   "GET /catalog/categories",

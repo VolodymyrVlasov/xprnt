@@ -44,6 +44,7 @@ import { eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageEvent, OrderMessage } from '@/features/settings/types'
 import { ApiError, api } from '@/lib/api'
 import { now } from '@/lib/clock'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatInt, formatMoney, plural } from '@/lib/format'
 import { CAPABILITIES } from '@/lib/permissions'
 import { EDITABLE_STATUSES, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
@@ -174,7 +175,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   }
 
   // ---- states ----
-  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
+  const opts = stateOptions(role, { status: doc.status, payment_status: doc.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: REAL_ORDERS || doc.items.every((i) => i.imposeOk) })
   const readyCount = doc.items.filter((i) => i.ready).length
   const allReady = doc.items.length > 0 && readyCount === doc.items.length && stageIndex(doc.status) >= stageIndex('execution') && stageIndex(doc.status) < stageIndex('done')
   // the state is changed whether the client is told or not
@@ -278,7 +279,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               </span>
               <span>Причина: {doc.reprint_of.reason}</span>
               <span>Відповідальний: {doc.reprint_of.responsible}</span>
-              <span>Собівартість втрат: {formatMoney(doc.reprint_of.loss)}</span>
+              {doc.reprint_of.loss > 0 && <span>Собівартість втрат: {formatMoney(doc.reprint_of.loss)}</span>}
             </PopoverContent>
           </Popover>
         </HeaderExtra>

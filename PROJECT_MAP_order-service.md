@@ -272,7 +272,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | Method | Path | Notes |
 |---|---|---|
 | GET | /orders, /orders/count, /orders/facets, /orders/transitions, /orders/ready-for-pickup, /orders/participants/search | journal with a cursor; filters of the panel; a worker gets no prices |
-| POST | /orders | the total is counted here from the items; `total` from the request is ignored |
+| POST | /orders | every line is counted by calculator-service (without it — 503) |
 | GET · PUT | /orders/{id or number} | document; requisites |
 | PUT | /orders/{ref}/status, POST /orders/bulk-status | allowed moves only; the work starts after the payment |
 | PUT · PATCH | /orders/{ref}/items, /orders/{ref}/items/{id} | items before the work starts; marks of layout and readiness |
@@ -300,7 +300,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Rights (`services/rights.py`):** `require_right("section")` on every endpoint of a new section; defaults in src/rights_default.json. 
 - **Prices (`services/pricing.py`):** material `ceil(cost × mult / round) × round`, option `ceil((cost × mult + amortisation) / round) × round`. Counted on the server on every change of a cost, tiers or rates (`reprice`), today's and planned rows.
 - **Products (`services/constructor.py`):** they know machine options by names: a renamed option is renamed in them, a removed one leaves them, author «Система».
-- **Order line:** `calculate_line(db, product_id, values)` → price, qty, materials, consumption, work, `calc`; the order keeps all of it as a snapshot. 404, 409 switched off, 422 no price, 503.
+- **Order line:** `calculate_line(db, product_id, values)` → price, qty, materials, consumption, work, `calc`; `orders.sell` calls it and the order keeps all of it as a snapshot; the price and the quantity of the form are not used. A line is calculated again only when its parameters or its price differ from the saved ones; «Повторити» copies the prices. 404, 409 switched off, 422 no price, 503.
 - **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
 - **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
 - **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
@@ -373,7 +373,6 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Calculation of an item on the server | the price of the constructor comes with `calculate_line`; now it is the sum the manager has set |
 | Fiscal receipts, refunds, online payments | step 5 |
 | Merged orders, schedule of the workshop, ready time after payment | mocks of admin-v2 |
 | Nova Post integration | column only |

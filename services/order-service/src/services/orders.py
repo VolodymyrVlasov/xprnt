@@ -32,6 +32,7 @@ from src.schemas.order import (
 )
 from src.services import clients
 from src.services.access import aware, full_name, role_of, utcnow
+from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
 from src.services.order_base import (
     METHOD,
@@ -154,14 +155,28 @@ async def check_discount(db: AsyncSession, user: Users, lines: list[Any], order:
 async def sell(db: AsyncSession, user: Users, b: Item) -> dict[str, Any]:
     """The values of a new line, or of a line calculated again. The only place where a price comes into an order.
 
-    An employee who sees prices sends the result of the calculator; the calculation on the server
-    (services/calculation.py of the constructor) takes the place of this price as soon as it is there.
+    Quantity, price and materials are what the calculator answers here to the same parameters; those of the form are
+    only shown to the person who fills it in. The name and the parameters in words come from the form.
     """
     if not await sees_prices(db, user):
         raise forbidden("Немає доступу до цін")
-    values = b.model_dump(by_alias=False, exclude={"id"})
-    # the prepress makes the imposition, never the form
-    return {**values, "impose_ok": False, "price": cents(b.price), "discount": cents(b.discount)}
+    try:
+        product = uuid.UUID(b.product_id or "")
+    except ValueError:
+        raise bad(f"«{b.name}» немає в конструкторі: додайте виріб через калькулятор")
+    config = b.config or {}
+    line = await calculate_line(db, product, config.get("values") or {})
+    price, discount = cents(line.price), cents(b.discount)
+    if discount > price:
+        raise bad("Знижка більша за ціну виробу")
+    made = line.model_dump(mode="json", by_alias=True)
+    return {
+        **b.model_dump(by_alias=False, exclude={"id"}),
+        # the prepress makes the imposition, never the form
+        "impose_ok": False, "price": price, "discount": discount, "qty": round(line.qty), "unit": line.unit,
+        "minutes": round(line.minutes), "config": {**config, "calc": line.calc},
+        **{k: made[k] for k in ("materials", "consumption", "work")},
+    }
 
 
 def _same_goods(it: OrderItems, b: Item) -> bool:
@@ -173,32 +188,28 @@ def total_of(items: list[Any], discount: Decimal = Decimal(0)) -> Decimal:
     return max(Decimal(0), sum((cents(i.price) - cents(i.discount) for i in items), Decimal(0)) - discount)
 
 
-def check_lines(items: list[Item]) -> None:
-    if any(i.discount > i.price for i in items):
-        raise bad("Знижка більша за ціну виробу")
-
-
 async def change_items(db: AsyncSession, user: Users, ref: str, b: ItemsInput) -> OrderDoc:
     o = await order_to_write(db, user, ref, office=True)
     if o.status not in EDITABLE:
         raise conflict(BUSY)
     prices = await sees_prices(db, user)
-    check_lines(b.items if prices else [])
     before = {str(i.id): i for i in o.items}
     lines: list[OrderItems] = []
     given: list[OrderItems] = []
     for n, x in enumerate(b.items):
         it = before.pop(x.id or "", None)
-        if it and _same_goods(it, x):
+        # another price: the person has opened the calculator again
+        if it and _same_goods(it, x) and (not prices or x.price == float(it.price)):
             # sold already: the price stays, whatever the calculator says today
             had = it.discount
             for k in ("name", "params", "layout_ok", "preflight_ok"):
                 setattr(it, k, getattr(x, k))
             it.files = x.files
             if prices:
-                if x.price != float(it.price):
-                    it.price = (await sell(db, user, x))["price"]
-                it.discount, it.config = cents(x.discount), x.config
+                if cents(x.discount) > it.price:
+                    raise bad("Знижка більша за ціну виробу")
+                it.discount = cents(x.discount)
+                it.config = {**(x.config or {}), "calc": (it.config or {}).get("calc")}
         else:
             had = it.discount if it else Decimal(0)
             values = await sell(db, user, x)
@@ -341,9 +352,7 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
         raise forbidden("Недостатньо прав")
     if not b.items:
         raise bad("Додайте хоча б один виріб")
-    check_lines(b.items)
     discount = cents(b.discount)
-    await check_discount(db, user, b.items, discount)
     seller = await seller_for(db, b.organization_id, b.payment_method)
     branches = await _branches(db)
     scope = await scope_of(db, user, request)
@@ -356,6 +365,7 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     if not made or not made.workshop:
         raise bad("Філія не має цеху")
     items = [OrderItems(id=uuid.uuid4(), position=n, **await sell(db, user, x)) for n, x in enumerate(b.items)]
+    await check_discount(db, user, items, discount)
     total = total_of(items, discount)
     o = Orders(
         id=uuid.uuid4(), source="O", company_id=seller.id, branch_id=branch.id, production_branch_id=made.id,

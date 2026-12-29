@@ -15,6 +15,9 @@ export interface LayoutFile {
   name: string
   size: number
   preflight: PreflightResult | null
+  /** the stored file */
+  id?: string
+  url?: string
 }
 export interface Discount {
   value: number

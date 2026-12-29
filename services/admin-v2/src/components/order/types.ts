@@ -14,6 +14,7 @@ export interface OrderItemMaterial {
 export interface OrderItemFiles {
   /** customer layout file name, null = not uploaded */
   layout: string | null
+  layoutUrl?: string
   imposition: string | null
   /** goods from Product Designer: what the design prints on */
   design?: string | null
