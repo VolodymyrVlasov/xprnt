@@ -1,17 +1,17 @@
 # PROJECT MAP — calculator-service
-_Last updated: 2026-12-17 · scanned from develop (14c6d86); code unchanged since 09.05.2026_
+_Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 
 ## Service overview
 | Item | Value |
 |---|---|
 | Location | services/calculator-service/ |
-| Runtime | Python / FastAPI (requirements unpinned) |
-| Database / cache | none |
+| Runtime | Python 3.12 / FastAPI (requirements unpinned) |
+| Database / cache | none: everything a calculation needs comes in the request |
 | API prefix | /calculate |
-| Dev port | none — not in docker-compose.dev.yml or prod; run standalone (`uvicorn app.main:app`) |
+| Dev port | 8002 in the Dockerfile; not in docker-compose.dev.yml or prod |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
-| CI | not in ci.yml (no job, not a required check) |
-| Status | **Stub** — always returns totalPrice "0.00" |
+| CI | not in ci.yml: run `pytest` by hand |
+| Status | Calculates every product of the constructor; not deployed, nobody calls it yet |
 
 ## File index
 | File | Responsibility |
@@ -19,41 +19,54 @@ _Last updated: 2026-12-17 · scanned from develop (14c6d86); code unchanged sinc
 | app/config.py | ALLOWED_ORIGINS, ORDER_SERVICE_URL (env_file `.env`) |
 | app/main.py | App, CORS, router, /health |
 | app/routes/calculator.py | POST /calculate |
-| app/schemas/calculator.py | SizeInput, CalculatorRequest, CartItemDraft, CalculateResponse |
-| app/services/calculator.py | calculate(): names from order_client, builds CartItemDraft, price 0.00 |
-| app/services/order_client.py | get_product(): hardcoded stub (no HTTP call) |
-| tests/ | test_health (1), test_calculate (2) |
+| app/schemas/calculator.py | CalculateRequest, CalculateResponse |
+| **app/calculation/** | **The engine: knows nothing about products** |
+| values.py | JavaScript numbers, objects, `undefined`; CalcError |
+| parser.py | Text of the code → tree; refuses everything outside the subset |
+| interpreter.py | Static checks and execution with limits (100 000 steps, 50 calls, 10 000 items) |
+| methods.py | itemsPerSheet, gridPerSheet, clicksPerSheet, contourLength, rollLength, rollLengthMixed, getPrice |
+| prices.py | 11 tiers, sale prices of items and options, amortisation, roll waste, sheet units, drying |
+| roll_layout.py | Rows on a roll in two orientations |
+| pricing.py | Quantities of `result` → tier, price, cost, total |
+| run.py | One calculation: code → numbers → prices |
+| templates/*.js | Default code of the 7 templates, word for word from specs/16-cnst-formulas.md |
+| **app/products/** | **From a product and the picked values to a calculation** |
+| models.py | Pydantic models: Product, CalcValues, Sources (camelCase JSON) |
+| params.py | Names of parameters and their variables |
+| sources.py | Print, cut and coating options of a material from its finishing |
+| defaults.py | Values a calculator opens with |
+| inputs.py | Variables of the code, price map, forbidden names |
+| plan.py | The answer: price, sheet and roll layouts, wrong values |
+| tools/golden.test.ts | Writes tests/golden/*.json from the code of admin-v2 (command inside) |
+| tests/ | test_vectors (21 control cases), test_golden (same answers as admin-v2), test_limits, test_calculate, test_health |
 
 ## Endpoints
 | Method | Path | Description | Auth |
 |---|---|---|---|
-| POST | /calculate | Body `{size{diameter,radius,width,height}, materialProductId, coatingProductId, cutTypeId, quantity}` → `{cartItemDraft{categoryId (zero UUID), cartItemType "configured", name "ЗАГЛУШКА…", shortName, amount, totalPrice "0.00", pricedAt}}` | No |
+| POST | /calculate | `{product{templateKey, params, calculation{code, extras}, tech}, values, sources{groups, items, machines}, audience}` → `{total, perItem, quantity, issues, sheets, roll, rows, result}` | No |
 | GET | /health | Health check | No |
+
+- `product`, `values` and `sources` have the fields of admin-v2 `features/constructor/types.ts`; unknown fields are ignored. Prices in `sources` are ready 11-tier sale prices in ₴.
+- `values` may be empty: what is not sent takes the default of the product, `null` means «not selected».
+- `audience` is `site` by default: no `rows` and no `result`. `admin` gets them.
+- Wrong values and errors of the code are not HTTP errors: `total` is null, `issues` says why.
+- The answer has no `minutes` and `work`: the planning counts them from `rows` (`op`, `qty`).
 
 ## Config / Env vars
 | Var | Default | Purpose |
 |---|---|---|
 | ALLOWED_ORIGINS | ["http://localhost:3000", "http://localhost:5173"] | CORS |
-| ORDER_SERVICE_URL | http://localhost:8000 | Intended product source (unused) |
+| ORDER_SERVICE_URL | http://localhost:8000 | Unused |
 
-## Requirements
-fastapi, uvicorn[standard], pydantic, pydantic-settings, httpx, pytest, pytest-asyncio — all unpinned.
-
-## Target contract (from admin-v2 mocks and the nomenclature design)
-The admin-v2 prototype already calls a richer API (mocked, not implemented here):
-- `GET /api/v1/calculator/products`, `GET /api/v1/calculator/products/{id}` — products enabled in the calculator;
-- `POST /api/v1/calculator/calculate` — productId, size, material, print technology, chromaticity, coating, cut type, post operations, quantity, sets, pages, VDP, manual impose qty, discount → cartItemDraft with `products[]`, subtotal, discounts, totalPrice, unitPrice, breakdown, minutes, bleedSize;
-- `POST /api/v1/calculator/preflight`.
-Pricing rules to move here from admin-v2 (`src/features/nomenclature/pricing.ts`, `rollLayout.ts`, `drying.ts`): 11 tiers (1, 5, 10, 20, 40, 50, 100, 200, 400, 500, 1000), price = ceil(costUah × mult / round) × round (round 5 ₴ at tier 1, 1 ₴ from 5+), print prices from equipment modes, roll layout with orientations A/B and kRoll = L/(L−waste), drying pause = max over material and coatings. Details: docs/admin-design/specs/25-nomenclature.md, 26-equipment.md.
-
-## Known issues and TODOs
-| Location | Note |
-|---|---|
-| app/services/calculator.py | totalPrice hardcoded 0.00; categoryId zero UUID |
-| app/services/order_client.py | No HTTP call to order-service |
-| app/config.py | ORDER_SERVICE_URL unused |
-| requirements.txt | Unpinned |
-| docker-compose*, ci.yml | Service not deployed and not tested in CI |
+## Rules
+- The code of a product is JavaScript for its author, but it is never executed: the service parses and walks it itself.
+- While the browser calculates too, a change of a formula goes to both places: admin-v2, then `tools/golden.test.ts`, then here until the tests pass.
+- Differences from admin-v2, on purpose: `010` is refused (JavaScript reads it as 8); over 200 000 rows on a roll is an error; a host function called by `map` and the like is one step; numbers over 1 000 000 000 are refused with 422.
 
 ## What is NOT implemented
-Real pricing, product data fetch, area/roll layout, auth, compose service, CI job, the admin-v2 contract above.
+| What | Where it is now |
+|---|---|
+| Nomenclature, equipment and products from the database (step 2 and 3 of the backend queue) | sent in the request |
+| Validation of a product, control examples, preview with line values (`trace` is ready in the engine) | admin-v2 `model/validate.ts`, mock handlers |
+| Production time, layout requirements, preflight | admin-v2 |
+| Auth, compose service, CI job | — |

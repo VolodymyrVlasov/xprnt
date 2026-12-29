@@ -7,7 +7,7 @@ _Scope: full — order-service, design-service, calculator-service, sync-service
 |---|---|---|
 | order-service | [PROJECT_MAP_order-service.md](PROJECT_MAP_order-service.md) | Working API, 30 tables |
 | design-service | [PROJECT_MAP_design-service.md](PROJECT_MAP_design-service.md) | Upload, previews, claim |
-| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Stub (price 0.00), not deployed |
+| calculator-service | [PROJECT_MAP_calculator-service.md](PROJECT_MAP_calculator-service.md) | Calculates every product of the constructor; data comes in the request; not deployed |
 | sync-service | [PROJECT_MAP_sync-service.md](PROJECT_MAP_sync-service.md) | Stub (/health only) |
 | admin (v1) | [PROJECT_MAP_admin.md](PROJECT_MAP_admin.md) | Frozen, in prod |
 | admin-v2 | [PROJECT_MAP_admin-v2.md](PROJECT_MAP_admin-v2.md) | Prototype on MSW mocks, dev only; product constructor and one calculator for constructor, orders and site, T-shirt design editor, client contracts and public offer — map 2026-12-28 |
@@ -26,7 +26,7 @@ xprnt/
 ├── services/
 │   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (8 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
-│   ├── calculator-service/    ← FastAPI stub, app/
+│   ├── calculator-service/    ← FastAPI, formulas and prices
 │   ├── sync-service/          ← FastAPI stub, src/main.py
 │   ├── admin/                 ← v1: react-admin 5 + MUI (JS), frozen
 │   └── admin-v2/              ← v2: React 19 + TS + Vite 8 + Tailwind 4 + shadcn/ui + TanStack + MSW
@@ -43,7 +43,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 | design-service | Python API | 8001 | FastAPI 0.115.6 / SQLAlchemy 2 / MinIO | PostgreSQL design_db | design-service |
 | sync-service (vps) | Python stub | 8002 | FastAPI 0.115.6 | — | sync-service-vps |
 | sync-service (office) | Python stub | 8003 | FastAPI 0.115.6 | — | sync-service-office |
-| calculator-service | Python stub | — (not in compose) | FastAPI (unpinned) | — | — |
+| calculator-service | Product calculation | — (not in compose) | FastAPI (unpinned) | — | — |
 | admin (v1) | React SPA | 3001 | React 19 / react-admin 5 / Vite 8 | — | xprnt-admin |
 | admin-v2 | React SPA (prototype) | 3002 | React 19 / TS / Vite 8 / Tailwind 4 / shadcn/ui / MSW | — (mocks) | xprnt-admin-v2 |
 | postgres-order | PostgreSQL | 5432 | postgres:16 | order_db | postgres-order |
@@ -165,7 +165,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 | Cart claim → design claim | order-service | design-service | HTTP POST {DESIGN_SERVICE_URL}/designs/claim з JWT; помилка не фатальна (дефолтний URL :8001 не збігається з внутрішнім портом 8000) |
 | JWT | design-service | order-service | Спільний JWT_SECRET; design-service лише декодує |
 | "sync:designs" | design-service | sync-service | Redis lpush; споживача немає |
-| Product data | calculator-service | order-service | Планувався HTTP GET /api/v1/products/{id}; заглушка |
+| Product data | calculator-service | — | Приходить у запиті POST /calculate, поки номенклатури й обладнання немає в БД |
 | Admin UI | admin (v1) | order-service | Vite proxy /api → order-service:8000 |
 | Admin UI | admin-v2 | (майбутні) order-service, calculator-service, design-service та нові сервіси | Зараз MSW-моки в браузері; після VITE_USE_MOCKS=false — Vite proxy /api → order-service |
 
@@ -206,7 +206,7 @@ order-service видає JWT HS256: access (30 хв, `{sub, role, type: "access"
 ## What is NOT implemented (global)
 | Feature | Where | Status |
 |---|---|---|
-| Real price calculation | calculator-service | Returns 0.00; not deployed |
+| Real price calculation | calculator-service | Ready, same prices as admin-v2; not deployed and not connected to the admin |
 | Nomenclature / equipment backend (equipment events, option prices with amortisation) | order-service / calculator-service | Designed + mocked in admin-v2 only |
 | Admin-v2 backend contracts (journal tabs/facets/cursor, clients model, notifications, analytics, production schedule, purge, permissions) | various | Mocked only |
 | File sync VPS ↔ office | sync-service | Stub |
