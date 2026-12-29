@@ -27,7 +27,11 @@ function useChange<I, O>(fn: (input: I) => Promise<O>) {
   })
 }
 
-export const useSaveEmployee = () => useChange(({ id, body }: { id: string; body: Employee }) => api.put<Employee>(`/employees/${id}`, body))
+/** what the card saves: of the access only the switch */
+export type EmployeeDraft = Omit<Employee, 'access'> & { access: { enabled: boolean } }
+/** the link for the first password; `reset` drops the password first */
+export const useAccessLink = () => useChange(({ id, what }: { id: string; what: 'link' | 'reset' }) => api.post<{ token: string; employee: Employee }>(`/employees/${id}/${what}`))
+export const useSaveEmployee = () => useChange(({ id, body }: { id: string; body: EmployeeDraft }) => api.put<Employee>(`/employees/${id}`, body))
 export const useSaveSchedule = () => useChange((s: WorkSchedule) => api.put<WorkSchedule>(`/work-schedules/${s.id || 'new'}`, s))
 export const useDeleteSchedule = () => useChange((id: string) => api.delete<void>(`/work-schedules/${id}`))
 /** hours of a day; null — a day off, undefined — back to the schedule */

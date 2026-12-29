@@ -4,6 +4,7 @@
  */
 import { useAuthStore } from '@/features/auth/authStore'
 import { chosenBranch } from '@/features/branches/scope'
+import { REAL_PEOPLE } from '@/lib/env'
 import { useSessionStore } from '@/features/auth/sessionStore'
 
 export const API_BASE = '/api/v1'
@@ -39,7 +40,23 @@ function buildUrl(path: string, query?: Query): string {
   return s ? `${url}?${s}` : url
 }
 
-async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+/** One refresh for all the requests that got 401 at the same time. */
+let renewing: Promise<string | null> | null = null
+function renew(): Promise<string | null> {
+  renewing ??= fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+    .then(async (r) => (r.ok ? ((await r.json()) as { access_token: string }).access_token : null))
+    .then((token) => {
+      // signed out meanwhile: the session must not come back
+      if (!token || !useAuthStore.getState().token) return null
+      useAuthStore.setState({ token })
+      return token
+    })
+    .catch(() => null)
+    .finally(() => (renewing = null))
+  return renewing
+}
+
+async function request<T>(method: string, path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
   const token = useAuthStore.getState().token
   const headers: Record<string, string> = { Accept: 'application/json' }
   // the browser sets the type of a form itself, with its boundary
@@ -75,7 +92,12 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
 
   if (!res.ok) {
     // An authorised request rejected with 401 → session expired (overlay with re-login).
-    if (res.status === 401 && token) useSessionStore.getState().expire()
+    if (res.status === 401 && token && !path.startsWith('/auth/')) {
+      // the token lives for half an hour, the session longer: another request may have renewed it already
+      const current = useAuthStore.getState().token
+      if (!retried && REAL_PEOPLE && (current !== token ? current : await renew())) return request(method, path, opts, true)
+      useSessionStore.getState().expire()
+    }
     const detail =
       data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string'
         ? data.detail

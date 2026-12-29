@@ -167,7 +167,7 @@ export const officeHandlers = [
       const email = b.email.trim().toLowerCase()
       const phone = normalizePhone(b.phone)
       if (db.users.some((u) => u.id !== user.id && u.email.toLowerCase() === email) || db.employees.some((e) => e.id !== user.id && e.email.toLowerCase() === email)) return error(409, 'Такий e-mail уже є в іншого працівника')
-      if (db.employees.some((e) => e.id !== user.id && e.phone && normalizePhone(e.phone) === phone)) return error(409, 'Такий телефон уже є в іншого працівника')
+      if (phone && db.employees.some((e) => e.id !== user.id && e.phone && normalizePhone(e.phone) === phone)) return error(409, 'Такий телефон уже є в іншого працівника')
       const names = { name: b.name.trim(), lastname: b.lastname.trim() }
       Object.assign(user, { ...names, email, phone1: phone, telegram: b.telegram.trim() || null })
       const me = db.employees.find((e) => e.id === user.id)

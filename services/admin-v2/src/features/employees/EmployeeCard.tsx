@@ -23,17 +23,18 @@ import { KIND_COLOR, KIND_LABEL, KINDS } from '@/features/production/view'
 import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { formatMinutes } from '@/lib/format'
-import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import { usePageTitle } from '@/lib/usePageTitle'
-import type { Role } from '@/types'
 
-import { type EmployeesState, useEmployees, useSaveEmployee, useWorkOps } from './api'
+import { AccessCard } from './AccessCard'
+import { type EmployeeDraft, type EmployeesState, useEmployees, useSaveEmployee, useWorkOps } from './api'
 import { hoursOf, weekDays } from './hours'
 import { Preview, RuleEditor } from './RuleEditor'
 import { ScheduleDialog } from './ScheduleDialog'
 import { ABSENCE_LABEL, fullName, newRule, PLAN_LABEL, ruleText } from './view'
 
-const BLANK: Employee = { id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', plan: 'main', scheduleId: null, otherJob: null, absences: [], branchId: '', extraBranchIds: [] }
+const BLANK: EmployeeDraft = { id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', plan: 'main', scheduleId: null, otherJob: null, absences: [], branchId: '', extraBranchIds: [], access: { enabled: true } }
+/** the time of the last sign-in and the link change by themselves and must not reset the form */
+const draftOf = (e: Employee): EmployeeDraft => ({ ...e, access: { enabled: e.access?.enabled ?? true } })
 const TRAVEL_MIN = 60
 const NO_SCHEDULE = 'none'
 
@@ -49,18 +50,18 @@ export function EmployeeCard() {
         <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Працівника не знайдено" />
       </section>
     )
-  return <Form key={`${id}:${JSON.stringify(found)}`} data={q.data} employee={found ?? null} />
+  return <Form key={`${id}:${JSON.stringify(found && draftOf(found))}`} data={q.data} employee={found ?? null} />
 }
 
 function Form({ data, employee }: { data: EmployeesState; employee: Employee | null }) {
   const { multi, branchId } = useBranchScope()
   const navigate = useNavigate()
   const save = useSaveEmployee()
-  const [initial] = useState<Employee>(() => employee ?? { ...BLANK, scheduleId: data.schedules[0]?.id ?? null, branchId: branchId ?? '' })
+  const [initial] = useState<EmployeeDraft>(() => (employee ? draftOf(employee) : { ...BLANK, scheduleId: data.schedules[0]?.id ?? null, branchId: branchId ?? '' }))
   const [e, setE] = useState(initial)
   const [schedule, setSchedule] = useState<'new' | 'edit' | null>(null)
   const leaving = useRef(false)
-  const up = (p: Partial<Employee>) => setE((x) => ({ ...x, ...p }))
+  const up = (p: Partial<EmployeeDraft>) => setE((x) => ({ ...x, ...p }))
   usePageTitle(employee ? fullName(e) || null : null)
 
   const dirty = JSON.stringify(e) !== JSON.stringify(initial)
@@ -115,21 +116,8 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
                 {text('phone', 'Телефон', { type: 'tel', className: 'num' })}
                 {text('email', 'E-mail', { type: 'email' })}
               </div>
-              <Field label="Доступ у системі">
-                <Select value={e.role} onValueChange={(r) => up({ role: r as Role })}>
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ROLES.map((r) => (
-                      <SelectItem key={r} value={r}>
-                        {ROLE_LABEL[r]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
             </NomCard>
+            <AccessCard employee={employee} role={e.role} enabled={e.access.enabled} onRole={(role) => up({ role })} onEnabled={(enabled) => up({ access: { enabled } })} />
             {multi && (
               <NomCard title="Філії">
                 <BranchField label="Основна філія" value={e.branchId} branches={data.branches} onChange={(id) => up({ branchId: id, extraBranchIds: e.extraBranchIds.filter((x) => x !== id) })} />
@@ -151,7 +139,7 @@ function Form({ data, employee }: { data: EmployeesState; employee: Employee | n
           </div>
 
           <div className="flex min-w-0 flex-col gap-[14px]">
-            <NomCard title="Робочий час" actions={<span className="num text-[13px] font-normal text-muted-foreground">цей тиждень {formatMinutes(weekDays(ymd(now())).reduce((s, d) => s + hoursOf(e, d, data), 0))}</span>}>
+            <NomCard title="Робочий час" actions={<span className="num text-[13px] font-normal text-muted-foreground">цей тиждень {formatMinutes(weekDays(ymd(now())).reduce((s, d) => s + hoursOf({ ...e, access: null }, d, data), 0))}</span>}>
               <Field label="У плані цеху" plain>
                 <Segmented<PlanRole> ariaLabel="У плані цеху" value={e.plan} onChange={(plan) => up({ plan })} className="self-start" options={(['main', 'reserve', 'none'] as const).map((p) => ({ value: p, label: PLAN_LABEL[p] }))} />
               </Field>

@@ -1,10 +1,13 @@
 import { delay, HttpResponse } from 'msw'
 
 import { DEMO_STORAGE_KEY } from '@/lib/demo'
-import type { User } from '@/types'
+import { REAL_PEOPLE } from '@/lib/env'
+import type { Role, User } from '@/types'
 
 import { foreignOrder } from '../branchScope'
-import { findUser } from '../db'
+import { switchedOff } from '../access'
+import { findUser, userByRole } from '../db'
+import { roleOfJwt } from '../real'
 
 export const API = '/api/v1'
 
@@ -25,7 +28,9 @@ export function makeToken(userId: string): string {
 export function userFromRequest(request: Request): User | undefined {
   const auth = request.headers.get('Authorization')
   const m = auth?.match(/^Bearer mock\.([^.]+)\.\d+$/)
-  return m ? findUser(m[1]) : undefined
+  if (m) return switchedOff(m[1]) ? undefined : findUser(m[1])
+  const role = REAL_PEOPLE ? roleOfJwt(auth) : null
+  return role ? userByRole(role as Role) : undefined
 }
 
 export function error(status: number, detail: string) {

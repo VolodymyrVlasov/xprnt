@@ -24,7 +24,7 @@ xprnt/
 ├── infra/postgres/init.sql    ← uuid-ossp, pg_trgm for order_db
 ├── docs/admin-design/         ← ЄДИНИЙ дизайн-пакет admin-v2 (README, screens/, specs/, xprnt.css v63, CHANGELOG, IMPLEMENTATION_STATUS)
 ├── services/
-│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (6 migrations)
+│   ├── order-service/         ← FastAPI, src/ (models, repository, routes, schemas, services, utils), alembic (7 migrations)
 │   ├── design-service/        ← FastAPI, app/ (models, repository, routes, schemas, services, utils), alembic (2 migrations)
 │   ├── calculator-service/    ← FastAPI stub, app/
 │   ├── sync-service/          ← FastAPI stub, src/main.py

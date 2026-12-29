@@ -5,6 +5,7 @@ import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { SetPasswordPage } from '@/features/auth/SetPasswordPage'
 
 import {
   AccountsPage,
@@ -76,6 +77,7 @@ import {
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/set-password', element: <SetPasswordPage /> },
   {
     element: <RequireAuth />,
     children: [

@@ -120,7 +120,7 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
                       </td>
                     )}
                     <td className="m-l2 truncate">{e.title}</td>
-                    <td className="text-muted-foreground">{ROLE_LABEL[e.role]}</td>
+                    <td className="text-muted-foreground">{e.access?.enabled === false ? 'Вимкнено' : ROLE_LABEL[e.role]}</td>
                     <td className="m-r1">
                       <span className={cn('inline-flex h-5 items-center rounded-[4px] px-1.5 text-xs font-medium whitespace-nowrap', PLAN_CLASS[e.plan])}>{PLAN_LABEL[e.plan]}</span>
                     </td>

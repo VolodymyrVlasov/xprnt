@@ -41,11 +41,11 @@ npm run lint · npx tsc -b · npm test · npm run build
 | styles/globals.css | Токени теми й спільні класи: `card-head` (сіра шапка картки), `tbl` (крайні клітинки, останній рядок), `tbl-sub` (таблиця в картці з назвою). Нові картки й таблиці — лише через них |
 | components/layout/ | AppLayout (fit-маршрути без прокрутки сторінки), Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
 | components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
-| features/auth | Вхід email / SMS / Google, sessionStore, useIdleTimer, guards (auth + ролі) |
+| features/auth | Вхід email / SMS / Google, `SetPasswordPage` (/set-password#код, перший пароль за посиланням), `AuthCard`, sessionStore, useIdleTimer, guards (auth + ролі) |
 | features/dashboard | Віджети, режим налаштування, період |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
-| features/employees | «Працівники»: люди, зміни, графіки роботи, норми — див. «Production module» |
+| features/employees | «Працівники»: люди, «Вхід у систему» (`AccessCard`), зміни, графіки роботи, норми — див. «Production module» |
 | features/companies | «Компанії» — від кого продаємо: реквізити, податок, ПДВ, рахунки — див. «Companies and branches module» |
 | features/branches | «Філії»: адреса, контакти, робочі години, видача |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
@@ -284,6 +284,13 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - Демо: меню профілю → «Повідомлення від клієнта». Справжніх каналів немає; контракт API вигаданий.
 - Дизайн: docs/admin-design/specs/10-notif.md, screens/Chat-*.
 
+## Перехід із моків на бекенд (29.12.2026)
+- `lib/env.ts`: `USE_MOCKS`, `REAL_PEOPLE`. `VITE_REAL_API=people` прибирає моки входу, профілю, працівників (крім `/work-ops`) і філій: `mocks/real.ts`, `withoutReal`; решта відповідає MSW як демо-користувач тієї ж ролі (`roleOfJwt`).
+- У цьому режимі `lib/clock.ts` іде за справжнім часом, а в «Демо» немає ролей і другої філії. Зміни у «Філіях» не доходять до розділів, які ще на моках.
+- `lib/api.ts`: на 401 один раз оновлює токен (`renew`, один на всі запити) і повторює запит, інакше «Сесія завершилась».
+- `mocks/access.ts` — та сама логіка входу для прототипу. Тести: `mocks/__tests__/access.test.ts`.
+- `lib/copy.ts`: `copyLater` — копіювання тексту, який ще готує сервер (Safari).
+
 ## Companies and branches module (28.12.2026)
 - `features/companies/model.ts` (чисті функції): `takes`, `defaultCompany`, `companyFor` — хто приймає вибраний спосіб оплати (`retail`: готівка, термінал, онлайн; без нього лише рахунок); `limitLeft`, `limitState`, `otherIncome` — залишок річного ліміту, менеджер бачить лише попередження; `incomeLimit` — річний ліміт з мінімальної зарплати, новий рік додається в `MIN_WAGE`; контрольні цифри ЄДРПОУ, РНОКПП, IBAN; `missing` — чого бракує для рахунка.
 - Оплата замовлення (`PaymentMega`) бере платника (`Payer.tax`) з картки компанії клієнта; `organizationId: null` = запропонована компанія. Попередження не блокує.
@@ -374,7 +381,7 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 | Location | Note |
 |---|---|
 | package-lock.json | Згенеровано з legacy-peer-deps (`.npmrc`); локальний `npm install` з цим прапорцем викидає peer `react-is` (потрібен recharts) — після зміни залежностей перевіряйте `npm run build` або оновлюйте lock з `--legacy-peer-deps=false` |
-| src/features/auth | Фейкова авторизація: справжній refresh-flow з order-service не підключено |
+| src/features/auth | Справжній вхід і refresh працюють з `VITE_REAL_API=people`; без нього авторизація фейкова. Google у цьому режимі повертає на order-service і назад у панель не веде |
 | mocks | Більшість контрактів вигадані під екрани — потрібне погодження з бекендом (перелік для конструктора — README «products») |
 | mocks (номенклатура, обладнання) | Стан у памʼяті сторінки: перезавантаження скидає зміни; файли й фото (зокрема фото виробів) — object URL, не зберігаються |
 | features/calculator | ціна змінних даних ще не вирішена; старі рядки замовлень без `config` відкриваються з типовими значеннями |
