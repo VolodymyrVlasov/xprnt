@@ -1,7 +1,7 @@
 """«Каса»: connections of the companies, shifts and receipts of their registers, returned money
 
 Revision ID: a3d81f6c2e47
-Revises: e7f0a2c95b18
+Revises: a9d3e5f71c26
 Create Date: 2026-12-29 23:12:32.921300
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'a3d81f6c2e47'
-down_revision: Union[str, None] = 'e7f0a2c95b18'
+down_revision: Union[str, None] = 'a9d3e5f71c26'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -5,10 +5,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import get_db, require_role
+from src.models.production import WorkPins
 from src.models.staff import Branches, Employees, Shifts, WorkSchedules
 from src.models.user import Users
 from src.schemas.staff import (
@@ -221,6 +223,14 @@ async def _put_shift(db: AsyncSession, employee_id: uuid.UUID, day: date, hours:
     row.branch_id = branch_id if hours else None
 
 
+async def _place(db: AsyncSession, e: Employees, day: date) -> str | None:
+    """The branch the person works in on a day."""
+    branch = await db.get(Branches, e.branch_id)
+    schedules = {s.id: _dump(s.rule) for s in await staff.all_schedules(db)}
+    shifts = {k: {d: h and _dump(h) for d, h in v.items()} for k, v in (await staff.all_shifts(db, e.id)).items()}
+    return shift_branch(_dump(staff.employee_out(e, admin=False)), day, branch.hours, schedules, shifts)
+
+
 @router.put("/shifts/{employee_id}/{day}")
 async def save_shift(
     employee_id: uuid.UUID,
@@ -237,14 +247,22 @@ async def save_shift(
         known = await db.get(Branches, h.branch_id)
         if not known or not staff.can_work_at(role_of(e.user), e.branch_id, e.extra_branch_ids, h.branch_id):
             raise staff.bad("Працівник не працює в цій філії")
+    was = await _place(db, e, day)
     if "hours" in body.model_fields_set:
         # the branch is written at once, so the shift stays there when the main branch changes
         await _put_shift(db, e.id, day, h and h.model_dump(), h and (h.branch_id or e.branch_id))
     elif row := await db.get(Shifts, (e.id, day)):
         await db.delete(row)
+    await db.flush()
+    # the work put on the person by hand for this day cannot follow to another branch
+    moved = [
+        p for p in (await db.execute(select(WorkPins).where(WorkPins.employee_id == e.id))).scalars()
+        if not p.start or p.start.startswith(day.isoformat())
+    ] if was and await _place(db, e, day) != was else []
+    for p in moved:
+        await db.delete(p)
     await db.commit()
-    # work put on a person by hand is still a part of the prototype, nothing to unpin
-    return {"unpinned": 0}
+    return {"unpinned": len(moved)}
 
 
 @router.post("/shifts/distribute")

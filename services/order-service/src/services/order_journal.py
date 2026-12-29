@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, Contacts
 from src.models.order import OrderViews, Orders
+from src.models.production import WorkTasks
 from src.models.staff import Employees
 from src.models.user import Users
 from src.schemas.order import Facets, OrderPage, OrderTab, Participant, TableSettings, Transition
@@ -80,8 +81,8 @@ async def _filters(db: AsyncSession, request: Request) -> list[ColumnElement[boo
         elif role == "manager":
             out.append(Orders.manager_id.in_(ids))
         else:
-            # nobody is written down as the one who has made an order until the schedule is on the server
-            out.append(Orders.id.is_(None))
+            work = and_(WorkTasks.employee_id.in_(ids), WorkTasks.begins <= utcnow())
+            out.append(Orders.id.in_(select(WorkTasks.order_id).where(work)))
     return out
 
 

@@ -99,7 +99,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Report-Revenue | `/analytics/revenue` | ✅ | етап 5б: дні з кольором за планом, лінія плану, картка «План доходу», «Останні 10 днів» з прогресом (звірено) |
 | Report-Categories | `/analytics/categories` | ✅ | етап 5б: 10 категорій за метрикою, топ товарів вибраної з «Від лідера», підсумок (звірено) |
 | Report-Channels | `/analytics/channels` | ✅ | етап 5б: картки-частки, замовлення по тижнях за каналами (стек), порівняння каналів (звірено) |
-| Report-Schedule, -Task, -Machines, -Week, -Settings | `/production/schedule` | ✅ ×5 | 28.12: графік складає планувальник (`features/production/model/plan.ts`), звірено |
+| Report-Schedule, -Task, -Machines, -Week, -Settings | `/production/schedule` | ✅ ×5 | 28.12: графік складає планувальник (`features/production/model/plan.ts`), звірено; 30.12: з `orders` у `VITE_REAL_API` рахує order-service |
 | Help-Schedule | Sheet | ✅ | текст дослівно з борду |
 | Help-Analytics | Sheet | ✅ | довідка: тексти дослівно з борду, F1 / «?», пошук, «Уся довідка», «Написати в підтримку» |
 
@@ -370,7 +370,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Emp-Card | `/system/employees/:id` | ✅ | — |
 | Emp-Shifts, -Day, -Auto | `/system/employees?tab=shifts` | ✅ ×3 | — |
 | Emp-Schedules, Emp-Schedule-Edit | `?tab=schedules` | ✅ ×2 | — |
-| Emp-Ops | `?tab=ops` | ✅ | норми часу умовні, заповнити справжні |
+| Emp-Ops | `?tab=ops` | ✅ | 30.12: зберігає order-service; для ламінації та інших робіт номенклатури машину вибирають у колонці «Машина» |
 | Help-Employees | Sheet | ✅ | текст дослівно з борду |
 
 ## 32. Компанії та Філії

@@ -100,6 +100,17 @@ def phone_ok(p: str) -> bool:
     return not p or bool(re.fullmatch(r"\+380\d{9}|0800\d{6}", p))
 
 
+def check_hours(h: BranchHours) -> None:
+    if not h.days:
+        raise bad("Виберіть робочі дні")
+    if to_min(h.end) <= to_min(h.start):
+        raise bad("Кінець дня має бути пізніше за початок")
+    if h.lunch_minutes and not (
+        to_min(h.start) <= to_min(h.lunch_start) and to_min(h.lunch_start) + h.lunch_minutes <= to_min(h.end)
+    ):
+        raise bad("Обід має бути в межах робочого дня")
+
+
 def check_branch(b: BranchInput, others: Iterable[Branches]) -> None:
     others = list(others)
     h = b.hours
@@ -117,14 +128,7 @@ def check_branch(b: BranchInput, others: Iterable[Branches]) -> None:
         raise bad("Цех має бути хоча б в одній філії")
     if not b.pickup and not any(x.pickup for x in others):
         raise bad("Видавати замовлення має хоча б одна філія")
-    if not h.days:
-        raise bad("Виберіть робочі дні")
-    if to_min(h.end) <= to_min(h.start):
-        raise bad("Кінець дня має бути пізніше за початок")
-    if h.lunch_minutes and not (
-        to_min(h.start) <= to_min(h.lunch_start) and to_min(h.lunch_start) + h.lunch_minutes <= to_min(h.end)
-    ):
-        raise bad("Обід має бути в межах робочого дня")
+    check_hours(h)
 
 
 # ---------------------------------------------------------------- employees

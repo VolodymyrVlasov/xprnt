@@ -48,6 +48,7 @@ from src.services.order_base import (
     is_mine,
     log,
     log_field,
+    makers,
     moment_text,
     next_number,
     order_to_write,
@@ -61,6 +62,7 @@ from src.services.order_base import (
 from src.services.order_money import follow_money, money_of, pay_rest, payments_of, received, start_paid
 from src.services.order_states import DEAD, EDITABLE, LABEL, LIFECYCLE, document_refusal, journal_move, stage
 from src.services.panel import discount_settings
+from src.services.production import executors_of
 from src.services.staff import bad, conflict, missing, my_branches, scope_of
 
 CHANNEL = {"site": "Сайт", "telegram": "Telegram", "viber": "Viber", "email": "E-mail", "offline": "Офлайн"}
@@ -98,6 +100,7 @@ async def document(db: AsyncSession, user: Users, o: Orders) -> OrderDoc:
     q = select(OrderComments).where(OrderComments.order_id == o.id).order_by(OrderComments.at)
     return OrderDoc(
         **order_values(o, prices, await edo_of(db, [o])),
+        **makers((await executors_of(db, [o])).get(o.id, {})),
         items=[item_out(i, prices) for i in o.items],
         comments=[comment_out(c) for c in (await db.execute(q)).scalars()],
         client=Client(contact_id=o.contact_id, payer_company_id=o.payer_id),
@@ -394,7 +397,7 @@ async def accept(db: AsyncSession, user: Users, ref: str) -> Orders:
         raise conflict(f"Замовлення вже прийняв інший менеджер: {o.manager_name}")
     o.manager_id, o.manager_name = user.id, full_name(user)
     log(db, o, user, "status", "Замовлення прийнято")
-    start_paid(db, user, o)
+    await start_paid(db, user, o)
     await db.commit()
     return o
 
@@ -530,7 +533,7 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
         log(db, o, user, "status", f"Повернуто · {b.reason}", **move)
     else:
         log(db, o, user, "status", "Стан змінено", **move, skipped=LIFECYCLE[stage(before) + 1 : stage(b.status)])
-        start_paid(db, user, o)
+        await start_paid(db, user, o)
     return await saved(db, user, o)
 
 
@@ -547,7 +550,7 @@ async def bulk_status(db: AsyncSession, user: Users, b: BulkStatusInput) -> Bulk
         before = o.status
         await _go(db, user, o, b.status)
         log(db, o, user, "status", "Стан змінено", **{"from": before, "to": b.status})
-        start_paid(db, user, o)
+        await start_paid(db, user, o)
         changed.append(o.number)
     await db.commit()
     return BulkStatusResult(changed=changed, skipped=skipped)
