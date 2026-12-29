@@ -136,7 +136,7 @@ function groupDetail(g: Group) {
   return {
     ...g,
     folderPath: folderPath(g.folderId),
-    items: items.map((i) => ({ id: i.id, name: i.name, costUah: costUah(i.cost, FX), individual: individualReason(i, g) })),
+    items: items.map((i) => ({ id: i.id, name: i.name, costUah: costUah(i.cost, FX), individual: individualReason(i, g), attributes: i.attributes ?? {} })),
     optionProducts: Object.fromEntries(g.options.map((o) => [o.id, db.cnstProducts.filter((p) => p.params.some((x) => (x.type === 'post' || x.type === 'custom') && x.groups.some((w) => w.groupId === g.id && w.options.some((c) => c.optionId === o.id && c.enabled)))).map((p) => p.name)])),
   }
 }
@@ -364,6 +364,10 @@ export const nomenclatureHandlers = [
         roll: b.unit === 'm2' ? (b.roll ?? null) : null,
         dryHours: Math.max(0, Number(b.dryHours) || 0),
         options: b.options ?? [],
+        attributes: b.attributes ?? g.attributes,
+        swatches: b.swatches ?? g.swatches,
+        sides: b.sides === undefined ? g.sides : b.sides,
+        service: b.service ?? g.service,
       })
       node.name = g.name
       node.description = g.description

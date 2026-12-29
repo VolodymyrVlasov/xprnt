@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 
 import { useNomAccess } from './access'
 import { AddSourceDialog, type SourceKind } from './AddSourceDialog'
+import { attributeValuesOf, colorValues } from './attributes'
 import { DRY_LABEL } from './drying'
 import { type GroupDetail, type ItemDetail, useDuplicateItem, useEquipment, useFx, useGroup, useItem, useModeUsage, useSaveItem, useSuppliers, useTree } from './api'
 import { UNIT_LABEL } from './filters'
@@ -29,7 +30,7 @@ import { coatingGroupsOf, SELECT_TRIGGER } from './helpers'
 import { CardRule, Grip, NomCard, RemovableChip, SortableRows, ValueChip } from './parts'
 import { costUah, kRoll, margin, tierPrice } from './pricing'
 import { PriceHistory, StockTab } from './RollStock'
-import { TIERS, type Currency, type Equipment, type Finishing, type Item, type NomNode, type RollParams } from './types'
+import { TIERS, type Currency, type Equipment, type Finishing, type CupSpec, type Item, type NomNode, type RollParams } from './types'
 
 type Tab = 'data' | 'stock' | 'history'
 type TierText = { mult: string; round: string }[]
@@ -37,6 +38,16 @@ type TierText = { mult: string; round: string }[]
 const DISABLED = 'disabled:bg-background disabled:text-muted-foreground'
 const UNIT_INPUT = 'pl-3.5 pr-12 text-left'
 const tierText = (t: { mult: number; round: number }[]): TierText => t.map((x) => ({ mult: nNum(x.mult, 3), round: nNum(x.round, 2) }))
+
+/** goods and works are counted by the piece: a format is not required */
+const pieces = (g: GroupDetail | undefined) => g?.unit === 'pcs' || g?.unit === 'op'
+const BLANK_CUP: CupSpec = { heightMm: 0, diameterMm: 0, printWidthMm: 0, printHeightMm: 0, colorHandle: false }
+const CUP_FIELDS = [
+  ['heightMm', 'Висота'],
+  ['diameterMm', 'Діаметр'],
+  ['printWidthMm', 'Друк · ширина'],
+  ['printHeightMm', 'Друк · висота'],
+] as const
 
 function blankItem(groupId: string, group: GroupDetail | undefined): Item {
   const roll = group?.unit === 'm2'
@@ -51,7 +62,7 @@ function blankItem(groupId: string, group: GroupDetail | undefined): Item {
     cost: { value: 0, currency: 'EUR' },
     tiers: null,
     finishing: null,
-    sizes: roll ? [] : [{ id: 's0', w: 320, h: 450, stock: 0 }],
+    sizes: roll || group?.service ? [] : [{ id: 's0', w: pieces(group) ? 0 : 320, h: pieces(group) ? 0 : 450, stock: 0 }],
     rollWidths: roll ? [{ id: 'w0', width: 610, lengthM: 30, restMp: 0 }] : [],
     roll: null,
     dryHours: null,
@@ -108,15 +119,17 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
 
   const [costText, setCostText] = useState(() => (initial.cost.value ? nDec(initial.cost.value, initial.cost.value < 1 ? 3 : 2) : ''))
   const [tiersText, setTiersText] = useState<TierText>(() => tierText(initial.tiers ?? g?.tiers ?? []))
+  const [thickText, setThickText] = useState(() => (initial.thickness ? nNum(initial.thickness, 3) : ''))
   const [warn, setWarn] = useState<{ mode: string; machine: string; products: string[] }[] | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   usePageTitle(draft.name || (isNew ? 'Нова позиція' : null))
 
   const up = (p: Partial<Item>) => setDraft((d) => ({ ...d, ...p }))
   const roll = draft.carrier === 'roll'
+  const cup = pieces(g) ? (draft.cup ?? null) : null
   const individual = draft.tiers !== null
   const rates = fx.data ?? { EUR: 55, USD: 50, UAH: 1 }
-  const cost = parseNum(costText)
+  const cost = draft.customerOwned ? 0 : parseNum(costText)
   const cu = cost >= 0 ? costUah({ value: cost, currency: draft.cost.currency }, rates) : NaN
   const groupRoll = g?.roll ?? null
   const rollParams: RollParams | null = draft.roll ?? groupRoll
@@ -131,6 +144,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
     setDraft(structuredClone(initial))
     setCostText(initial.cost.value ? nDec(initial.cost.value, initial.cost.value < 1 ? 3 : 2) : '')
     setTiersText(tierText(initial.tiers ?? g?.tiers ?? []))
+    setThickText(initial.thickness ? nNum(initial.thickness, 3) : '')
     setErrors({})
   }
 
@@ -156,6 +170,10 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
       cost: { ...draft.cost, value: cost },
       tiers: individual ? tiers : null,
       finishing: draft.finishing,
+      ...(g?.service ? { sizes: [], rollWidths: [], carrier: 'sheet' as const } : {}),
+      thickness: parseNum(thickText) > 0 ? parseNum(thickText) : null,
+      attributes: Object.fromEntries((g?.attributes ?? []).map((key) => [key, (draft.attributes?.[key] ?? '').trim()]).filter(([, v]) => v)),
+      cup,
       isNew,
     }
     save.mutate(body, {
@@ -172,8 +190,9 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
     if (!draft.name.trim()) e.name = 'Вкажіть назву'
     if (!(cost >= 0)) e.cost = 'Вкажіть собівартість'
     if (individual) tiers.forEach((t, i) => (!(t.mult > 0) || !(t.round > 0)) && (e[`t${i}`] = '!'))
-    if (!roll && draft.sizes.some((s) => !(s.w > 0) || !(s.h > 0))) e.sizes = 'Вкажіть розміри'
-    if (roll && draft.rollWidths.some((w) => !(w.width > 0) || !(w.lengthM > 0))) e.sizes = 'Вкажіть ширину й довжину рулону'
+    if (!g?.service && !roll && draft.sizes.some((s) => (pieces(g) ? s.w > 0 !== s.h > 0 : !(s.w > 0) || !(s.h > 0)))) e.sizes = 'Вкажіть розміри'
+    if (cup && CUP_FIELDS.some(([key]) => !(cup[key] > 0))) e.cup = 'Вкажіть розміри чашки'
+    if (!g?.service && roll && draft.rollWidths.some((w) => !(w.width > 0) || !(w.lengthM > 0))) e.sizes = 'Вкажіть ширину й довжину рулону'
     setErrors(e)
     if (Object.keys(e).length) {
       setTab('data')
@@ -286,28 +305,83 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                     />
                   </Field>
                 </div>
-                <CardRule />
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs leading-4 font-medium text-field-label">Носій</span>
-                  <WideSegmented
-                    value={draft.carrier}
-                    onChange={(carrier) =>
-                      up({
-                        carrier,
-                        sizes: carrier === 'sheet' && !draft.sizes.length ? [{ id: `s${Date.now()}`, w: 320, h: 450, stock: 0 }] : draft.sizes,
-                        rollWidths: carrier === 'roll' && !draft.rollWidths.length ? [{ id: `w${Date.now()}`, width: 610, lengthM: 30, restMp: 0 }] : draft.rollWidths,
-                      })
-                    }
-                    options={[
-                      { value: 'sheet', label: 'Аркуш' },
-                      { value: 'roll', label: 'Рулон' },
-                    ]}
-                  />
-                </div>
-                {roll ? (
-                  <RollRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
-                ) : (
-                  <SizeRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
+                {(g?.attributes?.length ?? 0) > 0 && (
+                  <>
+                    <CardRule />
+                    <div className="grid grid-cols-2 gap-4">
+                      {g!.attributes!.map((key, n) => (
+                        <Field key={key} label={key}>
+                          <Input list={`attr-${n}`} aria-label={key} value={draft.attributes?.[key] ?? ''} onChange={(e) => up({ attributes: { ...draft.attributes, [key]: e.target.value } })} />
+                          <datalist id={`attr-${n}`}>
+                            {(g!.swatches?.[key] ? colorValues({ attributes: g!.attributes!, swatches: g!.swatches }, g!.items, key) : attributeValuesOf(g!.items, key)).map((v) => (
+                              <option key={v} value={v} />
+                            ))}
+                          </datalist>
+                        </Field>
+                      ))}
+                    </div>
+                  </>
+                )}
+                {pieces(g) && (
+                  <>
+                    <CardRule />
+                    <label className="flex items-center justify-between text-sm font-semibold">
+                      Розміри чашки
+                      <Switch checked={cup !== null} onCheckedChange={(v) => up({ cup: v ? { ...BLANK_CUP } : null })} />
+                    </label>
+                    {cup && (
+                      <>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+                          {CUP_FIELDS.map(([key, label]) => (
+                            <Field key={key} label={label}>
+                              <InputWithUnit unit="мм" aria-label={label} value={cup[key] || ''} onChange={(e) => up({ cup: { ...cup, [key]: Number(e.target.value.replace(/\D/g, '')) || 0 } })} className={UNIT_INPUT} />
+                            </Field>
+                          ))}
+                        </div>
+                        {errors.cup && <p className="m-0 text-xs text-destructive">{errors.cup}</p>}
+                        <label className="flex items-center justify-between text-[13px]">
+                          Ручка в колір чашки
+                          <Switch checked={cup.colorHandle} onCheckedChange={(colorHandle) => up({ cup: { ...cup, colorHandle } })} />
+                        </label>
+                      </>
+                    )}
+                  </>
+                )}
+                {!g?.service && (
+                  <>
+                    <CardRule />
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs leading-4 font-medium text-field-label">Носій</span>
+                      <WideSegmented
+                        value={draft.carrier}
+                        onChange={(carrier) =>
+                          up({
+                            carrier,
+                            sizes: carrier === 'sheet' && !draft.sizes.length ? [{ id: `s${Date.now()}`, w: 320, h: 450, stock: 0 }] : draft.sizes,
+                            rollWidths: carrier === 'roll' && !draft.rollWidths.length ? [{ id: `w${Date.now()}`, width: 610, lengthM: 30, restMp: 0 }] : draft.rollWidths,
+                          })
+                        }
+                        options={[
+                          { value: 'sheet', label: 'Аркуш' },
+                          { value: 'roll', label: 'Рулон' },
+                        ]}
+                      />
+                    </div>
+                    {roll ? (
+                      <RollRows draft={draft} isNew={isNew} up={up} error={errors.sizes} />
+                    ) : (
+                      <SizeRows draft={draft} unit={pieces(g) ? 'шт' : 'арк'} isNew={isNew} up={up} error={errors.sizes} />
+                    )}
+                    {!roll && !pieces(g) && (
+                      <Field label="Товщина" className="w-[180px]">
+                        <InputWithUnit unit="мм" aria-label="Товщина" inputMode="decimal" value={thickText} onChange={(e) => setThickText(e.target.value.replace(/[^\d.,]/g, ''))} className={UNIT_INPUT} />
+                      </Field>
+                    )}
+                    <label className="flex items-center justify-between text-[13px]">
+                      Матеріал замовника
+                      <Switch checked={Boolean(draft.customerOwned)} onCheckedChange={(customerOwned) => up({ customerOwned })} />
+                    </label>
+                  </>
                 )}
                 {roll && rollParams && (
                   <>
@@ -367,7 +441,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                 {canSeeFinance && (
                   <fieldset disabled={!canEdit} className="m-0 flex min-w-0 items-center gap-2 border-none px-4 pt-3 pb-2">
                     <Field label="Собівартість" error={errors.cost} className="w-[130px]">
-                      <Input value={costText} inputMode="decimal" onChange={(e) => setCostText(e.target.value)} aria-invalid={Boolean(errors.cost)} />
+                      <Input value={draft.customerOwned ? '0' : costText} disabled={draft.customerOwned} className={DISABLED} inputMode="decimal" onChange={(e) => setCostText(e.target.value)} aria-invalid={Boolean(errors.cost)} />
                     </Field>
                     <Field label="Валюта" className="w-[96px]">
                       <Select value={draft.cost.currency} onValueChange={(c) => up({ cost: { ...draft.cost, currency: c as Currency } })}>
@@ -438,7 +512,7 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
 
 // ---------------------------------------------------------------- left card parts
 
-function SizeRows({ draft, isNew, up, error }: { draft: Item; isNew: boolean; up: (p: Partial<Item>) => void; error?: string }) {
+function SizeRows({ draft, unit, isNew, up, error }: { draft: Item; unit: string; isNew: boolean; up: (p: Partial<Item>) => void; error?: string }) {
   const set = (id: string, p: Partial<Item['sizes'][number]>) => up({ sizes: draft.sizes.map((s) => (s.id === id ? { ...s, ...p } : s)) })
   const num = (v: string) => Number(v.replace(/\D/g, '')) || 0
   return (
@@ -452,7 +526,7 @@ function SizeRows({ draft, isNew, up, error }: { draft: Item; isNew: boolean; up
             <InputWithUnit unit="мм" value={s.h || ''} onChange={(e) => set(s.id, { h: num(e.target.value) })} className={UNIT_INPUT} />
           </Field>
           <Field label="Залишок">
-            <InputWithUnit unit="арк" disabled={!isNew} value={nInt(s.stock)} onChange={(e) => set(s.id, { stock: num(e.target.value) })} className={cn(UNIT_INPUT, DISABLED)} />
+            <InputWithUnit unit={unit} disabled={!isNew} value={nInt(s.stock)} onChange={(e) => set(s.id, { stock: num(e.target.value) })} className={cn(UNIT_INPUT, DISABLED)} />
           </Field>
           <Button variant="ghost" size="icon" aria-label="Прибрати розмір" disabled={draft.sizes.length === 1} onClick={() => up({ sizes: draft.sizes.filter((x) => x.id !== s.id) })}>
             <X />

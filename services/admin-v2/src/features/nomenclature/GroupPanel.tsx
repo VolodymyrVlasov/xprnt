@@ -24,6 +24,7 @@ import { type GroupDetail, useCreateNode, useEquipment, useGroup, usePatchNode, 
 import { UNIT_LABEL } from './filters'
 import { dmy, nNum, parseNum, tomorrowIso, uah, uah2 } from './format'
 import { coatingGroupsOf, equipmentSummary, folderOptions, getOpenSections, SELECT_TRIGGER, setOpenSections } from './helpers'
+import { GroupAttributesEdit, GroupAttributesView } from './GroupAttributes'
 import { GroupGarments } from './GroupGarments'
 import { GroupOptionsEdit, GroupOptionsView } from './GroupOptions'
 import { optionErrors } from './options'
@@ -33,6 +34,9 @@ import { TIERS, type CoatingBinding, type EquipmentBinding, type Finishing, type
 import { garmentsSummary, useGroupGarments } from './useGroupGarments'
 
 export type PanelTarget = { kind: 'group'; id: string; edit?: boolean } | { kind: 'new-group'; folderId: string } | { kind: 'folder'; id: string } | null
+
+/** by the number of sides one price covers */
+const SIDES = ['не покриття', '1+0 · одна сторона', '1+1 · обидві сторони']
 
 const DEFAULT_ROLL: RollParams = { loadMm: 70, layoutMarginMm: 20, sideMarginMm: 5, rollWasteMm: 750 }
 
@@ -272,6 +276,7 @@ function GroupForm({
   })
 
   const items = detail?.items ?? []
+  const attributed = { attributes: draft.attributes ?? [], swatches: draft.swatches ?? {} }
   const example = items.find((i) => i.id === exampleId) ?? items[0]
   const exCost = example?.costUah ?? 0
   const individuals = items.filter((i) => i.individual)
@@ -311,6 +316,10 @@ function GroupForm({
       roll: draft.unit === 'm2' ? (draft.roll ?? DEFAULT_ROLL) : null,
       dryHours: draft.dryHours,
       options: draft.options.map((o) => ({ ...o, name: o.name.trim() })),
+      attributes: draft.attributes ?? [],
+      swatches: draft.swatches ?? {},
+      sides: draft.sides ?? null,
+      service: draft.service ?? false,
       applyToItems: draft.applyToItems,
       keepIndividual: keep,
     }
@@ -381,9 +390,29 @@ function GroupForm({
                   </Select>
                 </Field>
               </div>
-              <Field label={DRY_LABEL} className="w-[256px]">
-                <InputWithUnit unit="год" aria-label={`${DRY_LABEL}, год`} value={draft.dryHours} onChange={(e) => up({ dryHours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
-              </Field>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label={DRY_LABEL}>
+                  <InputWithUnit unit="год" aria-label={`${DRY_LABEL}, год`} value={draft.dryHours} onChange={(e) => up({ dryHours: Number(e.target.value.replace(/\D/g, '')) || 0 })} className="pr-12 text-center" />
+                </Field>
+                <Field label="Сторони покриття">
+                  <Select value={String(draft.sides ?? 0)} onValueChange={(v) => up({ sides: Number(v) || null })}>
+                    <SelectTrigger className={SELECT_TRIGGER}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[0, 1, 2].map((n) => (
+                        <SelectItem key={n} value={String(n)}>
+                          {SIDES[n]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+              <label className="flex items-center justify-between gap-3 text-[13px]">
+                Робота без складу
+                <Switch checked={Boolean(draft.service)} onCheckedChange={(service) => up({ service })} />
+              </label>
               <Field label="Опис">
                 <textarea value={draft.description} maxLength={500} rows={3} onChange={(e) => up({ description: e.target.value })} className={cn(inputClass, 'h-auto min-h-[84px] resize-y pt-3.5 leading-5')} />
               </Field>
@@ -395,6 +424,8 @@ function GroupForm({
               <KV label="Папка">{folderLabel}</KV>
               <KV label="Одиниця">{UNIT_LABEL[draft.unit]}</KV>
               <KV label={DRY_LABEL}>{draft.dryHours ? `${draft.dryHours} год` : 'немає'}</KV>
+              {draft.sides && <KV label="Сторони покриття">{SIDES[draft.sides]}</KV>}
+              {draft.service && <KV label="Склад">робота без складу</KV>}
               {draft.description && (
                 <KV label="Опис" block>
                   {draft.description}
@@ -588,7 +619,14 @@ function GroupForm({
           </Section>
         )}
 
-        {/* 5 — Лекала: only for clothes and only in the view mode, the rows lead to another page */}
+        {/* 5 — Характеристики: an empty section is not shown in the view mode */}
+        {(edit || attributed.attributes.length > 0) && (
+          <Section id="attributes" open={open.includes('attributes')} onToggle={toggle} title="Характеристики" summary={attributed.attributes.join(' · ') || 'немає'}>
+            {edit ? <GroupAttributesEdit value={attributed} items={items} onChange={up} /> : <GroupAttributesView value={attributed} items={items} />}
+          </Section>
+        )}
+
+        {/* 6 — Лекала: only for clothes and only in the view mode, the rows lead to another page */}
         {!edit && garments && (
           <Section id="garments" open={open.includes('garments')} onToggle={toggle} title="Лекала" summary={garmentsSummary(garments)}>
             <GroupGarments {...garments} />

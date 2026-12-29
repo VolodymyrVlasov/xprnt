@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 import { fetchUsage } from './api'
 import { blankOption, type DraftErrors, num, type OptionDraft } from './draft'
 import { optionCostUah, optionMargin, optionTierPrice, TIERS } from './pricing'
-import type { Carrier, Currency, OptionUsage } from './types'
+import type { Carrier, Currency, CutType, OptionUsage } from './types'
 
 const DISABLED = 'disabled:bg-background disabled:text-muted-foreground'
 
@@ -34,6 +34,10 @@ function prices(o: OptionDraft, amort: number, fx: FxRates): (number | null)[] {
   })
 }
 
+/** «—» in a select */
+const NONE = 'none'
+const CUT_LABEL: Record<CutType, string> = { kiss: 'Kiss-cut', die: 'Die-cut', pack: 'Стікерпак' }
+
 const money = (x: number) => nNum(x, 2)
 
 /** «Опції» (Equip-Card): ⋮⋮ · Опція · ✓ · Ціна від–до · Обовʼязкова · Вимикається · стрілка · ✕; one expanded at a time. */
@@ -41,6 +45,7 @@ export function OptionsCard({
   options,
   onChange,
   carrier,
+  unit,
   amort,
   fx,
   equipmentId,
@@ -52,6 +57,8 @@ export function OptionsCard({
   options: OptionDraft[]
   onChange: (o: OptionDraft[]) => void
   carrier: Carrier | null
+  /** what the machine counts: клік, м… */
+  unit: string
   amort: number
   fx: FxRates
   equipmentId: string | null
@@ -186,6 +193,38 @@ export function OptionsCard({
                         Множники до всіх
                       </Button>
                     )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5 px-4">
+                    <Field label="Друк">
+                      <Select value={String(o.sides ?? NONE)} disabled={!canEdit} onValueChange={(v) => up(k, { sides: v === NONE ? null : Number(v) })}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>—</SelectItem>
+                          <SelectItem value="1">односторонній</SelectItem>
+                          <SelectItem value="2">двосторонній</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Плотерна різка">
+                      <Select value={o.cutType ?? NONE} disabled={!canEdit} onValueChange={(v) => up(k, { cutType: v === NONE ? null : (v as CutType) })}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={NONE}>—</SelectItem>
+                          {(Object.keys(CUT_LABEL) as CutType[]).map((c) => (
+                            <SelectItem key={c} value={c}>
+                              {CUT_LABEL[c]}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </Field>
+                    <Field label="Мін. кількість">
+                      <InputWithUnit unit={unit} inputMode="decimal" placeholder="0" value={o.minUnits} disabled={!canEdit} onChange={(e) => up(k, { minUnits: e.target.value.replace(/[^\d.,]/g, '') })} className={cn('pr-14', DISABLED)} />
+                    </Field>
                   </div>
                   {(canSeeFinance || canSeePrices) && (
                     <TierTable
