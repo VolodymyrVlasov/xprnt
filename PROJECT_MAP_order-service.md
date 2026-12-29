@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 (nomenclature, equipment, rates, dictionaries)_
+_Last updated: 2026-12-30 (products of the constructor and calculations, nomenclature, equipment, rates, dictionaries)_
 
 ## Service overview
 | Item | Value |
@@ -42,6 +42,14 @@ _Last updated: 2026-12-30 (nomenclature, equipment, rates, dictionaries)_
 | src/models/company.py | Companies — only for the old orders, no routes |
 | src/models/client.py, src/schemas/clients.py | Contacts, companies of clients, links, history, tabs |
 | src/routes/clients.py, src/services/clients.py | «Клієнти»: search, duplicates, links, merging, history |
+| src/models,schemas/constructor.py | `constructor_products`, `constructor_events`; JSON of «Конструктор виробів» and `CalculatedLine` of an order |
+| src/routes/constructor.py | Templates, categories, sources, products, history, check, calculation |
+| src/services/constructor.py | Templates (src/product_templates.json, written by admin-v2 `constructor/serverTemplates.test.ts`), where machine options are used, `follow_options` |
+| src/services/product_history.py | «Хронологія змін»: port of admin-v2 `model/history.ts` |
+| src/services/calculator.py | Client of calculator-service: 503 when it is away |
+| src/services/calculation.py | `answer` for the panel, **`calculate_line` for a line of an order** |
+| src/services/sources.py | `build_sources`: nomenclature and equipment with sale prices |
+| tests/test_constructor.py, test_product_history.py | Products and prices through the real application of ../calculator-service |
 | src/models/product.py | Categories, PriceMultipliers, Prices, Products, Gallery + sequence `product_article_seq` |
 | src/models/cart.py | Cart, CartItems, CartItemProducts + CartStatus, CartItemType |
 | src/models/order.py | OrderNumbers, Comments, SuperOrders, OrderPaths, Orders + OrderSource, OrderStatus, SuperOrderStatus, CommentEntityType |
@@ -550,6 +558,10 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | exchange_rates, rate_rules | history of rates; mode (daily, manual), reserve, the last answer of the National Bank |
 | dictionary_rows | suppliers and four lists of reasons |
 
+### Products of the constructor (`src/models/constructor.py`)
+- `constructor_products`: id UUID, name + nameKey (UNIQUE with categoryId), categoryId and templateKey (keys of product_templates.json), description, status draft/enabled/disabled, imageId → stored_files, icon, JSON params, calculation, tech, view, updatedBy, createdAt, updatedAt.
+- `constructor_events`: id, productId, at, author, text, changes JSON `[{label, from, to}]`.
+
 The old `categories`, `products`, `prices`, `price_multipliers` stay until carts and orders are rebuilt (step 4): both have foreign keys to them.
 
 ### Modules (`src/models/module.py`)
@@ -731,15 +743,18 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /api/v1/prices/product/{product_id}/active | get_active_price | Yes | manager, admin |
 | GET | /api/v1/prices/{id} | get_price | Yes | manager, admin |
 
-### /api/v1/products
-| Method | Path | Handler | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/products/ | list_products · query: skip, limit, category_id, in_stock | No | — |
-| POST | /api/v1/products/ | create_product_route | Yes | manager, admin |
-| GET | /api/v1/products/{product_id} | get_product | No | — |
-| PUT | /api/v1/products/{product_id} | update_product_route | Yes | manager, admin |
-| DELETE | /api/v1/products/{product_id} | delete_product | Yes | manager, admin |
-| POST | /api/v1/products/import | import_products | Yes | manager, admin |
+### /api/v1/products and the constructor (30.12.2026, camelCase; the old goods routes and their CSV import are gone)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /product-templates | admin; templates without groups and default options |
+| GET | /catalog/categories, /products/sources | rights `products` or `orders`; without `fin:prices` the prices are 0 |
+| GET | /products | q, template, category, status, calculator, from, to, sort, cursor, limit; not an admin sees only the enabled ones; `calculator=on` adds `fromPrice` |
+| GET | /products/facets | admin |
+| POST | /products/files | admin; JPG, PNG, WebP up to 5 MB |
+| POST · PUT | /products, /products/{id} | admin; → `{product, validation}`; a new one is a draft; 409 the same name in the category; with errors the changes are saved, the product is not switched on |
+| GET | /products/{id}, /{id}/history | history: admin |
+| POST · PUT | /products/{id}/duplicate, /{id}/status | admin; 422 with `errors` when it cannot be switched on |
+| POST | /products/{id or new}/calculate, /validate, /calculation/preview | an unsaved product comes in the body (admin); 503 when calculator-service is away |
 
 ### /api/v1/references
 | Method | Path | Handler | Auth | Roles |
@@ -789,8 +804,6 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 
 
 ### Endpoint notes
-- `GET /api/v1/products/` — query: skip (0), limit (20), category_id, in_stock. `DELETE /products/{id}` is a soft delete (inStock=false).
-- `POST /api/v1/products/import` — multipart `file`, max 5 MB, `text/csv` / `application/csv` or `.xlsx`. Columns: article, name, shortName, description, category (name, case- and space-insensitive, cached per import; 0 matches or >1 match → row error), isDeliverable, inStock, measurementUnit (default «шт»), primeCostEUR, width, height, rollWidth, price_1, price_5, price_10, price_20, price_50, price_100. Upsert by `article`; sizes are found or created (mm); a new Prices row with `values=[{"from": qty, "price": "…"}]` and `fxRateUsed=EUR_UAH_RATE` becomes the product's active price. Each row runs in a SAVEPOINT; response ImportReport {total, created, updated, skipped, errors, rows[]}.
 - `POST /api/v1/prices/` closes the previous active price (finishAt, nextPriceId), links previousPriceId and sets products.activePriceId.
 - `GET /api/v1/orders/` — staff see all, client role sees own company.
 - `POST /api/v1/orders/{order_id}/payment` — auto-advances order to paid when payment.status == paid.
@@ -803,6 +816,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Branches (`services/staff.py`):** `scope_of` — «Філії, які видно» (`branches_all`): admin and manager see all by default, others their own.
 - **Rights (`services/rights.py`):** `require_right("section")` on every endpoint of a new section; defaults in src/rights_default.json. The old endpoints (orders, prices, products) still use `require_role` until they are rebuilt.
 - **Prices (`services/pricing.py`):** material `ceil(cost × mult / round) × round`, option `ceil((cost × mult + amortisation) / round) × round`. Counted on the server on every change of a cost, tiers or rates (`reprice`), today's and planned rows.
+- **Products (`services/constructor.py`):** they know machine options by names: a renamed option is renamed in them, a removed one leaves them, author «Система».
+- **Order line:** `calculate_line(db, product_id, values)` → price, qty, materials, consumption, work, `calc`; the order keeps all of it as a snapshot. 404, 409 switched off, 422 no price, 503.
 - **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
 - **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
 - **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
@@ -826,6 +841,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | REDIS_URL | redis://localhost:6379 | Redis |
 | LOGIN_MAX_ATTEMPTS / LOGIN_LOCK_MINUTES / ACCESS_LINK_DAYS | 5 / 15 / 7 | sign-in |
 | ADMIN_EMAIL / ADMIN_URL | "" / http://localhost:3002 | first admin |
+| CALCULATOR_SERVICE_URL | http://calculator-service:8002 | prices and the check of products |
 | JWT_SECRET | change_me_in_production | the service does not start with it when ENV is not dev; HMAC key; must equal design-service JWT_SECRET |
 | JWT_ALGORITHM | HS256 | |
 | JWT_ACCESS_TOKEN_EXPIRE_MINUTES | 30 | |
@@ -862,6 +878,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | d52b8c3e7f14 | c41e9a7b2d63 | nomenclature, equipment, files, rates, dictionaries |
 | d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs |
 | e63f0b9a2c18 | d5a83c1e4f07 | modules, module_keys, file_programs, panel_settings (head) |
+| e7f0a2c95b18 | e63f0b9a2c18 | constructor_products, constructor_events |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0

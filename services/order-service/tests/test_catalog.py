@@ -291,7 +291,7 @@ async def test_dictionaries(call, paper):
 async def test_costs_are_hidden(api, boss, call, paper):
     """The cost and the multipliers leave the server only for the admin, nobody else writes."""
     i = await call("POST", "/nomenclature/items", item(paper["id"], supplierId=None), 201)
-    e = await call("POST", "/equipment/items", machine(amortCost=100, amortUnits=10), 201)
+    e = await call("POST", "/equipment/items", machine(amortCost=100, amortUnits=1_500_000), 201)
     _, manager = await staff_of(api, boss, "manager")
     _, worker = await staff_of(api, boss, "prepress")
     await call("GET", "/nomenclature/tree", status=403, headers=manager)

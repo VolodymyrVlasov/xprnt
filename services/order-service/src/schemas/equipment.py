@@ -88,7 +88,8 @@ class EquipmentInput(Camel):
     unit: Text = ""
     amort_cost: Optional[Cost] = None
     amort_currency: Currency = "EUR"
-    amort_units: Optional[Size] = None
+    # a guillotine lives for millions of cuts
+    amort_units: Optional[Annotated[float, Field(ge=0, le=1e9, allow_inf_nan=False)]] = None
     options: list[EquipmentOption] = Field(default=[], max_length=100)
     training_materials: list[TrainingMaterial] = Field(default=[], max_length=100)
 

@@ -1,5 +1,5 @@
 # PROJECT MAP — calculator-service
-_Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
+_Last updated: 2026-12-30 · order-service calculates every product here_
 
 ## Service overview
 | Item | Value |
@@ -11,15 +11,15 @@ _Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 | Dev port | 8002 in the Dockerfile; not in docker-compose.dev.yml or prod |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
 | CI | not in ci.yml: run `pytest` by hand |
-| Status | Calculates every product of the constructor; not deployed, nobody calls it yet |
+| Status | Calculates every product of the constructor for order-service (CALCULATOR_SERVICE_URL); its compose service waits for a merge by Володимир |
 
 ## File index
 | File | Responsibility |
 |---|---|
 | app/config.py | ALLOWED_ORIGINS, ORDER_SERVICE_URL (env_file `.env`) |
 | app/main.py | App, CORS, router, /health |
-| app/routes/calculator.py | POST /calculate |
-| app/schemas/calculator.py | CalculateRequest, CalculateResponse |
+| app/routes/calculator.py | POST /calculate, /calculate/preview, /calculate/validate, /calculate/from-prices |
+| app/schemas/calculator.py | Bodies of the four requests |
 | **app/calculation/** | **The engine: knows nothing about products** |
 | values.py | JavaScript numbers, objects, `undefined`; CalcError |
 | parser.py | Text of the code → tree; refuses everything outside the subset |
@@ -37,13 +37,17 @@ _Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 | defaults.py | Values a calculator opens with |
 | inputs.py | Variables of the code, price map, forbidden names |
 | plan.py | The answer: price, sheet and roll layouts, wrong values |
+| check.py | Errors and warnings of a product, control examples, preview of the code, «від … ₴/шт» |
 | tools/golden.test.ts | Writes tests/golden/*.json from the code of admin-v2 (command inside) |
-| tests/ | test_vectors (21 control cases), test_golden (same answers as admin-v2), test_limits, test_calculate, test_health |
+| tests/ | test_vectors (21 control cases), test_golden and test_check (same answers as admin-v2), test_limits, test_calculate, test_health |
 
 ## Endpoints
 | Method | Path | Description | Auth |
 |---|---|---|---|
 | POST | /calculate | `{product{templateKey, params, calculation{code, extras}, tech}, values, sources{groups, items, machines}, audience}` → `{total, perItem, quantity, issues, sheets, roll, rows, result}` | No |
+| POST | /calculate/preview | `{product, values, sources}` → `{result, lines, rows, total, perItem, errors, examples, units}` | No |
+| POST | /calculate/validate | `{product, sources}` → `{errors, warnings}` | No |
+| POST | /calculate/from-prices | `{products: {id: product}, sources}` → `{id: price or null}` at the largest run | No |
 | GET | /health | Health check | No |
 
 - `product`, `values` and `sources` have the fields of admin-v2 `features/constructor/types.ts`; unknown fields are ignored. Prices in `sources` are ready 11-tier sale prices in ₴.
@@ -66,7 +70,6 @@ _Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 ## What is NOT implemented
 | What | Where it is now |
 |---|---|
-| Nomenclature, equipment and products from the database (step 2 and 3 of the backend queue) | sent in the request |
-| Validation of a product, control examples, preview with line values (`trace` is ready in the engine) | admin-v2 `model/validate.ts`, mock handlers |
+| Nomenclature, equipment and products from the database | order-service reads them and sends in the request |
 | Production time, layout requirements, preflight | admin-v2 |
 | Auth, compose service, CI job | — |
