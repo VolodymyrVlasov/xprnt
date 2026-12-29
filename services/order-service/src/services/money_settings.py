@@ -14,16 +14,15 @@ from src.models.money import CashShifts, MoneyConnections, Receipts
 from src.models.staff import Branches, OwnCompanies
 from src.schemas.module import CheckResult
 from src.schemas.money import ConnectionInput, MoneyRules
-from src.services import banks, kasa, modules, panel
+from src.services import acquiring, banks, gateways, kasa, modules, panel
 from src.services.access import utcnow
 from src.services.order_base import short_name
 from src.services.receipts import rules_of
 from src.services.staff import bad, conflict, missing, today
 
 NO_CONNECTION = "Підключення не знайдено"
-PAYS = {"liqpay": "LiqPay", "monopay": "Monopay"}
 BANKS = ("privat", "mono")
-SERVICES = ("prro", *BANKS)
+SERVICES = ("prro", *acquiring.SERVICES, *BANKS)
 
 
 def scope(company_id: Any, branch: str) -> str:
@@ -107,9 +106,23 @@ async def _bank(db: AsyncSession, company: OwnCompanies, bank: str, key: str, b:
     return None, {"id": a.id, "iban": a.iban, "balance": float(a.balance)}
 
 
+async def _seller(service: str, key: str, b: ConnectionInput) -> Found:
+    if service == "liqpay":
+        if not b.name:
+            return "Вкажіть публічний ключ", {}
+        if b.name.startswith("sandbox_") != b.test:
+            return "Це справжній ключ: вимкніть «Тестовий режим»" if b.test else "Це тестовий ключ: увімкніть «Тестовий режим»", {}
+    try:
+        return None, {"seller": await gateways.seller(service, b.name, key) or b.name}
+    except gateways.GatewayError as e:
+        return e.text, {}
+
+
 async def _ask(db: AsyncSession, company: OwnCompanies, service: str, branch: str, key: str, b: ConnectionInput) -> Found:
     if service in BANKS:
         return await _bank(db, company, service, key, b)
+    if service in acquiring.SERVICES:
+        return await _seller(service, key, b)
     return await _register(db, company, branch, key, b)
 
 
@@ -162,7 +175,10 @@ async def _busy(db: AsyncSession, company_id: uuid.UUID, branch: str) -> Optiona
 
 async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Optional[str], b: ConnectionInput) -> None:
     company, branch = await _target(db, company_id, service, branch_id)
-    if not b.name:
+    pays = service in acquiring.SERVICES
+    if pays and not (b.account and await connection(db, company.id, b.account)):
+        raise bad("Виберіть рахунок для виплат")
+    if not b.name and not pays:
         raise bad("Вкажіть рахунок" if service in BANKS else "Вкажіть назву")
     if service in BANKS and (not b.from_ or b.from_ > today()):
         raise bad("Вкажіть, з якого дня завантажувати виписку")
@@ -172,6 +188,8 @@ async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Op
     c = await connection(db, company.id, service, branch, lock=True)
     if c and service == "prro" and c.info.get("fisid") != info["fisid"] and (busy := await _busy(db, company.id, branch)):
         raise conflict(busy)
+    if c and pays and c.info.get("seller") != info["seller"] and (waits := await acquiring.busy(db, company.id, service)):
+        raise conflict(waits)
     if not c:
         c = MoneyConnections(company_id=company.id, service=service, branch=branch, drawer=0)
         db.add(c)
@@ -184,7 +202,7 @@ async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Op
             info = {**c.info, **info}
         b.name = info["iban"][-4:]
     c.name, c.test, c.info, c.error, c.asked_at = b.name, b.test, info, None, utcnow()
-    c.account, c.since = None, b.from_ if service in BANKS else None
+    c.account, c.since = b.account if pays else None, b.from_ if service in BANKS else None
     if b.key:
         await modules.save_secret(db, modules.MONEY[service], key, scope(company.id, branch))
     await db.commit()
@@ -197,10 +215,12 @@ async def disconnect(db: AsyncSession, company_id: str, service: str, branch_id:
         return
     if service == "prro" and (busy := await _busy(db, company.id, branch)):
         raise conflict(busy)
+    if service in acquiring.SERVICES and (waits := await acquiring.busy(db, company.id, service)):
+        raise conflict(waits)
     if service in BANKS:
         for x in await stored(db):
             if x.company_id == company.id and x.account == service:
-                raise conflict(f"На рахунок {banks.NAME[service]} приходять виплати {PAYS[x.service]}")
+                raise conflict(f"На рахунок {banks.NAME[service]} приходять виплати {gateways.NAME[x.service]}")
     if row := await db.get(ModuleKeys, (modules.MONEY[service], scope(company.id, branch))):
         await db.delete(row)
     await db.delete(c)

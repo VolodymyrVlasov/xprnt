@@ -12,6 +12,7 @@ from src.models.client import Contacts
 from src.models.order import Orders
 from src.models.staff import Branches
 from src.models.user import Users
+from src.services import acquiring
 from src.services.access import aware, role_of, utcnow
 from src.services.order_base import OFFICE, cents, day_text, forbidden, log, money_text, order_to_write
 from src.services.order_states import DEAD, QUOTES
@@ -80,12 +81,15 @@ def _delivery(o: Orders, b: Branches) -> str:
     return ", ".join(x for x in ("Таксі", d.get("point")) if x)
 
 
-def _pay(o: Orders) -> Optional[str]:
+async def _pay(db: AsyncSession, o: Orders) -> Optional[str]:
     if o.payment_status == "paid":
         return "Замовлення оплачено."
     if o.payment_method == "bank":
         return f"Оплата за рахунком № {o.number} від {day_text(o.created_at)}."
-    # a link for LiqPay and Monopay comes with «Каса»: the manager writes how to pay
+    if o.payment_method in acquiring.SERVICES:
+        # made by the manager in «Провести оплату»; without it they write how to pay
+        x = await acquiring.live_link(db, o, o.payment_method, cents(o.total))
+        return f"Оплатити онлайн: {x.url}" if x else None
     return {"cash": "Оплата готівкою в офісі.", "card": "Оплата карткою в офісі."}.get(o.payment_method or "")
 
 
@@ -106,7 +110,7 @@ async def text_for(db: AsyncSession, o: Orders, event: str) -> dict:
         "address": _place(b),
         "map": b.map,
         "hours": hours[:1].lower() + hours[1:],
-        **({"items": _items(o), "delivery": _delivery(o, b), "pay": _pay(o)} if accepted else {}),
+        **({"items": _items(o), "delivery": _delivery(o, b), "pay": await _pay(db, o)} if accepted else {}),
     }
     # a branch without a map loses the whole line
     text = t.text if b.map else re.sub(r"\n?.*\{map\}.*", "", t.text)

@@ -27,6 +27,7 @@ from src.models.order import (  # noqa: F401
     Orders,
     OrderViews,
 )
+from src.models.acquiring import GatewayRefunds, PaymentLinks  # noqa: F401
 from src.models.bank import BankAllocations, BankOperations  # noqa: F401
 from src.models.money import CashShifts, MoneyConnections, PaymentRefunds, Receipts  # noqa: F401
 from src.models.production import PlanSettings, WorkNorms, WorkPins, WorkTasks  # noqa: F401

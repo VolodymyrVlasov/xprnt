@@ -10,6 +10,7 @@ from src.models.money import PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.user import Users
 from src.schemas.money import ReturnInput
+from src.services import acquiring
 from src.services.access import utcnow
 from src.services.order_base import METHOD, cents, log, money_text, next_number, split_sum
 from src.services.order_money import follow_money, posting_of, refunds_of
@@ -127,24 +128,31 @@ def _take(lines: list[dict[str, Any]], amount: Decimal) -> list[dict[str, Any]]:
     return out
 
 
-async def _refund(db: AsyncSession, who: Users, o: Orders, method: str, amount: Decimal, reason: str) -> None:
-    """The sum may be collected from several payments."""
+async def _parts(db: AsyncSession, o: Orders, method: str, amount: Decimal) -> list[tuple[uuid.UUID, Decimal]]:
+    """Payment → how much of it goes back; the sum may be collected from several payments."""
     q = select(OrderPayments).where(OrderPayments.order_id == o.id, OrderPayments.method == method, OrderPayments.canceled.is_(None))
     payments = list((await db.execute(q.order_by(OrderPayments.at, OrderPayments.number))).scalars())
     back = await refunds_of(db, [p.id for p in payments])
+    out = []
     for p in payments:
         part = min(amount, cents(p.amount) - sum((cents(r.amount) for r in back.get(p.id, [])), ZERO))
-        if part <= 0:
-            continue
-        number = f"ПП-{await next_number(db, 'ПП'):05d}"
-        db.add(PaymentRefunds(id=uuid.uuid4(), number=number, payment_id=p.id, amount=part, at=utcnow(), posting=posting_of(who, reason)))
-        amount -= part
+        if part > 0:
+            out.append((p.id, part))
+            amount -= part
     if amount > 0:
         raise conflict("Оплат цього способу менше, ніж чеків: перевірте оплати замовлення")
+    return out
+
+
+async def _refund(db: AsyncSession, who: Users, o: Orders, method: str, amount: Decimal, reason: str) -> None:
+    for payment_id, part in await _parts(db, o, method, amount):
+        number = f"ПП-{await next_number(db, 'ПП'):05d}"
+        db.add(PaymentRefunds(id=uuid.uuid4(), number=number, payment_id=payment_id, amount=part, at=utcnow(), posting=posting_of(who, reason)))
 
 
 async def return_order(db: AsyncSession, who: Users, o: Orders, b: ReturnInput) -> list[Receipts]:
-    """`o` is locked. The money and the receipts are written at once, then the receipts go to the register."""
+    """`o` is locked. LiqPay and monopay are asked for the money first; then the money and the receipts are written at once,
+    and the receipts go to the register."""
     if b.key:
         q = select(Receipts).where(Receipts.key == b.key, Receipts.kind == "return", Receipts.order_id == o.id)
         if same := list((await db.execute(q)).scalars()):
@@ -163,6 +171,13 @@ async def return_order(db: AsyncSession, who: Users, o: Orders, b: ReturnInput) 
     cash = sum((part for s, part in plan if s["method"] == "cash"), ZERO)
     if cash > 0:
         await need_cash(db, await register_of(db, o.company_id, o.branch_id, lock=True), cash)
+    by_method: dict[str, Decimal] = {}
+    for s, part in plan:
+        by_method[s["method"]] = by_method.get(s["method"], ZERO) + part
+    needs = {i: part for m, amount in by_method.items() if m in acquiring.SERVICES for i, part in await _parts(db, o, m, amount)}
+    if needs and not await acquiring.give_back(db, who, o, b.model_dump(mode="json"), needs):
+        # the service has given it back; the order may have changed meanwhile, so everything is checked again
+        return await return_order(db, who, await acquiring.lock_order(db, o.id), b)
     sales = {r.id: r for r in await _receipts(db, o)}
     made = []
     for s, part in plan:

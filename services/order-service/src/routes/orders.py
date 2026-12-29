@@ -39,8 +39,8 @@ from src.schemas.order import (
     TableSettings,
     Transition,
 )
-from src.schemas.money import ReceiptRow, ReturnInput, SaleInput
-from src.services import cash, modules, order_docs, order_journal, order_messages, order_money, orders, receipts, returns
+from src.schemas.money import LinkInput, ReceiptRow, ReturnInput, SaleInput
+from src.services import acquiring, cash, modules, order_docs, order_journal, order_messages, order_money, orders, receipts, returns
 from src.services.files import file_url, save_file
 from src.services.order_base import OFFICE, find_order, forbidden, order_to_write, orders_out, sees_prices
 from src.services.access import role_of
@@ -265,6 +265,18 @@ async def return_order(ref: str, body: ReturnInput, db: AsyncSession = Depends(g
 @router.post("/orders/{ref}/payments", response_model=PaymentResult, status_code=status.HTTP_201_CREATED)
 async def post_payment(ref: str, body: PaymentInput, db: AsyncSession = Depends(get_db), user: Users = Depends(money_reader)):
     o = await order_to_write(db, user, ref, office=True)
+    if body.method in acquiring.SERVICES:
+        # the service may know about the payment already: then it is posted as its own, and the manual one is not needed
+        await db.commit()
+        try:
+            found = await acquiring.check_order(db, o.id, body.method)
+        except HTTPException:
+            await db.rollback()
+            found = None
+        if found:
+            money = await order_money.money_of(db, await find_order(db, ref))
+            return PaymentResult(money=money, found=True, receipt=money.receipts[-1] if money.receipts else None)
+        o = await order_to_write(db, user, ref, office=True)
     await order_money.add_payment(db, user, o, body)
     receipt = None
     if body.receipt and order_money.needs_receipt(body.method) and await modules.is_on(db, "kasa"):
@@ -282,8 +294,16 @@ async def post_payment(ref: str, body: PaymentInput, db: AsyncSession = Depends(
 
 @router.post("/orders/{ref}/payments/check")
 async def check_payment(ref: str, db: AsyncSession = Depends(get_db), _: Users = Depends(money_reader)):
-    """LiqPay and Monopay are not connected yet: they know about no payment."""
-    return {"payment": None, "money": await order_money.money_of(db, await find_order(db, ref))}
+    """«Перевірити»: asks the service about the links of the order."""
+    o = await find_order(db, ref)
+    p = await acquiring.check_order(db, o.id)
+    return {"payment": p and order_money.payment_out(p), "money": await order_money.money_of(db, await find_order(db, ref))}
+
+
+@router.post("/orders/{ref}/pay-link")
+async def pay_link(ref: str, body: LinkInput, db: AsyncSession = Depends(get_db), user: Users = Depends(money_reader)):
+    o = await order_to_write(db, user, ref, office=True)
+    return await acquiring.pay_link(db, user, o, body.method)
 
 
 @router.post("/payments/{payment_id}/cancel", response_model=Payment)

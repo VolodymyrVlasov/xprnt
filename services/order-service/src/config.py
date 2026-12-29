@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # where Google returns a client of the site; an employee returns to ADMIN_URL
     GOOGLE_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
 
+    # where LiqPay and monobank can reach this service from the internet, https://…; empty — they are only asked by the worker
+    PUBLIC_API_URL: str = ""
+
     # OTP
     OTP_CODE_LENGTH: int = 6
     OTP_EXPIRE_MINUTES: int = 5
