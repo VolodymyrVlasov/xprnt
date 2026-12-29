@@ -39,7 +39,9 @@ _Last updated: 2026-12-30 (nomenclature, equipment, rates, dictionaries)_
 | tests/test_catalog.py, tests/data/prices.json | The new sections; prices counted by the code of admin-v2 |
 | src/models/base.py | TimestampMixin — createdAt / updatedAt |
 | src/models/user.py | Contracts, Users |
-| src/models/company.py | Companies |
+| src/models/company.py | Companies — only for the old orders, no routes |
+| src/models/client.py, src/schemas/clients.py | Contacts, companies of clients, links, history, tabs |
+| src/routes/clients.py, src/services/clients.py | «Клієнти»: search, duplicates, links, merging, history |
 | src/models/product.py | Categories, PriceMultipliers, Prices, Products, Gallery + sequence `product_article_seq` |
 | src/models/cart.py | Cart, CartItems, CartItemProducts + CartStatus, CartItemType |
 | src/models/order.py | OrderNumbers, Comments, SuperOrders, OrderPaths, Orders + OrderSource, OrderStatus, SuperOrderStatus, CommentEntityType |
@@ -524,6 +526,18 @@ Relationships: `role` → Roles, `company` → Companies
 
 `users` also has isActive, lastLoginAt, passwordChangedAt; companyId and email may be NULL (an employee has no company).
 
+### Clients (`src/models/client.py`)
+| Table | Columns |
+|---|---|
+| contacts | id · name · nameKey, search (for comparison and search) · addresses JSON [{id, label, type, isDefault}] · managerId FK users NULL · duplicateOfId, mergedIntoId FK self NULL · createdAt, updatedAt |
+| contact_points | (contactId, kind, value) PK · position; kind: phone, email, telegram, viber, whatsapp, instagram |
+| client_companies | as contacts, and fullName · code NULL, not unique · address · email, phone, iban NULL · vat Boolean NULL · tax · edo · source |
+| company_members | (contactId, companyId) PK · role · isMain, isMainContact · since, until NULL · createdAt |
+| client_events | id · clientId (contact or company) · at · authorId, author · text, details |
+| client_tabs | userId PK · tabs JSON |
+
+A row with `mergedIntoId` is hidden everywhere and stays for the history.
+
 ### Nomenclature, equipment, rates (`src/models/nomenclature.py`, `equipment.py`, `office.py`)
 | Table | What is in it |
 |---|---|
@@ -631,13 +645,18 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /api/v1/comments/ | list_comments · query: entity_type, entity_id | Yes | any |
 | DELETE | /api/v1/comments/{id} | delete_comment | Yes | any |
 
-### /api/v1/companies
-| Method | Path | Handler | Auth | Roles |
-|---|---|---|---|---|
-| GET | /api/v1/companies/ | list_companies · query: skip, limit | Yes | any |
-| POST | /api/v1/companies/ | create_company | Yes | manager, admin |
-| GET | /api/v1/companies/{company_id} | get_company | Yes | any |
-| PUT | /api/v1/companies/{company_id} | update_company | Yes | manager, admin |
+### Clients (30.12.2026, camelCase, right `clients`)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /contacts, /companies, /clients/count | `tab`, `q`, `balance`, `companies`, `cursor`, `limit` → `{total, items, nextCursor}`; the newest first |
+| GET | /clients/search | 6 contacts and 6 companies for a picker |
+| POST | /clients | `{contact?, company?, linkContactId?, linkCompanyId?, role?}`; a company needs a contact |
+| GET · PUT | /contacts/{id}, /companies/{id} | PUT writes only what is sent; a merged id answers GET with the kept record, PUT with 409 |
+| GET | /contacts/duplicates, /companies/duplicates | `exact` — the same phone, e-mail, Telegram or code: saving gives 409 without `ignoreDuplicates` |
+| POST | /contacts/merge, /companies/merge | `{keepId, mergeId, fields}`; `fields` — values taken from the merged record |
+| PUT | /members | link, role, `isMain` (company of a contact), `isMainContact` (contact of a company), `until` — the end |
+| GET | /clients/{kind}/{id}/history, /orders | history with the merged records; orders are empty until the step «orders» |
+| GET · PUT | /users/me/client-tabs | saved filters of a person |
 
 ### /api/v1/deliveries
 | Method | Path | Handler | Auth | Roles |
@@ -815,7 +834,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | e1361449d10b | 2a85eeaaf683 | Drop prices.priceMultiplierId |
 | b7d21f0c5a10 | e1361449d10b | branches, employees, work_schedules, shifts, user_sessions; users.isActive, lastLoginAt, passwordChangedAt, companyId and email nullable |
 | c41e9a7b2d63 | b7d21f0c5a10 | own_companies, role_rights |
-| d52b8c3e7f14 | c41e9a7b2d63 | nomenclature, equipment, files, rates, dictionaries (head) |
+| d52b8c3e7f14 | c41e9a7b2d63 | nomenclature, equipment, files, rates, dictionaries |
+| d5a83c1e4f07 | d52b8c3e7f14 | contacts, contact_points, client_companies, company_members, client_events, client_tabs (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · openpyxl 3.1.2 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -841,7 +861,8 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Email notifications | none |
 | Product image upload | images table only |
 | Refunds | statuses only |
-| Contacts ↔ companies many-to-many, client merge, duplicates | needed by admin-v2 (mocked there) |
+| Orders of clients | `orders`, `super_orders`, `payments` still point to `users` and the old `companies`; move them to `contacts` and `client_companies`, add them to `_move_links` and `filtered` of services/clients.py, fill balance, sums and /orders |
+| Search in ЄДР, contracts of clients | no source of data yet |
 | Rolls and stock movements | «Склад» (step 7) |
 | Deleting positions, groups and folders of nomenclature | not in the panel either |
 | Admin-v2 contracts (order tabs, facets, cursor journal, bulk status, analytics, notifications, purge, permissions) | mocked in admin-v2 only — see PROJECT_MAP_admin-v2.md |
