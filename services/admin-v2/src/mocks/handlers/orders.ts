@@ -32,8 +32,8 @@ import { missingAt, planItemsOf, productionBranch } from '../production'
 import { pointsOf } from '../shipmentStore'
 import { notifyNewOrder } from './notifications'
 import { discountRefusal } from './office'
-import { afterPaid, atBranch, collect, logDocument } from './orderDoc'
-import { autoMessage } from '../outbox'
+import { autoDoc, autoMessage } from '../outbox'
+import { afterPaid, atBranch, collect, docsAfter, logDocument } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
 // ---------------------------------------------------------------- filters
@@ -336,13 +336,15 @@ export const orderHandlers = [
       const skipped: string[] = []
       for (const o of db.orders.filter((x) => ids.includes(x.id))) {
         if (visibleOrder(o, user) && canMove(user, o, status)) {
-          const confirmed = o.status === 'calculation' || o.status === 'remind'
+          const from = o.status
+          const confirmed = from === 'calculation' || from === 'remind'
           o.status = status
           if (confirmed) collect(o, user)
           if (status === 'paid') payByStatus(db, o, now(), { name: `${user.name} ${user.lastname ?? ''}`.trim(), manual: true })
           delete o.auto_started
           if (status === 'paid') afterPaid(o, user)
           else autoMessage(o, user, eventOf(status, o.delivery.type))
+          docsAfter(o, user, from)
           changed.push(o.number)
         } else skipped.push(o.number)
       }
@@ -390,6 +392,7 @@ export const orderHandlers = [
       o.manager_name = me.name
       // paid on the site before a manager has seen it
       if (o.status === 'paid') afterPaid(o, user)
+      autoDoc(o, user, 'invoice')
       saveDb()
       return HttpResponse.json(o)
     }),
@@ -483,6 +486,7 @@ export const orderHandlers = [
         payer.last_order_at = o.created_at
       }
       if (o.status === 'paid') afterPaid(o, user)
+      autoDoc(o, user, 'invoice')
       saveDb()
       return HttpResponse.json(o, { status: 201 })
     }),

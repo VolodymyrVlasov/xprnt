@@ -87,6 +87,8 @@ export interface Order {
   /** Deadline (order-service finish_at) */
   finish_at: string | null
   done_at: string | null
+  /** when it became «Готово»: the date of the waybill */
+  ready_at?: string
   created_at: string
   // ---- joins / prototype fields (mock-only until the journal endpoint exists) ----
   /** "W-2481" */

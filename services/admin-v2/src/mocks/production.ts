@@ -8,7 +8,7 @@ import { itemDry, productDry } from '@/features/nomenclature/drying'
 import type { ResultRow } from '@/lib/calculation'
 import type { Unit } from '@/features/nomenclature/types'
 import type { Calendar } from '@/features/production/model/calendar'
-import { buildPlan, isoMinute, opMinutes, PACK_OP, type PlanInput, promise, sortedSteps, standardFrom } from '@/features/production/model/plan'
+import { buildPlan, isoMinute, opMinutes, PACK_OP, type PlanInput, promise, sortedSteps, standardFrom, standardReady } from '@/features/production/model/plan'
 import type { BranchReady, ItemWork, OpKind, PlanItem, PlanOrder, PlanTask, WorkOp } from '@/features/production/types'
 import { DEMO_NOW, now } from '@/lib/clock'
 import type { Order, OrderStatus } from '@/types'
@@ -198,4 +198,22 @@ export function branchesReady(branchId: string, items: PlanItem[], order?: strin
     const readyAt = there === null ? null : isoMinute((own ? promise(paidAt, there, s, handover.hours) : standardFrom(new Date(there + s.bufferMin * 60_000), s, handover.hours)).getTime())
     return { ready: { branchId: id, readyAt, missing } satisfies BranchReady, end, tasks: own?.tasks ?? plan.tasks.filter((t) => t.order === order), blocked: own?.blocked ?? plan.blocked.filter((b) => b.order === order) }
   })
+}
+
+/**
+ * When an order not in work yet can be ready if it is paid now: the time to make it and the free machines and people.
+ * A later day chosen by the manager stays. `standard` — the workshop makes it by the standard time, today or tomorrow.
+ */
+export function readyBySchedule(o: Order): { at: string | null; standard: boolean } {
+  const { status } = o
+  // the payment has already put it into the queue, it must not wait for itself
+  o.status = 'pending'
+  const nearest = branchesReady(o.branch_id, planItemsOf(orderItemsOf(o.number))).find((x) => x.ready.branchId === o.production_branch_id)?.ready.readyAt ?? null
+  o.status = status
+  const chosen = o.finish_at && !o.deadline_has_time ? `${o.finish_at.slice(0, 10)}T${nearest?.slice(11) ?? '18:00:00'}` : (o.finish_at ?? null)
+  const hours = (db.branches.find((b) => b.id === o.branch_id) ?? db.branches[0]).hours
+  return {
+    at: nearest && (!chosen || new Date(chosen) < new Date(nearest)) ? nearest : chosen,
+    standard: !nearest || new Date(nearest) <= standardReady(now(), planSettingsOf(o.production_branch_id), hours),
+  }
 }

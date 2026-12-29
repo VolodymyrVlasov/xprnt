@@ -1,5 +1,5 @@
 import { addDays, format, startOfQuarter } from 'date-fns'
-import { ChevronLeft, ChevronRight, CircleAlert, Download, Printer, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Download, Printer, TriangleAlert, X } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -173,7 +173,7 @@ function fieldsOf(d: PrintDoc, form: OrderForm, sellers: PrintSeller[], e: Edit)
   const made = lastIssued(d, form)
   const id = own?.companyId ?? e.companyId ?? made?.companyId ?? d.companyId
   const seller = sellers.find((s) => s.id === id) ?? sellers[0]
-  const date = own?.date ?? e.date ?? made?.date ?? iso(now())
+  const date = own?.date ?? e.date ?? made?.date ?? d.dates?.[form] ?? iso(now())
   return {
     seller,
     f: {
@@ -289,6 +289,12 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
       panel={
         <>
           {seller && form !== 'label' && form !== 'receipt' && <Missing seller={seller} all={form === 'invoice'} />}
+          {(form === 'invoice' || form === 'waybill') && lastIssued(doc, form)?.changed && (
+            <div role="status" className="flex gap-2.5 rounded-lg bg-warning-soft px-3.5 py-2.5 text-[13px] leading-[18px] text-warning">
+              <TriangleAlert className="mt-px size-4 flex-none" />
+              <span>Замовлення змінено після створення документа. Клієнт має старий варіант.</span>
+            </div>
+          )}
           <Pick label="Форма" value={form} options={forms.map((x) => [x, FORM_LABEL[x]])} onPick={pick} />
           {form === 'label' && (
             <Segmented ariaLabel="Розмір наліпки" className="w-full [&>button]:flex-1" value={memory.labelSize} onChange={(labelSize) => usePrintMemory.setState({ labelSize })} options={(['s', 'q'] as const).map((value) => ({ value, label: LABEL_SIZE[value] }))} />
