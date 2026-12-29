@@ -321,7 +321,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Order-Detail-Shirt | `/orders/:id` → розгорнути виріб | ✅ | «Рулон DTF» — «—», доки файл не створить бекенд |
 | Pd-Zone | конструктор → параметр «Положення друку» → «Поле друку» | ✅ | Рукав — постійний контур |
 | Pd-Set-Fonts | `/system/settings/designer` | ✅ | Налаштування зберігаються в браузері |
-| Pd-Set-Modules, -Module-Add | `/system/settings/modules` | ✅ | Підключення зовнішніх модулів — на тестових адресах |
+| Pd-Set-Modules, -Module-Add | `/system/settings/modules` | ✅ | Замінено розділом «Модулі» (46). Підключення зовнішніх модулів — на тестових адресах |
 
 ## 28. Лекала футболок і 3D
 
@@ -394,7 +394,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Bank-Accounts | `/bank/accounts` | ✅ | залишок віддає банк, у прототипі сума умовна |
 | Bank-Match, -Split, -Over, -Refund, -Income | діалоги `/bank` | ✅ ×5 | платіж у банку — за бекендом |
 | Bank-Op, Bank-Payout | `/bank/:id` | ✅ ×2 | текст призначення перевірити на справжній виписці |
-| Cash-Set, -Set-Prro, -Set-Bank, -Set-Acq | `/system/settings/payments` | ✅ ×4 | — |
+| Cash-Set, -Set-Prro, -Set-Bank, -Set-Acq | `/system/settings/payments` | ✅ ×4 | Замінено розділом «Модулі» (46). — |
 | Help-Cash, Help-Bank | Sheet | ✅ ×2 | — |
 
 ## 36. ТТН Нової Пошти
@@ -404,7 +404,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Ttn-New, -Text, -Address, -Locker | «ТТН» у `/orders/:id` і `/orders` | ✅ ×4 | API Нової Пошти й розпізнавання ШІ — за бекендом |
 | Ttn-Edit, -Delete | `/orders/:id` → «Доставка» | ✅ ×2 | — |
 | Ttn-Label | `/orders/:id`, `/orders` | ✅ | справжній PDF Нової Пошти — за бекендом |
-| Ttn-Set, -Set-Np | `/system/settings/delivery` | ✅ ×2 | — |
+| Ttn-Set, -Set-Np | `/system/settings/delivery` | ✅ ×2 | Замінено розділом «Модулі» (46). — |
 
 ## 37. Налаштування: друк, повідомлення, знижки, курси, довідники. Профіль
 
@@ -495,6 +495,15 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Stock-Branches | `/stock` з двома філіями | ✅ | — |
 | Stock-Transfer | `/stock/transfers/:id` | ✅ | — |
 | Help-Stock | Sheet | ✅ | — |
+
+## 46. Модулі
+
+| Екран | Маршрут | Стан | Що зробити |
+|---|---|---|---|
+| Mod-List, -Np, -AI, -Sms | `/system/modules/:id` | ✅ ×4 | справжні ключі й перевірка звʼязку — за бекендом |
+| Mod-Off | діалог там само | ✅ | назва модуля в лапках, на борді без них |
+| Mod-Order-Pay, -Order-Np | `/orders/:id` → «Оплата», «Доставка» | ✅ ×2 | — |
+| Help-Modules | Sheet | ✅ | — |
 
 ## Хід робіт
 
