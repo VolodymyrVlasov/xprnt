@@ -1,4 +1,4 @@
-import { Check, RefreshCw, Save, Undo2, Unplug } from 'lucide-react'
+import { Check, RefreshCw, Unplug } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -11,60 +11,40 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Card, Chip, Note } from '@/features/money/parts'
-import { SettingsTabs } from '@/features/system/SettingsTabs'
+import { useDraft } from '@/features/settings/useDraft'
+import { useDeliverySettings, useDeliverySettingsWrites } from '@/features/shipments/api'
+import { NumberField, SearchPick } from '@/features/shipments/fields'
+import { fromPoint, KIND_LABEL, PAYER_LABEL, pointText } from '@/features/shipments/model'
+import type { NpConnection, Payer, ShipmentDefaults } from '@/features/shipments/types'
 import { formatPhone } from '@/lib/phone'
-import { usePageTitle } from '@/lib/usePageTitle'
 
-import { useDeliverySettings, useDeliverySettingsWrites } from './api'
-import { NumberField, SearchPick } from './fields'
-import { fromPoint, KIND_LABEL, PAYER_LABEL, pointText } from './model'
-import type { NpConnection, Payer, ShipmentDefaults } from './types'
+import { ModuleBar } from './ModuleBar'
+import { cellButton, headRow } from './table'
 
-/** «Налаштування» → «Доставка» (/system/settings/delivery, Ttn-Set, Ttn-Set-Np) */
-export function DeliverySettingsPage() {
-  usePageTitle('Налаштування: доставка')
+/** «Нова Пошта» (Mod-Np): a key and a sender per company, defaults of a new ТТН */
+export function DeliveryCard() {
   const orgs = useOrganizations().data
   const settings = useDeliverySettings().data
   const writes = useDeliverySettingsWrites()
-  const [draft, setDraft] = useState<Partial<ShipmentDefaults>>({})
   const [edit, setEdit] = useState<{ id: string; name: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const d = settings && { ...settings.defaults, ...draft }
-  const dirty = Boolean(settings && Object.entries(draft).some(([k, v]) => settings.defaults[k as keyof ShipmentDefaults] !== v))
+  const draft = useDraft<ShipmentDefaults>(settings?.defaults)
+  const d = draft.value
   const ok = d && d.description.trim() && d.length > 0 && d.width > 0 && d.height > 0 && d.weight > 0
-  const up = (p: Partial<ShipmentDefaults>) => setDraft((x) => ({ ...x, ...p }))
-  const save = async () => {
-    setBusy(true)
-    await attempt('Не збережено')(writes.save(d!), () => {
-      setDraft({})
-      toast.success('Збережено')
-    })
-    setBusy(false)
-  }
+  const up = (p: Partial<ShipmentDefaults>) => draft.up((x) => ({ ...x, ...p }))
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <SettingsTabs value="delivery" />
-      <div className="flex flex-none items-center gap-2">
-        <Button disabled={!dirty || !ok || busy} onClick={() => void save()}>
-          <Save />
-          Зберегти
-        </Button>
-        <Button variant="outline" disabled={!dirty || busy} onClick={() => setDraft({})}>
-          <Undo2 />
-          Скасувати
-        </Button>
-      </div>
+    <>
+      <ModuleBar name="Нова Пошта" dirty={draft.dirty} error={!ok} save={() => writes.save(d!)} reset={draft.reset} />
       {!settings || !orgs || !d ? (
         <Skeleton className="h-64 rounded-lg" />
       ) : (
         <>
-          <Card title="Нова Пошта" className="overflow-hidden">
+          <Card title="Підключення" className="overflow-hidden">
             <table className="tbl num w-full table-fixed border-collapse text-sm">
               <thead>
-                <tr className="[&>th]:h-9 [&>th]:border-b [&>th]:px-3 [&>th]:text-left [&>th]:text-xs [&>th]:font-medium [&>th]:text-muted-foreground [&>th:first-child]:pl-4">
+                <tr className={headRow}>
                   <th>Компанія</th>
                   <th>Стан</th>
-                  <th>Контактна особа</th>
+                  <th className="phone:hidden">Контактна особа</th>
                   <th>Звідки</th>
                 </tr>
               </thead>
@@ -79,7 +59,7 @@ export function DeliverySettingsPage() {
                           type="button"
                           aria-label={`Нова Пошта, ${o.name}: ${c ? 'Підключено' : 'Не підключено'}`}
                           onClick={() => setEdit({ id: o.id, name: o.name })}
-                          className="flex min-h-14 w-full cursor-pointer flex-col items-start justify-center gap-0.5 rounded-md border-none bg-transparent px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          className={cellButton}
                         >
                           {c ? (
                             <>
@@ -91,7 +71,7 @@ export function DeliverySettingsPage() {
                           )}
                         </button>
                       </td>
-                      <td className="truncate">{c?.contact ?? '—'}</td>
+                      <td className="truncate phone:hidden">{c?.contact ?? '—'}</td>
                       <td className="truncate">
                         {c ? `${c.city}, ${fromPoint(c.point)}` : '—'}
                         {c?.locker && <span className="block text-xs leading-4 text-muted-foreground">{fromPoint(c.locker)}</span>}
@@ -140,19 +120,19 @@ export function DeliverySettingsPage() {
             </Card>
             <Card title="Типова упаковка">
               <div className="flex flex-col gap-4 p-4">
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
                   <NumberField label="Довжина" unit="см" value={d.length} invalid={!d.length} onChange={(length) => up({ length })} />
                   <NumberField label="Ширина" unit="см" value={d.width} invalid={!d.width} onChange={(width) => up({ width })} />
                   <NumberField label="Висота" unit="см" value={d.height} invalid={!d.height} onChange={(height) => up({ height })} />
+                  <NumberField label="Вага" unit="кг" value={d.weight} invalid={!d.weight} onChange={(weight) => up({ weight })} />
                 </div>
-                <NumberField label="Вага" unit="кг" value={d.weight} invalid={!d.weight} onChange={(weight) => up({ weight })} />
               </div>
             </Card>
           </div>
         </>
       )}
       {edit && settings && <ConnectionDialog {...edit} saved={settings.connections[edit.id]} onClose={() => setEdit(null)} />}
-    </div>
+    </>
   )
 }
 

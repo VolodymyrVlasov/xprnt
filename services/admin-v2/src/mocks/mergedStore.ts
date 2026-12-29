@@ -10,6 +10,8 @@ import { formatMoney } from '@/lib/format'
 import type { Order, PaymentMethod } from '@/types'
 import type { Company, CompanyMember, Contact, Contract } from '@/types/clients'
 
+import { keyedOn } from './settingsStore'
+
 export interface MergedDb {
   orders: Order[]
   superOrders: SuperOrder[]
@@ -124,7 +126,7 @@ export function viewOf(db: MergedDb, s: SuperOrder, at: Date): MergedView {
     changedTo: s.invoice && s.invoice.amount !== m.billed ? m.billed : null,
     channels: [
       ...(email ? [{ id: 'email' as const, address: email }] : []),
-      ...(payer?.company?.edo && payer.company.code ? [{ id: 'edo' as const, address: payer.company.code }] : []),
+      ...(keyedOn('edo') && payer?.company?.edo && payer.company.code ? [{ id: 'edo' as const, address: payer.company.code }] : []),
       ...(telegram ? [{ id: 'telegram' as const, address: telegram }] : []),
     ],
   }

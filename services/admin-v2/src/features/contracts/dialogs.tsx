@@ -10,11 +10,11 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useModuleOn } from '@/features/modules/api'
 import { attempt } from '@/features/money/form'
 import { Pick } from '@/features/settings/Pick'
 import { now } from '@/lib/clock'
 import { formatDate, formatMoney } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 import { uploadFile, useContractBuyers, useContractSettings, useContractTemplates, useContractWrites } from './api'
 import { CHANNEL_LABEL, dayOf, DEFAULT_PAY, docName, END_REASON, termsError } from './model'
@@ -84,10 +84,10 @@ const ErrorLine = ({ text }: { text: string }) => (
   </p>
 )
 
-const HINT: Record<SendChannel, string> = { edo: 'не підключено', email: '', paper: '2 примірники' }
 /** «Надіслати на підпис» (Contr-Send); on paper it opens the print window */
 export function SendDialog({ c, a, onPrint, onClose }: { c: ContractView; a?: AddendumView; onPrint: () => void; onClose: () => void }) {
   const writes = useContractWrites()
+  const edo = useModuleOn()('edo')
   const [channel, setChannel] = useState<SendChannel>(c.buyerEmail ? 'email' : 'paper')
   const [email, setEmail] = useState(c.buyerEmail ?? '')
   return (
@@ -108,11 +108,11 @@ export function SendDialog({ c, a, onPrint, onClose }: { c: ContractView; a?: Ad
       }}
     >
       <RadioGroup aria-label="Спосіб" value={channel} onValueChange={(v) => setChannel(v as SendChannel)} className="gap-0 rounded-md border [&>*]:border-b [&>*:last-child]:border-b-0">
-        {(['edo', 'email', 'paper'] as const).map((v) => (
-          <label key={v} className={cn('flex min-h-11 items-center gap-2.5 px-3 text-sm', v === 'edo' ? 'text-muted-foreground' : 'cursor-pointer')}>
-            <RadioGroupItem value={v} disabled={v === 'edo'} />
+        {(['edo', 'email', 'paper'] as const).filter((v) => v !== 'edo' || edo).map((v) => (
+          <label key={v} className="flex min-h-11 cursor-pointer items-center gap-2.5 px-3 text-sm">
+            <RadioGroupItem value={v} />
             <span className="flex-1">{CHANNEL_LABEL[v]}</span>
-            <span className="text-[13px] text-muted-foreground">{HINT[v]}</span>
+            <span className="text-[13px] text-muted-foreground">{v === 'paper' && '2 примірники'}</span>
           </label>
         ))}
       </RadioGroup>

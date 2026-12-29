@@ -2,6 +2,7 @@ import { Banknote, Check, CreditCard, Landmark, QrCode, Smartphone, TriangleAler
 
 import { companyFor, LIMIT_TEXT, takes } from '@/features/companies/model'
 import type { Organization } from '@/features/companies/types'
+import { usePayModuleOn } from '@/features/modules/api'
 import { formatInt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { PaymentMethod } from '@/types'
@@ -38,6 +39,7 @@ export function PaymentMega({
   methodAction?: (m: PaymentMethod) => React.ReactNode
 }) {
   const orgs = useOrganizations()
+  const payOn = usePayModuleOn()
   const list = orgs.data ?? []
   const seller = list.find((o) => o.id === organizationId) ?? companyFor(list, undefined, method)
   // the company and the way of payment go together: the other one follows the click
@@ -64,7 +66,7 @@ export function PaymentMega({
         <div className="flex flex-col gap-2">
           <span className="anno">Метод оплати</span>
           <div role="radiogroup" aria-label="Метод оплати" className="grid grid-cols-2 gap-2.5">
-            {PAYMENT_METHODS.map((m) => {
+            {PAYMENT_METHODS.filter((m) => payOn(m) || m === method).map((m) => {
               const Icon = ICON[m]
               const on = method === m
               return (
@@ -85,7 +87,7 @@ export function PaymentMega({
                   </IcoTile>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span>{PAYMENT_LABEL[m]}</span>
-                    <span className="text-xs leading-4 text-muted-foreground">{PAYMENT_SUB[m]}</span>
+                    <span className="text-xs leading-4 text-muted-foreground">{payOn(m) ? PAYMENT_SUB[m] : 'вимкнено'}</span>
                   </span>
                   {methodAction ? methodAction(m) : on && <Check className="size-4 text-primary" />}
                 </button>

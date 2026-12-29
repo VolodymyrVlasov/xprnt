@@ -1,5 +1,5 @@
 import { compareForm, isGreeting, topicOf } from '@/features/chats/ai'
-import type { AiOrder, AiRequisites, AiTopic, AiView, ChatFlag, FormDiff } from '@/features/chats/aiTypes'
+import type { AiOrder, AiRequisites, AiSettings, AiTopic, AiView, ChatFlag, FormDiff } from '@/features/chats/aiTypes'
 import { dayTime } from '@/features/chats/view'
 import { makeItem } from '@/features/calculator/orderItem'
 import { defaultValues } from '@/features/constructor/model/inputs'
@@ -18,12 +18,18 @@ import { db, workshop } from './db'
 import { orderItemsOf } from './handlers/orderDoc'
 import { workMinutes, workOf } from './production'
 import { sourceIndex } from './products'
+import { settingsStore, switchedOff } from './settingsStore'
 
 /**
  * Stands in for the AI module of the server. The seeded conversations have ready examples (data/chatAi.ts);
  * the typical questions are really answered from the orders and the branch, prices come from the calculator.
  */
-const settings = () => chatStore.get().settings.ai
+/** with the module off (or without a key) every function is off */
+function settings(): AiSettings {
+  const ai = chatStore.get().settings.ai
+  if (!switchedOff('ai') && (ai.model === 'local' ? ai.server.trim() : settingsStore.get().services.keys.ai.keyEnd)) return ai
+  return { ...ai, features: { draft: false, summary: false, order: false, check: false, requisites: false, flags: false, invoices: false }, auto: { ...ai.auto, on: false } }
+}
 const seedOf = (c: StoredChat): ChatAiSeed => CHAT_AI[c.id] ?? {}
 const orderOf = (c: StoredChat) => db.orders.find((o) => o.number === c.orderNumber)
 const readyText = (o: Order) => (o.finish_at ? dayTime(o.finish_at).replace(', ', ' о ') : '')

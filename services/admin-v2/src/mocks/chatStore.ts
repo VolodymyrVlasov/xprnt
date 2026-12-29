@@ -20,7 +20,12 @@ const seed = (): Stored => ({ version: VERSION, chats: seedChats(db.contacts), r
 function load(): Stored {
   try {
     const was = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Stored | null
-    if (was?.version === VERSION) return was
+    if (was?.version === VERSION) {
+      // a function added after the chats were stored
+      was.settings.ai.features = { ...seedChatSettings().ai.features, ...was.settings.ai.features }
+      was.settings.events = { ...seedChatSettings().events, ...was.settings.events }
+      return was
+    }
   } catch {
     // corrupted storage: start again
   }

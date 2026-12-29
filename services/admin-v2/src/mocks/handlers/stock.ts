@@ -9,6 +9,7 @@ import type { User } from '@/types'
 import { oneBranch, scopeOf, visibleBranches } from '../branchScope'
 import { SCAN_SAMPLES, sampleFile } from '../data/stockScan'
 import { db } from '../db'
+import { activeModules } from '../moduleStore'
 import * as store from '../stockStore'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -107,6 +108,7 @@ export const stockHandlers = [
   http.post(
     `${S}/receipts/scan`,
     handle(async (ctx) => {
+      if (!activeModules().includes('ai.invoices')) return error(409, 'Розпізнавання документів вимкнено')
       const form = await ctx.request.formData()
       const branch = branchFor(ctx, String(form.get('branchId') ?? '') || null)
       if (!branch) return error(422, NO_BRANCH)

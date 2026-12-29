@@ -19,6 +19,7 @@ import { db, planSettingsOf } from './db'
 import { orderItemsOf } from './handlers/orderDoc'
 import { onContract } from './mergedStore'
 import { officeStore } from './officeStore'
+import { keyedOn, switchedOff } from './settingsStore'
 
 /** where the client can be written to, the last used channel first */
 function channelsOf(contactId: string | null): OrderMessage['channels'] {
@@ -30,7 +31,7 @@ function channelsOf(contactId: string | null): OrderMessage['channels'] {
   const chats = (chat?.identities ?? []).filter((i) => i.channel !== 'email' && canWrite(replyOf(chat, i.channel)) && replyOf(chat, i.channel).mode === 'free').map((i) => ({ channel: i.channel as MessageChannel, address: i.address, at: last(i.channel) }))
   const email = chat?.identities.find((i) => i.channel === 'email')?.address ?? contact.points.find((p) => p.kind === 'email')?.value
   const phone = contact.points.find((p) => p.kind === 'phone')?.value
-  return [...chats, ...(email ? [{ channel: 'email' as const, address: email, at: last('email') }] : []), ...(phone ? [{ channel: 'sms' as const, address: formatPhone(phone), at: '' }] : [])]
+  return [...chats, ...(email ? [{ channel: 'email' as const, address: email, at: last('email') }] : []), ...(phone && keyedOn('sms') ? [{ channel: 'sms' as const, address: formatPhone(phone), at: '' }] : [])]
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(({ channel, address }) => ({ channel, address }))
 }
@@ -71,7 +72,7 @@ const deliveryText = (o: Order, b: Branch | undefined) =>
   o.delivery.type === 'np' ? [...new Set(['Нова Пошта', o.delivery.city, o.delivery.point])].filter(Boolean).join(', ') : o.delivery.type === 'pickup' ? `Самовивіз, ${placeText(b)}` : ['Таксі', o.delivery.point].filter(Boolean).join(', ')
 
 /** no link of the acquirer yet: the address of the page is invented */
-function payText(o: Order): string {
+function payText(o: Order): string | undefined {
   if (o.payment_status === 'paid') return 'Замовлення оплачено.'
   if (onContract(db, o.customer_id)) return 'Оплата за договором.'
   switch (o.payment_method) {
@@ -82,6 +83,8 @@ function payText(o: Order): string {
     case 'bank':
       return `Оплата за рахунком № ${o.number} від ${formatDate(o.created_at)}.`
     default:
+      // the module is off: no new link, the manager writes how to pay
+      if ((o.payment_method === 'liqpay' || o.payment_method === 'monopay') && switchedOff(o.payment_method)) return undefined
       return `Оплата карткою будь-якого банку за посиланням: https://pay.example/${o.number}`
   }
 }

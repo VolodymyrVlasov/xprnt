@@ -19,6 +19,7 @@ import { ADDENDUM_PREAMBLE, PREAMBLE } from './data/contractTexts'
 import { type MockDb, workshop } from './db'
 import { patch as patchMerged, type Result, rowOf as mergedRow } from './mergedStore'
 import { moneyOf } from './moneyStore'
+import { keyedOn } from './settingsStore'
 
 export interface ContractBook {
   contracts: Contract[]
@@ -366,7 +367,7 @@ const nameOf = (a?: Addendum) => (a ? `Додаткова угода № ${a.num
 export function send(db: ContractDb, c: Contract, a: Addendum | undefined, b: { channel: SendChannel; email?: string | null }, at: Date, author: string): Result<Contract> {
   const doc: Signable = a ?? c
   if (doc.state !== 'draft') return fail(409, `${nameOf(a)}: уже надіслано`)
-  if (b.channel === 'edo') return fail(409, 'Вчасно.ЕДО не підключено')
+  if (b.channel === 'edo' && !keyedOn('edo')) return fail(409, 'Вчасно.ЕДО не підключено')
   const email = b.email?.trim() || null
   if (b.channel === 'email' && !/^\S+@\S+\.\S+$/.test(email ?? '')) return fail(422, 'Вкажіть e-mail покупця')
   const problem = (a ? addendumProblems(db, c) : contractProblems(db, c))[0]

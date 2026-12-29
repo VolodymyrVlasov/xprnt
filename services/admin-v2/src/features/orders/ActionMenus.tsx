@@ -30,6 +30,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useOrderBreakdown } from '@/features/equipment/orderMachines'
 import { joinBlock } from '@/features/merged/model'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { useModuleOn } from '@/features/modules/api'
 import { useOrderDoc } from '@/features/order-doc/api'
 import { openPrint } from '@/features/print-forms/api'
 import { FORM_LABEL } from '@/features/print-forms/model'
@@ -217,6 +218,8 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
   const merged = Boolean(order.super_order_id)
   const free = order.is_reprint || ['canceled', 'returned'].includes(order.status)
   const np = order.delivery.type === 'np'
+  const moduleOn = useModuleOn()
+  const npOn = moduleOn('np') && !order.delivery.manual
   const openShipment = useShipmentDialog((s) => s.open)
   const navigate = useNavigate()
   const post = (a: MoneyAction) => () => (onMoney ? onMoney(a) : navigate(`/orders/${order.number}`, { state: { money: a } }))
@@ -254,16 +257,16 @@ export function BasisItems({ kind, order, withLabel = true, onReprint, onMoney }
       </P.Item>
       <P.Item disabled={!paid || order.payment_method === 'bank'} onSelect={post('receipt')}>
         <Receipt />
-        <Two title="Фіскалізувати чек…" sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
+        <Two title={moduleOn('kasa') ? 'Фіскалізувати чек…' : 'Внести чек…'} sub={paid ? (order.payment_method === 'bank' ? 'Переказ на рахунок чека не потребує' : undefined) : 'Немає оплати'} />
       </P.Item>
       <P.Item disabled={!fiscal && !(order.baf?.paid && order.payment_status !== 'refunded')} onSelect={post('return')}>
         <Undo2 />
         Чек повернення…
       </P.Item>
       <P.Separator />
-      <P.Item disabled={!np} onSelect={() => openShipment({ type: 'form', order: order.number })}>
+      <P.Item disabled={!np || !npOn} onSelect={() => openShipment({ type: 'form', order: order.number })}>
         <Truck />
-        <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : (order.delivery.ttn ?? undefined)} />
+        <Two title="ТТН…" sub={!np ? 'Лише для доставки Новою Поштою' : order.delivery.manual ? `${order.delivery.ttn}, номер вписано вручну` : !npOn ? 'Нову Пошту вимкнено' : (order.delivery.ttn ?? undefined)} />
       </P.Item>
     </>
   )
@@ -311,13 +314,14 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
   const P = PRIMS[kind]
   const navigate = useNavigate()
   const m = selected.length
+  const npOn = useModuleOn()('np')
   const openShipment = useShipmentDialog((s) => s.open)
   const admin = useRole() === 'admin'
   const money = CAPABILITIES[useCurrentUser().role.role].canSeePrices
   const live = selected.filter((o) => !['canceled', 'returned'].includes(o.status) && Number(o.total_price) > 0)
   const count = (n: number) => (n === m ? String(m) : `${n} з ${m}`)
   const print = (form: OrderForm, orders: Order[]) => ({ n: orders.length, run: () => openPrint({ type: 'orders', form, refs: orders.map((o) => o.number) }) })
-  const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn)
+  const withTtn = selected.filter((o) => o.delivery.type === 'np' && o.delivery.ttn && !o.delivery.manual)
   const free = 'скасоване або на 0 ₴'
   const own = live.filter((o) => !o.super_order_id)
   const forms: Array<{ icon: typeof FileText; title: string; n: number; reason?: string; run: () => void }> = [
@@ -329,7 +333,7 @@ export function PrintItems({ kind, selected }: { kind: MenuKind; selected: Order
         ]
       : []),
     { icon: Tag, title: FORM_LABEL.label, ...print('label', selected) },
-    { icon: Barcode, title: 'Маркування ТТН', n: withTtn.length, reason: 'немає ТТН', run: () => openShipment({ type: 'labels', orders: withTtn.map((o) => o.number) }) },
+    ...(npOn ? [{ icon: Barcode, title: 'Маркування ТТН', n: withTtn.length, reason: 'немає ТТН', run: () => openShipment({ type: 'labels', orders: withTtn.map((o) => o.number) }) }] : []),
     ...(money ? [{ icon: ReceiptText, title: FORM_LABEL.receipt, ...print('receipt', selected.filter((o) => o.payment_status === 'paid' && o.payment_method !== 'bank')), reason: 'немає фіскалізованої оплати' }] : []),
   ]
   return (

@@ -14,27 +14,20 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { SettingsTabs } from '@/features/system/SettingsTabs'
-import { formatDateTime } from '@/lib/format'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
-import { TOPIC_LABEL } from './ai'
-import type { AiFeature, AiModel, AiSettings, AiTopic } from './aiTypes'
-import { useAiLog, useChannelAct, useChatContext, useChatSettings, useSaveChatSettings } from './api'
+import { useChatContext, useChatSettings, useSaveChatSettings } from './api'
 import { Sheet } from './dialogs'
-import { ChannelMark } from './parts'
-import { CHANNEL_FACTS } from './rules'
-import type { Channel, ChannelSettings, ChatEvent, ChatPerson, ChatSettings, ChatTab, ClientAccess, ReplyTemplate } from './types'
-import { CHANNEL_LABEL, textareaClass } from './view'
+import type { ChatEvent, ChatPerson, ChatSettings, ChatTab, ClientAccess, ReplyTemplate } from './types'
+import { textareaClass } from './view'
 
-type Tab = 'channels' | 'access' | 'events' | 'replies' | 'ai'
+type Tab = 'access' | 'events' | 'replies'
 const TABS: { value: Tab; label: string }[] = [
-  { value: 'channels', label: 'Канали' },
   { value: 'access', label: 'Доступ' },
   { value: 'events', label: 'Сповіщення' },
   { value: 'replies', label: 'Відповіді' },
-  { value: 'ai', label: 'ШІ' },
 ]
 const EVENTS: [ChatEvent, string][] = [
   ['client_message', 'Повідомлення клієнта'],
@@ -46,13 +39,14 @@ const EVENTS: [ChatEvent, string][] = [
   ['urgent', 'Терміново: до дедлайну 3 год'],
   ['payment_error', 'Помилка оплати'],
   ['breakdown', 'Поломка обладнання'],
+  ['module', 'Модуль не відповідає'],
   ['new_order', 'Нове замовлення з сайту'],
 ]
 const failed = (e: unknown) => toast.error((e as Error).message)
 const card = 'overflow-hidden rounded-lg border bg-card'
 const th = 'h-10 border-b bg-muted px-4 text-left text-[13px] font-medium text-muted-foreground'
 
-/** Система → Налаштування → «Чати» (Chat-Set-Channels, Chat-Set-Access, Chat-Set-Events, Chat-Set-Replies). */
+/** Система → Налаштування → «Чати» (Chat-Set-Access, Chat-Set-Events, Chat-Set-Replies); channels and AI are in «Модулі». */
 export function ChatSettingsPage() {
   usePageTitle('Налаштування чатів')
   if (useCurrentUser().role.role !== 'admin') return <ForbiddenPage />
@@ -60,7 +54,7 @@ export function ChatSettingsPage() {
 }
 
 function Settings() {
-  const [tab, setTab] = useState<Tab>('channels')
+  const [tab, setTab] = useState<Tab>('access')
   const saved = useChatSettings()
   const people = useChatContext().data?.people ?? []
   const save = useSaveChatSettings()
@@ -70,8 +64,7 @@ function Settings() {
   const change = (p: Partial<ChatSettings>) => setDraft((d) => ({ ...d, ...p }))
   return (
     <div className="flex flex-col gap-4 pb-6">
-      {(tab !== 'channels' || dirty) && (
-        <div className="flex gap-2">
+      <div className="flex gap-2">
           <Button
             disabled={!dirty || save.isPending}
             onClick={() =>
@@ -91,7 +84,6 @@ function Settings() {
             Скасувати
           </Button>
         </div>
-      )}
       <SettingsTabs value="chats" />
       <Segmented<Tab> ariaLabel="Чати" value={tab} onChange={setTab} options={TABS} className="w-full" />
       {saved.isError ? (
@@ -103,129 +95,14 @@ function Settings() {
         </StateBlock>
       ) : !s ? (
         <Skeleton className="h-96" />
-      ) : tab === 'channels' ? (
-        <Channels items={s.channels} />
       ) : tab === 'access' ? (
         <Access s={s} people={people} change={change} />
       ) : tab === 'events' ? (
         <Events s={s} change={change} />
-      ) : tab === 'replies' ? (
-        <Replies s={s} change={change} />
       ) : (
-        <Ai value={s.ai} onChange={(p) => change({ ai: { ...s.ai, ...p } })} />
+        <Replies s={s} change={change} />
       )}
     </div>
-  )
-}
-
-const facts = (c: Channel): [string, string][] => {
-  const f = CHANNEL_FACTS[c]
-  return [
-    ['Хто пише першим', f.first],
-    ['Відповідь', f.reply],
-    ...(c === 'email' ? [] : ([['Після 24 год', f.after]] as [string, string][])),
-    ['Вартість', f.cost],
-    ['Потрібно', f.needs],
-  ]
-}
-const Facts = ({ rows }: { rows: [string, string][] }) => (
-  <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
-    {rows.map(([k, v]) => (
-      <div key={k} className="contents">
-        <dt className="text-muted-foreground">{k}</dt>
-        <dd className="num m-0 text-right">{v}</dd>
-      </div>
-    ))}
-  </dl>
-)
-
-function Channels({ items }: { items: ChannelSettings[] }) {
-  const [open, setOpen] = useState<Channel>(items[0].channel)
-  const [connecting, setConnecting] = useState<Channel | null>(null)
-  const save = useSaveChatSettings()
-  const act = useChannelAct()
-  const c = items.find((x) => x.channel === open)!
-  const label = CHANNEL_LABEL[c.channel]
-  return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
-      <section aria-label="Канали" className={card}>
-        <h2 className="card-head m-0 text-sm font-semibold">Канали</h2>
-        {items.map((x) => (
-          <div key={x.channel} className={cn('flex min-h-16 items-center gap-3 border-t px-4 py-2 first-of-type:border-t-0', x === c && 'bg-accent/60')}>
-            <ChannelMark channel={x.channel} size={28} />
-            <button type="button" aria-pressed={x === c} onClick={() => setOpen(x.channel)} className="flex min-w-0 flex-1 cursor-pointer flex-col border-none bg-transparent p-0 text-left">
-              <span className="font-medium">{CHANNEL_LABEL[x.channel]}</span>
-              <span className="num truncate text-xs text-muted-foreground">{x.account}</span>
-            </button>
-            <Badge className={cn('rounded-sm', x.connected && x.enabled ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground')}>{!x.connected ? 'Не підключено' : x.enabled ? 'Працює' : 'Вимкнено'}</Badge>
-            {x.connected ? (
-              <Switch checked={x.enabled} aria-label={CHANNEL_LABEL[x.channel]} disabled={save.isPending} onCheckedChange={(enabled) => save.mutate({ channels: items.map((y) => (y === x ? { ...y, enabled } : y)) }, { onError: failed })} />
-            ) : (
-              <Button variant="outline" onClick={() => setConnecting(x.channel)}>
-                Підключити
-              </Button>
-            )}
-          </div>
-        ))}
-      </section>
-      <section aria-label={label} className={card}>
-        <div className="card-head">
-          <h2 className="m-0 flex-1 text-sm font-semibold">{label}</h2>
-          {c.connected && (
-            <Button variant="ghost" size="icon-sm" aria-label="Відключити канал" title="Відключити канал" disabled={act.isPending} onClick={() => act.mutate({ channel: c.channel, act: 'disconnect' }, { onSuccess: () => toast.success(`${label} відключено`, { description: 'Листування лишилося в чатах' }), onError: failed })}>
-              <Trash2 />
-            </Button>
-          )}
-        </div>
-        <div className="flex flex-col items-start gap-4 p-4 [&>dl]:w-full">
-          <Facts rows={[['Обліковий запис', c.account || '—'], ...facts(c.channel), ['Остання перевірка', c.checkedAt ? formatDateTime(c.checkedAt) : '—']]} />
-          {c.connected && (
-            <Button variant="outline" disabled={act.isPending} onClick={() => act.mutate({ channel: c.channel, act: 'check' }, { onSuccess: () => toast.success(`${label} відповідає`), onError: failed })}>
-              Перевірити звʼязок
-            </Button>
-          )}
-        </div>
-      </section>
-      {connecting && <Connect c={items.find((x) => x.channel === connecting)!} onClose={() => setConnecting(null)} />}
-    </div>
-  )
-}
-
-const ACCOUNT: Record<Channel, string> = { telegram: 'Номер', whatsapp: 'Номер', viber: 'Назва бота', instagram: 'Обліковий запис', email: 'Адреса' }
-/** «Підключити …» (Chat-Set-Connect): what the channel asks for is visible before connecting. */
-function Connect({ c, onClose }: { c: ChannelSettings; onClose: () => void }) {
-  const [account, setAccount] = useState(c.account)
-  const [key, setKey] = useState('')
-  const act = useChannelAct()
-  const label = CHANNEL_LABEL[c.channel]
-  return (
-    <Sheet
-      title={`Підключити ${c.channel === 'email' ? 'пошту' : label}`}
-      onClose={onClose}
-      disabled={!account.trim() || !key.trim()}
-      busy={act.isPending}
-      onSubmit={() =>
-        act.mutate(
-          { channel: c.channel, act: 'connect', body: { account, key } },
-          {
-            onSuccess: () => {
-              onClose()
-              toast.success(`${label} підключено`)
-            },
-            onError: failed,
-          },
-        )
-      }
-      action="Підключити"
-    >
-      <Facts rows={facts(c.channel)} />
-      <Field label={ACCOUNT[c.channel]}>
-        <Input aria-label={ACCOUNT[c.channel]} value={account} onChange={(e) => setAccount(e.target.value)} />
-      </Field>
-      <Field label="Ключ доступу">
-        <Input type="password" autoComplete="off" aria-label="Ключ доступу" value={key} onChange={(e) => setKey(e.target.value)} />
-      </Field>
-    </Sheet>
   )
 }
 
@@ -425,109 +302,6 @@ function Replies({ s, change }: { s: ChatSettings; change: Change }) {
           }}
         />
       )}
-    </>
-  )
-}
-
-const FEATURES: [AiFeature, string][] = [
-  ['draft', 'Пропозиція відповіді'],
-  ['summary', 'Підсумок розмови'],
-  ['order', 'Замовлення з розмови'],
-  ['check', 'Перевірка форми замовлення'],
-  ['requisites', 'Реквізити з файлу'],
-  ['flags', 'Позначки «Скарга» і «Терміново»'],
-]
-const Row = ({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => (
-  <label className="flex min-h-11 items-center justify-between gap-3 border-t px-4 py-1.5 text-[13px]">
-    {label}
-    <Switch checked={checked} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
-  </label>
-)
-/** «ШІ» (Chat-Set-AI): what it may do, when it answers by itself, the replaceable model and the log. */
-function Ai({ value: ai, onChange }: { value: AiSettings; onChange: (p: Partial<AiSettings>) => void }) {
-  const log = useAiLog()
-  const auto = (p: Partial<AiSettings['auto']>) => onChange({ auto: { ...ai.auto, ...p } })
-  return (
-    <>
-      <div className="grid grid-cols-3 phone:grid-cols-1 items-start gap-4">
-        <section aria-label="Функції ШІ" className={card}>
-          <h2 className="card-head m-0 text-sm font-semibold">Функції</h2>
-          <div className="[&>label:first-child]:border-t-0">
-            {FEATURES.map(([k, label]) => (
-              <Row key={k} label={label} checked={ai.features[k]} onChange={(v) => onChange({ features: { ...ai.features, [k]: v } })} />
-            ))}
-          </div>
-        </section>
-        <section aria-label="Автовідповіді" className={card}>
-          <div className="card-head">
-            <h2 className="m-0 flex-1 text-sm font-semibold">Автовідповіді на типові питання</h2>
-            <Switch checked={ai.auto.on} aria-label="Автовідповіді на типові питання" onCheckedChange={(on) => auto({ on })} />
-          </div>
-          <div className="p-4">
-            <Field label="Відповідати, якщо менеджер мовчить">
-              <InputWithUnit unit="хв" inputMode="numeric" aria-label="Відповідати, якщо менеджер мовчить" disabled={!ai.auto.on} value={ai.auto.minutes || ''} onChange={(e) => auto({ minutes: Number(e.target.value.replace(/\D/g, '')) })} />
-            </Field>
-          </div>
-          {(Object.entries(TOPIC_LABEL) as [AiTopic, string][]).map(([k, label]) => (
-            <Row key={k} label={label} disabled={!ai.auto.on} checked={ai.auto.topics[k]} onChange={(v) => auto({ topics: { ...ai.auto.topics, [k]: v } })} />
-          ))}
-        </section>
-        <section aria-label="Модель і тон" className={card}>
-          <h2 className="card-head m-0 text-sm font-semibold">Модель і тон</h2>
-          <div className="flex flex-col gap-4 p-4">
-            <Field label="Модель">
-              <Select value={ai.model} onValueChange={(v) => onChange({ model: v as AiModel })}>
-                <SelectTrigger aria-label="Модель" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="haiku">Claude Haiku 5.5</SelectItem>
-                  <SelectItem value="local">Локальна модель</SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-            {ai.model === 'local' && (
-              <Field label="Адреса сервера">
-                <Input aria-label="Адреса сервера" value={ai.server} onChange={(e) => onChange({ server: e.target.value })} />
-              </Field>
-            )}
-            <Field label="Тон і правила">
-              <textarea aria-label="Тон і правила" rows={4} value={ai.tone} onChange={(e) => onChange({ tone: e.target.value })} className={textareaClass} />
-            </Field>
-          </div>
-        </section>
-      </div>
-      <section aria-label="Журнал ШІ" className={card}>
-        <h2 className="card-head m-0 text-sm font-semibold">Журнал</h2>
-        {log.data?.length ? (
-          <table className="w-full table-fixed border-collapse text-[13px]">
-            <thead>
-              <tr className="h-9 border-b text-left text-xs text-muted-foreground">
-                <th className="w-[150px] px-4 font-medium">Час</th>
-                <th className="w-[150px] px-4 font-medium">Подія</th>
-                <th className="w-[180px] px-4 font-medium">Клієнт</th>
-                <th className="px-4 font-medium">Текст</th>
-              </tr>
-            </thead>
-            <tbody>
-              {log.data.map((r) => (
-                <tr key={r.id} className="h-11 border-b last:border-b-0">
-                  <td className="num px-4">{formatDateTime(r.at)}</td>
-                  <td className="px-4">
-                    <Badge className={cn('rounded-sm', r.kind === 'auto' ? 'bg-muted text-muted-foreground' : 'bg-warning-soft text-warning')}>{r.kind === 'auto' ? 'Автовідповідь' : 'Попри перевірку'}</Badge>
-                  </td>
-                  <td className="truncate px-4">{r.client}</td>
-                  <td className="truncate px-4" title={r.text}>
-                    {[r.text, r.author].filter(Boolean).join(' · ')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="m-0 px-4 py-4 text-[13px] text-muted-foreground">{log.isError ? 'Не вдалося завантажити журнал' : log.data ? 'Записів немає' : 'Завантаження…'}</p>
-        )}
-      </section>
     </>
   )
 }

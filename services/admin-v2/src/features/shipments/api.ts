@@ -42,6 +42,8 @@ export function useShipmentWrites(ref: string) {
     create: (b: ShipmentInput) => apply(api.post<ShipmentView>(path, b)),
     update: (b: ShipmentInput) => apply(api.put<ShipmentView>(path, b)),
     remove: () => apply(api.delete<ShipmentView>(path)),
+    /** the ТТН was made outside the program: only its number */
+    setNumber: (ttn: string) => apply(api.put<ShipmentView>(`${path}/number`, { ttn })),
   }
 }
 
@@ -52,6 +54,7 @@ export function useDeliverySettingsWrites() {
     qc.setQueryData(['delivery-settings'], await p)
     // drafts are filled from the settings
     void qc.invalidateQueries({ queryKey: ['orders', 'shipment'] })
+    void qc.invalidateQueries({ queryKey: ['modules'] })
   }
   return {
     save: (b: ShipmentDefaults) => apply(api.put<DeliverySettings>('/delivery-settings', b)),

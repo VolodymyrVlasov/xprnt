@@ -70,7 +70,7 @@ function Document({ r }: { r: ReceiptView }) {
               </Button>
             )}
             {isAdmin && (
-              <Button variant="outline" onClick={() => navigate('/system/settings/payments')}>
+              <Button variant="outline" onClick={() => navigate('/system/modules/kasa')}>
                 <Settings />
                 Відкрити налаштування
               </Button>

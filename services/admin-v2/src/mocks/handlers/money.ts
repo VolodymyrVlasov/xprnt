@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 
 import { limitLeft } from '@/features/companies/model'
-import { BANK_LABEL, isAcquiring, operationLeft, operationState, registerKey, SERVICE_LABEL, servicesOf, splitSum } from '@/features/money/model'
+import { BANK_LABEL, isAcquiring, operationLeft, operationState, registerKey, SERVICE_LABEL, servicesOf, splitSum, WAY_LABEL } from '@/features/money/model'
 import type { BankId, BankOperation, CompanyShift, Connection, MoneyRules, NewConnection, OperationRow, OperationView, Payout, PayoutRow, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView, Till } from '@/features/money/types'
 import { cents } from '@/features/merged/model'
 import { now } from '@/lib/clock'
@@ -11,6 +11,7 @@ import { foreignOrder, scopeOf, visibleBranches } from '../branchScope'
 import { db, saveDb } from '../db'
 import { find as findMerged, type Result } from '../mergedStore'
 import * as store from '../moneyStore'
+import { switchedOff } from '../settingsStore'
 import { autoMessage, orderItemsOf } from './orderDoc'
 import { API, cursorPage, error, handle } from './utils'
 
@@ -261,10 +262,11 @@ export const moneyHandlers = [
       // the service may know about the payment already: then it is posted as its own, and the manual one is not needed
       const found = b.method === 'liqpay' || b.method === 'monopay' ? store.checkGateway(db, o, now()) : null
       if (found && (!found.ok || found.value)) return done(found, () => ({ money: store.moneyOf(db, o), found: true, receipt: store.receiptsOf(db, o.id).at(-1) ?? null }))
+      if (!store.wayOn(db, b.method)) return error(409, `${WAY_LABEL[b.method]}: модуль вимкнено`)
       const paid = store.addPayment(db, o, { ...b, at: b.at ? new Date(b.at) : undefined, operationId: undefined }, now(), me(user))
       if (!paid.ok) return done(paid)
       // the payment stays even if the register is down: the receipt waits in «Помилки»
-      const issued = b.receipt && b.method !== 'bank' ? store.issueSale(db, o, { key: b.key, method: b.method, amount: b.amount, reason: b.reason, send: b.send }, now(), me(user)) : null
+      const issued = b.receipt && b.method !== 'bank' && !switchedOff('kasa') ? store.issueSale(db, o, { key: b.key, method: b.method, amount: b.amount, reason: b.reason, send: b.send }, now(), me(user)) : null
       return done(paid, () => ({ money: store.moneyOf(db, o), found: false, receipt: issued?.ok ? issued.value : null }), 201)
     }),
   ),
@@ -327,8 +329,11 @@ export const moneyHandlers = [
       const at = now()
       // MOCK: the statement now has the transfers entered by hand, and once — two new ones
       const late = db.money.operations.filter((o) => o.manual && o.externalId === o.id).map((o): BankOperation => ({ ...o, id: `${o.id}-b`, externalId: `REF-${o.id}`, purpose: `Оплата, док. № ${o.documentNo}`, manual: undefined, allocations: [], refunds: [] }))
-      const r = store.loadOperations(db, [...late, ...db.money.incoming], at)
-      db.money.incoming = []
+      const open = (o: BankOperation) => !switchedOff(o.bank)
+      if (switchedOff('privat') && switchedOff('mono')) return error(409, 'Виписки банків вимкнено')
+      const r = store.loadOperations(db, [...late, ...db.money.incoming].filter(open), at)
+      // a statement that is off gives its operations once it is on again
+      db.money.incoming = db.money.incoming.filter((o) => !open(o))
       saveDb()
       return HttpResponse.json(r)
     }),

@@ -61,6 +61,8 @@ export interface OrderDelivery {
   city: string | null
   /** НП: «відд. №12» / «адресна»; самовивіз: філія; таксі: адреса */
   point: string | null
+  /** the ТТН was made in the cabinet of Nova Poshta, only its number is typed in */
+  manual?: boolean
 }
 
 export interface Order {

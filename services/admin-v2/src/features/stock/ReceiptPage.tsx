@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { useBranchScope } from '@/features/branches/scope'
 import { textareaClass } from '@/features/chats/view'
+import { useModuleOn } from '@/features/modules/api'
 import { attempt } from '@/features/money/form'
 import { KeyValue } from '@/features/merged/parts'
 import { Card, Chip, Note } from '@/features/money/parts'
@@ -125,6 +126,7 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
   }))
   const [form, setForm] = useState(init)
   const [busy, setBusy] = useState(false)
+  const canScan = useModuleOn()('ai.invoices')
   const [scanning, setScanning] = useState(false)
   /** row of the document marked in the table and on the page */
   const [active, setActive] = useState<string | null>(null)
@@ -221,7 +223,7 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
             Залишилось перевірити: {toCheck} {plural(toCheck, ROWS)}
           </span>
         )}
-        {!doc && !form.rows.length && (
+        {!doc && !form.rows.length && canScan && (
           <Button variant="ghost" className="ml-auto" onClick={() => setScanning(true)}>
             <ScanText />
             Розпізнати документ

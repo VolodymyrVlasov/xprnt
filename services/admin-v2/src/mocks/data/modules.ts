@@ -1,5 +1,5 @@
 /** Built-in modules and the programs that «answer» in the mock. PROVISIONAL: the contract is ours until there is a backend. */
-import { BACKGROUND_ID, HALFTONE_ID, type ModuleManifest, type ModuleParam, type SystemModule } from '@/features/modules/types'
+import { BACKGROUND_ID, HALFTONE_ID, type ModuleManifest, type ModuleParam, type FileProgram } from '@/features/modules/types'
 
 const SHAPE: ModuleParam = {
   key: 'shape',
@@ -34,9 +34,9 @@ const HALFTONE: ModuleParam[] = [
 ]
 const PREFLIGHT: ModuleParam[] = [num('lowDpi', 'Найменша якість', 'dpi', 72, 300, 150), { key: 'emptyFile', label: 'Зупиняти порожній файл', type: 'switch', default: true }]
 const CHECKED = '2026-12-28T07:14:00.000Z'
-const builtin = (id: string, name: string, place: SystemModule['place'], source: string, params: ModuleParam[] = []): SystemModule => ({ id, name, version: '1.0', place, params, builtin: true, source, enabled: true, status: 'works', values: values(params), hasKey: false, checkedAt: CHECKED })
+const builtin = (id: string, name: string, place: FileProgram['place'], source: string, params: ModuleParam[] = []): FileProgram => ({ id, name, version: '1.0', place, params, builtin: true, source, enabled: true, status: 'works', values: values(params), hasKey: false, checkedAt: CHECKED })
 
-export const seedModules = (): SystemModule[] => [
+export const seedModules = (): FileProgram[] => [
   builtin(HALFTONE_ID, 'Напівтоновий растр', 'image', 'Вбудований', HALFTONE),
   builtin(BACKGROUND_ID, 'Видалення фону', 'image', 'Вбудований, спрощений'),
   builtin('preflight', 'Перевірка файлів', 'preflight', 'Вбудований, спрощений', PREFLIGHT),

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { KeyValue } from '@/features/merged/parts'
 import { useBranchScope } from '@/features/branches/scope'
+import { useModuleOn } from '@/features/modules/api'
 import { useClosedShifts, useShifts } from '@/features/money/api'
 import { useOne } from '@/features/money/form'
 import { registerKey } from '@/features/money/model'
@@ -47,6 +48,7 @@ export function ShiftsPage() {
   const closed = useClosedShifts()
   const rows = closed.data?.pages.flatMap((p) => p.items) ?? []
   const { row, select } = useOne(rows, 'shifts')
+  const fiscal = useModuleOn()('kasa')
   const [issuing, setIssuing] = useState(false)
   const [closing, setClosing] = useState<CompanyShift['shift']>(null)
   return (
@@ -54,7 +56,7 @@ export function ShiftsPage() {
       <div className="flex min-h-9 flex-none items-center gap-2">
         <Button onClick={() => setIssuing(true)}>
           <Plus />
-          Фіскалізувати чек
+          {fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
         </Button>
         <CashTabs value="shifts" />
       </div>

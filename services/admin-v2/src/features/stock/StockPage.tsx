@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCurrentUser } from '@/features/auth/authStore'
 import { useBranchScope } from '@/features/branches/scope'
 import { Columns, Period } from '@/features/cash/CashPage'
+import { useModuleOn } from '@/features/modules/api'
 import { attempt, useOne } from '@/features/money/form'
 import { CheckList, type Column, JournalTable, Tabs, Two } from '@/features/money/parts'
 import { useSuppliers } from '@/features/nomenclature/api'
@@ -37,6 +38,7 @@ export function StockPage() {
   const { multi } = useBranchScope()
   const open = useOpenCounts()
   const navigate = useNavigate()
+  const canScan = useModuleOn()('ai.invoices')
   const [dialog, setDialog] = useState<'scan' | 'writeoff' | 'count' | null>(null)
   const [picked, setPicked] = useState<Balance | null>(null)
   const head = (icons?: React.ReactNode) => (
@@ -45,10 +47,12 @@ export function StockPage() {
         <Plus />
         Надходження
       </Button>
-      <Button variant="outline" onClick={() => setDialog('scan')}>
-        <ScanText />
-        Розпізнати документ
-      </Button>
+      {canScan && (
+        <Button variant="outline" onClick={() => setDialog('scan')}>
+          <ScanText />
+          Розпізнати документ
+        </Button>
+      )}
       {multi && (
         <Button variant="outline" onClick={() => void navigate('/stock/transfers/new')}>
           <ArrowLeftRight />

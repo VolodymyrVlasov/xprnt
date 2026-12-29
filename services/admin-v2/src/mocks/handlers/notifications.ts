@@ -8,6 +8,7 @@ import type { AppNotification } from '@/types/notifications'
 import { chatsFor, lateMinutes, rowOf } from '../chatModel'
 import { chatStore } from '../chatStore'
 import { db, saveDb } from '../db'
+import { silentModules } from '../moduleStore'
 import { buildDoc } from './orderDoc'
 import { API, handle } from './utils'
 
@@ -49,11 +50,21 @@ function addWaiting(u: User) {
     if (!list.some((n) => n.id === id)) list.unshift({ id, type: 'waiting', chatId: c.id, actor: r.name, title: `${r.name} чекає відповіді ${min} хв`, text: r.lastText, at: r.lastAt, read: false })
   }
 }
+/** a service has stopped answering: one event per failure */
+function addSilent(u: User) {
+  const list = listFor(u)
+  const silent = silentModules()
+  // once it answers again, the next failure is a new event
+  db.notifications[u.id] = list.filter((n) => !n.moduleId || silent.some((m) => m.id === n.moduleId))
+  for (const m of silent)
+    if (!list.some((n) => n.moduleId === m.id)) db.notifications[u.id].unshift({ id: crypto.randomUUID(), type: 'module', moduleId: m.id, actor: 'Система', title: `${m.name} не відповідає`, text: 'Перевірте підключення в «Модулях»', at: now().toISOString(), read: false })
+}
 /** what the role is told about: Налаштування → Чати → Сповіщення */
 function visibleFor(u: User) {
   const { events } = chatStore.get().settings
   const role = u.role.role
   if (events.waiting[role]) addWaiting(u)
+  if (events.module[role]) addSilent(u)
   return listFor(u)
     .filter((n) => events[n.type][role])
     .sort((a, b) => b.at.localeCompare(a.at))

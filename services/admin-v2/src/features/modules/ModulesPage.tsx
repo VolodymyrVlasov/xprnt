@@ -1,270 +1,239 @@
-import { FileCheck, Grip, LayoutGrid, LoaderCircle, Plus, Rows3, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowLeft, CircleAlert, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
-import { Badge } from '@/components/ui/badge'
+import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { useDesignSettings } from '@/features/designer/api'
-import { SettingsTabs } from '@/features/system/SettingsTabs'
+import { attempt } from '@/features/money/form'
+import { Card, Chip } from '@/features/money/parts'
+import type { ServiceId } from '@/features/money/types'
 import { formatDateTime } from '@/lib/format'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
-import { askModule, useAddModule, useCheckModule, useModules, useRemoveModule, useSaveModule } from './api'
-import { ParamFields } from './ParamFields'
-import { defaultsOf, type ModuleManifest, type ModulePlace, type ModuleStatus, type SystemModule } from './types'
+import { AddProgram } from './AddProgram'
+import { AiCard, AiLog } from './AiCard'
+import { useCheckModule, useModuleOn, useModules, useSwitchModule } from './api'
+import { ChannelCard } from './ChannelCard'
+import { GROUPS, MODULE_STATE, modulePath, type SystemModule } from './contract'
+import { DeliveryCard } from './DeliveryCard'
+import { EdoCard, KeyCard } from './KeyCards'
+import { BarSlot, EmptyBar } from './ModuleBar'
+import { MoneyConnections, ReceiptRules, StatementRules } from './MoneyCards'
+import { ProgramCard } from './ProgramCard'
+import { SwitchOff } from './SwitchOff'
 
-const PLACES: { place: ModulePlace; title: string; icon: typeof Grip }[] = [
-  { place: 'image', title: 'Обробка зображення', icon: Grip },
-  { place: 'preflight', title: 'Префлайт', icon: FileCheck },
-  { place: 'imposition', title: 'Імпозинг', icon: LayoutGrid },
-  { place: 'roll', title: 'Розкладка рулону', icon: Rows3 },
-]
-const STATUS: Record<ModuleStatus, { label: string; className: string }> = {
-  works: { label: 'Працює', className: 'bg-success-soft text-success' },
-  off: { label: 'Вимкнено', className: 'bg-muted text-muted-foreground' },
-  silent: { label: 'Не відповідає', className: 'bg-destructive/10 text-destructive' },
-}
-const failed = (e: unknown) => toast.error((e as Error).message)
-
-/** Система → Налаштування → «Модулі» (Pd-Set-Modules, Pd-Set-Module-Add): programs that work on files at their places. */
+/** Система → «Модулі» (/system/modules/:id, Mod-*): every service in one place — connection, switch, settings. */
 export function ModulesPage() {
   usePageTitle('Модулі')
   if (useCurrentUser().role.role !== 'admin') return <ForbiddenPage />
   return <Modules />
 }
 
+const StateChip = ({ m }: { m: SystemModule }) => <Chip className={MODULE_STATE[m.state].className}>{MODULE_STATE[m.state].label}</Chip>
+
 function Modules() {
+  const { id } = useParams()
+  const navigate = useNavigate()
   const list = useModules()
-  const save = useSaveModule()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const change = useSwitchModule()
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const [adding, setAdding] = useState(false)
-  const open = list.data?.find((m) => m.id === openId) ?? list.data?.[0]
+  const [off, setOff] = useState<SystemModule | null>(null)
+  const open = list.data?.find((m) => m.id === id) ?? list.data?.[0]
+
   const toggle = (m: SystemModule, enabled: boolean) => {
-    const other = enabled && m.place !== 'image' ? list.data?.find((x) => x.place === m.place && x.enabled && x.id !== m.id) : undefined
-    save.mutate({ id: m.id, enabled }, { onSuccess: () => other && toast.info(`«${other.name}» вимкнено`, { description: 'На цьому місці працює один модуль' }), onError: failed })
+    if (!enabled) return setOff(m)
+    // files are checked and laid out by one program; several effects of an image live together
+    const other = m.type === 'file' && m.program.place !== 'image' ? list.data?.find((x) => x.type === 'file' && x.program.place === m.program.place && x.enabled) : undefined
+    void attempt('Не ввімкнено')(change.mutateAsync({ id: m.id, enabled }), () => other && toast.info(`«${other.name}» вимкнено`, { description: 'На цьому місці працює один модуль' }))
   }
+  const toggleOf = (m: SystemModule) => <Switch checked={m.enabled} disabled={m.state === 'none' || change.isPending} aria-label={m.name} onCheckedChange={(v) => toggle(m, v)} />
+
+  if (list.isError)
+    return (
+      <StateBlock tone="error" icon={<CircleAlert />} title="Не вдалося завантажити модулі">
+        <Button onClick={() => void list.refetch()}>
+          <RefreshCw />
+          Спробувати ще раз
+        </Button>
+      </StateBlock>
+    )
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      <div>
-        <Button onClick={() => setAdding(true)}>
+    <BarSlot.Provider value={slot}>
+      <div className="flex flex-none flex-wrap items-center gap-2">
+        {id && (
+          <Button variant="ghost" size="icon" aria-label="До списку" className="hidden phone:inline-flex" onClick={() => void navigate('/system/modules')}>
+            <ArrowLeft />
+          </Button>
+        )}
+        <div ref={setSlot} className={cn('contents', !id && 'phone:hidden')} />
+        <Button variant="outline" className={cn(id && 'phone:hidden')} onClick={() => setAdding(true)}>
           <Plus />
           Підключити модуль
         </Button>
       </div>
-      <SettingsTabs value="modules" />
-      {list.isError ? (
-        <div className="flex items-center gap-3">
-          <span className="text-destructive">Не вдалося завантажити модулі</span>
-          <Button variant="outline" onClick={() => void list.refetch()}>
-            Спробувати ще раз
-          </Button>
-        </div>
-      ) : !list.data ? (
+      {!list.data || !open ? (
         <Skeleton className="h-96" />
       ) : (
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
-          <div className="flex flex-col gap-4">
-            {PLACES.map(({ place, title, icon: Icon }) => (
-              <section key={place} aria-label={title} className="overflow-hidden rounded-lg border bg-card">
-                <h2 className="card-head m-0 text-sm font-semibold">{title}</h2>
-                {list.data
-                  .filter((m) => m.place === place)
-                  .map((m) => (
-                    <div key={m.id} className={cn('flex min-h-16 items-center gap-3 border-t px-4 py-2 first-of-type:border-t-0', m === open && 'bg-accent/60')}>
-                      <span className="grid size-7 flex-none place-items-center rounded-md bg-muted text-muted-foreground">
-                        <Icon className="size-4" />
-                      </span>
-                      <button type="button" aria-pressed={m === open} onClick={() => setOpenId(m.id)} className="flex min-w-0 flex-1 cursor-pointer flex-col border-none bg-transparent p-0 text-left">
-                        <span className="truncate font-medium">{m.name}</span>
-                        <span className="truncate text-xs text-muted-foreground">{m.source || 'Не підключено'}</span>
-                      </button>
-                      <span className="num text-xs text-muted-foreground">{m.version}</span>
-                      <Badge className={cn('rounded-sm', STATUS[m.status].className)}>{STATUS[m.status].label}</Badge>
-                      <Switch checked={m.enabled} disabled={!m.source || save.isPending} aria-label={m.name} onCheckedChange={(v) => toggle(m, v)} />
-                      <Button variant="ghost" size="icon" aria-label={`Параметри: ${m.name}`} title="Параметри" onClick={() => setOpenId(m.id)}>
-                        <SlidersHorizontal />
-                      </Button>
-                    </div>
-                  ))}
-                {!list.data.some((m) => m.place === place) && <p className="m-0 px-4 py-3 text-muted-foreground">Не підключено</p>}
-              </section>
-            ))}
+        <div className="grid min-h-0 flex-1 grid-cols-[380px_minmax(0,1fr)] gap-4 phone:block phone:min-h-fit">
+          <nav aria-label="Модулі" className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg border bg-card', id && 'phone:hidden')}>
+            <h2 className="m-0 flex h-10 flex-none items-center border-b bg-muted px-4 text-sm font-semibold phone:hidden">Модулі</h2>
+            <div className="min-h-0 flex-1 overflow-auto pb-2">
+              {GROUPS.map((g) => (
+                <section key={g.title} aria-label={g.title}>
+                  <h3 className="m-0 px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">{g.title}</h3>
+                  {list.data
+                    .filter((m) => g.types.includes(m.type))
+                    .map((m) => (
+                      <div key={m.id} className={cn('relative flex min-h-11 items-center gap-2.5 px-4 hover:bg-accent/60', m === open && 'bg-accent shadow-[inset_3px_0_0_var(--primary)] phone:bg-transparent phone:shadow-none')}>
+                        {/* the link covers the row, the switch is over it */}
+                        <Link to={modulePath(m.id)} aria-current={m === open ? 'page' : undefined} className="min-w-0 flex-1 truncate text-sm font-medium text-foreground no-underline outline-none after:absolute after:inset-0 focus-visible:underline">
+                          {m.name}
+                        </Link>
+                        <StateChip m={m} />
+                        <span className="relative flex">{toggleOf(m)}</span>
+                      </div>
+                    ))}
+                </section>
+              ))}
+            </div>
+          </nav>
+          <div className={cn('flex min-h-0 flex-col gap-4 overflow-auto', !id && 'phone:hidden')}>
+            <Head m={open} toggle={toggleOf(open)} />
+            <Settings key={open.id} m={open} onConnect={() => setAdding(true)} onRemoved={() => void navigate('/system/modules', { replace: true })} />
+            <Card title="Де працює">
+              <dl className="m-0 text-sm">
+                {open.places.map((p) => (
+                  <div key={p.section} className="flex min-h-10 items-center justify-between gap-4 border-t px-4 py-1.5 first:border-t-0">
+                    <dt className="text-muted-foreground">{p.section}</dt>
+                    <dd className="m-0 text-right">{p.adds}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+            {open.type === 'ai' && <AiLog />}
           </div>
-          {open && <ModuleCard key={open.id} m={open} onConnect={() => setAdding(true)} />}
         </div>
       )}
-      {adding && <AddModule onClose={() => setAdding(false)} onAdded={(m) => (setAdding(false), setOpenId(m.id))} />}
+      {adding && <AddProgram onClose={() => setAdding(false)} onAdded={(p) => (setAdding(false), void navigate(modulePath(p.id)))} />}
+      {off && <SwitchOff m={off} onClose={() => setOff(null)} />}
+    </BarSlot.Provider>
+  )
+}
+
+function Head({ m, toggle }: { m: SystemModule; toggle: React.ReactNode }) {
+  const check = useCheckModule()
+  return (
+    <div className="flex min-h-9 flex-none items-center gap-3 phone:flex-wrap">
+      <h2 className="m-0 text-base font-semibold">{m.name}</h2>
+      <StateChip m={m} />
+      <span className="num min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{m.checkedAt && `Перевірено ${formatDateTime(m.checkedAt)}`}</span>
+      {/* the terminal and the import have nothing to ask */}
+      {!(m.type === 'payment' && m.confirm === 'manual') && m.type !== 'import' && (
+        <Button variant="outline" className="phone:order-last phone:w-full" disabled={m.state === 'none' || check.isPending} onClick={() => void attempt('Не перевірено')(check.mutateAsync(m.id), (r) => (r.ok ? toast.success(`${m.name}: звʼязок є`) : toast.error(`${m.name} не відповідає`, { description: r.text })))}>
+          {check.isPending ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+          Перевірити звʼязок
+        </Button>
+      )}
+      {toggle}
     </div>
   )
 }
 
-function ModuleCard({ m, onConnect }: { m: SystemModule; onConnect: () => void }) {
-  const colors = useDesignSettings().data?.colors ?? []
-  const save = useSaveModule()
-  const check = useCheckModule()
-  const remove = useRemoveModule()
-  const [values, setValues] = useState(m.values)
-  const facts: [string, string][] = [
-    ['Джерело', m.source || 'Не підключено'],
-    ['Версія', m.version || '—'],
-    ['Остання перевірка', m.checkedAt ? formatDateTime(m.checkedAt) : '—'],
-  ]
+/** the type of a module decides what is set up */
+function Settings({ m, onConnect, onRemoved }: { m: SystemModule; onConnect: () => void; onRemoved: () => void }) {
+  switch (m.type) {
+    case 'fiscal':
+      return (
+        <>
+          <MoneyConnections service="prro" />
+          <ReceiptRules />
+        </>
+      )
+    case 'payment':
+      return (
+        <>
+          <EmptyBar />
+          {m.method === 'card' ? <TerminalCard /> : <MoneyConnections service={m.method satisfies ServiceId} />}
+        </>
+      )
+    case 'bankFeed':
+      return (
+        <>
+          <MoneyConnections service={m.bank} />
+          <StatementRules bank={m.bank} />
+        </>
+      )
+    case 'delivery':
+      return <DeliveryCard />
+    case 'channel':
+      return (
+        <>
+          <EmptyBar />
+          {m.channel === 'sms' ? <KeyCard id="sms" /> : <ChannelCard channel={m.channel} />}
+        </>
+      )
+    case 'documents':
+      return (
+        <>
+          <EmptyBar />
+          <EdoCard />
+        </>
+      )
+    case 'ai':
+      return <AiCard />
+    case 'file':
+      return <ProgramCard p={m.program} onConnect={onConnect} onRemoved={onRemoved} />
+    case 'import':
+      return (
+        <>
+          <EmptyBar />
+          <ImportCard on={m.enabled} />
+        </>
+      )
+    case 'signIn':
+      return (
+        <>
+          <EmptyBar />
+          <KeyCard id="google" />
+        </>
+      )
+  }
+}
+
+/** the terminal is the monobank app on a phone: it has no key, a person confirms the payment */
+function TerminalCard() {
+  const mono = useModuleOn()('mono')
   return (
-    <section aria-label={m.name} className="overflow-hidden rounded-lg border bg-card">
-      <div className="card-head">
-        <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-semibold">{m.name}</h2>
-        {!m.builtin && m.source && (
-          <Button variant="ghost" size="icon-sm" aria-label="Прибрати модуль" title="Прибрати модуль" disabled={remove.isPending} onClick={() => remove.mutate(m.id, { onSuccess: () => toast.success(`«${m.name}» прибрано`), onError: failed })}>
-            <Trash2 />
-          </Button>
-        )}
-      </div>
-      <div className="flex flex-col gap-4 p-4">
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-          {facts.map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-muted-foreground">{k}</dt>
-              <dd className="num m-0 text-right break-words">{v}</dd>
-            </div>
-          ))}
-        </dl>
-        {m.params.length > 0 && (
-          <>
-            <h3 className="m-0 text-sm font-semibold">Типові значення</h3>
-            <ParamFields params={m.params} values={values} colors={colors} onChange={setValues} />
-          </>
-        )}
-        {m.source ? (
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="outline" disabled={check.isPending} onClick={() => check.mutate(m.id, { onSuccess: (r) => (r.status === 'silent' ? toast.error('Програма не відповідає') : toast.success('Модуль відповідає')), onError: failed })}>
-              {check.isPending && <LoaderCircle className="animate-spin" />}
-              Перевірити звʼязок
-            </Button>
-            {m.params.length > 0 && (
-              <Button disabled={save.isPending || values === m.values} onClick={() => save.mutate({ id: m.id, values }, { onSuccess: () => toast.success('Типові значення збережено'), onError: failed })}>
-                Застосувати
-              </Button>
-            )}
-          </div>
-        ) : (
-          <Button variant="outline" onClick={onConnect}>
-            <Plus />
-            Підключити
-          </Button>
-        )}
-      </div>
-    </section>
+    <Card title="Підключення">
+      <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 p-4 text-sm">
+        <dt className="text-muted-foreground">Пристрій</dt>
+        <dd className="m-0 text-right">Застосунок monobank на телефоні</dd>
+        <dt className="text-muted-foreground">Підтвердження оплати</dt>
+        <dd className="m-0 text-right">Вручну в замовленні або касі</dd>
+        <dt className="text-muted-foreground">Звіряння виплат</dt>
+        <dd className="m-0 text-right">{mono ? 'За випискою monobank' : 'Вручну, виписку monobank вимкнено'}</dd>
+      </dl>
+    </Card>
   )
 }
 
-const TYPE_NOTE = (p: ModuleManifest['params'][number]) =>
-  p.type === 'number' ? `${p.min}–${p.max} ${p.unit}, типово ${p.default}` : p.type === 'select' ? p.options.map((o) => o.label.toLowerCase()).join(', ') : p.type === 'switch' ? (p.default ? 'типово так' : 'типово ні') : 'колір'
-
-function AddModule({ onClose, onAdded }: { onClose: () => void; onAdded: (m: SystemModule) => void }) {
-  const [url, setUrl] = useState('')
-  const [key, setKey] = useState('')
-  const [found, setFound] = useState<ModuleManifest | null>(null)
-  const [problem, setProblem] = useState<string | null>(null)
-  const [asking, setAsking] = useState(false)
-  const add = useAddModule()
-  const ask = async () => {
-    setAsking(true)
-    setProblem(null)
-    try {
-      setFound(await askModule({ url: url.trim(), key }))
-    } catch (e) {
-      setFound(null)
-      setProblem((e as Error).message)
-    } finally {
-      setAsking(false)
-    }
-  }
-  const place = PLACES.find((p) => p.place === found?.place)?.title.toLowerCase()
-  const defaults = found && defaultsOf(found.params)
+function ImportCard({ on }: { on: boolean }) {
+  const navigate = useNavigate()
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[520px]">
-        <DialogHeader>
-          <DialogTitle>Підключити модуль</DialogTitle>
-          <DialogDescription className="sr-only">Адреса програми й ключ доступу</DialogDescription>
-        </DialogHeader>
-        <form
-          className="flex flex-col gap-4"
-          style={{ '--field-bg': 'var(--background)' } as React.CSSProperties}
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (url.trim() && !asking) void ask()
-          }}
-        >
-          <div className="flex items-end gap-2">
-            <Field label="Адреса" className="flex-1">
-              <Input autoFocus aria-label="Адреса" aria-invalid={problem !== null || undefined} aria-describedby={problem ? 'module-problem' : undefined} value={url} onChange={(e) => (setUrl(e.target.value), setFound(null), setProblem(null))} placeholder="http://192.168.1.20:8090" />
-            </Field>
-            <Button type="submit" variant="outline" className="h-10" disabled={!url.trim() || asking}>
-              {asking && <LoaderCircle className="animate-spin" />}
-              Перевірити
-            </Button>
-          </div>
-          {problem && (
-            <p id="module-problem" role="alert" className="-mt-2 mb-0 text-[13px] text-destructive">
-              {problem}
-            </p>
-          )}
-          <Field label="Ключ доступу">
-            <Input type="password" autoComplete="off" aria-label="Ключ доступу" value={key} onChange={(e) => setKey(e.target.value)} />
-          </Field>
-        </form>
-        {found && defaults && (
-          <section aria-label={found.name} className="overflow-hidden rounded-lg border">
-            <div className="flex flex-col px-4 py-3">
-              <b className="font-semibold">{found.name}</b>
-              <span className="text-[13px] text-muted-foreground">
-                Версія {found.version} · {place}
-              </span>
-            </div>
-            {found.params.length > 0 && (
-              <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-t px-4 py-3 text-[13px]">
-                {found.params.map((p) => (
-                  <div key={p.key} className="contents">
-                    <dt className="text-muted-foreground">{p.label}</dt>
-                    <dd className="num m-0 text-right">{TYPE_NOTE(p)}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Скасувати
-          </Button>
-          <Button
-            disabled={!found || add.isPending}
-            onClick={() =>
-              add.mutate(
-                { url: url.trim(), key },
-                {
-                  onSuccess: (m) => {
-                    toast.success(`«${m.name}» підключено`, { description: m.enabled ? undefined : 'Місце зайняте, тому модуль вимкнено' })
-                    onAdded(m)
-                  },
-                  onError: failed,
-                },
-              )
-            }
-          >
-            Підключити
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <Card title="Перенесення">
+      <div className="flex items-center justify-between gap-4 p-4">
+        <span className="text-sm">Клієнти, номенклатура, замовлення</span>
+        <Button disabled={!on} onClick={() => void navigate('/system/settings/import-baf')}>
+          Імпорт з BAF
+        </Button>
+      </div>
+    </Card>
   )
 }

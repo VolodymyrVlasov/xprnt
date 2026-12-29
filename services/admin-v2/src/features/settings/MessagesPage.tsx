@@ -12,6 +12,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { useMessageSettings, useSaveMessages } from './api'
 import { EVENT_KEYS, EVENTS, fillMessage, messagesError, MODE_LABEL, SAMPLE, templateError, VAR_LABEL, varsOf } from './model'
 import { Pick } from './Pick'
+import { useModuleOn } from '@/features/modules/api'
 import { SaveBar, SettingsPage } from './SettingsShell'
 import { HEAD, ROW } from './table'
 import type { MessageSettings, MessageTemplate, MessageVar } from './types'
@@ -27,6 +28,9 @@ export function MessagesPage() {
   usePageTitle('Налаштування: повідомлення')
   const saved = useMessageSettings().data
   const save = useSaveMessages()
+  const moduleOn = useModuleOn()
+  // the chosen way stays in the list even if its module is off
+  const spare = (chosen: string) => SPARE.filter((x) => x.value === chosen || moduleOn(x.value))
   const { value: s, dirty, up, reset } = useDraft(saved)
   const [edit, setEdit] = useState<MessageTemplate | null>(null)
   const put = (t: MessageTemplate) => up((v) => ({ ...v, templates: v.templates.map((x) => (x.event === t.event ? t : x)) }))
@@ -72,8 +76,8 @@ export function MessagesPage() {
           <div className="grid flex-none grid-cols-2 phone:grid-cols-1 items-start gap-4">
             <Card title="Куди">
               <div className="flex flex-col gap-4 p-4">
-                <Pick label="Спершу" value={s.first} options={[{ value: 'last', label: 'Канал останнього звʼязку' }, ...SPARE]} onPick={(first) => set({ first })} />
-                <Pick label="Якщо туди не можна" value={s.spare} options={[...SPARE]} onPick={(spare) => set({ spare })} />
+                <Pick label="Спершу" value={s.first} options={[{ value: 'last', label: 'Канал останнього звʼязку' }, ...spare(s.first)]} onPick={(first) => set({ first })} />
+                <Pick label="Якщо туди не можна" value={s.spare} options={spare(s.spare)} onPick={(spare) => set({ spare })} />
               </div>
             </Card>
             <Card title="Коли">
