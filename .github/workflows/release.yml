@@ -1,0 +1,34 @@
+name: Release
+
+# A merge into main tags the first version of releases.json and publishes its list of changes.
+# A push that brings no new version changes nothing.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: services/admin-v2/src/features/about/releases.json
+        run: |
+          tag="v$(jq -er '.[0].version' "$FILE")"
+          if git ls-remote --exit-code origin "refs/tags/$tag" > /dev/null; then
+            echo "$tag exists, nothing to release"
+            exit 0
+          fi
+          jq -r '.[0] as $r
+            | ($r.note // empty),
+              ({new: "Нове", better: "Покращено", fixed: "Виправлено"} | to_entries[]
+                | .key as $k | .value as $label
+                | [$r.changes[] | select(.type == $k)] | select(length > 0)
+                | "\n## \($label)", (.[] | "- " + (if .title then "**\(.title).** " else "" end) + .text))' "$FILE" > notes.md
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file notes.md
