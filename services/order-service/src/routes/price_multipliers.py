@@ -12,7 +12,7 @@ router = APIRouter(prefix="/price-multipliers", tags=["price-multipliers"])
 
 
 @router.get("/", response_model=list[PriceMultiplierResponse])
-async def list_price_multipliers(db: AsyncSession = Depends(get_db)):
+async def list_price_multipliers(db: AsyncSession = Depends(get_db), _: Users = Depends(require_role("manager", "admin"))):
     return await price_multiplier_repo.get_all(db, limit=100)
 
 
@@ -26,7 +26,9 @@ async def create_price_multiplier(
 
 
 @router.get("/{id}", response_model=PriceMultiplierResponse)
-async def get_price_multiplier(id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+async def get_price_multiplier(
+    id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(require_role("manager", "admin"))
+):
     obj = await price_multiplier_repo.get(db, id)
     if not obj:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Price multiplier not found")

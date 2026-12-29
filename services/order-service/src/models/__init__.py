@@ -23,3 +23,6 @@ from src.models.payment import Payments  # noqa: F401
 from src.models.delivery import Deliveries  # noqa: F401
 from src.models.order import Comments, OrderNumbers, OrderPaths, Orders, SuperOrders  # noqa: F401
 from src.models.staff import Branches, Employees, OwnCompanies, RoleRights, Shifts, UserSessions, WorkSchedules  # noqa: F401
+from src.models.office import DictionaryRows, ExchangeRates, RateRules  # noqa: F401
+from src.models.equipment import Equipment, EquipmentEvents, EquipmentFolders, StoredFiles  # noqa: F401
+from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices  # noqa: F401

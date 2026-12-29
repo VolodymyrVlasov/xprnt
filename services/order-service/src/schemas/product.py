@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from decimal import Decimal
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -36,7 +35,6 @@ class PriceResponse(BaseModel):
 
     id: uuid.UUID
     product_id: uuid.UUID
-    prime_cost_eur: Optional[Decimal] = None
     values: list | None = None
     start_at: datetime | None = None
     finish_at: datetime | None = None

@@ -39,10 +39,14 @@ class Settings(BaseSettings):
     OTP_RESEND_COOLDOWN_SECONDS: int = 60
 
     # Internal service URLs
-    DESIGN_SERVICE_URL: str = "http://design-service:8001"
+    DESIGN_SERVICE_URL: str = "http://design-service:8000"
 
-    # Exchange rate fallback (EUR → UAH)
+    # Rates until the National Bank has answered or the admin has set the own ones
     EUR_UAH_RATE: Decimal = Decimal("43.50")
+    USD_UAH_RATE: Decimal = Decimal("41.50")
+
+    # Pictures, photos and training files of the admin panel
+    FILES_DIR: str = "files"
 
     @model_validator(mode="after")
     def _own_secret(self) -> "Settings":
