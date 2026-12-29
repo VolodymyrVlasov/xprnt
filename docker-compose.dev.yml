@@ -186,10 +186,12 @@ services:
       - ./services/admin-v2/src:/app/src
       - ./services/admin-v2/public:/app/public
     environment:
-      # Clickable prototype: every /api/v1/* call is answered by MSW in the browser.
+      # Clickable prototype: /api/v1/* calls are answered by MSW in the browser.
       - VITE_USE_MOCKS=true
+      # Sections answered by order-service instead, by comma: people. Empty — the whole prototype on samples.
+      - VITE_REAL_API=${VITE_REAL_API:-}
       - VITE_IDLE_MINUTES=15
-      # Used only when mocks are switched off (Vite proxy /api → order-service).
+      # Used by VITE_REAL_API and when mocks are switched off (Vite proxy /api → order-service).
       - VITE_API_TARGET=http://order-service:8000
     networks:
       - xprnt-network
