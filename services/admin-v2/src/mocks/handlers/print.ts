@@ -8,6 +8,8 @@ import type { Order, User } from '@/types'
 
 import { db, saveDb } from '../db'
 import { find as findMerged } from '../mergedStore'
+import { docDate, docState, hasDocs, rowsOf, sendDoc } from '../orderDocs'
+import { dropDocOffer } from '../outbox'
 import * as store from '../printStore'
 import { receiptView } from './money'
 import { clientOf, logMerged, orderItemsOf } from './orderDoc'
@@ -27,7 +29,35 @@ const receiptsOf = (o: Order) =>
     .sort((a, b) => b.at.localeCompare(a.at))
     .map(receiptView)
 
+/** the order as it was then stays here, the page gets only whether it has changed */
+const issuedOf = (o: Order) => db.printForms.filter((f) => f.ref === o.number).map(({ state, ...f }) => ({ ...f, changed: Boolean(state && state !== docState(o)) }))
+
 export const printHandlers = [
+  /** the invoice and the waybill of an order paid by bank transfer (Doc-Order) */
+  http.get(
+    `${API}/orders/:ref/documents`,
+    handle(({ params, user }) => {
+      if (!prices(user)) return denied()
+      const o = orderBy(decodeURIComponent(String(params.ref)))
+      return o ? HttpResponse.json(hasDocs(o) ? rowsOf(o) : []) : error(404, 'Замовлення не знайдено')
+    }),
+  ),
+  http.post(
+    `${API}/orders/:ref/documents/:kind/send`,
+    handle(({ params, user }) => {
+      if (!prices(user)) return denied()
+      const o = orderBy(decodeURIComponent(String(params.ref)))
+      const row = o && hasDocs(o) ? rowsOf(o).find((r) => r.kind === params.kind) : undefined
+      if (!o || !row) return error(404, 'Документ не знайдено')
+      if (!row.edo) return error(409, 'Вчасно.ЕДО недоступний для цього клієнта або компанії')
+      if (!row.date) return error(409, 'Накладна створюється, коли замовлення готове')
+      sendDoc(o, row.kind, `${user.name} ${user.lastname ?? ''}`.trim())
+      dropDocOffer(o, row.kind)
+      logMerged(o, user, `${FORM_LABEL[row.kind]} № ${row.number} надіслано у Вчасно.ЕДО`)
+      saveDb()
+      return HttpResponse.json(rowsOf(o))
+    }),
+  ),
   /** `refs` — numbers of orders, `merged` — number of a super-order */
   http.get(
     `${P}/documents`,
@@ -36,7 +66,7 @@ export const printHandlers = [
       const s = merged ? findMerged(db, merged) : undefined
       const orders = list(url, 'refs').map(orderBy)
       if ((merged && !s) || orders.some((o) => !o) || (!merged && !orders.length)) return error(404, 'Замовлення не знайдено')
-      const docs: PrintDoc[] = s ? [store.mergedDoc(db, s, (o) => orderItemsOf(o.id))] : orders.map((o) => ({ ...store.orderDoc(db, o!, clientOf(o!), orderItemsOf(o!.id)), receipts: receiptsOf(o!) }))
+      const docs: PrintDoc[] = s ? [store.mergedDoc(db, s, (o) => orderItemsOf(o.id))] : orders.map((o) => ({ ...store.orderDoc(db, o!, clientOf(o!), orderItemsOf(o!.id)), ...(!o!.super_order_id && { dates: { invoice: docDate(o!, 'invoice'), waybill: docDate(o!, 'waybill') } }), issued: issuedOf(o!), receipts: receiptsOf(o!) }))
       const all = prices(user)
       if (s && !all) return denied()
       return HttpResponse.json({ sellers: all ? store.sellersOf(db) : [], docs: all ? docs : docs.map(store.withoutPrices) } satisfies PrintPack)
@@ -79,11 +109,13 @@ export const printHandlers = [
       const author = `${user.name} ${user.lastname ?? ''}`.trim()
       const at = now().toISOString()
       for (const f of forms) {
-        const first = store.issue(db, { ...f, number: f.number.trim(), at, author })
-        const text = `${first ? 'Створено друковану форму' : 'Повторно надруковано форму'} «${FORM_LABEL[f.kind]}» № ${f.number.trim()}`
         const o = orderBy(f.ref)
-        if (o) logMerged(o, user, text)
-        else findMerged(db, f.ref)?.history.push({ id: crypto.randomUUID(), at, author, text })
+        const first = store.issue(db, { ...f, number: f.number.trim(), at, author, ...(o && { state: docState(o) }) })
+        const text = `${first ? 'Створено друковану форму' : 'Повторно надруковано форму'} «${FORM_LABEL[f.kind]}» № ${f.number.trim()}`
+        if (o) {
+          logMerged(o, user, text)
+          if (f.kind === 'invoice' || f.kind === 'waybill') dropDocOffer(o, f.kind)
+        } else findMerged(db, f.ref)?.history.push({ id: crypto.randomUUID(), at, author, text })
       }
       saveDb()
       return new HttpResponse(null, { status: 204 })

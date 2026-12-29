@@ -1,4 +1,4 @@
-import { Banknote, ChevronRight, CreditCard, FileText, Folder, Hash, History, Landmark, Mail, Printer, ReceiptText, RefreshCw, Send, Trash2, TriangleAlert, UserRound, Wallet } from 'lucide-react'
+import { Banknote, ChevronRight, CreditCard, FileText, Folder, Hash, History, Landmark, Printer, ReceiptText, RefreshCw, Send, Trash2, TriangleAlert, UserRound, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -13,16 +13,17 @@ import { attempt } from '@/features/money/form'
 import { printReceipt } from '@/features/money/print'
 import type { OrderMoney, Payment } from '@/features/money/types'
 import { useModuleOn } from '@/features/modules/api'
-import { formatDateTime, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
+import { openPrint, useOrderDocs, useSendDoc } from '@/features/print-forms/api'
+import { FORM_LABEL } from '@/features/print-forms/model'
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import type { Order } from '@/types'
 
 import { MegaTop } from './MegaMenu'
 import { IcoTile, Line, SecHead, Stages } from './parts'
 
-function Act({ icon: Icon, label, onClick }: { icon: typeof Printer; label: string; onClick?: () => void }) {
+function Act({ icon: Icon, label, disabled, onClick }: { icon: typeof Printer; label: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <Button variant="outline" size="icon-sm" aria-label={label} title={label} onClick={onClick ?? (() => notImplemented(label))}>
+    <Button variant="outline" size="icon-sm" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       <Icon />
     </Button>
   )
@@ -97,7 +98,7 @@ export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: O
           <Payments money={m} editable={editable} />
         </div>
         <div className="flex max-h-56 flex-col gap-1.5 overflow-auto">
-          {bank ? <BankDocs order={order} /> : <Receipts receipts={receipts} />}
+          {bank ? <BankDocs number={order.number} /> : <Receipts receipts={receipts} />}
         </div>
       </div>
     </>
@@ -212,29 +213,36 @@ function Receipts({ receipts }: { receipts: OrderMoney['receipts'] }) {
   )
 }
 
-function BankDocs({ order }: { order: Order }) {
-  const edo = useModuleOn()('edo')
+/** the invoice and the waybill: no file is kept, a sheet is made again from the number and the date (Doc-Order) */
+export function BankDocs({ number }: { number: string }) {
+  const rows = useOrderDocs(number).data ?? []
+  const send = useSendDoc(number)
+  if (!rows.length) return null
   return (
     <>
       <SecHead icon={<Folder />}>Документи</SecHead>
-      {[
-        ['Рахунок-фактура', `СФ-${order.order_number_id}`],
-        ['Видаткова накладна', `РН-${order.order_number_id}`],
-      ].map(([t, n]) => (
-        <button key={n} type="button" onClick={() => notImplemented(`${t} № ${n}`)} className="flex cursor-pointer items-center gap-2 rounded-md border-none bg-transparent p-1 text-left hover:bg-accent">
-          <FileText className="size-4 flex-none text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate text-[13px]">
-            {t} № {n}
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground" />
-        </button>
+      {rows.map((d) => (
+        <div key={d.kind} className="flex items-start gap-2 border-b py-1 last:border-b-0">
+          <FileText className="mt-0.5 size-4 flex-none text-muted-foreground" />
+          <div className="min-w-0 flex-1 text-[13px]">
+            <div className="num">
+              {FORM_LABEL[d.kind]} № {d.number}
+              {d.date && ` від ${formatDate(d.date)}`}
+            </div>
+            <div className="num text-xs text-muted-foreground">{d.sent ? `Надіслано у Вчасно ${formatDateTime(d.sent.at)}` : d.made ? `Надруковано ${formatDateTime(d.made.at)}` : d.date ? 'Ще не надруковано' : 'Дата — коли замовлення буде готове'}</div>
+            {d.changed && (
+              <div role="status" className="flex items-center gap-1 text-xs text-warning">
+                <TriangleAlert className="size-3" />
+                Замовлення змінено після цього
+              </div>
+            )}
+          </div>
+          <div className="flex flex-none gap-1">
+            <Act icon={Printer} label={`Друкувати: ${FORM_LABEL[d.kind]}`} onClick={() => openPrint({ type: 'orders', form: d.kind, refs: [number] })} />
+            {d.edo && d.date && <Act icon={Send} label={`${d.sent ? 'Надіслати ще раз' : 'Надіслати'} у Вчасно: ${FORM_LABEL[d.kind]}`} disabled={send.isPending} onClick={() => void attempt('Не надіслано у Вчасно')(send.mutateAsync(d.kind), () => toast.success('Надіслано у Вчасно.ЕДО'))} />}
+          </div>
+        </div>
       ))}
-      <div className="mt-1 flex gap-1.5">
-        <Act icon={Printer} label="Друк рахунку" />
-        <Act icon={ReceiptText} label="Друк накладної" />
-        <Act icon={Mail} label="Надіслати e-mail" />
-        {edo && <Act icon={Send} label="Надіслати у Вчасно.ЕДО" />}
-      </div>
     </>
   )
 }

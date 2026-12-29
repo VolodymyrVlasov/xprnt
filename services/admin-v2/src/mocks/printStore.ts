@@ -181,6 +181,6 @@ export function mainCompany(db: PrintDb, entries: Entry[]): string {
 export function issue(db: PrintDb, f: IssuedForm): boolean {
   const i = db.printForms.findIndex((x) => x.kind === f.kind && x.ref === f.ref && x.number === f.number)
   if (i < 0) db.printForms.push(f)
-  else db.printForms[i] = { ...f, at: db.printForms[i].at, author: db.printForms[i].author }
+  else db.printForms[i] = { ...f, at: db.printForms[i].at, author: db.printForms[i].author, sent: f.sent ?? db.printForms[i].sent }
   return i < 0
 }

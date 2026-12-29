@@ -19,14 +19,14 @@ import { visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
 import { startBlock } from '../contractStore'
 import { autoCollect, find as findMerged, infoFor, onContract, removeOrder } from '../mergedStore'
-import { actOutbox, autoMessage, outboxOf, settleOutbox } from '../outbox'
+import { actOutbox, autoDoc, autoMessage, outboxOf, settleOutbox } from '../outbox'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
 import { messageFor, putInChat, stateOf } from '../orderMessages'
 import { checkForm, logForced } from '../aiModel'
 import { viewOf } from '../chatModel'
 import { chatStore } from '../chatStore'
-import { missingAt, planItemsOf } from '../production'
+import { missingAt, planItemsOf, readyBySchedule } from '../production'
 import { syncOrder } from '../prepressStore'
 import { sourceIndex } from '../products'
 import { materialsToAsk, writeOffCanceled } from '../stockStore'
@@ -123,10 +123,28 @@ export function logProduction(orderRef: string, user: User, text: string): Order
   }
   return o
 }
+/** documents of an order paid by bank transfer: the invoice once it is an order, the waybill on the day it is ready */
+export function docsAfter(o: Order, user: User, from: OrderStatus) {
+  if ((from === 'calculation' || from === 'remind') && stageIndex(o.status) > 0) autoDoc(o, user, 'invoice')
+  const done = stageIndex('done')
+  if (stageIndex(from) < done && stageIndex(o.status) >= done) {
+    o.ready_at = now().toISOString()
+    autoDoc(o, user, 'waybill')
+  }
+}
+/** the exact time after the payment: the promised one if the workshop still can, else the nearest by the schedule */
+function exactReady(o: Order, user: User) {
+  const { at } = readyBySchedule(o)
+  if (!at) return
+  if (o.finish_at !== at) log(o, user, { group: 'status', text: 'Дедлайн за графіком після оплати', old: o.finish_at ?? '—', new: at })
+  o.finish_at = at
+  o.deadline_has_time = true
+}
 /** a paid order goes into work by itself, once a manager has accepted it; the client is told, unless one invoice pays for several */
 export function afterPaid(o: Order, user: User) {
   if (o.payment_status !== 'paid' || !o.manager_id) return
   if (o.status === 'paid') {
+    exactReady(o, user)
     o.status = 'execution'
     o.auto_started = true
     log(o, user, { group: 'status', text: 'Оплачено, взято в роботу автоматично', from: 'paid', to: 'execution' })
@@ -256,6 +274,7 @@ export const orderDocHandlers = [
         log(o, user, { group: 'status', text: 'Стан змінено', from, to: b.status, skipped: skipped.length ? skipped : undefined })
         if (b.status === 'paid') afterPaid(o, user)
         else autoMessage(o, user, eventOf(b.status, o.delivery.type))
+        docsAfter(o, user, from)
       }
       saveDb()
       return HttpResponse.json(buildDoc(o, user))
@@ -296,6 +315,7 @@ export const orderDocHandlers = [
       if (b.payment_method) {
         field('Оплата', o.payment_method ?? '—', b.payment_method)
         o.payment_method = b.payment_method
+        if (o.status !== 'calculation' && o.status !== 'remind') autoDoc(o, user, 'invoice')
       }
       if (b.organization_id) {
         const name = (id: string) => shortNameOf(id) ?? '—'
