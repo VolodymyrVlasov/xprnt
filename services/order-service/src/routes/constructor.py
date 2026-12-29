@@ -183,9 +183,10 @@ async def _fill(db: AsyncSession, p: ConstructorProducts, b: ProductInput, user:
     p.updated_by = cnst.short_author(user)
 
 
-async def _commit(db: AsyncSession) -> None:
+async def _flush(db: AsyncSession) -> None:
+    """The names are unique in the database, so two people cannot take one at the same time."""
     try:
-        await db.commit()
+        await db.flush()
     except IntegrityError:
         raise conflict("Виріб з такою назвою вже є в цій категорії")
 
@@ -196,12 +197,9 @@ async def create(body: ProductInput, db: AsyncSession = Depends(get_db), user: U
     p = ConstructorProducts(id=uuid.uuid4(), status="draft")
     await _fill(db, p, body, user)
     db.add(p)
-    try:
-        await db.flush()
-    except IntegrityError:
-        raise conflict("Виріб з такою назвою вже є в цій категорії")
+    await _flush(db)
     cnst.log_created(db, p, user)
-    await _commit(db)
+    await db.commit()
     return SaveResult(product=_detail(p), validation=None)
 
 
@@ -227,6 +225,7 @@ async def save(id_: uuid.UUID, body: ProductInput, db: AsyncSession = Depends(ge
     p = await _product(db, id_, lock=True)
     was = copy.deepcopy(cnst.as_json(p))
     await _fill(db, p, body, user)
+    await _flush(db)
     p.status = body.status
     src = await build_sources(db)
     validation = None
@@ -239,7 +238,7 @@ async def save(id_: uuid.UUID, body: ProductInput, db: AsyncSession = Depends(ge
         failed = body.status == "enabled" and p.status != "enabled"
         cnst.log(db, p, full_name(user), "Змінено виріб, калькулятор вимкнено через помилки" if failed else "Змінено виріб", changes)
     p.updated_at = datetime.now(tz=KYIV)
-    await _commit(db)
+    await db.commit()
     return SaveResult(product=_detail(p), validation=validation)
 
 
@@ -255,9 +254,9 @@ async def duplicate(id_: uuid.UUID, db: AsyncSession = Depends(get_db), user: Us
     values = {a.key: copy.deepcopy(getattr(src, a.key)) for a in ConstructorProducts.__mapper__.column_attrs if a.key not in own}
     p = ConstructorProducts(**values, id=uuid.uuid4(), name=name, name_key=name.lower(), status="draft", updated_by=cnst.short_author(user))
     db.add(p)
-    await db.flush()
+    await _flush(db)
     cnst.log_created(db, p, user, copy_of=src.name)
-    await _commit(db)
+    await db.commit()
     return _detail(p)
 
 
