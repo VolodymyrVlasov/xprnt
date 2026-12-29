@@ -1,6 +1,6 @@
 # Система → Працівники: люди, зміни, графіки роботи, операції й норми
 
-Екрани: [Emp-List](../screens/Emp-List.html) · [Emp-Card](../screens/Emp-Card.html) · [Emp-Shifts](../screens/Emp-Shifts.html) · [Emp-Shifts-Day](../screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](../screens/Emp-Shifts-Auto.html) · [Emp-Schedules](../screens/Emp-Schedules.html) · [Emp-Schedule-Edit](../screens/Emp-Schedule-Edit.html) · [Emp-Ops](../screens/Emp-Ops.html) · [Help-Employees](../screens/Help-Employees.html)
+Екрани: [Emp-List](../screens/Emp-List.html) · [Emp-Card](../screens/Emp-Card.html) · [Emp-Shifts](../screens/Emp-Shifts.html) · [Emp-Shifts-Day](../screens/Emp-Shifts-Day.html) · [Emp-Shifts-Auto](../screens/Emp-Shifts-Auto.html) · [Emp-Schedules](../screens/Emp-Schedules.html) · [Emp-Schedule-Edit](../screens/Emp-Schedule-Edit.html) · [Emp-Ops](../screens/Emp-Ops.html) · [Emp-Access](../screens/Emp-Access.html) · [Emp-Access-States](../screens/Emp-Access-States.html) · [Help-Employees](../screens/Help-Employees.html)
 
 Пакет від 28.12.2026, xprnt.css v57. Закодовано на тестових даних. Планування — [08-rsch.md](08-rsch.md).
 
@@ -13,6 +13,15 @@
 - ОПЕРАЦІЇ Й НОРМИ: рядки збираються самі з номенклатури й обладнання (режими машин, покриття, роботи, чашки, пакування). Час = підготовка + кількість / швидкість, угору до 10 хв. Клітинка людини: Виконує → Підміна → —. Немає виконавця — попередження, операцію не можна запланувати.
 - Дані: GET /employees, PUT /employees/{id|new}, PUT|DELETE /work-schedules/{id}, PUT /shifts/{employeeId}/{day}, POST /shifts/distribute, GET|PUT /work-ops.
 ```
+
+## Вхід у систему (29.12.2026, працює з order-service)
+- Картка «Вхід у систему»: перемикач, «Права» (роль), стан. «Посилання» копіює адресу `/set-password#<код>`; поки воно діє, повторне копіювання дає те саме. Діє 7 днів і один раз.
+- Людина задає пароль (щонайменше 8 знаків) і одразу входить. «Скинути пароль» завершує всі сеанси й дає нове посилання.
+- Вимкнений вхід закриває програму з першим же запитом, посилання й сеанси видаляються, картка лишається. Причину бачить лише той, хто ввів правильний пароль.
+- 5 неправильних паролів — 15 хвилин паузи для цього e-mail. Відповідь для невідомого e-mail така сама.
+- Для входу потрібен e-mail. Свій вхід і свої права адміністратор змінити не може, тому адміністратор завжди є.
+- Перший адміністратор: `ADMIN_EMAIL`, посилання в журналі сервера; забутий пароль — `python -m src.admin_link EMAIL`.
+- Припущення: 7 днів, 5 спроб, 15 хвилин.
 
 ## Рішення Володимира (27.12.2026)
 - Графік пн–пт 10:00–19:00. Олександр і Діана друкують на всіх машинах; Павло й Володимир — резерв, їхні вільні години діляться порівну.
@@ -31,6 +40,10 @@
 - Ролі «Допечатка» (Олександр) і «Післядрук» (Діана) не змінено, хоча обоє друкують і роблять постобробку.
 
 ## Журнал змін
+
+29.12.2026 · Новий · Emp-Access, Emp-Access-States
+Картка «Вхід у систему», екран «Задайте пароль»; розділ переходить на order-service.
+Код: features/employees/AccessCard.tsx, features/auth/SetPasswordPage.tsx
 
 28.12.2026 · Новий · Emp-List, Emp-Card, Emp-Shifts, Emp-Shifts-Day, Emp-Shifts-Auto, Emp-Schedules, Emp-Schedule-Edit, Emp-Ops, Help-Employees
 Новий розділ на пʼятьох людей.

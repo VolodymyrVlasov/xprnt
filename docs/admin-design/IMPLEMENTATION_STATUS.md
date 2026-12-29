@@ -624,6 +624,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 
 ### Графік робіт і працівники (розділи 08, 31, модель — `features/production/types.ts`)
 - API вигадане: `GET /production/plan?from&to`, `POST /production/ready` {items, order?}, `PUT /production/tasks/{id}`, `GET / PUT /production/settings`; `GET /employees`, `PUT /employees/{id|new}`, `PUT / DELETE /work-schedules/{id}`, `PUT /shifts/{employeeId}/{day}`, `POST /shifts/distribute`, `GET / PUT /work-ops`.
+- **Є в order-service (29.12):** працівники, вхід, графіки, зміни, розподіл, філії — `VITE_REAL_API=people`. На прикладах лишаються план і `/work-ops`, тому ручне закріплення роботи зміна поки не знімає (`unpinned` завжди 0).
 - Планувальник і розподіл змін (`model/plan.ts`, `model/shifts.ts`) — чисті функції з тестами, їх має виконувати бекенд. Виріб замовлення має зберігати операції й обсяги (`work`), а початок і кінець операції мають відмічати в цеху: зараз це виводиться зі стану замовлення.
 
 ### Друковані форми (розділ 34, модель — `features/print-forms/types.ts`)
