@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 DEFAULT = json.loads((Path(__file__).parent.parent / "panel_default.json").read_text(encoding="utf-8"))
 SERVICES: dict[str, dict] = {m["id"]: m for m in DEFAULT["services"]}
 # modules with a key of their own: PUT /modules/{id}/key
+# «Нова Пошта» has its own form: services/delivery.py
 KEYED = ("sms", "google", "ai", "edo")
 # service of a company (money_connections) → its module; the keys are entered in money_settings.py
 MONEY = {"prro": "kasa", "privat": "privat", "mono": "mono", "liqpay": "liqpay", "monopay": "monopay"}
@@ -296,11 +297,13 @@ async def _ask(db: AsyncSession, module_id: str) -> Optional[str]:
             problem = await connections.sms(key, name)
         elif module_id == "google":
             problem = await connections.google(name, key, panel_callback())
+        elif module_id == "np":
+            problem = await connections.np(key)
         elif module_id == "edo":
             problem = await connections.edo(key)
         else:
             problem = await connections.claude(key)
-        if problem and module_id == "edo":
+        if problem and module_id in ("edo", "np"):
             company = await db.get(OwnCompanies, uuid.UUID(k.scope))
             return f"{company.name}: {problem}" if company else problem
         if problem:

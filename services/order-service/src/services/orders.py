@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.order import OrderComments, OrderEvents, OrderItems, Orders
+from src.models.shipment import Shipments
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
 from src.schemas.order import (
@@ -54,6 +55,7 @@ from src.services.order_base import (
     order_to_write,
     order_values,
     sees_prices,
+    service_log,
     seller_for,
     short_name,
     summary_of,
@@ -66,6 +68,10 @@ from src.services.production import executors_of
 from src.services.staff import bad, conflict, missing, my_branches, scope_of
 
 CHANNEL = {"site": "Сайт", "telegram": "Telegram", "viber": "Viber", "email": "E-mail", "offline": "Офлайн"}
+PARCEL = {
+    "created": "Очікує відправлення", "sent": "Відправлено", "transit": "У дорозі", "arrived": "Прибуло",
+    "courier": "У курʼєра", "received": "Отримано", "refused": "Відмова",
+}
 DELIVERY = {"np": "Нова Пошта", "pickup": "Самовивіз", "taxi": "Таксі"}
 BUSY = "Замовлення в роботі — вироби змінюються через «Створити на підставі»"
 
@@ -323,6 +329,9 @@ async def change_requisites(db: AsyncSession, user: Users, ref: str, b: Requisit
             raise conflict("«Терміново» змінюється лише в стані «Розрахунок»")
         o.urgent = b.is_urgent
     if b.delivery:
+        # the number belongs to the ТТН: requisites neither set nor lose it
+        if o.delivery.get("ttn"):
+            raise conflict(f"Спершу видаліть ТТН {o.delivery['ttn']}")
         new = delivery_at(b.delivery, branches[o.branch_id])
         log_field(db, o, user, "Доставка", delivery_text(o.delivery), delivery_text(new))
         o.delivery = new
@@ -416,7 +425,7 @@ def _copy_of(user: Users, o: Orders, items: list[OrderItems], **values: Any) -> 
         origin_id=o.id,
         manager_id=o.manager_id or user.id,
         manager_name=o.manager_name or full_name(user),
-        delivery={**o.delivery, "ttn": None},
+        delivery={k: v for k, v in o.delivery.items() if k != "manual"} | {"ttn": None},
         summary=summary_of(items),
         items=items,
         **values,
@@ -504,6 +513,14 @@ async def _go(db: AsyncSession, user: Users, o: Orders, to: str) -> None:
     if to == "paid":
         await pay_rest(db, user, o)
     _dates(o, before)
+
+
+def carried(db: AsyncSession, o: Orders, to: str, service: str, text: str) -> None:
+    """A delivery service has taken the parcel or handed it over."""
+    before = o.status
+    o.status, o.auto_started = to, False
+    _dates(o, before)
+    service_log(db, o, service, "status", text, **{"from": before, "to": to})
 
 
 async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput) -> OrderDoc:
@@ -663,6 +680,14 @@ async def related(db: AsyncSession, user: Users, ref: str) -> Related:
     prices = await sees_prices(db, user)
     money = await money_of(db, o) if prices else None
     tree = _money_nodes(money) if money else []
+    s = (await db.execute(select(Shipments).where(Shipments.order_id == o.id))).scalar_one_or_none()
+    if s:
+        tree.append(
+            RelatedDoc(
+                id=str(s.id), type="ttn", number=s.ttn, datetime=aware(s.created_at), amount=None, state=PARCEL[s.state],
+                source="Нова Пошта", url=f"/orders/{o.number}",
+            )
+        )
     made = select(Orders).where(Orders.origin_id == o.id).order_by(Orders.created_at)
     for d in (await db.execute(made)).scalars():
         note = f"Передрук (брак) · {d.reprint['reason']}" if d.reprint else "Повтор"

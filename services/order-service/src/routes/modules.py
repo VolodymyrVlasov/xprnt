@@ -4,7 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import get_db, require_role
 from src.schemas.module import AiSettings, CheckResult, KeyInput, Manifest, ProgramInput, ProgramValues, Switch
-from src.services import modules
+from src.services import modules, shipments
+from src.services.order_messages import plural
 
 router = APIRouter(prefix="/modules", tags=["modules"])
 admin = [Depends(require_role("admin"))]
@@ -58,7 +59,11 @@ async def remove_program(program_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.get("/{module_id}/impact", dependencies=admin)
 async def get_impact(module_id: str, db: AsyncSession = Depends(get_db)):
-    return await modules.impact(db, module_id)
+    out = await modules.impact(db, module_id)
+    if module_id == "np" and (n := await shipments.waiting(db)):
+        text = plural(n, "замовлення чекає ТТН", "замовлення чекають ТТН", "замовлень чекають ТТН")
+        out["waiting"] = {"count": n, "text": text}
+    return out
 
 
 @router.put("/{module_id}/key", dependencies=admin)

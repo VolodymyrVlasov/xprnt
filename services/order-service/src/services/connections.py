@@ -6,6 +6,7 @@ from typing import Optional
 
 import httpx
 
+from src.services import novaposhta
 from src.services.google_auth import GOOGLE_TOKEN_URL
 from src.services.sms import TurboSMSService
 
@@ -53,6 +54,14 @@ async def claude(key: str) -> Optional[str]:
     async with client() as c:
         r = await c.get("https://api.anthropic.com/v1/models", params={"limit": 1}, headers=headers)
     return _by_status(r.status_code)
+
+
+async def np(key: str) -> Optional[str]:
+    try:
+        await novaposhta.sender(key)
+    except novaposhta.NpError as e:
+        return str(e.detail)
+    return None
 
 
 async def local_model(address: str) -> Optional[str]:

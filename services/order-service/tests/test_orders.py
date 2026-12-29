@@ -84,7 +84,7 @@ async def test_from_the_form_to_ready(shop):
     o = await shop.order(discount=200)
     assert (o["number"], o["status"], o["total_price"], o["payment_status"]) == ("O-0001", "pending", "1000.00", "pending")
     assert (o["customer_name"], o["contact_name"], o["vchasno"]) == ("ТОВ «Платник»", "Клієнт Перший", True)
-    assert o["delivery"] == {"type": "pickup", "city": None, "point": "Основна філія", "ttn": None}
+    assert o["delivery"] == {"type": "pickup", "city": None, "point": "Основна філія", "ttn": None, "manual": None}
     assert (await shop.order())["number"] == "O-0002"
 
     assert await shop.no("PUT", "/orders/O-0001/status", {"status": "execution"}) == (409, "Немає оплати (публічна оферта)")
