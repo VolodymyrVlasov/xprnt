@@ -12,7 +12,11 @@ const Toaster = (props: ToasterProps) => {
       theme={theme}
       className="toaster group"
       offset={{ right: 48, bottom: 24 }}
+      // above the bottom bar of the phone
+      mobileOffset={{ left: 12, right: 12, bottom: 76 }}
       gap={8}
+      // a countdown must not hide behind a newer toast
+      expand
       icons={{
         success: <CircleCheck className="size-4 text-success" />,
         info: <Info className="size-4 text-info" />,

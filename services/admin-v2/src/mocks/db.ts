@@ -38,6 +38,7 @@ import { baseTech } from './data/prepress'
 import { seedConstructorProducts } from './data/products'
 import { NP_CITIES, SEED_CLIENTS, SEED_ORDERS, type SeedClient } from './data/journal'
 import type { ContractBook } from './contractStore'
+import type { QueuedMessage } from './outbox'
 import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
@@ -75,6 +76,8 @@ export interface MockDb {
   comments: MockComment[]
   /** «Надіслати клієнту»: when, by whom and what state of the order was sent */
   orderSends?: Record<string, Array<OrderSend & { state: string }>>
+  /** automatic messages that have not gone yet */
+  outbox: QueuedMessage[]
   history: MockEvent[]
   dashboards: Record<string, DashboardLayout>
   /** user id → journal table settings */
@@ -512,6 +515,7 @@ function seed(): MockDb {
     orders,
     items: {},
     comments: [],
+    outbox: [],
     history: [],
     notifications: {},
     trash: [],
@@ -551,7 +555,7 @@ function load(): MockDb {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as MockDb
-      if (parsed.version === VERSION) return parsed
+      if (parsed.version === VERSION) return { ...parsed, outbox: parsed.outbox ?? [] }
     }
   } catch {
     // corrupted storage → reseed

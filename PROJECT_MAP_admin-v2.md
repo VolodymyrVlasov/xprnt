@@ -53,7 +53,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/merged | «Зведені замовлення»: журнал, документ, рахунок, оплата — див. «Merged orders module» |
 | features/products | «Вироби»: калькулятори конструктора для швидкого розрахунку — див. «Products module» |
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
-| features/order-send | «Надіслати клієнту»: вікно в `AppLayout`, `openOrderSend({order, offer, channel})` — див. «Settings module» |
+| features/order-send | Плашка автоматичних повідомлень `AutoMessages`; «Надіслати клієнту»: вікно в `AppLayout`, `openOrderSend({order, offer, channel})` — див. «Settings module» |
 | features/shipments | ТТН Нової Пошти: вікно створення й редагування, видалення, маркування — див. «Shipments module» |
 | features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання, ЄДРПОУ |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
@@ -317,8 +317,9 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 ## Settings module (28.12.2026)
 - `features/settings/model.ts` (чисті функції): які форми на якому папері, змінні й перевірка текстів, межа знижки, курс із запасом, перевірка довідників. `SettingsShell` + `useDraft` — сторінка з «Зберегти» й запитом перед виходом; вкладки — `features/system/SettingsTabs.tsx`.
 - Хто читає: `useReasons(key)` — причини у вікнах замовлення й повернення; `useDiscountLimits()` — `DiscountPopover` (нове замовлення) і `DiscountEdit` (калькулятор); `NotifyDialog` — текст із `/orders/:ref/message`.
-- Моки: `mocks/officeStore.ts` (localStorage `xprnt-mock-office`) записує курс у `FX` і постачальників у `SUPPLIERS`; `mocks/orderMessages.ts` — текст і канал для замовлення; `autoMessage` в orderDoc.ts пише автоматичні повідомлення в хронологію.
+- Моки: `mocks/officeStore.ts` (localStorage `xprnt-mock-office`) записує курс у `FX` і постачальників у `SUPPLIERS`; `mocks/orderMessages.ts` — текст і канал для замовлення; автоматичні повідомлення — `mocks/outbox.ts`.
 - «Надіслати клієнту» (29.12): `features/order-send` (`sendBlock` — чому не можна), `GET / POST /orders/:ref/confirmation`, `POST …/confirmation/copied`; відправки — `db.orderSends`, `stateOf` впізнає змінене замовлення, `putInChat` кладе текст у розмову (`ChatMessage.confirm`). Подія `accepted` сама не йде. Посилання на оплату вигадане: `payText`.
+- Автоматичні повідомлення (29.12): `autoMessage` кладе в `db.outbox` на 30 с (`HOLD`), `settleOutbox` надсилає строкові під час `GET /outbox` (плашка `features/order-send/AutoMessages` питає кожні 3 с), `POST /outbox {ids, action}`. `afterPaid` в orderDoc.ts: оплачене й прийняте замовлення → «В роботі» (`Order.auto_started`), далі повідомлення; скасоване проведення повертає його в «Очікує».
 - Умовне: назви принтерів, курс НБУ, другий сеанс у профілі, межа 20 %.
 - Дизайн: docs/admin-design/specs/37-settings.md, screens/Set-*, Profile*.
 

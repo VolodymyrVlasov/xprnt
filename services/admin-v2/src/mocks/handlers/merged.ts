@@ -10,7 +10,7 @@ import type { User } from '@/types'
 import { db, saveDb } from '../db'
 import * as store from '../mergedStore'
 import { canTake, nextPaymentNo, wayOn } from '../moneyStore'
-import { logMerged } from './orderDoc'
+import { afterPaid, logMerged } from './orderDoc'
 import { API, cursorPage, dateParam, error, handle } from './utils'
 
 // «Зведені замовлення» (docs/admin-design/specs/29-merged-orders.md). Mock contract, ours until order-service has one.
@@ -183,7 +183,10 @@ export const mergedHandlers = [
       at.setFullYear(y, m - 1, d)
       const r = store.addPayment(db, s, { ...b, at, number: b.method === 'bank' ? nextPaymentNo(db) : undefined }, now(), nameOf(user))
       if (!r.ok) return error(r.status, r.detail)
-      for (const o of r.value.closed) logMerged(o, user, `Оплачено через зведене ${s.number}`, 'payment')
+      for (const o of r.value.closed) {
+        logMerged(o, user, `Оплачено через зведене ${s.number}`, 'payment')
+        afterPaid(o, user)
+      }
       saveDb()
       return view(s)
     }),

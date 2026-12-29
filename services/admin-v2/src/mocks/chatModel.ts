@@ -217,7 +217,7 @@ export function receive(i: ChatIdentity, text: string): StoredChat {
   runAuto()
   // once until somebody answers
   const since = c.messages.findLastIndex((m) => m.direction === 'out' && !m.auto)
-  if (s.settings.auto.on && !open && c.messages.at(-1)!.direction === 'in' && !c.messages.slice(since + 1).some((m) => m.auto)) c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'out', text: s.settings.auto.text, at: new Date(at.getTime() + 1).toISOString(), author: null, auto: true })
+  if (s.settings.auto.on && !open && c.messages.at(-1)!.direction === 'in' && !c.messages.slice(since + 1).some((m) => m.auto && !m.orderNumber)) c.messages.push({ id: crypto.randomUUID(), channel: i.channel, direction: 'out', text: s.settings.auto.text, at: new Date(at.getTime() + 1).toISOString(), author: null, auto: true })
   chatStore.save()
   return c
 }

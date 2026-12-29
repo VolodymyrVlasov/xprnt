@@ -8,6 +8,7 @@ import { EVENTS, eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageChannel, MessageEvent } from '@/features/settings/types'
 import { now } from '@/lib/clock'
 import { sendBlock } from '@/features/order-send/model'
+import type { OutboxAction } from '@/features/order-send/outbox'
 import { EDITABLE_STATUSES, LIFECYCLE, ORDER_STATUS_LABEL, stageIndex, stateOptions } from '@/lib/status'
 import type { Order, OrderStatus, PaymentMethod, SalesChannel, User } from '@/types'
 import type { ChatFile } from '@/features/chats/types'
@@ -18,10 +19,10 @@ import { visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
 import { startBlock } from '../contractStore'
 import { autoCollect, find as findMerged, infoFor, onContract, removeOrder } from '../mergedStore'
+import { actOutbox, autoMessage, outboxOf, settleOutbox } from '../outbox'
 import { nameLayouts } from '../layoutNames'
 import { moneyOf, payByStatus } from '../moneyStore'
-import { officeStore } from '../officeStore'
-import { messageFor, putInChat, quietNow, stateOf } from '../orderMessages'
+import { messageFor, putInChat, stateOf } from '../orderMessages'
 import { checkForm, logForced } from '../aiModel'
 import { viewOf } from '../chatModel'
 import { chatStore } from '../chatStore'
@@ -109,7 +110,7 @@ export function buildDoc(o: Order, user?: User): OrderDoc {
 /** an order is collected where it is handed over */
 export const atBranch = (d: Order['delivery'], branchId: string): Order['delivery'] => (d.type === 'pickup' ? { ...d, point: db.branches.find((b) => b.id === branchId)?.name ?? d.point } : d)
 
-function log(o: Order, user: User, e: Omit<OrderEvent, 'id' | 'at' | 'author'> & { author?: string }) {
+export function log(o: Order, user: User, e: Omit<OrderEvent, 'id' | 'at' | 'author'> & { author?: string }) {
   const role = ROLE_TITLE[user.role.role]
   db.history.push({ id: crypto.randomUUID(), order_id: o.id, at: now().toISOString(), author: e.author ?? nameOf(user), role: role.charAt(0).toUpperCase() + role.slice(1), ...e })
 }
@@ -122,13 +123,15 @@ export function logProduction(orderRef: string, user: User, text: string): Order
   }
   return o
 }
-/** the automatic message of an event; one with something missing (no ТТН yet) is not sent */
-export function autoMessage(o: Order, user: User, event: MessageEvent | null) {
-  if (!event || o.is_reprint) return
-  const m = messageFor(o, clientOf(o).contact_id, event)
-  if (m.mode !== 'auto' || !m.channel || m.missing.length) return
-  const what = `«${EVENTS[event].label}» · ${MESSAGE_CHANNEL[m.channel]}`
-  log(o, user, { group: 'comments', text: quietNow() ? `Повідомлення клієнту чекає до ${officeStore.get().messages.from}: ${what}` : `Клієнту надіслано повідомлення ${what}` })
+/** a paid order goes into work by itself, once a manager has accepted it; the client is told, unless one invoice pays for several */
+export function afterPaid(o: Order, user: User) {
+  if (o.payment_status !== 'paid' || !o.manager_id) return
+  if (o.status === 'paid') {
+    o.status = 'execution'
+    o.auto_started = true
+    log(o, user, { group: 'status', text: 'Оплачено, взято в роботу автоматично', from: 'paid', to: 'execution' })
+  }
+  if (!o.super_order_id) autoMessage(o, user, 'paid')
 }
 /** events of the ТТН in the history of its order */
 export const logDelivery = (o: Order, user: User, text: string) => log(o, user, { group: 'delivery', text })
@@ -184,6 +187,22 @@ function moveProduction(o: Order, user: User, to: string): string | null {
 }
 
 export const orderDocHandlers = [
+  // automatic messages that have not gone yet (Auto-Message): the page asks often, a WebSocket later
+  http.get(
+    `${API}/outbox`,
+    handle(({ user }) => {
+      settleOutbox()
+      return HttpResponse.json(outboxOf(user))
+    }),
+  ),
+  http.post(
+    `${API}/outbox`,
+    handle(async ({ request, user }) => {
+      const { ids, action } = (await request.json()) as { ids: string[]; action: OutboxAction }
+      return HttpResponse.json({ late: actOutbox(user, ids, action), items: outboxOf(user) })
+    }),
+  ),
+
   http.get(
     `${API}/orders/:ref`,
     handle(({ params, user }) => {
@@ -224,6 +243,8 @@ export const orderDocHandlers = [
       await delay(300)
       const skipped = back ? [] : LIFECYCLE.slice(stageIndex(from) + 1, stageIndex(b.status))
       o.status = b.status
+      // moved by hand: a canceled posting no longer takes it back
+      delete o.auto_started
       if (b.status === 'paid') payByStatus(db, o, now(), { name: nameOf(user), manual: true })
       // a confirmed quote of a payer with a contract joins the super-order
       if ((from === 'calculation' || from === 'remind') && !back) collect(o, user)
@@ -233,7 +254,8 @@ export const orderDocHandlers = [
         log(o, user, { group: 'status', text: `Повернуто · ${b.reason}`, from, to: b.status })
       } else {
         log(o, user, { group: 'status', text: 'Стан змінено', from, to: b.status, skipped: skipped.length ? skipped : undefined })
-        autoMessage(o, user, eventOf(b.status, o.delivery.type))
+        if (b.status === 'paid') afterPaid(o, user)
+        else autoMessage(o, user, eventOf(b.status, o.delivery.type))
       }
       saveDb()
       return HttpResponse.json(buildDoc(o, user))

@@ -106,6 +106,8 @@ export interface Order {
   /** client has documents in Вчасно.ЕДО */
   vchasno: boolean
   is_reprint: boolean
+  /** went into work by itself after the payment */
+  auto_started?: boolean
   /** the status it was canceled from: what was already made is not returned */
   canceled_from?: OrderStatus
   is_urgent: boolean
