@@ -9,6 +9,7 @@ volumes:
   postgres_design_data:
   minio_data:
   redis_data:
+  order_files:
 
 services:
   order-service:
@@ -16,6 +17,10 @@ services:
     ports:
       - "8000:8000"
     env_file: .env.dev
+    environment:
+      - FILES_DIR=/data/files
+    volumes:
+      - order_files:/data/files
     depends_on:
       postgres-order:
         condition: service_healthy
