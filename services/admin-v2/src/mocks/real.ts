@@ -22,6 +22,8 @@ const ORDERS = [
   '/orders/:\\w+/(status|items|items/:\\w+|accept|comments|repeat|reprint|history|related|message|notify|confirmation|confirmation/copied|money|returnable|payments|payments/check|documents)$',
   '/payments/:id/cancel$', '/users/me/order-tabs$', '/users/me/table-settings/orders$', '/dashboard/attention$', '/print-forms/(documents|issued)$',
   '/references/(organizations|branches|delivery-types|payment-types)$',
+  // the queue is made of the orders, and the deadline of an order comes from the queue
+  '/production/(plan|ready|settings|tasks/:id)$', '/work-ops$',
 ]
 
 const answers = (paths: string[]) => {

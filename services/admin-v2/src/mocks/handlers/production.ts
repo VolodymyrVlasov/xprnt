@@ -5,7 +5,6 @@ import { daysBetween, toHHMM, workIntervals, ymd } from '@/features/production/m
 import { isoMinute, standardReady } from '@/features/production/model/plan'
 import type { BranchHours, BranchPlan, Employee, OrderBranches, PlanItem, PlanResponse, PlanSettings, ReadyResponse, TaskPin } from '@/features/production/types'
 import { now } from '@/lib/clock'
-import { REAL_ORDERS } from '@/lib/env'
 import type { User } from '@/types'
 
 import { homeBranch, oneBranch, scopeOf } from '../branchScope'
@@ -64,9 +63,7 @@ export const productionHandlers = [
     `${API}/production/ready`,
     handle(
       async (ctx) => {
-        const { items, order, ...sent } = (await ctx.request.json()) as { items: PlanItem[]; order?: string } & OrderBranches
-        // the server knows its own branches, the schedule only the sample one
-        const asked: OrderBranches = REAL_ORDERS ? {} : sent
+        const { items, order, ...asked } = (await ctx.request.json()) as { items: PlanItem[]; order?: string } & OrderBranches
         const saved = db.orders.find((o) => o.number === order)
         const branchId = asked.branchId ?? saved?.branch_id ?? oneBranch(ctx) ?? homeBranch(ctx.user)
         const productionBranchId = asked.productionBranchId ?? saved?.production_branch_id ?? productionBranch(branchId, items)
@@ -80,8 +77,8 @@ export const productionHandlers = [
           dryHours: Math.max(0, ...items.map((i) => i.dryHours)),
           tasks,
           blocked,
-          productionBranchId: REAL_ORDERS ? (sent.productionBranchId ?? sent.branchId ?? '') : productionBranchId,
-          branches: REAL_ORDERS ? [] : all.map((x) => x.ready),
+          productionBranchId,
+          branches: all.map((x) => x.ready),
         } satisfies ReadyResponse)
       },
       { failable: false },

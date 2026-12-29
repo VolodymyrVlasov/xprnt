@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import type { EquipmentPage } from '@/features/equipment/types'
 import { planKey } from '@/features/production/api'
 import type { Calendar } from '@/features/production/model/calendar'
 import type { DistributeInput, DistributeResult, Employee, ShiftHours, WorkOp, WorkSchedule, Ymd } from '@/features/production/types'
@@ -8,12 +9,15 @@ import { api } from '@/lib/api'
 export interface EmployeesState extends Calendar {
   employees: Employee[]
 }
-export type OpNormInput = Pick<WorkOp, 'key' | 'setupMin' | 'perHour' | 'people'>
+/** `machineId` — only of a work of the nomenclature: an option of a machine already has its own */
+export type OpNormInput = Pick<WorkOp, 'key' | 'setupMin' | 'perHour' | 'people'> & { machineId?: string | null }
 
 const key = ['employees'] as const
 const opsKey = ['work-ops'] as const
 
 export const useEmployees = () => useQuery({ queryKey: key, queryFn: ({ signal }) => api.get<EmployeesState>('/employees', undefined, signal) })
+/** machines a work of the nomenclature may occupy: a laminator, a creaser */
+export const useMachines = () => useQuery({ queryKey: ['equipment', 'machines'], queryFn: ({ signal }) => api.get<EquipmentPage>('/equipment/items', { limit: 200 }, signal), select: (page) => page.items })
 export const useWorkOps = () => useQuery({ queryKey: opsKey, queryFn: ({ signal }) => api.get<WorkOp[]>('/work-ops', undefined, signal) })
 
 /** every change of people, shifts or norms moves the plan of the workshop */

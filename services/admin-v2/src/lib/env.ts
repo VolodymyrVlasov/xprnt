@@ -4,7 +4,7 @@
  * `clients` — «Клієнти»; needs `people`, whose sign-in the server knows.
  * `catalog` — «Номенклатура», «Обладнання», «Курси валют», «Довідники»; needs `people` too.
  * `products` — «Конструктор виробів», «Вироби» and the calculator of an order; needs `people` and `catalog`.
- * `orders` — «Замовлення», money marked by hand, printed forms of an order; needs `people`, `clients` and `products`:
+ * `orders` — «Замовлення», money marked by hand, printed forms of an order, «Графік робіт», «Операції й норми»; needs `people`, `clients` and `products`:
  *   the server counts every line itself.
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
  */

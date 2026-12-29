@@ -30,8 +30,9 @@ export function ruleHours(rule: WorkRule, day: Ymd): Hours | null {
   return ((n % len) + len) % len < rule.on ? { start: rule.start, end: rule.end } : null
 }
 
+/** an empty cut (a branch without lunch) does not divide the day */
 export const subtract = (list: Interval[], [a, b]: Interval): Interval[] =>
-  list.flatMap(([x, y]) => (b <= x || a >= y ? [[x, y] as Interval] : ([[x, a], [b, y]] as Interval[]).filter(([p, q]) => q > p)))
+  list.flatMap(([x, y]) => (b <= x || a >= y || a === b ? [[x, y] as Interval] : ([[x, a], [b, y]] as Interval[]).filter(([p, q]) => q > p)))
 export const length = (list: Interval[]) => list.reduce((s, [a, b]) => s + b - a, 0)
 
 export const lunchOf = (b: BranchHours): Interval => [toMin(b.lunchStart), toMin(b.lunchStart) + b.lunchMinutes]
