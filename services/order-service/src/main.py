@@ -11,7 +11,7 @@ from sqlalchemy import text
 from src.config import settings
 from src.database import engine
 from src.routes import auth, branches, cart, categories, companies, employees, orders, products, users
-from src.routes import comments, deliveries, payments, references
+from src.routes import comments, deliveries, payments, references, system
 from src.routes import price_multipliers, prices
 from src.routes import super_orders, order_paths
 from src.seeds import seed_reference_data, seed_staff
@@ -92,6 +92,7 @@ app.include_router(cart.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
 app.include_router(employees.router, prefix=PREFIX)
 app.include_router(branches.router, prefix=PREFIX)
+app.include_router(system.router, prefix=PREFIX)
 app.include_router(references.router, prefix=PREFIX)
 app.include_router(prices.router, prefix=PREFIX)
 app.include_router(price_multipliers.router, prefix=PREFIX)

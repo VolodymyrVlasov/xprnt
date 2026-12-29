@@ -211,3 +211,38 @@ class LinkPerson(Camel):
 
 class LinkAccept(LinkInput):
     password: str = Field(max_length=200)
+
+
+class CompanyAccount(Camel):
+    id: Text
+    iban: Text
+    is_main: bool
+
+
+class OtherIncome(Camel):
+    year: int = Field(ge=0, le=9999)
+    amount: float = Field(ge=0, le=1e12, allow_inf_nan=False)
+
+
+class OwnCompanyInput(Camel):
+    form: Literal["fop", "tov"]
+    name: Text
+    code: Text = ""
+    vat_code: Text = ""
+    address: Text = ""
+    director: Text = ""
+    tax: Literal["single2", "single3", "general"]
+    vat: bool
+    retail: bool
+    other_income: OtherIncome
+    is_default: bool
+    accounts: list[CompanyAccount] = Field(max_length=20)
+
+
+class OwnCompanyResponse(OwnCompanyInput):
+    id: uuid.UUID
+
+
+class CompaniesState(Camel):
+    companies: list[OwnCompanyResponse]
+    income: dict[str, float]

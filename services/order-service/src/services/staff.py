@@ -25,6 +25,7 @@ from src.schemas.staff import (
 )
 from src.services.access import access_of, email_valid, role_of
 from src.services.work_hours import to_min
+from src.services.rights import has_right
 from src.utils.phone import normalize_phone, validate_phone
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -54,30 +55,25 @@ async def all_branches(db: AsyncSession) -> list[Branches]:
     return list(found.scalars().all())
 
 
-def sees_all(user: Users) -> bool:
-    """«Філії, які видно» by default; the table of rights replaces it in the next part."""
-    return role_of(user) in ("admin", "manager")
-
-
-async def my_branches(db: AsyncSession, user: Users) -> tuple[list[Branches], str]:
-    """The branches the person may see and the main one."""
+async def my_branches(db: AsyncSession, user: Users) -> tuple[list[Branches], str, bool]:
+    """The branches the person may see, the main one, and whether «Філії, які видно» is «Усі»."""
     branches = await all_branches(db)
     me = await db.get(Employees, user.id)
     home = str(me.branch_id) if me else str(branches[0].id)
-    if sees_all(user):
-        return branches, home
+    if await has_right(db, user, "branches_all"):
+        return branches, home, True
     own = {home, *(me.extra_branch_ids if me else [])}
-    return [b for b in branches if str(b.id) in own], home
+    return [b for b in branches if str(b.id) in own], home, False
 
 
 async def scope_of(db: AsyncSession, user: Users, request: Request) -> list[str]:
     """Ids of the branches of a request: the choice in the header, never a branch the person may not see."""
-    branches, home = await my_branches(db, user)
+    branches, home, sees_all = await my_branches(db, user)
     ids = [str(b.id) for b in branches]
     asked = request.query_params.get("branchId") or request.headers.get("x-branch-id")
     if asked in ids:
         return [asked]
-    if sees_all(user):
+    if sees_all:
         return ids
     return ids if asked == ALL and len(ids) == len(await all_branches(db)) else [home]
 

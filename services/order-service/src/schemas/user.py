@@ -52,3 +52,8 @@ class UserResponse(BaseModel):
     role_id: uuid.UUID
     team_id: Optional[uuid.UUID] = None
     role: Optional[RoleResponse] = None
+
+
+class MeResponse(UserResponse):
+    # «Права доступу» of the role, only what differs from the defaults
+    rights: dict[str, bool] = {}

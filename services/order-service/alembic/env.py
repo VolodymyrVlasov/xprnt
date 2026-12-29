@@ -14,7 +14,7 @@ from src.models.reference import (
 )
 from src.models.company import Companies
 from src.models.user import Users, Contracts
-from src.models.staff import Branches, Employees, Shifts, UserSessions, WorkSchedules
+from src.models.staff import Branches, Employees, OwnCompanies, RoleRights, Shifts, UserSessions, WorkSchedules
 from src.models.product import Categories, Products, PriceMultipliers, Prices, Gallery
 from src.models.cart import Cart, CartItems, CartItemProducts
 from src.models.order import OrderNumbers, SuperOrders, Orders, OrderPaths, Comments

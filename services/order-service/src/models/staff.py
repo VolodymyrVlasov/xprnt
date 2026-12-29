@@ -93,3 +93,37 @@ class UserSessions(Base):
     device: Mapped[str] = mapped_column(String, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), default=_utcnow, nullable=False)
     seen_at: Mapped[datetime] = mapped_column("seenAt", DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class RoleRights(Base):
+    """«Права доступу»: only what differs from the defaults of services/rights.py."""
+
+    __tablename__ = "role_rights"
+
+    role: Mapped[str] = mapped_column(String(16), primary_key=True)
+    key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    allowed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+
+class OwnCompanies(TimestampMixin, Base):
+    """«Компанії»: legal entities the print shop sells from. Not the companies of clients (`companies`)."""
+
+    __tablename__ = "own_companies"
+
+    id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    form: Mapped[str] = mapped_column(String(8), nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    # РНОКПП or ЄДРПОУ; NULL — not entered yet
+    code: Mapped[Optional[str]] = mapped_column(String(10), unique=True, nullable=True)
+    vat_code: Mapped[str] = mapped_column("vatCode", String(12), default="", nullable=False)
+    address: Mapped[str] = mapped_column(String, default="", nullable=False)
+    director: Mapped[str] = mapped_column(String, default="", nullable=False)
+    tax: Mapped[str] = mapped_column(String(16), nullable=False)
+    vat: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # takes cash and cards, so it has a cash register
+    retail: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # {year, amount}: income the system does not know about
+    other_income: Mapped[dict] = mapped_column("otherIncome", JSON, nullable=False)
+    is_default: Mapped[bool] = mapped_column("isDefault", Boolean, default=False, nullable=False)
+    # [{id, iban, isMain}]
+    accounts: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
