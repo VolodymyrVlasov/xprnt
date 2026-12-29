@@ -394,7 +394,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Cash-Shifts, -Close | `/cash/shifts` | ✅ ×2 | автозакриття — за бекендом |
 | Cash-Manual, -Manual-Done, -Manual-Exists | «Фіскалізувати чек» | ✅ ×3 | — |
 | Cash-Print | вікно після фіскалізації готівки | ✅ | форма чека 58 мм — «Друковані форми» |
-| Cash-Fiscal, Cash-Terminal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×4 | — |
+| Cash-Fiscal, Cash-Terminal, Cash-Pay-Manual, Cash-Order-Part | `/orders/:id` → «Оплата» | ✅ ×4 | 30.12: для LiqPay і Monopay є кнопка «Посилання» і поле з адресою, на борді їх немає |
 | Bank-List, -List-All, -List-Filters | `/bank` | ✅ ×3 | — |
 | Bank-Accounts | `/bank/accounts` | ✅ | залишок віддає банк, у прототипі сума умовна |
 | Bank-Match, -Split, -Over, -Refund, -Income | діалоги `/bank` | ✅ ×5 | платіж у банку — за бекендом |

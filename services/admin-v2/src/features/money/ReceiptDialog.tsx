@@ -151,7 +151,7 @@ export function ReceiptDialog({ order, mode: wanted = 'issue', onClose }: { orde
         <>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Фіскальний номер">
-              <Input className="num" inputMode="numeric" maxLength={10} aria-label="Фіскальний номер" value={number} onChange={(e) => setNumber(e.target.value.replace(/\D/g, ''))} />
+              <Input className="num" maxLength={64} aria-label="Фіскальний номер" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^\w-]/g, ''))} />
             </Field>
             <WhenFields w={when} />
           </div>
