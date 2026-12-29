@@ -64,7 +64,7 @@ export const allModules = (): SystemModule[] => [
   ...settingsStore.get().modules.map((p): SystemModule => ({ id: p.id, type: 'file', name: p.name, enabled: p.enabled, checkedAt: p.checkedAt, state: p.source ? p.status : 'none', places: PROGRAM_TEXT[p.place].places, program: p })),
 ]
 
-export const activeModules = (): Ability[] => [...SERVICE_MODULES.map((m) => m.id).filter(isOn), ...(isOn('ai') && chatStore.get().settings.ai.features.invoices ? (['ai.invoices'] as const) : [])]
+export const activeModules = (): Ability[] => [...SERVICE_MODULES.map((m) => m.id).filter(isOn), ...(isOn('ai') ? (['invoices', 'help'] as const).filter((f) => chatStore.get().settings.ai.features[f]).map((f) => `ai.${f}` as const) : [])]
 
 /** open cases that will stop with the module */
 function waitingFor(m: ServiceModule): number {

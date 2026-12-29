@@ -73,7 +73,7 @@ export const CHAT_AI: Record<string, ChatAiSeed> = {
 }
 
 export const seedAiSettings = (): AiSettings => ({
-  features: { draft: true, summary: true, order: true, check: true, requisites: true, flags: true, invoices: true },
+  features: { draft: true, summary: true, order: true, check: true, requisites: true, flags: true, invoices: true, help: true },
   auto: { on: true, minutes: 5, topics: { status: true, ttn: true, hours: true, layout: true } },
   tone: 'Звертатися на «ви» й за іменем. Коротко, без вигуків. Не обіцяти знижок і строків, яких немає в замовленні.',
   model: 'haiku',

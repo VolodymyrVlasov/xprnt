@@ -36,6 +36,9 @@ export function helpKeyFor(pathname: string): string {
 /** the topic in the section «Довідка»; the program itself stands first there */
 export const helpPath = (key: string) => (key === 'About' ? '/help' : `/help/${key}`)
 
+/** topic of a process of the shop, /help/p-<id> */
+export const processKey = (id: string) => `p-${id}`
+
 /** Topics of the section in the order of the menu. */
 export const HELP_GROUPS: Array<{ label: string; keys: string[] }> = [
   { label: 'Початок', keys: ['Login', 'Layout'] },

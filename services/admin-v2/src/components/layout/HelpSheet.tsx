@@ -5,9 +5,12 @@ import { useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { HELP } from '@/features/help/content'
+import { useProcesses } from '@/features/help/api'
+import { useAsk, useAskOn } from '@/features/help/ask'
+import { AnswerCard, AskField } from '@/features/help/AskParts'
 import { searchHelp } from '@/features/help/search'
 import { Rich, Topic } from '@/features/help/TopicBody'
-import { helpKeyFor, helpPath } from '@/features/help/topic'
+import { helpKeyFor, helpPath, processKey } from '@/features/help/topic'
 import { notImplemented } from '@/lib/notImplemented'
 import { useUiStore } from '@/lib/uiStore'
 
@@ -23,12 +26,18 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
   const [q, setQ] = useState('')
   const [all, setAll] = useState<string | null>(null)
   const key = all ?? helpKeyFor(pathname)
-  const topic = HELP[key] ?? HELP.Layout
+  const processes = useProcesses().data
+  const process = processes?.find((p) => processKey(p.id) === key)
+  const topic = process ? { ...process, intro: '' } : (HELP[key] ?? HELP.Layout)
+  const askOn = useAskOn()
+  const { items, busy, ask, again } = useAsk()
+  const [answers, setAnswers] = useState(false)
 
   const close = () => {
     setOpen(false)
     setQ('')
     setAll(null)
+    setAnswers(false)
   }
 
   useEffect(() => {
@@ -42,7 +51,7 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [setOpen])
 
-  const hits = useMemo(() => searchHelp(q), [q])
+  const hits = useMemo(() => searchHelp(q, processes), [q, processes])
 
   return (
     <Sheet
@@ -51,17 +60,18 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
     >
       <SheetContent side="right" className="flex w-[480px] flex-col gap-0 p-0 sm:max-w-[480px]">
         <SheetHeader className="h-14 flex-row items-center gap-2 border-b px-5 py-0">
-          {all !== null && (
-            <Button variant="ghost" size="icon-sm" aria-label="До довідки сторінки" onClick={() => setAll(null)}>
+          {(all !== null || answers) && (
+            <Button variant="ghost" size="icon-sm" aria-label="До довідки сторінки" onClick={() => (setAll(null), setAnswers(false))}>
               <ChevronLeft />
             </Button>
           )}
           <div className="flex flex-col">
             <SheetDescription className="text-xs leading-[14px]">Довідка</SheetDescription>
-            <SheetTitle className="text-[15px] leading-5">{topic.title ?? pageTitle}</SheetTitle>
+            <SheetTitle className="text-[15px] leading-5">{answers ? 'Відповіді' : (topic.title ?? pageTitle)}</SheetTitle>
           </div>
         </SheetHeader>
-        <div className="border-b px-5 py-3">
+        <div className="flex flex-col gap-3 border-b px-5 py-3">
+          {askOn && <AskField busy={busy} className="[--field-bg:var(--popover)]" onAsk={(text) => (ask(text, helpKeyFor(pathname)), setQ(''), setAnswers(true))} />}
           <label className="flex h-10 items-center gap-2 rounded-md border border-input-soft px-3">
             <Search className="size-4 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук у довідці" aria-label="Пошук у довідці" className="min-w-0 flex-1 border-none bg-transparent text-sm outline-none" />
@@ -77,7 +87,7 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
             <div className="flex flex-col gap-3">
               {hits.length === 0 && <span className="text-[13px] text-muted-foreground">Нічого не знайдено</span>}
               {hits.slice(0, 30).map((h, i) => (
-                <button key={i} type="button" onClick={() => (setQ(''), setAll(h.k))} className="flex cursor-pointer flex-col gap-0.5 rounded-md border-none bg-transparent p-2 text-left hover:bg-accent">
+                <button key={i} type="button" onClick={() => (setQ(''), setAnswers(false), setAll(h.k))} className="flex cursor-pointer flex-col gap-0.5 rounded-md border-none bg-transparent p-2 text-left hover:bg-accent">
                   <span className="text-xs text-muted-foreground">
                     {h.title} · {h.h}
                   </span>
@@ -87,6 +97,12 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
                 </button>
               ))}
             </div>
+          ) : answers ? (
+            <div className="flex flex-col gap-4">
+              {items.map((x) => (
+                <AnswerCard key={x.id} x={x} again={again} onOpen={(k) => (setAnswers(false), setAll(k))} />
+              ))}
+            </div>
           ) : (
             <Topic t={topic} />
           )}
@@ -94,7 +110,7 @@ export function HelpSheet({ pageTitle }: { pageTitle?: string }) {
         <div className="flex items-center justify-between border-t px-5 py-3">
           {/* the section is behind the login */}
           {!pathname.startsWith('/login') && (
-            <Button variant="ghost" size="sm" onClick={() => (close(), void navigate(helpPath(key)))}>
+            <Button variant="ghost" size="sm" onClick={() => (close(), void navigate(answers ? '/help/ask' : helpPath(key)))}>
               <BookOpen />
               Уся довідка
             </Button>

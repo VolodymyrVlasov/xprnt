@@ -10,6 +10,7 @@ import { db, findUser, resetDb, saveDb, userByRole } from '../db'
 import { addDemoBranch, DEMO_MANAGER_ID, hasDemoBranch, removeDemoBranch } from '../demoBranch'
 import { officeStore } from '../officeStore'
 import { openErrors, preflightRows } from '../prepressStore'
+import { helpStore } from '../helpStore'
 import { settingsStore } from '../settingsStore'
 import { unreadChats } from './chats'
 import { createSiteOrder } from './orders'
@@ -81,6 +82,7 @@ export const systemHandlers = [
       () => {
         resetDb()
         settingsStore.reset()
+        helpStore.reset()
         officeStore.reset()
         chatStore.reset()
         return new HttpResponse(null, { status: 204 })
