@@ -154,7 +154,7 @@ Gitignored: `.env*` (крім `.env.example`), `.claude/`, `OFFICE_SERVER.md`, `
 - `develop` — інтеграційна гілка, захищена: зміни лише через PR (0 approvals), обов'язкові перевірки — Test order-service, Test design-service, Test sync-service, Docker build check, Test admin-v2; strict = false; `enforce_admins` = false (адмін репо технічно може змерджити в обхід перевірок).
 - У репо ввімкнено Allow auto-merge і видалення гілок після мерджу. Агент відкриває PR у develop і вмикає автомердж; GitHub зливає, коли всі обов'язкові перевірки зелені.
 - `main` — прод. develop → main мерджить тільки Володимир вручну; push у main запускає деплой на SVR.
-- calculator-service і admin (v1) у CI не перевіряються.
+- admin (v1) у CI не перевіряється.
 
 ## Cross-service dependencies
 | Dependency | From | To | Mechanism |

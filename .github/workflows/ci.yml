@@ -70,10 +70,31 @@ jobs:
         working-directory: services/sync-service
         run: pytest tests/ -v
 
+  test-calculator-service:
+    name: Test calculator-service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: services/calculator-service
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run tests
+        working-directory: services/calculator-service
+        run: pytest tests/ -v
+
   docker-build:
     name: Docker build check
     runs-on: ubuntu-latest
-    needs: [test-order-service, test-design-service, test-sync-service]
+    needs: [test-order-service, test-design-service, test-sync-service, test-calculator-service]
     steps:
       - uses: actions/checkout@v4
 
@@ -85,6 +106,9 @@ jobs:
 
       - name: Build sync-service
         run: docker build -t xprnt-sync-service ./services/sync-service
+
+      - name: Build calculator-service
+        run: docker build -t xprnt-calculator-service ./services/calculator-service
 
   test-admin-v2:
     name: Test admin-v2

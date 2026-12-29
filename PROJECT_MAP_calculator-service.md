@@ -10,7 +10,7 @@ _Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 | API prefix | /calculate |
 | Dev port | 8002 in the Dockerfile; not in docker-compose.dev.yml or prod |
 | Health | GET /health → {"status": "ok", "service": "calculator-service"} |
-| CI | not in ci.yml: run `pytest` by hand |
+| CI | ci.yml: job «Test calculator-service» and the Docker build check |
 | Status | Calculates every product of the constructor; not deployed, nobody calls it yet |
 
 ## File index
@@ -69,4 +69,4 @@ _Last updated: 2026-12-29 · formulas of the constructor ported from admin-v2_
 | Nomenclature, equipment and products from the database (step 2 and 3 of the backend queue) | sent in the request |
 | Validation of a product, control examples, preview with line values (`trace` is ready in the engine) | admin-v2 `model/validate.ts`, mock handlers |
 | Production time, layout requirements, preflight | admin-v2 |
-| Auth, compose service, CI job | — |
+| Auth, compose service | — |
