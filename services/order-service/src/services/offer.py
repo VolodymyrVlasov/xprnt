@@ -3,7 +3,7 @@
 There is always a next version to work on: until it is saved the draft is a copy of the newest text.
 """
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Optional
 
 from sqlalchemy import exists, func, or_, select
@@ -77,9 +77,9 @@ async def rows(db: AsyncSession) -> list[dict[str, Any]]:
         out.append({"version": next_, "from": None, "to": None, "state": "draft", "publishedBy": None, "reviewedBy": None, "orders": None})
     after: Optional[date] = None
     for v in found:
-        where = [Orders.status.not_in(NOT_SOLD), _without_contract(), Orders.created_at >= datetime.combine(v.from_, time(), KYIV)]
+        where = [Orders.status.not_in(NOT_SOLD), _without_contract(), Orders.created_at >= datetime.combine(v.from_, time(), KYIV).astimezone(timezone.utc)]
         if after:
-            where.append(Orders.created_at < datetime.combine(after, time(), KYIV))
+            where.append(Orders.created_at < datetime.combine(after, time(), KYIV).astimezone(timezone.utc))
         out.append({
             "version": v.version, "from": v.from_.isoformat(), "to": (after - timedelta(days=1)).isoformat() if after else None,
             "state": "valid" if valid and v.version == valid.version else "planned" if v.from_ > day else "old",

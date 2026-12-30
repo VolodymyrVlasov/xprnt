@@ -4,7 +4,7 @@ A draft changes nothing. A posted document is never edited: it is canceled, and 
 """
 import copy
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Iterable, Optional, Sequence
 
 from sqlalchemy import func, or_, select
@@ -98,9 +98,9 @@ async def documents(
     if states is not None:
         where.append(StockDocs.state.in_(states))
     if from_:
-        where.append(StockDocs.at >= datetime.combine(from_, time(), KYIV))
+        where.append(StockDocs.at >= datetime.combine(from_, time(), KYIV).astimezone(timezone.utc))
     if to:
-        where.append(StockDocs.at < datetime.combine(to + timedelta(days=1), time(), KYIV))
+        where.append(StockDocs.at < datetime.combine(to + timedelta(days=1), time(), KYIV).astimezone(timezone.utc))
     if q:
         where.append(or_(*(x.icontains(q, autoescape=True) for x in (StockDocs.number, StockDocs.summary, StockDocs.author))))
     total = (await db.execute(select(func.count()).select_from(StockDocs).where(*where))).scalar_one()
