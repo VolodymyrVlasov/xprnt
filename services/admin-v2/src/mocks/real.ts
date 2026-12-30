@@ -9,7 +9,6 @@ import type { RequestHandler } from 'msw'
 import { REAL_CATALOG, REAL_CLIENTS, REAL_DELIVERY, REAL_MONEY, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
-/** «Склад» still counts with the samples: it does not ask these addresses */
 const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', '/exchange-rates', '/dictionaries$', '/files/']
 /** the check of a layout (/products/:id/preflight) stays a sample until the step «files» */
 const PRODUCTS = ['/product-templates$', '/catalog/categories$', '/products$', '/products/(facets|sources|files|:id)$', '/products/:id/(history|status|duplicate|validate|calculate|calculation/preview)$']
@@ -24,6 +23,8 @@ const ORDERS = [
   '/references/(organizations|branches|delivery-types|payment-types)$',
   // the queue is made of the orders, and the deadline of an order comes from the queue
   '/production/(plan|ready|settings|tasks/:id)$', '/work-ops$',
+  // an order reserves its material and writes it off at «Готово»
+  '/stock/',
 ]
 
 /** ТТН of Nova Poshta */

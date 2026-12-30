@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useBranchScope } from '@/features/branches/scope'
 import { attempt } from '@/features/money/form'
 import { nNum } from '@/features/nomenclature/format'
+import { REAL_ORDERS } from '@/lib/env'
 import { fileSize, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -18,8 +19,8 @@ import type { ScanFile } from './types'
 
 const ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif'
 const MAX = 20_000_000
-/** examples of the prototype (mocks/data/stockScan.ts): until a model is connected only they are read */
-const SAMPLES = import.meta.env.VITE_USE_MOCKS === 'false' ? [] : [
+/** examples of the prototype (mocks/data/stockScan.ts): the server reads real papers only */
+const SAMPLES = REAL_ORDERS ? [] : [
   { id: 'waybill', label: 'Накладна PDF', file: 'nakladna-8907.pdf' },
   { id: 'invoice', label: 'Рахунок PDF', file: 'rakhunok-512.pdf' },
   { id: 'photo', label: 'Фото накладної', file: 'foto-2291.jpg' },

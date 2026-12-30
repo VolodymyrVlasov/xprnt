@@ -32,11 +32,11 @@ export function CountPage() {
   const q = useCount(id)
   const admin = useCurrentUser().role.role === 'admin'
   const [review, setReview] = useState(false)
-  usePageTitle(`Переоблік ${id}`)
+  usePageTitle(`Переоблік ${q.data?.number ?? ''}`.trim())
   if (q.isError)
     return (
       <section className="mt-2 rounded-lg border bg-card">
-        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={`Переоблік ${id} не знайдено`}>
+        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title="Переоблік не знайдено">
           <Button variant="outline" asChild>
             <Link to="/stock">
               <ArrowLeft />

@@ -74,11 +74,11 @@ export function ReceiptPage() {
   // ?item= from the card of a roll item
   const item = params.get('item')
   const start = useBalanceSearch(item ?? '', null, isNew && Boolean(item))
-  usePageTitle(isNew ? 'Нове надходження' : `Надходження ${id}`)
+  usePageTitle(isNew ? 'Нове надходження' : `Надходження ${q.data?.number ?? ''}`.trim())
   if (q.isError)
     return (
       <section className="mt-2 rounded-lg border bg-card">
-        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={`Надходження ${id} не знайдено`}>
+        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title="Надходження не знайдено">
           <Button variant="outline" asChild>
             <Link to="/stock">
               <ArrowLeft />

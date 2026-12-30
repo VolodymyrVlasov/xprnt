@@ -32,11 +32,11 @@ export function TransferPage() {
   const { id = 'new' } = useParams()
   const { multi, branches } = useBranchScope()
   const q = useTransfer(id === 'new' ? null : id)
-  usePageTitle(id === 'new' ? 'Нове переміщення' : `Переміщення ${id}`)
+  usePageTitle(id === 'new' ? 'Нове переміщення' : `Переміщення ${q.data?.number ?? ''}`.trim())
   if (q.isError || (branches.length > 0 && !multi && id === 'new'))
     return (
       <section className="mt-2 rounded-lg border bg-card">
-        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={q.isError ? `Переміщення ${id} не знайдено` : 'Доступна лише одна філія'}>
+        <StateBlock className="min-h-[420px]" tone="error" icon={<CircleAlert />} title={q.isError ? 'Переміщення не знайдено' : 'Доступна лише одна філія'}>
           <Button variant="outline" asChild>
             <Link to="/stock">
               <ArrowLeft />
