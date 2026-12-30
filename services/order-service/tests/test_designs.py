@@ -222,6 +222,8 @@ async def test_a_design_stays_as_it_was_sold(api, boss, shop):  # noqa: F811
         assert (await api.put(f"/designs/{i}", json={"sides": wrong}, headers=boss)).status_code == 422
     _, manager = await staff_of(api, boss, "manager")
     assert (await api.put(f"/designs/{i}", json={"sides": {}}, headers=manager)).status_code == 409
+    two_sided = f"/designs/{uuid.uuid4()}"
+    assert (await api.put(two_sided, json={"sides": {"sheetFront": [{**image, "cut": {"shape": "circle", "radius": 3}}], "sheetBack": []}}, headers=boss)).status_code == 200
     assert (await api.get(f"/designs/{uuid.uuid4()}", headers=boss)).json()["detail"] == "Дизайн не знайдено"
 
     sold = line()

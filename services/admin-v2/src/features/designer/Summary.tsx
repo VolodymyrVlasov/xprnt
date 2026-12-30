@@ -10,7 +10,10 @@ import type { DesignerState } from './useDesigner'
 export function PrintList({ d }: { d: DesignerState }) {
   if (!d.places.length) return null
   const canvas = d.geometry.get('face')?.canvas
-  const rows: [string, number, number][] = canvas
+  const blank = d.geometry.get('sheetFront')?.blank
+  const rows: [string, number, number][] = blank
+    ? d.places.map((p) => [SIDE_NAME[p.key], blank.width, blank.height])
+    : canvas
     ? [['Лицева сторона', canvas.width, canvas.height], ...(canvas.wrapMm ? [['З підворотом', canvas.width + 2 * canvas.wrapMm, canvas.height + 2 * canvas.wrapMm] as [string, number, number]] : [])]
     : d.places.map((p) => [p.key === 'wrap' ? SIDE_NAME.wrap : placeName(p, d.places), p.width, p.height])
   return (

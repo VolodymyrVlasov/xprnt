@@ -21,6 +21,11 @@ export const cutTypeOf = (p: Pick<Product, 'params'>, v: CalcValues, ix: SourceI
   return ''
 }
 
+/** a rule of «Тех. вимоги» that the chosen values switch on */
+export function techValue(p: Pick<Product, 'tech'>, v: CalcValues, requirement: TechRule['requirement']): string | undefined {
+  return activeRules(p, v).find((x) => x.requirement === requirement)?.value
+}
+
 const mm = (w: number, h: number) => `${formatInt(w)} × ${formatInt(h)} мм`
 export const sizeText = (s: { width: number; height: number; diameter: number }, grow = 0) => (s.diameter ? `Ø ${formatInt(s.diameter + grow)} мм` : mm(s.width + grow, s.height + grow))
 

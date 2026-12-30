@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Copy, Layers, Link2, Pencil, Unlink2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Layers, Link2, Pencil, Unlink2, Upload, X } from 'lucide-react'
 import { Fragment, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -24,6 +24,7 @@ import { BigNumber, type MenuGroup, MenuField, TextButton } from './controls'
 import { CountInput, CupCaption, CupScheme, RollScheme, SizeTable, SwatchField, SwitchField } from './goods'
 import { SheetPicture, ShirtSides } from './DesignPicture'
 import { PrintDesigner } from './PrintDesigner'
+import { TemplateButton } from '@/features/designer/BlankParts'
 import { PlanCaption, ProductScheme, SheetPlanScheme } from './schemes'
 
 const OWN = 'own'
@@ -88,7 +89,10 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
   const shirtParam = getParam(product, 'shirt')
   const cupParam = getParam(product, 'cup')
   const places = shirtParam && getParam(product, 'places') ? (values.places ?? []) : null
-  const designable = isDesignable(product)
+  // several sets of a flat product are several layouts: they are uploaded as files
+  const designable = isDesignable(product) && !(scene === null && (product.templateKey === 'sheet' || product.templateKey === 'sticker'))
+  const blank = scene?.kind === 'sheet' ? scene : null
+  const flat = product.templateKey === 'sheet' || product.templateKey === 'sticker'
   const outdated = designOutdated(product, values, ix)
 
   const set = (p: Partial<CalcValues>) => onChange({ ...values, ...p })
@@ -750,8 +754,8 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
     const ready = Boolean(shirtParam ? places?.length : values.design) && !outdated
     const edit = (
       <Button type="button" variant={ready ? 'outline' : 'default'} className={cn(ready && 'bg-background')} disabled={!scene} onClick={() => setDesigning(true)}>
-        <Pencil />
-        {ready || outdated ? 'Змінити дизайн' : 'Додати дизайн'}
+        {flat && !ready ? <Upload /> : <Pencil />}
+        {flat ? (ready || outdated ? 'Змінити макет' : 'Завантажити макет') : ready || outdated ? 'Змінити дизайн' : 'Додати дизайн'}
       </Button>
     )
     if (!ready) return edit
@@ -794,7 +798,8 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
       case 'presets':
         return presets()
       case 'requirements':
-        return site ? <Requirements lines={lines} open={reqOpen} onToggle={() => setReqOpen(!reqOpen)} /> : <Requirements lines={lines} />
+        const template = flat && <TemplateButton scene={blank} className="h-7 px-2 text-muted-foreground" />
+        return site ? <Requirements lines={lines} open={reqOpen} onToggle={() => setReqOpen(!reqOpen)} action={template} /> : <Requirements lines={lines} action={template} />
       case 'price':
         return site ? (
           <div className="flex items-center justify-between gap-4">
@@ -924,7 +929,7 @@ function Section({ title, onRemove, children }: { title: string; onRemove?: () =
 }
 
 /** «Вимоги до макета» with a copy button; on the site it is folded */
-export function Requirements({ lines, open, onToggle }: { lines: RequirementLine[]; open?: boolean; onToggle?: () => void }) {
+export function Requirements({ lines, open, onToggle, action }: { lines: RequirementLine[]; open?: boolean; onToggle?: () => void; action?: React.ReactNode }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(requirementsText(lines))
@@ -947,11 +952,13 @@ export function Requirements({ lines, open, onToggle }: { lines: RequirementLine
             Вимоги до макета
           </button>
           {button}
+          {action && <span className="ml-auto">{action}</span>}
         </div>
       ) : (
         <div className="flex min-h-7 items-center gap-1 text-[13px] font-medium">
           {button}
           Вимоги до макета
+          {action && <span className="ml-auto">{action}</span>}
         </div>
       )}
       {(!onToggle || open) && (

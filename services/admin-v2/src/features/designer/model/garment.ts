@@ -6,6 +6,7 @@ import { type GarmentShape, shapeFor } from '@/features/garments/model/template'
 import type { GarmentTemplate } from '@/features/garments/types'
 
 import type { PlaceKey } from '../types'
+import { type BlankScene, blankShape } from './blank'
 
 /** an unfolded sleeve, drawn larger than life: these units are not millimetres */
 export const SLEEVE_PATH = 'M-345 207C-207 46 -115 0 0 0C115 0 207 46 345 207L264 529H-264Z'
@@ -25,7 +26,7 @@ export interface Rect {
   w: number
   h: number
 }
-export type SideKind = 'body' | 'sleeve' | 'cup' | 'canvas'
+export type SideKind = 'body' | 'sleeve' | 'cup' | 'canvas' | 'blank'
 export interface SideGeometry {
   key: PlaceKey
   kind: SideKind
@@ -33,6 +34,8 @@ export interface SideGeometry {
   garment: GarmentShape | null
   cup: Extract<DesignScene, { kind: 'cup' }> | null
   canvas: Extract<DesignScene, { kind: 'canvas' }> | null
+  /** a sheet or a sticker */
+  blank: BlankScene | null
   /** colour under the print, hex */
   fill: string
   /** false — no template for this shirt: the distances to its edges are not known */
@@ -112,7 +115,7 @@ type ShirtScene = Extract<DesignScene, { kind: 'shirt' }>
 function shirtSide(key: PlaceKey, scene: ShirtScene, garment: GarmentShape, others: { size: string; garment: GarmentShape }[]): SideGeometry {
   const { shape, measured } = garment
   const field = shirtField(garment, key, scene.seamGapMm)
-  const common = { key, garment, cup: null, canvas: null, fill: scene.fill, field, sheet: false, limit: scene.limit }
+  const common = { key, garment, cup: null, canvas: null, blank: null, fill: scene.fill, field, sheet: false, limit: scene.limit }
   if (isSleeve(key)) {
     const bottomMm = SLEEVE.hem / SLEEVE.scale
     return {
@@ -158,6 +161,7 @@ function cupSide(cup: Extract<DesignScene, { kind: 'cup' }>): SideGeometry {
     garment: null,
     cup,
     canvas: null,
+    blank: null,
     fill: '#ffffff',
     measured: true,
     view: { x: -w / 2, y: cup.heightMm / 2 - h * 0.47, w, h },
@@ -185,6 +189,7 @@ function canvasSide(canvas: Extract<DesignScene, { kind: 'canvas' }>): SideGeome
     garment: null,
     cup: null,
     canvas,
+    blank: null,
     fill: '#ffffff',
     measured: true,
     view: { x: -w / 2, y: zone.y - h * 0.08, w, h },
@@ -201,17 +206,47 @@ function canvasSide(canvas: Extract<DesignScene, { kind: 'canvas' }>): SideGeome
   }
 }
 
+/** a side of a flat product: the field is the cut line with the bleed, the distances are counted from the cut line */
+function blankSide(key: PlaceKey, blank: BlankScene): SideGeometry {
+  const zone = blankShape(blank, blank.bleedMm)
+  const pad = Math.max(zone.w, zone.h) * 0.14
+  const view = { x: zone.x - pad, y: zone.y - pad, w: zone.w + 2 * pad, h: zone.h + 2 * pad }
+  return {
+    key,
+    kind: 'blank',
+    garment: null,
+    cup: null,
+    canvas: null,
+    blank,
+    fill: '#ffffff',
+    measured: true,
+    view,
+    // units of the drawing per pixel of an ordinary window, so the handles look the same on every size
+    ui: Math.max(view.w / 800, view.h / 620),
+    scale: 1,
+    originY: 0,
+    widthMm: blank.width,
+    bottomMm: blank.height,
+    field: rectOf(zone),
+    zone: { x: zone.x, y: zone.y, w: zone.w, h: zone.h },
+    sheet: true,
+    limit: null,
+    others: [],
+  }
+}
+
 /** the sides that are printed on, in the order of the product; `size` — another size of the same shirt */
 export function sidesOf(scene: DesignScene | null | undefined, templates: GarmentTemplate[], size?: string | null): Map<PlaceKey, SideGeometry> {
   if (!scene) return new Map()
   if (scene.kind === 'cup') return new Map([['wrap', cupSide(scene)]])
   if (scene.kind === 'canvas') return new Map([['face', canvasSide(scene)]])
+  if (scene.kind === 'sheet') return new Map((['sheetFront', 'sheetBack'] as const).slice(0, scene.sides).map((k) => [k, blankSide(k, scene)]))
   const now = size ?? scene.size
   const garment = shapeFor(templates, scene.item, now)
   const others = scene.sizes.filter((s) => s !== now).map((s) => ({ size: s, garment: shapeFor(templates, scene.item, s) }))
   return new Map(SIDE_ORDER.filter((k) => scene.keys.includes(k)).map((k) => [k, shirtSide(k, scene, garment, others)]))
 }
-export const SIDE_ORDER: PlaceKey[] = ['front', 'back', 'sleeveLeft', 'sleeveRight', 'wrap', 'face']
+export const SIDE_ORDER: PlaceKey[] = ['front', 'back', 'sleeveLeft', 'sleeveRight', 'wrap', 'face', 'sheetFront', 'sheetBack']
 
 export { insideField }
 export type { Point }

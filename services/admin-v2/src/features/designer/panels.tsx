@@ -12,6 +12,7 @@ import { inputClass } from '@/lib/fieldStyles'
 import { cn } from '@/lib/utils'
 
 import { ColorField, IconButton, NumField, QuickButtons, SizeFields } from './fields'
+import { squared, STICKER_RADIUS, type Sticker, isSticker } from './model/blank'
 import type { SideGeometry } from './model/garment'
 import { topLabel } from './model/labels'
 import { activeSnap, boundsOf, dpiOf, objectName, offsets, placeBounds, resizeObject, type DesignIssue, snapLabel, snapsOf, snapTo } from './model/objects'
@@ -25,10 +26,10 @@ interface PanelProps<T extends DesignObject> {
   onChange: (o: DesignObject, key: string) => void
 }
 
-export function ObjectHead({ o, onCopy, onRemove }: { o: DesignObject; onCopy?: () => void; onRemove?: () => void }) {
+export function ObjectHead({ o, title, onCopy, onRemove }: { o: DesignObject; title?: string | null; onCopy?: () => void; onRemove?: () => void }) {
   return (
     <div className="flex items-center gap-0.5">
-      <b className="min-w-0 flex-1 truncate font-semibold">{o.type === 'text' ? 'Текст' : objectName(o)}</b>
+      <b className="min-w-0 flex-1 truncate font-semibold">{title ?? (o.type === 'text' ? 'Текст' : objectName(o))}</b>
       {onCopy && (
         <IconButton label="Копіювати" onClick={onCopy}>
           <Copy />
@@ -93,6 +94,10 @@ const issueText = (i: DesignIssue): string =>
     smallText: 'Замалий текст для друку',
     face: 'Лишаються білі краї',
     folds: 'Зображення не закриває підворот',
+    bleed: 'Фон не доходить до краю вильотів',
+    safe: 'Текст за безпечним полем',
+    gap: i.gap ? `Замалий проміжок: ${i.gap.now} мм. До «${i.gap.with}» потрібно щонайменше ${i.gap.min} мм` : '',
+    margin: 'Наліпка надто близько до краю аркуша',
   })[i.kind]
 
 export function Issues({ issues, fixes = {} }: { issues: DesignIssue[]; fixes?: Fixes }) {
@@ -104,7 +109,7 @@ export function Issues({ issues, fixes = {} }: { issues: DesignIssue[]; fixes?: 
         ? ['Зменшити', fixes.shrink]
         : i.kind === 'crowded' && i.diameterMm && fixes.widen
           ? [`Діаметр ${i.diameterMm} мм`, () => fixes.widen!(i.diameterMm!)]
-          : i.kind === 'face' && fixes.cover
+          : (i.kind === 'face' || i.kind === 'bleed') && fixes.cover
             ? ['Заповнити', fixes.cover]
             : i.kind === 'folds' && fixes.mirror
               ? ['Віддзеркалити краї', fixes.mirror]
@@ -123,6 +128,45 @@ export function Issues({ issues, fixes = {} }: { issues: DesignIssue[]; fixes?: 
       </div>
     )
   })
+}
+
+/** the contour, the size and the place of one sticker of a pack */
+function StickerFields({ o, g, onChange }: Omit<PanelProps<Sticker>, 'settings'>) {
+  const off = offsets(boundsOf(o), g)
+  const circle = o.cut.shape === 'circle'
+  const set = (next: Sticker, key: string) => onChange(next, `${key}-${o.id}`)
+  return (
+    <>
+      <Field plain label="Контур">
+        <Segmented
+          ariaLabel="Контур"
+          className={SEG}
+          value={o.cut.shape}
+          onChange={(shape) => set(squared({ ...o, cut: { ...o.cut, shape } }), 'shape')}
+          options={[
+            { value: 'rect', label: 'Прямий' },
+            { value: 'round', label: 'Заокругл.' },
+            { value: 'circle', label: 'Круг' },
+          ]}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        {circle ? (
+          <NumField label="Діаметр" min={5} max={2000} value={o.w} onChange={(d) => set({ ...o, w: d, h: d }, 'size')} />
+        ) : (
+          <>
+            <NumField label="Ширина" min={5} max={2000} value={o.w} onChange={(w) => set({ ...o, w }, 'size')} />
+            <NumField label="Висота" min={5} max={2000} value={o.h} onChange={(h) => set({ ...o, h }, 'size')} />
+          </>
+        )}
+        {o.cut.shape === 'round' && <NumField label="Радіус" min={0.5} max={1000} digits={1} value={o.cut.radius || STICKER_RADIUS} onChange={(radius) => set({ ...o, cut: { ...o.cut, radius } }, 'radius')} />}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <NumField label="Від лівого краю" value={off.left} onChange={(v) => set(placeBounds(o, { left: v - g.widthMm / 2 }), 'left')} />
+        <NumField label="Від верху" value={off.top} onChange={(top) => set(placeBounds(o, { top }), 'top')} />
+      </div>
+    </>
+  )
 }
 
 /** «Краї» of a stretched canvas */
@@ -200,8 +244,14 @@ export function ImagePanel({ o, g, settings, onChange, issues, fixes, busy, onCu
   }
   return (
     <>
-      <GeometryFields o={o} g={g} onChange={onChange} />
-      <Snaps objects={[o]} g={g} onChange={([next]) => onChange(next, 'snap')} />
+      {isSticker(o) ? (
+        <StickerFields o={o} g={g} onChange={onChange} />
+      ) : (
+        <>
+          <GeometryFields o={o} g={g} onChange={onChange} />
+          <Snaps objects={[o]} g={g} onChange={([next]) => onChange(next, 'snap')} />
+        </>
+      )}
       {good && (
         <div className="flex items-center gap-2 text-[13px]">
           <Check className="size-4 flex-none text-success" />

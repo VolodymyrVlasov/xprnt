@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 
-import { CanvasFrame, Dimensions, Garment, PrintedArt, PrintShade, PrintTag } from './Art'
+import { BlankFrame, CanvasFrame, Dimensions, Garment, PrintedArt, PrintShade, PrintTag } from './Art'
 import { Caption, IconButton } from './fields'
 import { mmTransform, type SideGeometry } from './model/garment'
 import { printSize, SIDE_NAME, sizeOf } from './model/labels'
@@ -27,6 +27,10 @@ const TEXT: Record<DesignIssue['kind'], { title: (i: DesignIssue) => string; not
   crowded: { title: () => 'напис не вміщується', note: 'Збільшіть коло або зменшіть літери.' },
   face: { title: () => 'лишаються білі краї', note: 'Зображення не закриває лицеву сторону.' },
   folds: { title: () => 'білі боки', note: 'Зображення не закриває підворот.' },
+  bleed: { title: () => 'фон не доходить до вильотів', note: 'Після порізки може лишитися біла смужка.' },
+  safe: { title: () => 'текст за безпечним полем', note: 'Може зрізатися під час порізки.' },
+  gap: { title: (i) => `замалий проміжок: ${i.gap?.now} мм`, note: 'Розсуньте наліпки.' },
+  margin: { title: () => 'наліпка біля краю аркуша', note: 'Пересуньте в безпечне поле.' },
 }
 
 /** Pd-Shirt-Check: every side with a print, warnings, the agreement */
@@ -37,16 +41,16 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
   const solid = d.geometry.get('wrap') ?? d.geometry.get('face')
   const blocked = d.issues.some((i) => i.blocking)
   return (
-    <div className="grid h-full grid-rows-[64px_minmax(0,1fr)] bg-background">
-      <header className="flex items-center gap-3 border-b pr-6 pl-4">
+    <div className="grid h-full grid-rows-[64px_minmax(0,1fr)] bg-background phone:flex phone:flex-col phone:overflow-y-auto">
+      <header className="flex items-center gap-3 border-b pr-6 pl-4 phone:min-h-16 phone:flex-none phone:pl-2">
         <IconButton label="Назад до редактора" onClick={onBack}>
           <ArrowLeft />
         </IconButton>
         <h1 className="m-0 text-lg leading-6 font-semibold">Перевірка дизайну</h1>
       </header>
-      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_320px] phone:flex phone:flex-none phone:flex-col">
         <main className="flex min-h-0 flex-col bg-muted">
-          <div className={cn('grid min-h-0 flex-1 gap-4 p-6', printed.length === 2 && 'grid-cols-[1.35fr_1fr]', printed.length > 2 && 'grid-cols-2 grid-rows-2')}>
+          <div className={cn('grid min-h-0 flex-1 gap-4 p-6 phone:flex phone:flex-col phone:p-3', printed.length === 2 && 'grid-cols-[1.35fr_1fr]', printed.length > 2 && 'grid-cols-2 grid-rows-2')}>
             {printed.map((k) => {
               const g = d.geometry.get(k)!
               const { x, y, w, h } = g.view
@@ -60,12 +64,13 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
                       Змінити
                     </Button>
                   </div>
-                  <div className="min-h-0 flex-1 px-4 pb-4">
+                  <div className="min-h-0 flex-1 px-4 pb-4 phone:h-[50dvh] phone:flex-none">
                     <svg viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={`${SIDE_NAME[k]}: друк ${printSize(d.sides[k], g, settings.joinMm)}`} className="block size-full">
                       <Garment g={g} />
                       <g transform={mmTransform(g)}>
                         <PrintedArt g={g} objects={d.sides[k]!} settings={settings} edges={d.edges} />
                         {g.canvas && <CanvasFrame g={g} />}
+                        {g.blank && <BlankFrame g={g} objects={d.sides[k]!} issues={d.issues} />}
                       </g>
                       <PrintShade g={g} objects={d.sides[k]!} />
                       {!g.sheet && prints.length === 1 && <Dimensions g={g} b={prints[0].rect} font={printed.length > 2 ? 24 : printed.length === 2 ? 19 : 15} />}
@@ -79,9 +84,9 @@ export function CheckScreen({ d, settings, target, onBack, onEdit, onDone }: { d
           {solid && <Turned g={solid} d={d} settings={settings} />}
           {blank.length > 0 && <p className="m-0 px-6 pb-6 text-muted-foreground">Без друку: {blank.map((k) => SIDE_NAME[k].toLowerCase()).join(', ')}</p>}
         </main>
-        <aside className="flex min-h-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-5">
+        <aside className="flex min-h-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-5 phone:overflow-visible phone:border-l-0">
           <div>
-            <Caption>{{ shirt: 'Футболка', cup: 'Чашка', canvas: 'Полотно' }[target.scene.kind]}</Caption>
+            <Caption>{{ shirt: 'Футболка', cup: 'Чашка', canvas: 'Полотно', sheet: 'Виріб' }[target.scene.kind]}</Caption>
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
               {target.facts.map(([k, v]) => (
                 <li key={k} className="flex justify-between gap-3">

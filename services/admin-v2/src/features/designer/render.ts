@@ -1,6 +1,7 @@
 /** Drawing on a canvas: dots of the halftone and the picture of a print for the calculator and the order. */
 import { ART_BODY_MM, ART_SLEEVE_MM } from '@/features/garments/viewer'
 
+import { blankShape, isSticker, shapePath, STICKER_BLEED, stickerShape } from './model/blank'
 import type { SideGeometry } from './model/garment'
 import { halftoneDots, LINE_PART } from './model/halftone'
 import type { Print, Rect } from './model/objects'
@@ -128,6 +129,17 @@ async function drawRect(objects: DesignObject[], b: Rect, s: ArtSettings, maxPx:
 export async function drawField(objects: DesignObject[], g: SideGeometry, edges: CanvasEdges | undefined, s: ArtSettings, maxPx = 1200): Promise<HTMLCanvasElement> {
   const z = g.zone
   const all = await drawRect(objects, z, s, maxPx)
+  // a round or a rounded product: the corners outside the bleed are not printed
+  if (g.blank && (g.blank.round || g.blank.radius > 0)) {
+    const ctx = all.getContext('2d')!
+    const k = all.width / z.w
+    ctx.save()
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.scale(k, k)
+    ctx.translate(-z.x, -z.y)
+    ctx.fill(new Path2D(shapePath(blankShape(g.blank, g.blank.bleedMm))))
+    ctx.restore()
+  }
   const wrap = g.canvas?.wrapMm ?? 0
   if (!wrap || !edges || edges.mode === 'image') return all
   const k = all.width / z.w
@@ -169,6 +181,13 @@ async function drawObject(ctx: CanvasRenderingContext2D, o: DesignObject, s: { f
       ctx.fillText(r.text, 0, 0)
       ctx.restore()
     }
+  } else if (isSticker(o)) {
+    const img = await loadImage(pictureUrl(o))
+    const at = stickerShape({ ...o, x: 0, y: 0 }, STICKER_BLEED)
+    const k = Math.max(at.w / img.naturalWidth, at.h / img.naturalHeight)
+    const [w, h] = [img.naturalWidth * k, img.naturalHeight * k]
+    ctx.clip(new Path2D(shapePath(at)))
+    ctx.drawImage(img, -w / 2, -h / 2, w, h)
   } else if (o.type === 'image') {
     ctx.drawImage(o.halftone ? await drawHalftone(pictureUrl(o), o.w, o.h, o.halftone, s.halftone.minDotMm) : await loadImage(pictureUrl(o)), -o.w / 2, -o.h / 2, o.w, o.h)
   } else if (o.file) {
