@@ -148,6 +148,7 @@ export function useMergedWrites() {
     refreshInvoice: (n: string) => run(api.put<MergedView>(`${path(n)}/invoice`, {})),
     sendInvoice: (n: string) => run(api.post<MergedView>(`${path(n)}/invoice/send`, {})),
     cancelInvoice: (n: string) => run(api.delete<MergedView>(`${path(n)}/invoice`)),
-    pay: (n: string, b: { method: MergedPayMethod; amount: number; date: string }) => run(api.post<MergedView>(`${path(n)}/payments`, b)),
+    pay: (n: string, b: { key: string; method: MergedPayMethod; amount: number; date: string }) => run(api.post<MergedView>(`${path(n)}/payments`, b)),
+    cancelPayment: (n: string, id: string, reason: string) => run(api.post<MergedView>(`${path(n)}/payments/${encodeURIComponent(id)}/cancel`, { reason })),
   }
 }

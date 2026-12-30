@@ -353,7 +353,7 @@ function Screen({
           </div>
         )}
         <div className="ml-auto flex gap-1">
-          <Button variant="ghost" size="icon" aria-label="Акт звірки" title="Акт звірки" disabled={mode === 'new' || REAL_CLIENTS} onClick={() => openPrint({ type: 'client', clientId: (leftIsCompany ? company?.id : contact?.id)!, name: title })}>
+          <Button variant="ghost" size="icon" aria-label="Акт звірки" title="Акт звірки" disabled={mode === 'new' || NO_CONTRACTS} onClick={() => openPrint({ type: 'client', clientId: (leftIsCompany ? company?.id : contact?.id)!, name: title })}>
             <Printer />
           </Button>
           <Button variant="ghost" size="icon" aria-label="Хронологія" title="Хронологія" disabled={mode === 'new'} onClick={() => setHistoryOpen(true)}>
@@ -585,10 +585,10 @@ function Row({ children, action }: { children: React.ReactNode; action?: React.R
 function ContractLink({ clientId, name, company }: { clientId: string | null; name: string; company?: boolean }) {
   const go = useNavigate()
   // contracts are still samples and do not know real clients
-  const q = useClientContract(REAL_CLIENTS ? null : clientId)
+  const q = useClientContract(NO_CONTRACTS ? null : clientId)
   const [dialog, setDialog] = useState(false)
   const c = q.data
-  const known = !REAL_CLIENTS && clientId !== null && !q.isLoading
+  const known = !NO_CONTRACTS && clientId !== null && !q.isLoading
   return (
     <Row>
       <Field label="Договір">

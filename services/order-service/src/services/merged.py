@@ -393,7 +393,7 @@ def _own_rule(rule: Optional[dict], v: Optional[terms.Valid]) -> Optional[dict]:
 
 
 async def _check_join(db: AsyncSession, orders: list[Orders], buyer_id: uuid.UUID) -> None:
-    for o in orders:
+    for o in sorted(orders, key=lambda o: aware(o.created_at)):
         if terms.buyer_of(o) != buyer_id:
             raise conflict(f"{o.number}: інший платник")
         if why := join_block(o):

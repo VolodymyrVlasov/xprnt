@@ -107,6 +107,7 @@ export function PaymentPaid({ order, money: m, editable, onReceipt }: { order: O
 
 /** payments of the order: how much, how, who posted it; one posted by hand may be canceled */
 export function Payments({ money, editable }: { money: OrderMoney; editable: boolean }) {
+  const writes = useMoneyWrites()
   const [canceling, setCanceling] = useState<Payment | null>(null)
   return (
     <>
@@ -144,24 +145,24 @@ export function Payments({ money, editable }: { money: OrderMoney; editable: boo
                 </span>
               </Line>
             </div>
-            {editable && p.posting.manual && !p.confirmedAt && !p.operationId && (
+            {/* a part of a payment of a super-order is canceled there */}
+            {editable && !p.number.includes('/') && p.posting.manual && !p.confirmedAt && !p.operationId && (
               <Button variant="ghost" size="icon-sm" aria-label={`Скасувати ${p.number}`} title="Скасувати оплату" onClick={() => setCanceling(p)}>
                 <Trash2 />
               </Button>
             )}
           </div>
         ))}
-      {canceling && <CancelPaymentDialog payment={canceling} onClose={() => setCanceling(null)} />}
+      {canceling && <CancelPaymentDialog number={canceling.number} amount={canceling.amount} cancel={(reason) => writes.cancelPayment(canceling.id, reason)} onClose={() => setCanceling(null)} />}
     </>
   )
 }
 
-function CancelPaymentDialog({ payment: p, onClose }: { payment: Payment; onClose: () => void }) {
-  const writes = useMoneyWrites()
+export function CancelPaymentDialog({ number, amount, cancel, onClose }: { number: string; amount: number; cancel: (reason: string) => Promise<unknown>; onClose: () => void }) {
   const [reason, setReason] = useState('')
   return (
     <FormDialog
-      title={`Скасувати оплату ${formatMoney(p.amount)}`}
+      title={`Скасувати оплату ${formatMoney(amount)}`}
       width={440}
       onClose={onClose}
       action={{
@@ -170,8 +171,8 @@ function CancelPaymentDialog({ payment: p, onClose }: { payment: Payment; onClos
         destructive: true,
         disabled: !reason.trim(),
         run: () =>
-          attempt('Оплату не скасовано')(writes.cancelPayment(p.id, reason), () => {
-            toast.success(`Оплату ${p.number} скасовано`)
+          attempt('Оплату не скасовано')(cancel(reason), () => {
+            toast.success(`Оплату ${number} скасовано`)
             onClose()
           }),
       }}
