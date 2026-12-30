@@ -31,8 +31,15 @@ interface Box {
   /** degrees, clockwise */
   rot: number
 }
+/** the contour of one sticker of a pack; the picture fills it */
+export interface StickerCut {
+  shape: 'rect' | 'round' | 'circle'
+  /** of rounded corners, mm */
+  radius: number
+}
 export interface ImageObject extends Box {
   type: 'image'
+  cut?: StickerCut | null
   name: string
   fileId: string
   size: number

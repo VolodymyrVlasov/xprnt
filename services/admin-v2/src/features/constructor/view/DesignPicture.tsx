@@ -1,7 +1,7 @@
 /** The product of the calculator with its design: a shirt with the print field and the prints, a cup from two sides, an unfolded canvas. */
 import { useEffect, useId, useMemo, useState } from 'react'
 
-import { CanvasFrame, Garment } from '@/features/designer/Art'
+import { BlankFrame, CanvasFrame, Garment } from '@/features/designer/Art'
 import { mmTransform, pathOf, type SideGeometry, sidesOf } from '@/features/designer/model/garment'
 import { framesOf } from '@/features/designer/model/layouts'
 import { SolidThumb } from '@/features/designer/SideThumb'
@@ -109,10 +109,10 @@ export function SheetPicture({ values, small }: { values: CalcValues; small?: bo
   const pad = 4 * g.ui
   return (
     <svg viewBox={`${z.x - pad} ${z.y - pad} ${z.w + 2 * pad} ${z.h + 2 * pad}`} role="img" aria-labelledby={id} className="mx-auto block w-auto max-w-full pt-2" style={{ height: small ? 170 : 290 }}>
-      <title id={id}>Полотно з дизайном</title>
+      <title id={id}>{g.blank ? 'Виріб з макетом' : 'Полотно з дизайном'}</title>
       <Garment g={g} />
       <image href={src} x={z.x} y={z.y} width={z.w} height={z.h} preserveAspectRatio="none" />
-      <CanvasFrame g={g} />
+      {g.blank ? <BlankFrame g={g} objects={[]} /> : <CanvasFrame g={g} />}
     </svg>
   )
 }

@@ -12,7 +12,7 @@ from src.schemas.staff import Camel
 Json = dict[str, Any]
 Hex = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 Name = Annotated[str, StringConstraints(max_length=300)]
-Side = Literal["front", "back", "sleeveLeft", "sleeveRight", "wrap", "face"]
+Side = Literal["front", "back", "sleeveLeft", "sleeveRight", "wrap", "face", "sheetFront", "sheetBack"]
 # a picture of our own; another address could follow everyone who opens the design
 OWN_FILE = re.compile(r"/api/v1/files/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})")
 # the pictures restored from the previews of an order

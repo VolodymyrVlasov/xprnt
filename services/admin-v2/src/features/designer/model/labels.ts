@@ -13,6 +13,6 @@ export const sizeOf = (b: { w: number; h: number }) => `${mm(b.w)} × ${mm(b.h)}
 export function printSize(objects: DesignObject[] | undefined, g: SideGeometry, joinMm: number, word: [string, string, string] = ['нанесення', 'нанесення', 'нанесень']): string | null {
   const prints = printsOf(g.key, objects, g, joinMm)
   if (prints.length > 1) return `${prints.length} ${plural(prints.length, word)}`
-  return prints.length ? `${sizeOf(g.sheet ? g.zone : sideBounds(objects)!)} мм` : null
+  return prints.length ? `${sizeOf(g.blank ? { w: g.widthMm, h: g.bottomMm } : g.sheet ? g.zone : sideBounds(objects)!)} мм` : null
 }
 export const topLabel = (g: SideGeometry) => (g.sheet ? 'Від верху' : 'Від горла')

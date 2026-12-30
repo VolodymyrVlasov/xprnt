@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import { cn } from '@/lib/utils'
 
-import { CanvasFrame, Dimensions, FieldDimensions, PrintedArt, PrintTag } from './Art'
+import { BlankFrame, CanvasFrame, Dimensions, FieldDimensions, PrintedArt, PrintTag } from './Art'
 import { GarmentLayer } from './GarmentLayer'
+import { isSticker, squared } from './model/blank'
 import { mmTransform, pathOf, type SideGeometry } from './model/garment'
 import { sizeOf } from './model/labels'
-import { isFree, isOutside, printsOf, scaleObject } from './model/objects'
+import { type DesignIssue, isFree, isOutside, printsOf, scaleObject } from './model/objects'
 import { fontOf, layoutText, MAX_BEND, retext } from './model/text'
 import type { CanvasEdges, DesignObject, DesignSettings, TextObject } from './types'
 
@@ -30,6 +31,8 @@ interface Props {
   /** handles are hidden while an effect is being set up */
   frozen?: boolean
   onDropFiles?: (f: FileList) => void
+  /** of a flat product: contours that are too close turn red */
+  issues?: DesignIssue[]
   /** drawn above the objects, mm around the axis */
   overlay?: React.ReactNode
   /** above everything, units of the drawing */
@@ -42,7 +45,7 @@ interface Props {
 type Corner = readonly [-1 | 1, -1 | 1]
 const CORNERS: Corner[] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
 
-export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, selectedId, onSelect, onChange, frozen, onDropFiles, overlay, guides, empty, dimFont, className }: Props) {
+export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, selectedId, onSelect, onChange, frozen, onDropFiles, overlay, guides, empty, dimFont, className, issues }: Props) {
   const mmRef = useRef<SVGGElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const lastZoom = useRef(zoom)
@@ -117,7 +120,7 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
     follow(e, (p, _ev, key) => {
       const lx = Math.max(1, ((p.x - fx) * cos + (p.y - fy) * sin) * cx)
       const ly = Math.max(1, (-(p.x - fx) * sin + (p.y - fy) * cos) * cy)
-      const next = free ? { ...o, w: lx, h: ly } : scaleObject(o, (lx * o.w + ly * o.h) / (o.w * o.w + o.h * o.h))
+      const next = free ? squared({ ...o, w: lx, h: ly }, o) : scaleObject(o, (lx * o.w + ly * o.h) / (o.w * o.w + o.h * o.h))
       onChange({ ...next, x: fx + (cx * next.w * cos - cy * next.h * sin) / 2, y: fy + (cx * next.w * sin + cy * next.h * cos) / 2 }, key)
     })
   }
@@ -150,6 +153,7 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
   const outside = objects.some((o) => isOutside(o, g))
   const curved = frame?.type === 'text' && frame.curve && frame.text.trim() ? frame : null
   const ring = curved && layoutText(curved, fontOf(settings.fonts, curved.fontId)).ring
+  const out = frame && isSticker(frame) ? 3 * u : 0
   const { x, y, w, h } = g.view
   return (
     <div
@@ -181,7 +185,7 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
             <g pointerEvents="none">
               <PrintedArt g={g} objects={objects} settings={settings} edges={edges} ghost />
             </g>
-            <path
+            {(!g.blank || over) && <path
               d={pathOf(g.field)}
               fill={over ? 'var(--primary)' : 'none'}
               fillOpacity={0.08}
@@ -189,7 +193,8 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
               strokeWidth={(outside || over ? 2 : 1.3) * u}
               strokeDasharray={`${7 * u} ${6 * u}`}
               pointerEvents="none"
-            />
+            />}
+            {g.blank && <BlankFrame g={g} objects={objects} issues={issues} />}
             {objects.map((o) => (
               <rect key={o.id} data-object={o.id} x={-o.w / 2} y={-o.h / 2} width={o.w} height={o.h} transform={`translate(${o.x} ${o.y}) rotate(${o.rot})`} fill="transparent" onPointerDown={(e) => drag(e, o)} className={frozen ? undefined : 'cursor-move'} />
             ))}
@@ -202,8 +207,9 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
           {!g.sheet && prints.length > 1 && prints.map((p, i) => <PrintTag key={i} g={g} rect={p.rect} text={`${i + 1} · ${sizeOf(p.rect)}`} />)}
           {frame && (
             <g transform={`${mmTransform(g)} translate(${frame.x} ${frame.y}) rotate(${frame.rot})`} stroke="var(--primary)" strokeWidth={2 * u}>
-              <rect x={-frame.w / 2} y={-frame.h / 2} width={frame.w} height={frame.h} fill="none" pointerEvents="none" />
-              {!frozen && (
+              {/* of a sticker the frame goes around the contour, which turns red when it is too close */}
+              <rect x={-frame.w / 2 - out} y={-frame.h / 2 - out} width={frame.w + 2 * out} height={frame.h + 2 * out} fill="none" pointerEvents="none" />
+              {!frozen && !isSticker(frame) && (
                 <>
                   <path d={`M0 ${-frame.h / 2}v${-22 * u}`} />
                   <circle cy={-frame.h / 2 - 28 * u} r={7 * u} fill="#fff" className="cursor-grab" data-handle="rotate" onPointerDown={(e) => rotate(e, frame)} />
@@ -214,8 +220,8 @@ export function Stage({ g, objects, settings, edges, label, dims, zoom = 1, sele
                   <rect
                     key={c.join()}
                     data-handle={c.join()}
-                    x={(c[0] * frame.w) / 2 - 6 * u}
-                    y={(c[1] * frame.h) / 2 - 6 * u}
+                    x={c[0] * (frame.w / 2 + out) - 6 * u}
+                    y={c[1] * (frame.h / 2 + out) - 6 * u}
                     width={12 * u}
                     height={12 * u}
                     rx={2 * u}

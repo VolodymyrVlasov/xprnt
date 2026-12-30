@@ -3,6 +3,7 @@ import { fitsLimit, limitScale, placeId } from '@/features/constructor/model/pla
 import type { PrintLimit } from '@/features/constructor/types'
 
 import type { CanvasEdges, DesignFile, DesignFont, DesignObject, DesignSettings, DesignSides, FilePreflight, FrameObject, ImageObject, PlaceKey, TextObject } from '../types'
+import { blankShape, contourGap, insideShape, isSticker, stickerShape } from './blank'
 import { circumference, fieldAt, insideField, type Point, type Rect, rgb, SIDE_ORDER, type SideGeometry } from './garment'
 import { fontOf, layoutText, type Measure, measureInk, smallestCircle } from './text'
 
@@ -116,7 +117,7 @@ export function placeBounds<T extends DesignObject>(o: T, at: { left?: number; t
 
 const MIN_MM = 1
 /** width and height change apart: an empty rectangle of the manager, an image with the proportions unlocked */
-export const isFree = (o: DesignObject) => (o.type === 'frame' ? !o.file : o.type === 'image' && !o.keepRatio)
+export const isFree = (o: DesignObject) => (o.type === 'frame' ? !o.file : o.type === 'image' && (!o.keepRatio || Boolean(o.cut)))
 /** a text and an image keep their proportions; the letters grow together with the frame of the text */
 export function scaleObject<T extends DesignObject>(o: T, k: number): T {
   const f = Math.max(k, MIN_MM / Math.min(o.w, o.h))
@@ -152,6 +153,7 @@ export const snapLabel = (key: SnapKey, g: SideGeometry): string =>
 export function snapsOf(g: SideGeometry, letters = false): SnapKey[] {
   if (g.kind === 'cup') return letters ? ['left', 'center', 'right'] : ['left', 'center', 'right', 'cover']
   if (g.kind === 'canvas') return letters ? ['center'] : ['cover', 'fit', 'center']
+  if (g.blank) return letters || g.blank.cut === 'pack' ? ['center'] : ['cover', 'fit', 'center']
   if (g.kind === 'sleeve') return ['center', 'low']
   return g.key === 'front' && !letters ? ['center', 'chestLeft', 'chestRight', 'full'] : ['center', 'full']
 }
@@ -166,8 +168,13 @@ export function snapTo(objects: DesignObject[], key: SnapKey, g: SideGeometry): 
   /** in the middle of a rectangle */
   const middle = (k: number, r: Rect) => fitSide(objects, { w: b.w * k, h: b.h * k, x: r.x + (r.w - b.w * k) / 2, y: r.y + (r.h - b.h * k) / 2 })
   if (key === 'cover') return middle(Math.max(z.w / b.w, z.h / b.h), z)
+  // «Вписати» on a flat product is inside the safe field
+  if (key === 'fit' && g.blank) {
+    const safe = blankShape(g.blank, -g.blank.safeMm)
+    return middle(Math.min(safe.w / b.w, safe.h / b.h), safe)
+  }
   if (key === 'fit') return middle(Math.min(g.widthMm / b.w, g.bottomMm / b.h), { x: -g.widthMm / 2, y: 0, w: g.widthMm, h: g.bottomMm })
-  if (key === 'center' && g.kind === 'canvas') return middle(1, z)
+  if (key === 'center' && (g.kind === 'canvas' || g.blank)) return middle(1, g.blank?.cut === 'pack' ? { ...z, x: -b.w / 2, w: b.w } : z)
   if (key === 'center') return fitSide(objects, { x: -b.w / 2 })
   if (key === 'left' || key === 'right') {
     const cx = ((key === 'left' ? -1 : 1) * (g.cup ? circumference(g.cup) : g.widthMm)) / 4
@@ -262,7 +269,7 @@ const colorGap = (a: string, b: string) => Math.hypot(...rgb(a).map((v, i) => v 
 export interface DesignIssue {
   side: PlaceKey
   objectId: string
-  kind: 'outside' | 'size' | 'tooBig' | 'crowded' | 'dpi' | 'smallText' | 'contrast' | 'face' | 'folds'
+  kind: 'outside' | 'size' | 'tooBig' | 'crowded' | 'dpi' | 'smallText' | 'contrast' | 'face' | 'folds' | 'bleed' | 'safe' | 'gap' | 'margin'
   /** the print would be cut or cannot be made: the order is not possible */
   blocking: boolean
   dpi?: number
@@ -273,6 +280,8 @@ export interface DesignIssue {
   limit?: PrintLimit
   /** crowded: the smallest circle, mm */
   diameterMm?: number
+  /** gap: the distance that is left and the least one, mm; the name of the neighbour */
+  gap?: { now: number; min: number; with: string }
 }
 type Checked = Pick<DesignSettings, 'minDpi' | 'lowDpi' | 'minCapMm' | 'joinMm'> & { fonts: DesignFont[] }
 /** a canvas is looked at from afar */
@@ -301,6 +310,7 @@ export function sideIssues(key: PlaceKey, objects: DesignObject[] | undefined, g
     }
     return issues
   })
+  if (g.blank) return [...out, ...blankIssues(key, objects, g)]
   if (g.kind !== 'canvas') return out
   // white edges of a canvas are seen only when there is a picture
   const pictures = objects.filter((o) => o.type === 'image' || (o.type === 'frame' && o.file))
@@ -310,6 +320,33 @@ export function sideIssues(key: PlaceKey, objects: DesignObject[] | undefined, g
   const face = { x: -g.widthMm / 2, y: 0, w: g.widthMm, h: g.bottomMm }
   if (!full(face)) out.push({ side: key, objectId: largest.id, kind: 'face', blocking: false })
   else if ((edges?.mode ?? 'image') === 'image') out.push({ side: key, objectId: largest.id, kind: 'folds', blocking: false })
+  return out
+}
+
+/** a flat product: letters near the cut, a background short of the bleed, stickers of a pack too close */
+function blankIssues(key: PlaceKey, objects: DesignObject[], g: SideGeometry): DesignIssue[] {
+  const blank = g.blank!
+  const safe = blankShape(blank, -blank.safeMm)
+  const out: DesignIssue[] = []
+  for (const o of objects)
+    if (o.type === 'text' && insideZone(boundsOf(o), g.zone) && !cornersOf(o).every(([x, y]) => insideShape(x, y, safe))) out.push({ side: key, objectId: o.id, kind: 'safe', blocking: false })
+  if (blank.cut === 'pack') {
+    const stickers = objects.filter(isSticker)
+    stickers.forEach((o, i) => {
+      const s = stickerShape(o)
+      const corners = [[s.x + s.r, s.y], [s.x + s.w - s.r, s.y], [s.x + s.w, s.y + s.r], [s.x + s.w, s.y + s.h - s.r], [s.x + s.w - s.r, s.y + s.h], [s.x + s.r, s.y + s.h], [s.x, s.y + s.h - s.r], [s.x, s.y + s.r]]
+      if (!corners.every(([x, y]) => insideShape(x, y, safe))) out.push({ side: key, objectId: o.id, kind: 'margin', blocking: true })
+      // each pair is told once, at the later sticker
+      const near = stickers.slice(0, i).map((x) => ({ x, gap: contourGap(s, stickerShape(x)) })).filter((n) => n.gap < blank.gapMm - EPS).sort((a, b) => a.gap - b.gap)[0]
+      if (near) out.push({ side: key, objectId: o.id, kind: 'gap', blocking: true, gap: { now: Math.floor(near.gap * 10) / 10, min: blank.gapMm, with: `Наліпки ${stickers.indexOf(near.x) + 1}` } })
+    })
+    return out
+  }
+  if (!blank.bleedMm) return out
+  const pictures = objects.filter((o) => o.type === 'image' || (o.type === 'frame' && o.file))
+  const trim = blankShape(blank)
+  const full = (z: Rect) => pictures.some((o) => o.rot % 180 === 0 && covers(boundsOf(o), z))
+  if (full(trim) && !full(g.zone)) out.push({ side: key, objectId: pictures.sort((a, b) => b.w * b.h - a.w * a.h)[0].id, kind: 'bleed', blocking: false })
   return out
 }
 

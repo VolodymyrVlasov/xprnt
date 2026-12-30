@@ -198,7 +198,7 @@ export interface VariantsParam {
 }
 
 /** `wrap` — the print around a cup, `face` — a canvas with its folded edges; the others are sides of a shirt */
-export type PlaceKey = 'front' | 'back' | 'sleeveLeft' | 'sleeveRight' | 'wrap' | 'face'
+export type PlaceKey = 'front' | 'back' | 'sleeveLeft' | 'sleeveRight' | 'wrap' | 'face' | 'sheetFront' | 'sheetBack'
 export interface PlaceItem {
   key: PlaceKey
   enabled: boolean
@@ -347,6 +347,25 @@ export type DesignScene =
     }
   | { kind: 'cup'; heightMm: number; diameterMm: number; printWidthMm: number; printHeightMm: number; inside: string; handle: string }
   | { kind: 'canvas'; width: number; height: number; wrapMm: number; safeMm: number }
+  | {
+      /** a flat product: sheets, stickers, sticker packs */
+      kind: 'sheet'
+      sticker: boolean
+      /** the cut line */
+      width: number
+      height: number
+      /** width = height = the diameter */
+      round: boolean
+      radius: number
+      bleedMm: number
+      safeMm: number
+      /** of the plotter: kiss, die, pack; '' — none */
+      cut: string
+      sides: 1 | 2
+      /** pack: the least distance between the contours */
+      gapMm: number
+      cutLayer: string
+    }
 /** the instruction (sides, objects) is stored by GET/PUT /designs/{id}; here is what the calculator and the order show */
 export interface DesignRef {
   id: string
