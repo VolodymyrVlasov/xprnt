@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal, Optional
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints
 
 from src.schemas.staff import Camel, Text
+from src.schemas.stock import WriteOffTake
 
 Status = Literal[
     "calculation", "remind", "pending", "paid", "execution", "printing", "printed", "postprint", "done",
@@ -105,6 +106,8 @@ class StatusInput(BaseModel):
     status: Status
     reason: Text = ""
     comment: Long = ""
+    # what the canceled order has already used: camelCase as everything of «Склад»
+    write_off: Optional[list[WriteOffTake]] = Field(None, alias="writeOff", max_length=500)
 
 
 class BulkStatusInput(BaseModel):

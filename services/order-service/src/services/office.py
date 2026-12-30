@@ -14,6 +14,7 @@ from src.config import settings
 from src.models.equipment import Equipment
 from src.models.nomenclature import NomItems
 from src.models.office import DictionaryRows, ExchangeRates, RateRules
+from src.models.stock import StockDocs
 from src.schemas.office import Dictionaries, DictionaryRow, NbuRates, Rates, RatesChange, RatesInput, RatesPreview, RatesState
 from src.services.nomenclature import load_groups, reprice, tiers_of
 from src.services.pricing import Fx, amort_per_unit, cost_uah, option_prices, tier_prices
@@ -195,10 +196,13 @@ async def save_dictionaries(db: AsyncSession, b: Dictionaries) -> None:
         raise bad("Рядки довідників повторюються")
     was = {r.id: r for r in (await db.execute(select(DictionaryRows).with_for_update())).scalars()}
     used = set((await db.execute(select(NomItems.supplier_id).distinct())).scalars())
+    received = set((await db.execute(select(StockDocs.supplier_id).distinct())).scalars())
     for r in was.values():
-        if r.id not in ids or (r.id in used and all(x.id != r.id for x in b.suppliers)):
+        if r.id not in ids or (r.id in used | received and all(x.id != r.id for x in b.suppliers)):
             if r.id in used:
                 raise conflict(f"«{r.name}» стоїть у позиціях номенклатури")
+            if r.id in received:
+                raise conflict(f"«{r.name}» стоїть у надходженнях складу")
             await db.delete(r)
     for key, rows in sent.items():
         for position, r in enumerate(rows):
