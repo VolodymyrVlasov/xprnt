@@ -7,6 +7,7 @@ import { Segmented } from '@/components/shared/Segmented'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { useEmployees } from '@/features/employees/api'
@@ -35,7 +36,7 @@ export function ProfilePage() {
   const writes = useProfileWrites()
   const { value, dirty, up, reset } = useDraft({ name: user.name, lastname: user.lastname ?? '', phone: formatPhone(normalizePhone(user.phone1 ?? '')), email: user.email, telegram: user.telegram ?? '' })
   const p = value!
-  const { theme, setTheme } = useUiStore()
+  const { theme, setTheme, trainingHidden, setTrainingHidden } = useUiStore()
   const people = useEmployees().data
   const me = people?.employees.find((e) => e.id === user.id)
   const field = (label: string, key: keyof typeof p, ok = true, error?: string) => (
@@ -65,7 +66,7 @@ export function ProfilePage() {
             </div>
           </Card>
           <Card title="Вигляд">
-            <div className="p-4">
+            <div className="flex flex-col gap-4 p-4">
               <Segmented
                 ariaLabel="Тема"
                 className="flex w-full *:flex-1 *:justify-center"
@@ -76,6 +77,10 @@ export function ProfilePage() {
                   { value: 'dark', label: <><Moon />Темна</> },
                 ]}
               />
+              <label className="flex min-h-9 items-center justify-between gap-4 text-sm phone:min-h-11">
+                Кнопка «Навчання»
+                <Switch aria-label="Кнопка «Навчання»" checked={!trainingHidden[user.id]} onCheckedChange={(v) => setTrainingHidden(user.id, !v)} />
+              </label>
             </div>
           </Card>
         </div>

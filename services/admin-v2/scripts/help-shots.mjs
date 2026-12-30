@@ -18,6 +18,15 @@ const MODULES = ['kasa', 'privat', 'mono', 'liqpay', 'monopay', 'terminal', 'np'
 const SHOTS = {
   ...Object.fromEntries(MODULES.map((id) => [`mod-${id}`, { to: `/system/modules/${id}` }])),
   bank: { to: '/bank' },
+  'sc-client-section': { to: '/clients', act: (p) => p.getByRole('button', { name: 'Новий контакт' }).click() },
+  'sc-client-order': { to: '/orders/new', act: (p) => p.getByText('Контакт · Платник').first().click() },
+  'sc-client-chat': { to: '/chats', act: (p) => p.getByText('@ranok.coffee').first().click() },
+  'sc-order-new': { to: '/orders/new' },
+  'sc-pay-cash': { to: '/cash', act: (p) => p.getByText('W-2479').first().click() },
+  'sc-pay-order': { to: '/orders/W-2479', act: (p) => p.getByText('Оплата', { exact: true }).first().click() },
+  'sc-fiscal-errors': { to: '/cash', act: (p) => p.getByText(/^Помилки/).first().click() },
+  'sc-flow-journal': { to: '/orders', act: (p) => p.getByText('W-2481').first().waitFor() },
+  'sc-flow-order': { to: '/orders/W-2479' },
 }
 
 const only = process.argv.slice(2)
@@ -31,6 +40,7 @@ mkdirSync(OUT, { recursive: true })
 const browser = await chromium.launch()
 for (const { suffix, width, ...size } of SIZES) {
   const page = await browser.newPage({ ...size, deviceScaleFactor: size.isMobile ? 1.5 : 1, locale: 'uk-UA' })
+  page.setDefaultTimeout(8000)
   await page.goto(`${BASE}/login`)
   await page.locator('input').first().fill('admin@xprnt.ua')
   await page.locator('input[type=password]').fill('password-of-the-sample')
@@ -42,7 +52,15 @@ for (const { suffix, width, ...size } of SIZES) {
     await page.evaluate((to) => (history.pushState({}, '', to), dispatchEvent(new PopStateEvent('popstate'))), to)
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(900)
-    if (act) await act(page)
+    if (act)
+      try {
+        await act(page)
+        await page.waitForTimeout(700)
+      } catch (e) {
+        console.error(`${name + suffix}: ${e.message.split('\n')[0]}`)
+        process.exitCode = 1
+        continue
+      }
     await page.mouse.move(0, 0)
     const png = await page.screenshot()
     // the browser itself makes webp of it

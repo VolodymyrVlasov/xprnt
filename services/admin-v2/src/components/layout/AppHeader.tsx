@@ -7,12 +7,13 @@ import { useCurrentUser } from '@/features/auth/authStore'
 import { useUiStore } from '@/lib/uiStore'
 
 import { NotificationsBell } from '@/features/notifications/NotificationsBell'
+import { TrainingButton } from '@/features/training/TrainingButton'
 
 import { BranchSwitch } from './BranchSwitch'
 import { GlobalSearch } from './GlobalSearch'
 import { ProfileMenu } from './ProfileMenu'
 
-/** App Header, 56 px: title · search · bell · theme · help · profile · logout (no breadcrumb). */
+/** App Header, 56 px: title · search · bell · theme · training · help · profile · logout (no breadcrumb). */
 export function AppHeader({ title }: { title: string }) {
   const navigate = useNavigate()
   const user = useCurrentUser()
@@ -35,6 +36,7 @@ export function AppHeader({ title }: { title: string }) {
       <Button variant="ghost" size="icon" className="phone:hidden" aria-label="Перемкнути тему" title={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>
         {theme === 'dark' ? <Sun /> : <Moon />}
       </Button>
+      <TrainingButton className="phone:hidden" />
       <Button variant="ghost" size="icon" className="phone:hidden" aria-label="Довідка" title="Довідка · F1" aria-keyshortcuts="F1" onClick={() => setHelpOpen(true)}>
         <CircleHelp />
       </Button>
