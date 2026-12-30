@@ -1,0 +1,183 @@
+{
+ "format": "xprnt-calculator",
+ "version": 1,
+ "product": {
+  "name": "Чашки",
+  "categoryId": "cat-souvenir",
+  "templateKey": "cup",
+  "description": "",
+  "icon": null,
+  "params": [
+   {
+    "type": "cup",
+    "groups": [
+     {
+      "groupId": "g-mugs180",
+      "excludedItemIds": []
+     },
+     {
+      "groupId": "g-mugs",
+      "excludedItemIds": []
+     },
+     {
+      "groupId": "g-mugs425",
+      "excludedItemIds": []
+     }
+    ],
+    "attributes": [
+     {
+      "key": "Колір",
+      "placement": "choice",
+      "disabledValues": [],
+      "default": null
+     }
+    ],
+    "defaultItemId": 3418,
+    "groupFieldName": "Обʼєм"
+   },
+   {
+    "type": "quantity",
+    "min": 1,
+    "max": 1000,
+    "step": 1,
+    "default": 10,
+    "multiRun": {
+     "enabled": true,
+     "presets": [
+      10,
+      50,
+      100
+     ]
+    }
+   }
+  ],
+  "calculation": {
+   "code": "// Результат розрахунку: усі поля видно в картці «Результат»\nconst result = {\n  cup: 0\n};\n\n// Чашки, штуки: ціна чашки вже з друком\nresult.cup = quantity;\n",
+   "isDefault": true,
+   "extras": [],
+   "examples": []
+  },
+  "tech": {
+   "bleedMm": 0,
+   "gapMm": 0,
+   "makeready": 0,
+   "rotate": true,
+   "safeMm": 3,
+   "sizeToleranceMm": 1,
+   "minDpi": 300,
+   "tacMax": 300,
+   "fonts": "outlinedOrEmbedded",
+   "orientation": "any",
+   "colorModels": [
+    "cmyk",
+    "rgbToCmyk"
+   ],
+   "formats": [
+    "pdf",
+    "jpg"
+   ],
+   "springZoneMm": 10,
+   "rules": []
+  },
+  "view": {
+   "admin": {
+    "left": [
+     {
+      "id": "goods",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "productScheme",
+      "visible": true
+     }
+    ],
+    "footer": [
+     {
+      "id": "breakdown",
+      "visible": true
+     },
+     {
+      "id": "multiRun",
+      "visible": true
+     }
+    ]
+   },
+   "site": {
+    "left": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "presets",
+      "visible": true
+     },
+     {
+      "id": "goods",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "productScheme",
+      "visible": true
+     },
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [],
+    "footer": []
+   }
+  }
+ },
+ "photo": null,
+ "refs": {
+  "groups": {
+   "g-mugs180": {
+    "name": "Чашки 180 мл",
+    "path": "Товари",
+    "options": []
+   },
+   "g-mugs": {
+    "name": "Чашки 310 мл",
+    "path": "Товари",
+    "options": []
+   },
+   "g-mugs425": {
+    "name": "Чашки 425 мл",
+    "path": "Товари",
+    "options": []
+   }
+  },
+  "items": {
+   "3418": {
+    "name": "Чашка синя 310 мл",
+    "article": "866",
+    "groupId": "g-mugs"
+   }
+  },
+  "machines": {}
+ }
+}

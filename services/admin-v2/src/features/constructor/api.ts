@@ -72,6 +72,10 @@ export function useProductFacets(f: ProductFilters) {
   return useQuery({ queryKey: productKeys.facets(q), queryFn: ({ signal }) => api.get<ProductFacets>('/products/facets', q, signal), placeholderData: keepPreviousData })
 }
 
+export const fetchProduct = (id: string) => api.get<ProductDetail>(at(id))
+/** the nomenclature and machines the product `id` points at */
+export const fetchSources = (id?: string) => api.get<Sources>(`${base(isSampleProduct(id))}/sources`)
+
 export function useProduct(id: string) {
   return useQuery({ queryKey: productKeys.one(id), queryFn: ({ signal }) => api.get<ProductDetail>(at(id), undefined, signal), enabled: id !== 'new' })
 }

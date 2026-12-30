@@ -1,0 +1,271 @@
+{
+ "format": "xprnt-calculator",
+ "version": 1,
+ "product": {
+  "name": "Футболки DTG",
+  "categoryId": "cat-textile",
+  "templateKey": "tshirt",
+  "description": "",
+  "icon": null,
+  "params": [
+   {
+    "type": "shirt",
+    "groups": [
+     {
+      "groupId": "g-tshirts",
+      "excludedItemIds": []
+     }
+    ],
+    "attributes": [
+     {
+      "key": "Модель",
+      "placement": "choice",
+      "disabledValues": [],
+      "default": "Legacy"
+     },
+     {
+      "key": "Колір",
+      "placement": "choice",
+      "disabledValues": [],
+      "default": "Біла"
+     },
+     {
+      "key": "Стать",
+      "placement": "rows",
+      "disabledValues": [],
+      "default": "Унісекс"
+     },
+     {
+      "key": "Розмір",
+      "placement": "columns",
+      "disabledValues": [],
+      "default": "M"
+     }
+    ],
+    "defaultItemId": null,
+    "groupFieldName": ""
+   },
+   {
+    "type": "places",
+    "items": [
+     {
+      "key": "front",
+      "enabled": true
+     },
+     {
+      "key": "back",
+      "enabled": true
+     },
+     {
+      "key": "sleeveLeft",
+      "enabled": true
+     },
+     {
+      "key": "sleeveRight",
+      "enabled": true
+     }
+    ],
+    "seamGapMm": 10,
+    "pressId": "eq-press",
+    "presets": [
+     {
+      "name": "A4",
+      "width": 210,
+      "height": 297
+     },
+     {
+      "name": "A5",
+      "width": 148,
+      "height": 210
+     },
+     {
+      "name": "A6",
+      "width": 105,
+      "height": 148
+     },
+     {
+      "name": "Логотип",
+      "width": 100,
+      "height": 100
+     }
+    ],
+    "defaultKeys": [
+     "front"
+    ],
+    "defaultPreset": 0,
+    "allowCustom": true
+   },
+   {
+    "type": "print",
+    "disabledOptionKeys": [],
+    "order": [],
+    "defaultOptionKey": "DTF",
+    "required": true
+   },
+   {
+    "type": "quantity",
+    "min": 1,
+    "max": 1000,
+    "step": 1,
+    "default": 10,
+    "multiRun": {
+     "enabled": false,
+     "presets": []
+    }
+   }
+  ],
+  "calculation": {
+   "code": "// Результат розрахунку: усі поля видно в картці «Результат»\nconst result = {\n  items: 0,\n  shirts: [],\n  film: 0,\n  print: 0,\n  press: 0\n};\n\n// Футболки, штуки за таблицею розмірів\nresult.shirts = shirts.map(function (row) {\n  return row.quantity;\n});\nresult.items = shirts.reduce(function (sum, row) {\n  return sum + row.quantity;\n}, 0);\n\n// Друк: без жодного положення футболка без друку\nif (places.length === 0) {\n  result.print = 0;\n} else if (print.isRoll) {\n  // DTF: метри плівки, не менше мінімуму обладнання\n  const meters = rollLengthMixed(film, places, result.items);\n  result.film = Math.max(meters, print.minUnits);\n  result.print = result.film;\n} else {\n  // DTG: площа всіх друків, м²\n  result.print = places.reduce(function (sum, place) {\n    return sum + place.width * place.height / 1000000 * result.items;\n  }, 0);\n}\n\n// Прес-принт, штуки: за кожне положення друку\nresult.press = places.length * result.items;\n",
+   "isDefault": true,
+   "extras": [
+    {
+     "name": "film",
+     "itemId": 3088
+    },
+    {
+     "name": "press",
+     "itemId": 3086
+    }
+   ],
+   "examples": []
+  },
+  "tech": {
+   "bleedMm": 0,
+   "gapMm": 0,
+   "makeready": 0,
+   "rotate": true,
+   "safeMm": 0,
+   "sizeToleranceMm": 1,
+   "minDpi": 300,
+   "tacMax": 300,
+   "fonts": "outlinedOrEmbedded",
+   "orientation": "any",
+   "colorModels": [
+    "cmyk"
+   ],
+   "formats": [
+    "png",
+    "pdf"
+   ],
+   "springZoneMm": 10,
+   "rules": []
+  },
+  "view": {
+   "admin": {
+    "left": [
+     {
+      "id": "goods",
+      "visible": true
+     },
+     {
+      "id": "print",
+      "visible": true
+     },
+     {
+      "id": "places",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "sizeTable",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "productScheme",
+      "visible": true
+     }
+    ],
+    "footer": [
+     {
+      "id": "breakdown",
+      "visible": true
+     },
+     {
+      "id": "multiRun",
+      "visible": true
+     }
+    ]
+   },
+   "site": {
+    "left": [
+     {
+      "id": "goods",
+      "visible": true
+     },
+     {
+      "id": "print",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "productScheme",
+      "visible": true
+     },
+     {
+      "id": "places",
+      "visible": true
+     },
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [],
+    "footer": []
+   }
+  }
+ },
+ "photo": null,
+ "refs": {
+  "groups": {
+   "g-tshirts": {
+    "name": "Футболки",
+    "path": "Товари",
+    "options": []
+   },
+   "g-dtffilm": {
+    "name": "Плівка DTF",
+    "path": "Товари",
+    "options": []
+   },
+   "g-press": {
+    "name": "Прес-принт",
+    "path": "Товари",
+    "options": []
+   }
+  },
+  "items": {
+   "3086": {
+    "name": "Прес-принт",
+    "article": "887",
+    "groupId": "g-press"
+   },
+   "3088": {
+    "name": "Плівка DTF 30 см",
+    "article": "889",
+    "groupId": "g-dtffilm"
+   }
+  },
+  "machines": {
+   "eq-press": {
+    "name": "Термопрес"
+   }
+  }
+ }
+}

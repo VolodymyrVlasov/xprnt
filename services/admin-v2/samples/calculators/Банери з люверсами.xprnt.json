@@ -1,0 +1,226 @@
+{
+ "format": "xprnt-calculator",
+ "version": 1,
+ "product": {
+  "name": "Банери з люверсами",
+  "categoryId": "cat-wide",
+  "templateKey": "wide",
+  "description": "",
+  "icon": null,
+  "params": [
+   {
+    "type": "size",
+    "fields": {
+     "width": {
+      "enabled": true,
+      "min": 100,
+      "max": 5000,
+      "step": 1
+     },
+     "height": {
+      "enabled": true,
+      "min": 100,
+      "max": 5000,
+      "step": 1
+     },
+     "diameter": {
+      "enabled": false,
+      "min": 20,
+      "max": 300,
+      "step": 1
+     },
+     "radius": {
+      "enabled": false,
+      "min": 0,
+      "max": 20,
+      "step": 1
+     }
+    },
+    "presets": [
+     {
+      "name": "A2",
+      "width": 420,
+      "height": 594,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "A1",
+      "width": 594,
+      "height": 841,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "A0",
+      "width": 841,
+      "height": 1189,
+      "diameter": 0,
+      "radius": 0
+     }
+    ],
+    "defaultPreset": 0,
+    "allowCustom": true
+   },
+   {
+    "type": "material",
+    "groups": [
+     {
+      "groupId": "g-poster",
+      "excludedItemIds": []
+     }
+    ],
+    "defaultItemId": 2210,
+    "onlyInStock": false,
+    "showStock": true
+   },
+   {
+    "type": "print",
+    "disabledOptionKeys": [],
+    "order": [],
+    "defaultOptionKey": "Пігментний 4+0",
+    "required": true
+   },
+   {
+    "type": "cut",
+    "disabledOptionKeys": [],
+    "order": [],
+    "defaultOptionKey": "Різка рулону",
+    "required": false
+   },
+   {
+    "type": "coating",
+    "disabledItemIds": [],
+    "order": [],
+    "allowDifferentSides": false,
+    "defaultItemId": null
+   },
+   {
+    "type": "quantity",
+    "min": 1,
+    "max": 1000,
+    "step": 1,
+    "default": 1,
+    "multiRun": {
+     "enabled": true,
+     "presets": [
+      1,
+      5,
+      10
+     ]
+    }
+   },
+   {
+    "type": "sets",
+    "min": 1,
+    "max": 1000,
+    "step": 1,
+    "default": 1,
+    "multiRun": {
+     "enabled": false,
+     "presets": []
+    }
+   }
+  ],
+  "calculation": {
+   "code": "// Результат розрахунку: усі поля видно в картці «Результат»\nconst result = {\n  items: 0,\n  meters: 0,\n  area: 0,\n  material: 0,\n  print: 0,\n  coatingFront: 0,\n  cut: 0\n};\n\n// Метри рулону з відходами і площа\nresult.items = quantity * sets;\nresult.meters = rollLength(material, width + bleed * 2, height + bleed * 2, result.items);\nresult.area = result.meters * material.width / 1000;\n\n// Матеріал, м²\nresult.material = result.area;\n\n// Друк, м²\nresult.print = result.area;\n\n// Покриття, м²: лише лице\nif (coatingFront) {\n  result.coatingFront = result.area;\n}\n\n// Порізка, метри периметра: вгору до 1 м\nif (cut) {\n  const cutMeters = contourLength(width, height, diameter, radius) * result.items;\n  result.cut = Math.ceil(Math.round(cutMeters * 1000) / 1000);\n}\n",
+   "isDefault": true,
+   "extras": [],
+   "examples": []
+  },
+  "tech": {
+   "bleedMm": 2,
+   "gapMm": 2,
+   "makeready": 0,
+   "rotate": true,
+   "safeMm": 2,
+   "sizeToleranceMm": 2,
+   "minDpi": 150,
+   "tacMax": 300,
+   "fonts": "outlinedOrEmbedded",
+   "orientation": "any",
+   "colorModels": [
+    "cmyk",
+    "rgbToCmyk"
+   ],
+   "formats": [
+    "pdf",
+    "tiff",
+    "jpg",
+    "png"
+   ],
+   "springZoneMm": 10,
+   "rules": []
+  },
+  "view": {
+   "admin": {
+    "left": [
+     {
+      "id": "fields",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [
+     {
+      "id": "price",
+      "visible": true
+     }
+    ],
+    "footer": [
+     {
+      "id": "breakdown",
+      "visible": true
+     },
+     {
+      "id": "multiRun",
+      "visible": true
+     }
+    ]
+   },
+   "site": {
+    "left": [
+     {
+      "id": "fields",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [],
+    "footer": []
+   }
+  }
+ },
+ "photo": null,
+ "refs": {
+  "groups": {
+   "g-poster": {
+    "name": "Постерний папір",
+    "path": "Матеріали / Широкоформат",
+    "options": []
+   }
+  },
+  "items": {
+   "2210": {
+    "name": "Матовий папір 180 г/м²",
+    "article": "3101",
+    "groupId": "g-poster"
+   }
+  },
+  "machines": {}
+ }
+}

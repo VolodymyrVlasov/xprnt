@@ -50,7 +50,7 @@ async def build_sources(db: AsyncSession) -> dict[str, Any]:
         ],
         "items": [
             {
-                "id": i.id, "name": i.name, "groupId": str(i.group_id), "carrier": i.carrier,
+                "id": i.id, "name": i.name, "article": i.article, "groupId": str(i.group_id), "carrier": i.carrier,
                 "sizes": [{"w": s["w"], "h": s["h"]} for s in i.sizes if s["w"] > 0 and s["h"] > 0],
                 "rollWidths": [{"width": w["width"], "lengthM": w["lengthM"]} for w in i.roll_widths],
                 "stock": stock.get(i.id, 0), "reserve": reserve.get(i.id, 0), "thickness": i.thickness, "attributes": i.attributes,
