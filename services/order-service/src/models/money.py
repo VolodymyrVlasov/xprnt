@@ -99,6 +99,8 @@ class Receipts(Base):
     # the register has got the request and has not answered: it may have been issued
     uncertain: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     retry_at: Mapped[Optional[datetime]] = mapped_column("retryAt", Moment, index=True, nullable=True)
+    # a return of money paid in BAF: the number of the old order. There was no receipt of sale here
+    baf: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     send: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sent_at: Mapped[Optional[datetime]] = mapped_column("sentAt", Moment, nullable=True)
     created_at: Mapped[datetime] = mapped_column("createdAt", Moment, default=_utcnow, nullable=False)
