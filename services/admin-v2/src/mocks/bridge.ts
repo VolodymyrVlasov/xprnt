@@ -8,7 +8,7 @@ import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'ms
 import type { AiSettings } from '@/features/chats/aiTypes'
 import type { SystemModule } from '@/features/modules/contract'
 import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
-import { REAL_DELIVERY, REAL_MODULES, REAL_MONEY, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
+import { REAL_CHATS, REAL_DELIVERY, REAL_MODULES, REAL_MONEY, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
 
 import { chatStore } from './chatStore'
 import { SERVICE_MODULES } from './data/serviceModules'
@@ -19,10 +19,10 @@ import { officeStore } from './officeStore'
 import { settingsStore } from './settingsStore'
 
 export const MONEY_MODULES = ['kasa', 'liqpay', 'monopay', 'terminal', 'privat', 'mono']
-/** come with «Чати»: until then their conversations are samples */
+/** come with «Чати»: while those are samples, a real channel must not look switched on by them */
 export const CHAT_MODULES = ['telegram', 'whatsapp', 'viber', 'instagram', 'email']
 /** service modules of order-service that the panel already uses: those of the money and «Нова Пошта» come with their screens */
-export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_MONEY ? MONEY_MODULES : []), ...(REAL_DELIVERY ? ['np'] : [])]
+export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_MONEY ? MONEY_MODULES : []), ...(REAL_DELIVERY ? ['np'] : []), ...(REAL_CHATS ? CHAT_MODULES : [])]
 /** words of /modules/… that are not an id of a module */
 const WORDS = ['active', 'keys', 'programs', 'ai']
 
@@ -85,13 +85,15 @@ export const settingsBridge: RequestHandler[] = [
   ]),
 ]
 
-/** the numbers of the menu: new orders are counted by the server, the rest are samples */
+/** the numbers of the menu: new orders and unread chats are counted by the server, the rest are samples */
 export const orderBridge: RequestHandler[] = [
   http.get(`${API}/nav/counters`, async ({ request }) => {
     const headers = { Authorization: request.headers.get('Authorization') ?? '', 'X-Branch-Id': request.headers.get('X-Branch-Id') ?? '' }
-    const [samples, fresh] = await Promise.all([navCounters({ request, params: {} }), fetch(bypass(`${location.origin}${API}/orders/?group=new&limit=1`, { headers }))])
+    const get = (path: string) => fetch(bypass(`${location.origin}${API}${path}`, { headers }))
+    const [samples, fresh, unread] = await Promise.all([navCounters({ request, params: {} }), get('/orders/?group=new&limit=1'), REAL_CHATS ? get('/chats/unread') : null])
     if (!samples || !fresh.ok) return undefined
     const counters = (await samples.json()) as Record<string, number>
+    if (unread) counters.chats = unread.ok ? Object.values((await unread.json()) as Record<string, number>).reduce((a, b) => a + b, 0) : 0
     return HttpResponse.json('orders' in counters ? { ...counters, orders: ((await fresh.json()) as { total: number }).total } : counters)
   }),
 ]
