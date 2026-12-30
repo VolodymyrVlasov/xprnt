@@ -9,6 +9,7 @@
  * `money` — «Каса», «Банк», receipts, returns, online payment and their modules; needs `orders` and `modules`, without them it stays a sample.
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
  * `delivery` — ТТН of Nova Poshta, its settings and directories; needs `orders` and `modules`.
+ * `chats` — «Чати», the bell and the channels of «Модулі»; needs `orders`, `modules` and `settings`: automatic messages follow all three.
  */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'
 const real = (section: string) => !USE_MOCKS || (import.meta.env.VITE_REAL_API ?? '').split(',').map((s) => s.trim()).includes(section)
@@ -21,8 +22,11 @@ export const REAL_MODULES = real('modules')
 export const REAL_SETTINGS = real('settings')
 export const REAL_MONEY = REAL_ORDERS && REAL_MODULES && real('money')
 export const REAL_DELIVERY = REAL_ORDERS && REAL_MODULES && real('delivery')
-/** chats and contracts keep the sample clients until their steps: mocks/browser.ts answers them here */
+export const REAL_CHATS = REAL_ORDERS && REAL_MODULES && REAL_SETTINGS && real('chats')
+/** contracts, and chats while they are samples, keep the sample clients until their steps: mocks/browser.ts answers them here */
 export const SAMPLE_CLIENTS = USE_MOCKS && REAL_CLIENTS ? '/__demo' : ''
+/** the clients the conversations belong to */
+export const CHAT_CLIENTS = REAL_CHATS ? '' : SAMPLE_CLIENTS
 /** the sample orders and shirts keep the sample products, nomenclature and equipment */
 export const SAMPLE_PRODUCTS = USE_MOCKS && REAL_PRODUCTS ? '/__demo' : ''
 /** the same for orders, while they are samples */

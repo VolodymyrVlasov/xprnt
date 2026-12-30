@@ -407,6 +407,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
 - **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
 - **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
+- **Chats (`routes/chats.py`, `services/{chats,channels,telegram,mail,chat_worker,rooms,bell,chat_settings}.py`, `models/chat.py`):** one conversation per client over all channels. Telegram (bot, also a bot connected to a business number) and one mailbox (IMAP + SMTP over TLS) are read by `chat_worker`; the place in the queue is in panel_settings `channel:<name>`. Letters that came before the connection are not read. `channels.deliver` sends: `NotSent` — surely not gone, state `unknown` — nobody knows, never sent again. Internal rooms: «Загальний», «Цех», direct, and the comments of an order. `bell.ring` puts a notification without commit.
+- **Messages about orders (`services/{order_messages,queue,outbox}.py`):** `queue.message` puts an automatic message into `outbox` in the same commit as its cause; `follow_outbox` holds it 30 s, waits for the allowed hours, sends. Nothing is queued while no channel is on; SMS only when chosen in «Повідомлення» and saved with the mark `sends`. Documents to print are offered from the same table. `order_sends` keeps what was sent for confirmation, to warn when the order has changed.
 - **Keys (`services/vault.py`):** Fernet with MODULE_KEYS_SECRET, else JWT_SECRET; both are tried when a key is opened. If the secret is lost, the keys are entered again.
 - **Sign-in by SMS and Google** works only through the modules (409 when off). SMS goes only to a phone of an existing user. `GET /auth/google?panel=true` — for employees: returns to ADMIN_URL/auth/google/callback, an unknown e-mail gets 403 and no account.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
@@ -490,9 +492,9 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 |---|---|
 | Merged orders | mocks of admin-v2 |
 | Nova Poshta: changes after the dispatch, contract payment, cash on delivery | not made; cash on delivery is refused by the owner |
-| Email notifications | none |
+| Email notifications | only «Чати» and messages about orders, from the mailbox of «Модулі» |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
-| Modules: chat channels, BAF | come with their sections |
+| Modules: WhatsApp, Viber, Instagram, BAF | not supported yet; AI in the chats answers nothing |
 | Search in ЄДР, contracts of clients | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Stock: barcodes, reasons in «Довідники», the company that owns the stock | not decided |

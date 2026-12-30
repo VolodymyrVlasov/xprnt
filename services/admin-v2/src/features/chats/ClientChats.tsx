@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MergeDialog } from '@/features/clients/MergeDialog'
-import { SAMPLE_CLIENTS } from '@/lib/env'
+import { CHAT_CLIENTS } from '@/lib/env'
 import { openOrderSend } from '@/features/order-send/api'
 import { sendBlock } from '@/features/order-send/model'
 import { formatDayMonth, formatMoney } from '@/lib/format'
@@ -21,7 +21,7 @@ import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { AiOrderDialog, DraftBox, FlagBadge, RequisitesDialog, SummaryPanel } from './AiParts'
-import { type ClientFilter, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
+import { type ClientFilter, uploadChatFile, useAutoReply, useChat, useClientChats, useLinkChat, usePatchChat, useReadChat, useSend, useUnlinkChannel } from './api'
 import { LinkDialog, NewContactDialog } from './dialogs'
 import { BackButton, chatFrame, sideFrame, AttachButton, ChannelMark, Empty, Feed, FileTile, LinkedText, PersonAvatar, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { SentPanel } from './SentPanel'
@@ -281,9 +281,9 @@ function Thread({ chat, ctx, only, onView, jump, onBack, onPanel, ...text }: { o
                   Заповнити картку з файлу
                 </Button>
               )}
-              <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className={cn('num flex items-center gap-1.5 text-xs text-muted-foreground', m.unknown && 'text-warning')}>
                 <ChannelMark channel={m.channel} size={16} />
-                {[mine && (m.ai ? 'ШІ' : m.auto ? (m.orderNumber ? 'Автоматично' : 'Автовідповідь') : m.author), hm(m.at), m.read && 'прочитано'].filter(Boolean).join(' · ')}
+                {[mine && (m.ai ? 'ШІ' : m.auto ? (m.orderNumber ? 'Автоматично' : 'Автовідповідь') : m.author), hm(m.at), m.read && 'прочитано', m.sending && 'надсилається', m.unknown && 'невідомо, чи дійшло'].filter(Boolean).join(' · ')}
               </span>
             </div>
           )
@@ -420,7 +420,7 @@ function Composer({ chat, ctx, channel, picked, onPick, text, onText, }: { chat:
             <span className="ml-2 text-xs text-muted-foreground">≈ 0,03 $</span>
           ) : (
             <>
-              <AttachButton className="ml-1" onPick={setFile} />
+              <AttachButton className="ml-1" onPick={setFile} upload={uploadChatFile} />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Готова відповідь" title="Готова відповідь">
@@ -577,7 +577,7 @@ function ClientCard({ chat, ctx, onOpen }: { chat: ChatView; ctx: ChatContext; o
       )}
       {dialog === 'link' && <LinkDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
       {dialog === 'new' && <NewContactDialog chat={chat} onClose={() => setDialog(null)} onDone={linked} />}
-      {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeDialog kind="contacts" base={SAMPLE_CLIENTS} ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
+      {dialog === 'merge' && chat.contactId && chat.duplicate && <MergeDialog kind="contacts" base={CHAT_CLIENTS} ids={[chat.contactId, chat.duplicate.id]} onOpenChange={() => setDialog(null)} onMerged={() => (setDialog(null), onOpen(null))} />}
     </div>
   )
 }

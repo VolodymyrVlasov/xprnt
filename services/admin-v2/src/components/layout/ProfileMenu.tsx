@@ -23,7 +23,7 @@ import { useSessionStore } from '@/features/auth/sessionStore'
 import { refreshChats } from '@/features/chats/api'
 import { api } from '@/lib/api'
 import { useDemoStore } from '@/lib/demo'
-import { REAL_ORDERS, REAL_PEOPLE } from '@/lib/env'
+import { REAL_CHATS, REAL_ORDERS, REAL_PEOPLE } from '@/lib/env'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import type { Role } from '@/types'
 
@@ -146,15 +146,17 @@ export function ProfileMenu() {
                 Нове замовлення з сайту
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem
-              onSelect={async () => {
-                await api.post('/__demo/client-message')
-                await refreshChats(queryClient)
-              }}
-            >
-              <MessageCircle />
-              Повідомлення від клієнта
-            </DropdownMenuItem>
+            {!REAL_CHATS && (
+              <DropdownMenuItem
+                onSelect={async () => {
+                  await api.post('/__demo/client-message')
+                  await refreshChats(queryClient)
+                }}
+              >
+                <MessageCircle />
+                Повідомлення від клієнта
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => useSessionStore.getState().setIdle()}>
               <Timer />
               Показати «Ви ще тут?»

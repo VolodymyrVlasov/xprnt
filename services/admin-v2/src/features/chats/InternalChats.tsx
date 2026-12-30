@@ -14,7 +14,7 @@ import { formatDate } from '@/lib/format'
 import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
-import { type RoomFilter, useReadRoom, useRoom, useRooms, useSayInRoom } from './api'
+import { type RoomFilter, uploadChatFile, useReadRoom, useRoom, useRooms, useSayInRoom } from './api'
 import { BackButton, chatFrame, sideFrame, AttachButton, Empty, Feed, FileTile, LinkedText, PickedFile, SearchField, SystemLine, Unread } from './parts'
 import { attachments } from './rules'
 import { SentPanel } from './SentPanel'
@@ -210,7 +210,7 @@ function Talk({ id, people, sent, onSent, onBack, say, children }: RoomProps & {
               {busy ? <LoaderCircle className="animate-spin" /> : <SendHorizontal />}
               Надіслати
             </Button>
-            <AttachButton className="ml-1" onPick={setFile} />
+            <AttachButton className="ml-1" onPick={setFile} upload={uploadChatFile} />
           </div>
         </div>
       </div>
