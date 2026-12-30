@@ -67,6 +67,8 @@ async def live_link(db: AsyncSession, o: Orders, service: str, amount: Decimal, 
 async def pay_link(db: AsyncSession, who: Users, o: Orders, service: str) -> dict[str, Any]:
     """The address for the client. `o` is locked; the same link is given again while it lives."""
     name = gateways.NAME[service]
+    if o.super_order:
+        raise conflict(f"Замовлення оплачується через {o.super_order}")
     if o.status in DEAD:
         raise conflict("Замовлення скасовано")
     due = cents(o.total) - await received(db, o.id)

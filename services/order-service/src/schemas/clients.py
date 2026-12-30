@@ -1,7 +1,7 @@
 """Contract of «Клієнти» of admin-v2 (types/clients.ts): camelCase."""
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import Field, StringConstraints
 
@@ -70,12 +70,12 @@ class ClientOut(Camel):
     id: uuid.UUID
     name: str
     addresses: list[Address]
-    # contracts join with their step
     balance: float = 0
     orders_count: int = 0
     orders_sum: float = 0
     last_order_at: Optional[datetime] = None
-    contract: None = None
+    # Contract of admin-v2 types/clients.ts: the terms valid today
+    contract: Optional[dict[str, Any]] = None
     manager_name: Optional[str]
     # «12.2026»
     since: str

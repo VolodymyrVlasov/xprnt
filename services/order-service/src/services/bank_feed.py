@@ -57,8 +57,9 @@ async def _load(db: AsyncSession, c: MoneyConnections, items: list[banks.Item], 
             _fill(twin, c, i)
             twin.document_no = i.document_no[:64] or twin.document_no
             for a in twin.allocations:
-                p = await db.get(OrderPayments, a.payment_id)
-                p.confirmed_at = utcnow()
+                mine = OrderPayments.super_payment_id == a.super_payment_id if a.super_payment_id else OrderPayments.id == a.payment_id
+                for p in (await db.execute(select(OrderPayments).where(mine))).scalars():
+                    p.confirmed_at = utcnow()
             res.confirmed += 1
             continue
         service = bank.payout_service(accounts, c.company_id, c.service, i.party, i.purpose, i.amount)

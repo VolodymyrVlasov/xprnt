@@ -229,12 +229,12 @@ async def deliver(
         # a letter about an order starts a thread of its own
         answer = [] if subject else i.thread.get("ids", [])
         return await run_in_threadpool(
-            mail.send, box, await _sender(db), i.external_id, title, text, answer, (file.name, file.type, path) if file else None, automatic
+            mail.send, box, await sender_of(db), i.external_id, title, text, answer, (file.name, file.type, path) if file else None, automatic
         )
     raise NotSent(UNSUPPORTED)
 
 
-async def _sender(db: AsyncSession) -> str:
+async def sender_of(db: AsyncSession) -> str:
     """The sign of the branch: a client knows it better than the name of a company."""
     sign = next((b.sign for b in await all_branches(db) if b.sign), "")
     if sign:

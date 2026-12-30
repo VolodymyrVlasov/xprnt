@@ -34,7 +34,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, queue, stock
+from src.services import bell, clients, merged, queue, stock, terms
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -60,9 +60,10 @@ from src.services.order_base import (
     short_name,
     summary_of,
     visible_ids,
+    waits_merged,
 )
 from src.services.order_money import follow_money, money_of, pay_rest, payments_of, received, start_paid
-from src.services.order_states import DEAD, EDITABLE, LABEL, LIFECYCLE, document_refusal, journal_move, stage
+from src.services.order_states import DEAD, EDITABLE, LABEL, LIFECYCLE, QUOTES, document_refusal, journal_move, stage
 from src.services.panel import discount_settings
 from src.services.production import executors_of
 from src.services.staff import bad, conflict, missing, my_branches, scope_of
@@ -104,7 +105,12 @@ def comment_out(c: OrderComments) -> Comment:
 async def document(db: AsyncSession, user: Users, o: Orders) -> OrderDoc:
     prices = await sees_prices(db, user)
     q = select(OrderComments).where(OrderComments.order_id == o.id).order_by(OrderComments.at)
+    block = (await terms.start_blocks(db, [o])).get(o.id)
     return OrderDoc(
+        on_contract=terms.on_contract(await terms.valid_of(db, terms.buyer_of(o))),
+        # the sums of a contract are not for those who do not see prices
+        start_block={"text": block.text if prices else "Немає оплати", "admin_may": block.admin_may} if block else None,
+        merged=await merged.info_for(db, o) if prices else None,
         **order_values(o, prices, await edo_of(db, [o])),
         **makers((await executors_of(db, [o])).get(o.id, {})),
         items=[item_out(i, prices) for i in o.items],
@@ -302,6 +308,8 @@ async def change_requisites(db: AsyncSession, user: Users, ref: str, b: Requisit
         if b.organization_id and seller.id != o.company_id:
             if any(not p.canceled for p in money):
                 raise conflict("За замовленням уже є оплата: організацію не змінюють")
+            if o.super_order and (await merged.find(db, o.super_order)).invoice:
+                raise conflict(f"{o.super_order} уже має рахунок: організацію не змінюють")
             was = await db.get(OwnCompanies, o.company_id)
             log_field(db, o, user, "Організація", short_name(was), short_name(seller))
             o.company_id = seller.id
@@ -337,8 +345,13 @@ async def change_requisites(db: AsyncSession, user: Users, ref: str, b: Requisit
         o.delivery = new
     if b.contact_id:
         was = f"{o.contact_name} · {o.payer_name or 'особисто'}"
+        moves = (b.payer_company_id or b.contact_id) != terms.buyer_of(o)
+        if moves and o.super_order:
+            await merged.leave(db, user, o)
         await _set_client(db, o, b.contact_id, b.payer_company_id)
         log_field(db, o, user, "Контакт · Платник", was, f"{o.contact_name} · {o.payer_name or 'особисто'}")
+        if moves:
+            await merged.collect(db, o)
     return await saved(db, user, o)
 
 
@@ -395,6 +408,7 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     db.add(o)
     await db.flush()
     log(db, o, user, "origin", f"Створено {'розрахунок' if b.as_quote else 'замовлення'} · {CHANNEL[b.channel]}")
+    await merged.collect(db, o)
     await queue.documents(db, user, o)
     await db.commit()
     return o
@@ -452,6 +466,7 @@ async def repeat(db: AsyncSession, user: Users, ref: str, with_changes: bool) ->
     how = "зі змінами" if with_changes else "без змін"
     log(db, o, user, "documents", f"Створено повтор {r.number} · {how}")
     log(db, r, user, "origin", f"Повтор замовлення {o.number} · {how}")
+    await merged.collect(db, r)
     await queue.documents(db, user, r)
     await db.commit()
     return r
@@ -518,6 +533,9 @@ async def _go(db: AsyncSession, user: Users, o: Orders, to: str) -> None:
         o.canceled_from = before
     if to == "paid":
         await pay_rest(db, user, o)
+    if before in QUOTES and stage(to) > 0:
+        # a confirmed quote of a payer with a contract joins the super-order
+        await merged.collect(db, o)
     _dates(o, before)
     await stock.follow_order(db, o, before)
     await queue.message(db, user, o, queue.event_of(o))
@@ -548,7 +566,8 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
         log(db, o, user, "status", f"Замовлення скасовано · {b.reason}", **{"from": before, "to": "canceled"})
         return await saved(db, user, o)
 
-    if refusal := document_refusal(role, before, b.status, o.payment_status == "paid"):
+    block = (await terms.start_blocks(db, [o])).get(o.id)
+    if refusal := document_refusal(role, before, b.status, block, waits_merged(o)):
         raise conflict(refusal)
     back = stage(b.status) < stage(before)
     if back and (not b.reason or len(b.comment) < 5):
@@ -570,8 +589,9 @@ async def bulk_status(db: AsyncSession, user: Users, b: BulkStatusInput) -> Bulk
     q = select(Orders).where(Orders.id.in_(b.ids)).order_by(Orders.number).with_for_update()
     changed, skipped = [], []
     for o in (await db.execute(q)).scalars().all():
-        paid = o.payment_status == "paid"
-        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(role, o.status, b.status, paid):
+        # asked again for every order: the ones before have changed the debt
+        block = (await terms.start_blocks(db, [o])).get(o.id)
+        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(role, o.status, b.status, block, waits_merged(o)):
             skipped.append(o.number)
             continue
         before = o.status
@@ -686,12 +706,24 @@ def _money_nodes(m: OrderMoney) -> list[RelatedDoc]:
     return out + [receipt(r) for r in m.receipts if not r.source_id]
 
 
+async def _merged_nodes(db: AsyncSession, o: Orders) -> list[RelatedDoc]:
+    """The super-order; the share of this order is the sum. Its payments are among those of the order."""
+    if not (info := await merged.info_for(db, o)):
+        return []
+    s = await merged.find(db, info["number"])
+    share = info["paidAmount"] if info["paidAmount"] and not info["ownPayment"] else None
+    return [RelatedDoc(
+        id=s.number, type="merged", number=s.number, datetime=aware(s.created_at), amount=share, state=merged.STATE_LABEL[info["state"]],
+        source=s.manager_name, url=f"/super-orders/{s.number}", note=f"Рахунок {s.invoice_number}" if s.invoice else None,
+    )]
+
+
 async def related(db: AsyncSession, user: Users, ref: str) -> Related:
     """Payments and the orders made from this one."""
     o = await find_order(db, ref)
     prices = await sees_prices(db, user)
     money = await money_of(db, o) if prices else None
-    tree = _money_nodes(money) if money else []
+    tree = [*await _merged_nodes(db, o), *_money_nodes(money)] if money else []
     s = (await db.execute(select(Shipments).where(Shipments.order_id == o.id))).scalar_one_or_none()
     if s:
         tree.append(

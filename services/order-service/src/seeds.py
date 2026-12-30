@@ -9,6 +9,7 @@ from src.models.reference import Roles, Teams
 from src.models.staff import Branches, Employees
 from src.models.user import Users
 from src.services.access import STAFF_ROLES, link_token
+from src.services.contracts import seed_templates
 from src.services.modules import seed_programs
 from src.services.office import seed_reasons
 from src.services.rooms import seed_rooms
@@ -23,6 +24,7 @@ async def seed_reference_data() -> None:
         await seed_reasons(db)
         await seed_programs(db)
         await seed_rooms(db)
+        await seed_templates(db)
 
 
 async def seed_staff() -> None:

@@ -168,7 +168,7 @@ class OrderOut(BaseModel):
     reprint_of: Optional[Reprint]
     vchasno: bool
     preflight_warning: Optional[str] = None
-    super_order_id: None = None
+    super_order_id: Optional[str] = None
     cart_id: str = ""
     payment_id: None = None
     delivery_id: None = None
@@ -247,14 +247,22 @@ class Client(BaseModel):
     payer_company_id: Optional[uuid.UUID]
 
 
+class StartBlock(Camel):
+    """Why an unpaid order does not start; `admin_may` — the admin lets it go all the same."""
+
+    text: str
+    admin_may: bool
+
+
 class OrderDoc(OrderOut):
     items: list[ItemOut]
     comments: list[Comment]
     client: Client
-    # contracts and super-orders come with their steps: until then everybody pays before the work
-    on_contract: bool = False
-    start_block: None = None
-    merged: None = None
+    # the terms of a contract let the buyer pay later or in parts
+    on_contract: bool
+    start_block: Optional[StartBlock]
+    # OrderMergedInfo of admin-v2 features/merged/types.ts
+    merged: Optional[dict[str, Any]]
     view_only: bool
 
 
@@ -298,7 +306,7 @@ class History(BaseModel):
 
 class RelatedDoc(BaseModel):
     id: str
-    type: Literal["payment", "refund", "fiscal", "fiscal_return", "ttn", "repeat", "reprint"]
+    type: Literal["merged", "payment", "refund", "fiscal", "fiscal_return", "ttn", "repeat", "reprint"]
     number: str
     datetime: datetime
     amount: Optional[float]
@@ -455,7 +463,7 @@ FormKind = Literal["invoice", "waybill", "ttn", "label", "receipt"]
 
 class IssuedInput(Camel):
     kind: FormKind
-    # number of the order
+    # number of the order or of the super-order
     ref: str
     number: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)]
     date: date

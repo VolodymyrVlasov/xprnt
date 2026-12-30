@@ -44,3 +44,5 @@ from src.models.chat import (  # noqa: F401
     RoomMessages,
 )
 from src.models.shipment import Shipments  # noqa: F401
+from src.models.contract import ContractAddenda, ContractEvents, Contracts, ContractTemplates, OfferVersions  # noqa: F401
+from src.models.merged import SuperOrderEvents, SuperOrderPayments, SuperOrders  # noqa: F401

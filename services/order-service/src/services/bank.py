@@ -5,6 +5,7 @@ are in banks.py, when they are made — in bank_feed.py. The rules are those of 
 """
 import re
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional
@@ -14,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.bank import BankAllocations, BankOperations
+from src.models.merged import SuperOrderPayments, SuperOrders
 from src.models.money import MoneyConnections
 from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
@@ -22,6 +24,7 @@ from src.schemas.bank import (
     AllocateItem, Allocation, AllocationView, BankAccount, Hint, IncomeInput, OperationPage, OperationRow, OperationView, Payout, PayoutPayment,
     PreparedRefund, RefundInput, Target,
 )
+from src.services import merged, terms
 from src.services.access import aware, utcnow
 from src.services.bank_rules import PAID_BY, PARTY, fee_in, numbers_in, party_key, payout_day
 from src.services.cash import RECEIVED, count, like, page_of
@@ -61,40 +64,78 @@ async def locked(db: AsyncSession, op_id: uuid.UUID) -> BankOperations:
 
 # ---------------------------------------------------------------- unpaid orders
 
-class Debts:
-    """Unpaid orders and transfers entered by hand: what an operation may be for."""
+@dataclass(frozen=True)
+class Debt:
+    target: str
+    id: uuid.UUID | str
+    number: str
+    client: str
+    created_at: datetime
+    company_id: uuid.UUID
+    due: Decimal
+    # may be paid in parts: a contract or an invoice of a super-order
+    parts: bool
+    invoice: Optional[str] = None
 
-    def __init__(self, orders: list[Any], typed: list[OrderPayments]):
+
+@dataclass(frozen=True)
+class Typed:
+    target: str
+    id: uuid.UUID | str
+    number: str
+    company_id: uuid.UUID
+    amount: Decimal
+
+
+class Debts:
+    """Unpaid orders, invoices of super-orders and transfers entered by hand: what an operation may be for."""
+
+    def __init__(self, orders: list["Debt"], inside: dict[str, str], typed: list["Typed"]):
+        """`inside` — orders of super-orders: their money goes to the invoice of the document."""
         self.orders = orders
-        self.by_number = {o.number: o for o in orders}
+        by = {o.number: o for o in orders}
+        self.by_number = {**{n: by[s] for n, s in inside.items() if s in by}, **by, **{o.invoice: o for o in orders if o.invoice}}
         self.typed = typed
 
     @classmethod
     async def load(cls, db: AsyncSession) -> "Debts":
         due = (Orders.total - RECEIVED).label("due")
         client = func.coalesce(func.nullif(Orders.payer_name, ""), Orders.contact_name).label("client")
-        q = select(Orders.id, Orders.number, client, Orders.created_at, Orders.company_id, due)
-        q = q.where(Orders.payment_status == "pending", Orders.status.not_in(DEAD), Orders.reprint.is_(None), Orders.total - RECEIVED > 0)
-        orders = list((await db.execute(q.order_by(Orders.created_at))).all())
+        q = select(Orders.id, Orders.number, client, Orders.created_at, Orders.company_id, due, func.coalesce(Orders.payer_id, Orders.contact_id).label("buyer"))
+        q = q.where(Orders.payment_status == "pending", Orders.super_order.is_(None), Orders.status.not_in(DEAD), Orders.reprint.is_(None), Orders.total - RECEIVED > 0)
+        found = (await db.execute(q.order_by(Orders.created_at))).all()
+        under = await terms.valid(db, {o.buyer for o in found})
+        orders = [Debt("order", o.id, o.number, o.client, o.created_at, o.company_id, cents(o.due), terms.on_contract(under.get(o.buyer))) for o in found]
+        docs = {s.number: s for s in (await db.execute(select(SuperOrders).where(SuperOrders.invoice_number.is_not(None)))).scalars()}
+        money = await merged.sums(db, docs)
+        for n, s in docs.items():
+            if money[n].due > 0:
+                company = uuid.UUID(s.invoice["companyId"])
+                orders.append(Debt("merged", n, n, s.payer_name, s.created_at, company, money[n].due, True, s.invoice_number))
+        inside = {o.number: n for n, m in money.items() for o in m.orders if o.payment_status != "paid"}
         q = select(OrderPayments, Orders.number).join(Orders, Orders.id == OrderPayments.order_id)
         q = q.where(OrderPayments.method == "bank", OrderPayments.operation_id.is_(None), OrderPayments.canceled.is_(None), Orders.status.not_in(DEAD))
-        typed = [(p, number) for p, number in (await db.execute(q.order_by(OrderPayments.at))).tuples() if p.posting["manual"]]
-        return cls(orders, typed)
+        q = q.where(OrderPayments.super_payment_id.is_(None))
+        typed = [Typed("order", p.order_id, number, p.company_id, cents(p.amount)) for p, number in (await db.execute(q.order_by(OrderPayments.at))).tuples() if p.posting["manual"]]
+        p = SuperOrderPayments
+        q = select(p).where(p.method == "bank", p.operation_id.is_(None), p.canceled.is_(None)).order_by(p.at)
+        typed += [Typed("merged", x.super_order, x.super_order, x.company_id, cents(x.amount)) for x in (await db.execute(q)).scalars() if x.posting["manual"]]
+        return cls(orders, inside, typed)
 
     def hint(self, op: BankOperations) -> Optional[Hint]:
         """What the operation probably pays for: a person confirms it."""
         if op.state != "new":
             return None
         left = cents(op.left)
-        hint = lambda o, why: Hint(id=o.id, number=o.number, due=o.due, why=why)  # noqa: E731
+        hint = lambda o, why: Hint(target=o.target, id=o.id, number=o.number, due=o.due, why=why)  # noqa: E731
         for n in numbers_in(op.purpose):
             if o := self.by_number.get(n):
                 due = cents(o.due)
-                short = f"менше за борг на {money_text(due - left)}" if left < due else "номер у призначенні"
+                short = f"менше за борг на {money_text(due - left)}" if left < due and not o.parts else "номер у призначенні"
                 return hint(o, "інша компанія" if o.company_id != op.company_id else short)
-        for p, number in self.typed:
-            if p.company_id == op.company_id and cents(p.amount) == left:
-                return Hint(id=p.order_id, number=number, due=0, why="внесено вручну")
+        for p in self.typed:
+            if p.company_id == op.company_id and p.amount == left:
+                return Hint(target=p.target, id=p.id, number=p.number, due=0, why="внесено вручну")
         own = [o for o in self.orders if party_key(o.client) == party_key(op.party)]
         same = [o for o in self.orders if cents(o.due) == left]
         exact = next((o for o in own if cents(o.due) == left), same[0] if len(same) == 1 else None)
@@ -108,10 +149,10 @@ class Debts:
         left = cents(op.left) if op else None
         found = []
         for o in self.orders:
-            words = (o.number, o.client, f"{cents(o.due):.2f}", money_text(o.due))
+            words = (o.number, o.invoice or "", o.client, f"{cents(o.due):.2f}", money_text(o.due))
             if need and not any(need in w.lower().replace("\u00a0", " ") for w in words):
                 continue
-            found.append(Target(id=o.id, number=o.number, client=o.client, created_at=aware(o.created_at), due=o.due, same=cents(o.due) == left))
+            found.append(Target(target=o.target, id=o.id, number=o.number, client=o.client, created_at=aware(o.created_at), due=o.due, same=cents(o.due) == left))
         mine = lambda t: bool(op) and party_key(t.client) == party_key(op.party)  # noqa: E731
         return sorted(found, key=lambda t: (not mine(t), not t.same, t.created_at))
 
@@ -181,7 +222,13 @@ async def _values(db: AsyncSession, op: BankOperations, companies: dict, debts: 
     payout = await payout_of(db, op, accounts)
     return {
         **{k: getattr(op, k) for k in keys}, "at": aware(op.at), "company_name": short_name(companies[op.company_id]),
-        "allocations": [Allocation(id=a.order_id, number=a.number, amount=a.amount, payment_id=a.payment_id, posting=a.posting) for a in op.allocations],
+        "allocations": [
+            Allocation(
+                target="merged" if a.super_order else "order", id=a.super_order or a.order_id, number=a.number, amount=a.amount,
+                payment_id=a.super_payment_id or a.payment_id, posting=a.posting,
+            )
+            for a in op.allocations
+        ],
         "refunds": [PreparedRefund(**r) for r in op.refunds],
         "hint": debts.hint(op) if debts else None, "payout": payout,
     }
@@ -190,12 +237,16 @@ async def _values(db: AsyncSession, op: BankOperations, companies: dict, debts: 
 async def operation_view(db: AsyncSession, op: BankOperations) -> OperationView:
     companies = {c.id: c for c in await own_companies(db)}
     values = await _values(db, op, companies, await Debts.load(db) if op.state == "new" else None, await payout_accounts(db))
-    q = select(Orders).where(Orders.id.in_([a.order_id for a in op.allocations]))
+    q = select(Orders).where(Orders.id.in_([a.order_id for a in op.allocations if a.order_id]))
     orders = {o.id: o for o in (await db.execute(q)).scalars()}
-    views = [
-        AllocationView(allocation=a, contact=orders[a.id].contact_name, status=orders[a.id].status, total=orders[a.id].total)
-        for a in values["allocations"]
-    ]
+    docs = {s.number: s for s in await merged.by_numbers(db, [a.super_order for a in op.allocations if a.super_order])}
+    views = []
+    for a in values["allocations"]:
+        if o := orders.get(a.id):
+            views.append(AllocationView(allocation=a, contact=o.contact_name, status=o.status, total=o.total))
+        else:
+            s = docs[a.id]
+            views.append(AllocationView(allocation=a, contact=s.payer_name, total=s.invoice["amount"] if s.invoice else a.amount))
     return OperationView(**values, targets=views)
 
 
@@ -277,24 +328,72 @@ async def accounts(db: AsyncSession, admin: bool) -> list[BankAccount]:
 
 # ---------------------------------------------------------------- allocation
 
-async def _orders(db: AsyncSession, refs: Iterable[str]) -> dict[str, Orders]:
-    """Locked till the commit, always in one order: two transfers never wait for each other."""
+Goal = Orders | SuperOrders
+
+
+async def _goals(db: AsyncSession, refs: Iterable[str]) -> dict[str, Goal]:
+    """What the money is for: an order, or the super-order it is in. By id, by number, by the number of the invoice.
+
+    Locked till the commit, always in one order: the orders by id, then the documents by number. So two transfers never
+    wait for each other.
+    """
+    refs = list(refs)
+    numbers = {n: n for n in (await db.execute(select(SuperOrders.number).where(SuperOrders.number.in_(refs)))).scalars()}
+    q = select(SuperOrders.invoice_number, SuperOrders.number).where(SuperOrders.invoice_number.in_(refs))
+    numbers |= dict((await db.execute(q)).tuples().all())
     ids: dict[str, uuid.UUID] = {}
     for ref in refs:
+        if ref in numbers:
+            continue
         try:
             ids[ref] = uuid.UUID(ref)
         except ValueError:
             if found := (await db.execute(select(Orders.id).where(Orders.number == ref))).scalar_one_or_none():
                 ids[ref] = found
-    q = select(Orders).where(Orders.id.in_(list(ids.values()))).order_by(Orders.id)
-    rows = (await db.execute(q.with_for_update(key_share=True).execution_options(populate_existing=True))).scalars()
-    by = {o.id: o for o in rows}
-    return {ref: by[i] for ref, i in ids.items() if i in by}
+    # an order inside a document: the whole document is needed
+    inside = dict((await db.execute(select(Orders.id, Orders.super_order).where(Orders.id.in_(list(ids.values())), Orders.super_order.is_not(None)))).tuples().all())
+    wanted = {*numbers.values(), *inside.values()}
+    more = (await db.execute(select(Orders.id).where(Orders.super_order.in_(wanted)))).scalars().all() if wanted else []
+    by = {o.id: o for o in await merged.lock_orders(db, {*ids.values(), *more})}
+    docs = {n: await merged.lock_doc(db, n) for n in sorted(wanted)}
+    now = {i for n in docs for i in await merged.order_ids(db, n)}
+    if not now <= set(by) or any(by[i].super_order != inside.get(i) for i in ids.values() if i in by):
+        raise conflict(merged.CHANGED)
+    out: dict[str, Goal] = {ref: docs[n] for ref, n in numbers.items()}
+    for ref, i in ids.items():
+        if o := by.get(i):
+            # an order paid on its own has nothing to do with the invoice
+            out[ref] = docs[o.super_order] if o.super_order and o.payment_status != "paid" else o
+    return out
 
 
 async def _received(db: AsyncSession, o: Orders) -> Decimal:
     q = select(func.coalesce(func.sum(OrderPayments.amount), 0)).where(OrderPayments.order_id == o.id, OrderPayments.canceled.is_(None))
     return cents((await db.execute(q)).scalar_one())
+
+
+async def _due(db: AsyncSession, x: Goal) -> Decimal:
+    if isinstance(x, SuperOrders):
+        return await merged.due_of(db, x)
+    return max(ZERO, cents(x.total) - await _received(db, x))
+
+
+async def _typed(db: AsyncSession, x: Goal, amount: Decimal) -> Optional[OrderPayments | SuperOrderPayments]:
+    """Entered by hand before the statement had it."""
+    if not isinstance(x, SuperOrders):
+        return await typed_transfer(db, x.id, amount)
+    p = SuperOrderPayments
+    q = select(p).where(p.super_order == x.number, p.method == "bank", p.canceled.is_(None), p.operation_id.is_(None), p.amount == amount)
+    found = (await db.execute(q.order_by(p.at).execution_options(populate_existing=True))).scalars()
+    return next((x for x in found if x.posting["manual"]), None)
+
+
+async def _confirm(db: AsyncSession, op: BankOperations, p: OrderPayments | SuperOrderPayments) -> None:
+    """The operation proves the payment instead of paying again."""
+    p.operation_id = op.id
+    parts = [p] if isinstance(p, OrderPayments) else (await db.execute(select(OrderPayments).where(OrderPayments.super_payment_id == p.id))).scalars()
+    for x in parts:
+        x.operation_id, x.confirmed_at = op.id, utcnow()
 
 
 async def allocate(db: AsyncSession, who: Users, op: BankOperations, items: list[AllocateItem]) -> None:
@@ -310,45 +409,57 @@ async def allocate(db: AsyncSession, who: Users, op: BankOperations, items: list
         raise bad("Замовлення вибрано двічі")
     if sum(amounts, ZERO) > left_of(op):
         raise bad(f"Нерознесено лише {money_text(left_of(op))}")
-    found = await _orders(db, [i.id for i in items])
-    plan: list[tuple[Orders, Decimal, Optional[OrderPayments]]] = []
+    found = await _goals(db, [i.id for i in items])
+    plan: list[tuple[Goal, Decimal, Optional[OrderPayments | SuperOrderPayments]]] = []
     for i, amount in zip(items, amounts):
-        o = found.get(i.id)
-        if not o or o.status in DEAD:
+        x = found.get(i.id)
+        if not x or (isinstance(x, Orders) and x.status in DEAD):
             raise missing(NO_ORDER)
-        if any(x is o for x, _, _ in plan):
-            raise bad(f"{o.number} вибрано двічі")
-        known = await typed_transfer(db, o.id, amount)
-        due = max(ZERO, cents(o.total) - await _received(db, o))
+        if any(y is x for y, _, _ in plan):
+            raise bad(f"{x.number} вибрано двічі")
+        known, due = await _typed(db, x, amount), await _due(db, x)
         if not known and amount > due:
-            raise bad(f"{o.number}: до сплати {money_text(due)}" if due > 0 else f"{o.number} вже оплачено")
-        plan.append((o, amount, known))
-    for o, amount, p in plan:
+            if isinstance(x, SuperOrders) and not x.invoice:
+                raise conflict(f"{x.number}: спершу виставте рахунок")
+            raise bad(f"{x.number}: до сплати {money_text(due)}" if due > 0 else f"{x.number} вже оплачено")
+        plan.append((x, amount, known))
+    for x, amount, p in plan:
+        whole, proof = isinstance(x, SuperOrders), op.document_no or op.external_id
         if p:
-            p.operation_id, p.confirmed_at = op.id, utcnow()
+            await _confirm(db, op, p)
+        elif whole:
+            p = await merged.credit(db, who, x, "bank", amount, aware(op.at), None, proof, op.id, op.company_id)
         else:
-            p = await credit(db, who, o, "bank", amount, aware(op.at), op.document_no or op.external_id, op.id, op.company_id)
+            p = await credit(db, who, x, "bank", amount, aware(op.at), proof, op.id, op.company_id)
         op.allocations.append(BankAllocations(
-            id=uuid.uuid4(), position=len(op.allocations), order_id=o.id, number=o.number, amount=amount, payment_id=p.id, posting=posting_of(who)
+            id=uuid.uuid4(), position=len(op.allocations), number=x.number, amount=amount, posting=posting_of(who),
+            **({"super_order": x.number, "super_payment_id": p.id} if whole else {"order_id": x.id, "payment_id": p.id}),
         ))
     settle(op)
     await db.flush()
 
 
 async def by_number(db: AsyncSession, who: Users, op: BankOperations) -> bool:
-    """Only an exact number of an order of the same company; the rest of the money waits as an overpayment. Without commit."""
+    """Only an exact number of an order or of an invoice of the same company; the rest of the money waits as an
+    overpayment. Without commit."""
     done = False
     for n in numbers_in(op.purpose):
-        o = (await _orders(db, [n])).get(n)
-        left = left_of(op)
-        if not o or left <= 0 or o.company_id != op.company_id or o.status in DEAD or any(a.order_id == o.id for a in op.allocations):
+        x, left = (await _goals(db, [n])).get(n), left_of(op)
+        if not x or left <= 0 or any(a.number == x.number for a in op.allocations):
             continue
-        due = cents(o.total) - await _received(db, o)
-        known = await typed_transfer(db, o.id, left)
-        # a short transfer waits for a person
-        if not known and (due <= 0 or left < due):
+        if isinstance(x, SuperOrders):
+            company, parts = x.invoice and uuid.UUID(x.invoice["companyId"]), True
+        else:
+            if x.status in DEAD:
+                continue
+            company, parts = x.company_id, terms.on_contract(await terms.valid_of(db, terms.buyer_of(x)))
+        if company != op.company_id:
             continue
-        await allocate(db, who, op, [AllocateItem(id=str(o.id), amount=left if known else due)])
+        due, known = await _due(db, x), await _typed(db, x, left)
+        # a short transfer waits for a person, unless the buyer may pay in parts
+        if not known and (due <= 0 or (left < due and not parts)):
+            continue
+        await allocate(db, who, op, [AllocateItem(id=n, amount=left if known else min(left, due))])
         done = True
     return done
 
@@ -359,12 +470,22 @@ async def unallocate(db: AsyncSession, who: Users, op: BankOperations, reason: s
         raise conflict("Оплату ще не рознесено")
     if not reason:
         raise bad("Вкажіть причину")
-    orders = await _orders(db, [str(a.order_id) for a in op.allocations])
-    payments = {p.id: p for a in op.allocations if (p := await db.get(OrderPayments, a.payment_id, populate_existing=True))}
-    if await refunds_of(db, payments):
+    alone = {a.order_id for a in op.allocations if a.order_id}
+    numbers = sorted({a.super_order for a in op.allocations if a.super_order})
+    more = (await db.execute(select(Orders.id).where(Orders.super_order.in_(numbers)))).scalars().all() if numbers else []
+    orders = {o.id: o for o in await merged.lock_orders(db, {*alone, *more})}
+    docs = {n: await merged.lock_doc(db, n) for n in numbers}
+    whole = [a.super_payment_id for a in op.allocations if a.super_payment_id]
+    payments = {p.id: p for a in op.allocations if a.payment_id and (p := await db.get(OrderPayments, a.payment_id, populate_existing=True))}
+    parts = (await db.execute(select(OrderPayments.id).where(OrderPayments.super_payment_id.in_(whole)))).scalars().all() if whole else []
+    if await refunds_of(db, [*payments, *parts]):
         raise conflict("За цією оплатою вже є повернення")
     for a in op.allocations:
-        await cancel_payment(db, who, orders[str(a.order_id)], payments[a.payment_id], reason, from_bank=True)
+        if a.super_order:
+            p = await db.get(SuperOrderPayments, a.super_payment_id, populate_existing=True)
+            await merged.cancel(db, who, docs[a.super_order], p, reason, from_bank=True)
+        else:
+            await cancel_payment(db, who, orders[a.order_id], payments[a.payment_id], reason, from_bank=True)
     op.allocations.clear()
     settle(op)
 

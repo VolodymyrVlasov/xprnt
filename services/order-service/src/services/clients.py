@@ -8,6 +8,8 @@ from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, ClientEvents, ClientTabs, CompanyMembers, ContactPoints, Contacts
+from src.models.contract import Contracts
+from src.models.merged import SuperOrders
 from src.models.money import PaymentRefunds
 from src.models.order import OrderPayments, Orders
 from src.models.user import Users
@@ -34,6 +36,7 @@ from src.schemas.clients import (
     Tab,
     TabFilter,
 )
+from src.services import terms
 from src.services.access import aware, email_valid, full_name
 from src.services.own_companies import edrpou_valid, iban_valid, rnokpp_valid
 from src.services.order_states import DEAD, QUOTES
@@ -284,17 +287,19 @@ async def view(db: AsyncSession, kind: str, c: Any) -> ContactView | CompanyView
     managers = await _manager_names(db, [c, *(x for _, x in links)])
     money = (await totals(db, kind, [c.id])).get(c.id, {})
     others = await totals(db, "companies" if kind == "contacts" else "contacts", [x.id for _, x in links])
+    contract = terms.card(await terms.valid_of(db, c.id))
     if kind == "contacts":
         companies = [CompanyOfContact(company=company_out(x, managers).model_copy(update=others[x.id]), role=m.role, is_main=m.is_main) for m, x in links]
-        return ContactView(**{**contact_out(c, managers).model_dump(), **money}, companies=companies)
+        return ContactView(**{**contact_out(c, managers).model_dump(), **money, "contract": contract}, companies=companies)
     members = [ContactOfCompany(contact=contact_out(x, managers).model_copy(update=others[x.id]), role=m.role, is_main=m.is_main_contact) for m, x in links]
-    return CompanyView(**{**company_out(c, managers).model_dump(), **money}, members=members)
+    return CompanyView(**{**company_out(c, managers).model_dump(), **money, "contract": contract}, members=members)
 
 
 async def rows(db: AsyncSession, kind: str, found: list[Any]) -> list[Any]:
     links = await _links(db, kind, [c.id for c in found])
     managers = await _manager_names(db, found)
     money = await totals(db, kind, [c.id for c in found])
+    under = await terms.valid(db, [c.id for c in found]) if kind == "companies" else {}
     out: list[Any] = []
     for c in found:
         linked = [x.name for _, x in links.get(c.id, [])]
@@ -323,6 +328,7 @@ async def rows(db: AsyncSession, kind: str, found: list[Any]) -> list[Any]:
                     contacts_extra=extra,
                     source=c.source,
                     edo=c.edo,
+                    contract=f"№ {under[c.id].contract.number}" if c.id in under else None,
                 )
             )
     return out
@@ -727,8 +733,22 @@ def _merge_points(keep: Contacts, drop: Contacts, taken: set[str]) -> None:
     _set_points(keep, out)
 
 
+async def _move_contracts(db: AsyncSession, kind: str, keep_id: uuid.UUID, drop_id: uuid.UUID) -> None:
+    """Contracts and super-orders. A buyer has one contract at most, and the program does not choose which one is right."""
+    from src.services.contracts import live_of
+
+    live = await live_of(db, [keep_id, drop_id])
+    if len(live) == 2:
+        numbers = " і ".join(f"№ {c.number}" for c in live.values())
+        raise conflict(f"В обох записів є договір: {numbers}. Спершу завершіть або видаліть один")
+    for model in (Contracts, SuperOrders):
+        column = model.contact_id if kind == "contacts" else model.payer_id
+        await db.execute(update(model).where(column == drop_id).values({column: keep_id}))
+
+
 async def _move_links(db: AsyncSession, kind: str, keep_id: uuid.UUID, drop_id: uuid.UUID) -> int:
-    """Everything that refers to a client. Contracts join with their step."""
+    """Everything that refers to a client."""
+    await _move_contracts(db, kind, keep_id, drop_id)
     link = Orders.contact_id if kind == "contacts" else Orders.payer_id
     await db.execute(update(Orders).where(link == drop_id).values({link: keep_id}))
     if kind == "contacts":

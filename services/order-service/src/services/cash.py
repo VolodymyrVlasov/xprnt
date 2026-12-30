@@ -274,7 +274,7 @@ async def pos_orders(db: AsyncSession, scope: list[str], tab: str, text: str, cu
         last = last.where(Receipts.order_id.is_not(None)).group_by(Receipts.order_id).subquery()
         q = q.join(last, last.c.order == Orders.id).order_by(last.c.at.desc())
     else:
-        waits = and_(Orders.payment_status == "pending", Orders.status.not_in((*DEAD, *QUOTES)), due > 0, OwnCompanies.retail)
+        waits = and_(Orders.payment_status == "pending", Orders.super_order.is_(None), Orders.status.not_in((*DEAD, *QUOTES)), due > 0, OwnCompanies.retail)
         q = q.join(OwnCompanies, OwnCompanies.id == Orders.company_id).where(or_(MISSING > 0, waits))
         # money without a receipt first
         q = q.order_by(case((MISSING > 0, 0), else_=1), Orders.created_at.desc())
@@ -292,6 +292,6 @@ async def pos_order(db: AsyncSession, o: Orders) -> PosOrder:
         {"id": i.id, "name": i.name, "unit": i.unit, "qty": i.qty, "price": float(i.price), "discount": float(i.discount)}
         for i in o.items
     ]
-    return PosOrder(money=await money_of(db, o), status=o.status, phone=phone_of(contact) if contact else None, items=items)
+    return PosOrder(money=await money_of(db, o), status=o.status, phone=phone_of(contact) if contact else None, merged_number=o.super_order, items=items)
 
 

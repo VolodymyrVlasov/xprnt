@@ -146,8 +146,7 @@ class PosOrder(Camel):
     money: OrderMoney
     status: Status
     phone: Optional[str]
-    # super-orders are not on the server yet
-    merged_number: None = None
+    merged_number: Optional[str]
     items: list[dict[str, Any]]
 
 

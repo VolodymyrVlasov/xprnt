@@ -120,6 +120,11 @@ async def order_to_write(db: AsyncSession, user: Users, ref: str, office: bool =
     return o
 
 
+def waits_merged(o: Orders) -> bool:
+    """The money of this order comes through its super-order."""
+    return o.super_order is not None and o.payment_status != "paid"
+
+
 # ---------------------------------------------------------------- history
 
 def log(db: AsyncSession, o: Orders, user: Users, group: str, text: str, **data: Any) -> None:
@@ -217,6 +222,7 @@ def order_values(o: Orders, prices: bool, edo: set[uuid.UUID]) -> dict[str, Any]
         )},
         **at,
         "order_number_id": o.number_id,
+        "super_order_id": o.super_order,
         "customer_id": o.payer_id or o.contact_id,
         "customer_name": o.payer_name or o.contact_name,
         "contact_name": o.contact_name if o.payer_id else PERSONAL,

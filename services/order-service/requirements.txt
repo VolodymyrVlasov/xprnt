@@ -22,3 +22,4 @@ fakeredis==2.26.2
 cryptography>=43
 anthropic==2.25.0
 pypdf==7.4.2
+fpdf2==2.9.0

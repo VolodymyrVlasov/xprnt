@@ -15,9 +15,10 @@ from src.models.user import Users
 from src.schemas.order import Facets, OrderPage, OrderTab, Participant, TableSettings, Transition
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.clients import matches
-from src.services.order_base import OFFICE, in_branches, orders_out, visible_ids
+from src.services.order_base import OFFICE, in_branches, orders_out, visible_ids, waits_merged
 from src.services.order_states import FINAL, QUOTES, STATUSES, journal_move
 from src.services.staff import KYIV, bad, scope_of
+from src.services.terms import start_blocks
 
 TABS = [OrderTab(id="tab-production", name="У виробництві", statuses=["execution", "printing", "printed", "postprint"])]
 COLUMNS = ("payment", "number", "client", "sum", "status", "delivery", "deadline", "manager", "executor", "channel")
@@ -150,9 +151,9 @@ async def transitions(db: AsyncSession, user: Users, ids: Iterable[str]) -> list
     known = [x for i in ids if (x := _id(i))]
     mine = in_branches(await visible_ids(db, user))
     rows = (await db.execute(select(Orders).where(Orders.id.in_(known), mine))).scalars().all()
-    role = role_of(user)
+    role, blocks = role_of(user), await start_blocks(db, rows)
     return [
-        Transition(status=s, allowed=[o.id for o in rows if journal_move(role, o.status, s, o.payment_status == "paid")])
+        Transition(status=s, allowed=[o.id for o in rows if journal_move(role, o.status, s, blocks.get(o.id), waits_merged(o))])
         for s in STATUSES
     ]
 
@@ -234,7 +235,7 @@ async def attention(db: AsyncSession, user: Users, request: Request) -> dict[str
     """«Потребують уваги»: overdue ones, and those that wait for the money longer than a day."""
     now = utcnow()
     late = and_(Orders.finish_at < now, Orders.status.not_in((*FINAL, *QUOTES, "pending", "done", "waiting_delivery")))
-    unpaid = and_(Orders.status == "pending", Orders.payment_status != "paid", Orders.created_at < now - timedelta(days=1))
+    unpaid = and_(Orders.status == "pending", Orders.payment_status != "paid", Orders.super_order.is_(None), Orders.created_at < now - timedelta(days=1))
     if role_of(user) not in OFFICE:
         unpaid = Orders.id.is_(None)
     where = and_(await _scope(db, user, request), ACCEPTED, or_(late, unpaid))
