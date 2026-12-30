@@ -1,0 +1,765 @@
+{
+ "format": "xprnt-calculator",
+ "version": 1,
+ "product": {
+  "name": "Буклети А4 → А5",
+  "categoryId": "cat-multi",
+  "templateKey": "booklet",
+  "description": "",
+  "icon": null,
+  "params": [
+   {
+    "type": "size",
+    "fields": {
+     "width": {
+      "enabled": true,
+      "min": 100,
+      "max": 320,
+      "step": 1
+     },
+     "height": {
+      "enabled": true,
+      "min": 100,
+      "max": 320,
+      "step": 1
+     },
+     "diameter": {
+      "enabled": false,
+      "min": 20,
+      "max": 300,
+      "step": 1
+     },
+     "radius": {
+      "enabled": false,
+      "min": 0,
+      "max": 20,
+      "step": 1
+     }
+    },
+    "presets": [
+     {
+      "name": "A5",
+      "width": 148,
+      "height": 210,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "A4",
+      "width": 210,
+      "height": 297,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "Квадрат",
+      "width": 210,
+      "height": 210,
+      "diameter": 0,
+      "radius": 0
+     }
+    ],
+    "defaultPreset": 0,
+    "allowCustom": true
+   },
+   {
+    "type": "cover",
+    "optional": false,
+    "pages": {
+     "min": 4,
+     "max": 4,
+     "step": 4,
+     "default": 4
+    },
+    "material": {
+     "groups": [
+      {
+       "groupId": "g-mondi",
+       "excludedItemIds": []
+      },
+      {
+       "groupId": "g-design",
+       "excludedItemIds": []
+      }
+     ],
+     "defaultItemId": 1843,
+     "onlyInStock": false,
+     "showStock": true
+    },
+    "print": {
+     "disabledOptionKeys": [],
+     "order": [],
+     "defaultOptionKey": "CMYK 4+4",
+     "required": true
+    },
+    "coating": {
+     "disabledItemIds": [],
+     "order": [],
+     "allowDifferentSides": true,
+     "defaultItemId": null
+    }
+   },
+   {
+    "type": "block",
+    "optional": false,
+    "pages": {
+     "min": 8,
+     "max": 300,
+     "step": 2,
+     "default": 32
+    },
+    "material": {
+     "groups": [
+      {
+       "groupId": "g-mondi",
+       "excludedItemIds": []
+      }
+     ],
+     "defaultItemId": 1839,
+     "onlyInStock": false,
+     "showStock": true
+    },
+    "print": {
+     "disabledOptionKeys": [],
+     "order": [],
+     "defaultOptionKey": "CMYK 4+4",
+     "required": true
+    },
+    "coating": {
+     "disabledItemIds": [],
+     "order": [],
+     "allowDifferentSides": true,
+     "defaultItemId": null
+    }
+   },
+   {
+    "type": "insert",
+    "optional": true,
+    "pages": {
+     "min": 2,
+     "max": 16,
+     "step": 2,
+     "default": 4
+    },
+    "material": {
+     "groups": [
+      {
+       "groupId": "g-mondi",
+       "excludedItemIds": []
+      },
+      {
+       "groupId": "g-design",
+       "excludedItemIds": []
+      }
+     ],
+     "defaultItemId": 1842,
+     "onlyInStock": false,
+     "showStock": true
+    },
+    "print": {
+     "disabledOptionKeys": [],
+     "order": [],
+     "defaultOptionKey": "CMYK 4+4",
+     "required": true
+    },
+    "coating": null
+   },
+   {
+    "type": "binding",
+    "items": [
+     {
+      "itemId": 3080,
+      "enabled": true,
+      "type": "staple",
+      "minPages": 8,
+      "maxPages": 64,
+      "multiple": 4
+     },
+     {
+      "itemId": 3081,
+      "enabled": true,
+      "type": "spring",
+      "minPages": 8,
+      "maxPages": 300,
+      "multiple": 2
+     },
+     {
+      "itemId": 3082,
+      "enabled": true,
+      "type": "glue",
+      "minPages": 24,
+      "maxPages": 400,
+      "multiple": 2
+     }
+    ],
+    "defaultItemId": 3080
+   },
+   {
+    "type": "post",
+    "groups": [
+     {
+      "groupId": "g-crease",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": false,
+      "options": [
+       {
+        "optionId": "op-fold",
+        "enabled": true,
+        "paramIds": [
+         "v"
+        ],
+        "defaultParamId": "v"
+       }
+      ]
+     },
+     {
+      "groupId": "g-perf",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": false,
+      "options": []
+     },
+     {
+      "groupId": "g-round",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": false,
+      "options": [
+       {
+        "optionId": "op-corners",
+        "enabled": true,
+        "paramIds": [
+         "all"
+        ],
+        "defaultParamId": "all"
+       }
+      ]
+     },
+     {
+      "groupId": "g-drill",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": true,
+      "options": [
+       {
+        "optionId": "op-place",
+        "enabled": true,
+        "paramIds": [
+         "tl",
+         "t",
+         "tr",
+         "r",
+         "b",
+         "l"
+        ],
+        "defaultParamId": "l",
+        "edgeMm": 10
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "custom",
+    "groups": [
+     {
+      "groupId": "g-personal",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": true,
+      "repeatable": false,
+      "options": []
+     },
+     {
+      "groupId": "g-numbering",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": true,
+      "repeatable": false,
+      "options": []
+     },
+     {
+      "groupId": "g-handwork",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "order",
+      "askCount": true,
+      "maxCount": 8,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": false,
+      "options": []
+     }
+    ]
+   },
+   {
+    "type": "sets",
+    "min": 10,
+    "max": 5000,
+    "step": 10,
+    "default": 50,
+    "multiRun": {
+     "enabled": true,
+     "presets": [
+      50,
+      100,
+      200
+     ]
+    }
+   }
+  ],
+  "calculation": {
+   "code": "// Результат розрахунку: усі поля видно в картці «Результат»\nconst result = {\n  items: 0,\n  spine: 0,\n  cover: {},\n  block: {},\n  inserts: [],\n  binding: 0,\n  post: [],\n  custom: []\n};\n\n// Примірників на тираж\nresult.items = sets;\n\n// Корінець, мм: лише для клею\nif (binding.type === \"glue\") {\n  result.spine = block.pages / 2 * block.material.thickness;\n  inserts.forEach(function (part) {\n    result.spine = result.spine + part.pages / 2 * part.material.thickness;\n  });\n}\n\n// Кількості для однієї частини: матеріал, друк, покриття\nfunction countPart(part, partWidth, partHeight, pieces) {\n  const partResult = {\n    perSheet: 0,\n    sheets: 0,\n    material: 0,\n    print: 0,\n    coatingFront: 0,\n    coatingBack: 0\n  };\n  partResult.perSheet = itemsPerSheet(partWidth + bleed * 2, partHeight + bleed * 2, part.material, gap, margin);\n  // Приладка: лише якщо є двосторонній друк, покриття або постобробка\n  let extraSheets = 0;\n  if (part.print.sides === 2 || part.coatingFront || post.length > 0) {\n    extraSheets = makeready;\n  }\n  partResult.sheets = Math.ceil(pieces / partResult.perSheet) + extraSheets;\n  partResult.material = partResult.sheets;\n  partResult.print = partResult.sheets * clicksPerSheet(part.print, part.material);\n  if (part.coatingFront) {\n    partResult.coatingFront = partResult.sheets;\n    if (part.coatingBack && part.coatingBack.id !== part.coatingFront.id) {\n      partResult.coatingFront = partResult.sheets / 2;\n      partResult.coatingBack = partResult.sheets / 2;\n    }\n  }\n  return partResult;\n}\n\n// Обкладинка: розворот з корінцем, для пружини — два окремі листи\nif (binding.type === \"spring\") {\n  result.cover = countPart(cover, width, height, sets * 2);\n} else {\n  result.cover = countPart(cover, width * 2 + result.spine, height, sets);\n}\n\n// Блок і вставка: скоба — розвороти по 4 сторінки, інакше — листи по 2\nlet pieceWidth = width;\nlet pagesInPiece = 2;\nif (binding.type === \"staple\") {\n  pieceWidth = width * 2;\n  pagesInPiece = 4;\n}\nresult.block = countPart(block, pieceWidth, height, block.pages / pagesInPiece * sets);\nresult.inserts = inserts.map(function (part) {\n  return countPart(part, pieceWidth, height, part.pages / pagesInPiece * sets);\n});\n\n// Скріплення, штуки\nresult.binding = sets;\n\n// Постобробка: на примірник або на замовлення\nresult.post = post.map(function (item) {\n  if (item.per === \"order\") { return item.count; }\n  return item.count * result.items;\n});\n\n// Кастомізація: на примірник або на замовлення\nresult.custom = custom.map(function (item) {\n  if (item.per === \"order\") { return item.count; }\n  return item.count * result.items;\n});\n",
+   "isDefault": true,
+   "extras": [],
+   "examples": []
+  },
+  "tech": {
+   "bleedMm": 2,
+   "gapMm": 2,
+   "makeready": 2,
+   "rotate": true,
+   "safeMm": 2,
+   "sizeToleranceMm": 1,
+   "minDpi": 300,
+   "tacMax": 300,
+   "fonts": "outlined",
+   "orientation": "any",
+   "colorModels": [
+    "cmyk",
+    "rgbToCmyk"
+   ],
+   "formats": [
+    "pdf"
+   ],
+   "springZoneMm": 10,
+   "rules": []
+  },
+  "view": {
+   "admin": {
+    "left": [
+     {
+      "id": "binding",
+      "visible": true
+     },
+     {
+      "id": "cover",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "sheet",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       },
+       {
+        "id": "custom",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "block",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "sheet",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "inserts",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "sheet",
+        "visible": true,
+        "width": "half"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "whole",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "post",
+        "visible": true
+       }
+      ]
+     }
+    ],
+    "main": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "presets",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "sheetScheme",
+      "visible": true
+     }
+    ],
+    "footer": [
+     {
+      "id": "breakdown",
+      "visible": true
+     },
+     {
+      "id": "multiRun",
+      "visible": true
+     }
+    ]
+   },
+   "site": {
+    "left": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "presets",
+      "visible": true
+     },
+     {
+      "id": "binding",
+      "visible": true
+     },
+     {
+      "id": "cover",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true,
+        "width": "wide"
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "narrow"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       },
+       {
+        "id": "custom",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "block",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true,
+        "width": "wide"
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "narrow"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "inserts",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "material",
+        "visible": true,
+        "width": "wide"
+       },
+       {
+        "id": "print",
+        "visible": true,
+        "width": "narrow"
+       },
+       {
+        "id": "coating",
+        "visible": true
+       }
+      ]
+     },
+     {
+      "id": "whole",
+      "visible": true,
+      "blocks": [
+       {
+        "id": "post",
+        "visible": true
+       }
+      ]
+     }
+    ],
+    "main": [
+     {
+      "id": "productScheme",
+      "visible": true
+     },
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [],
+    "footer": []
+   }
+  }
+ },
+ "photo": null,
+ "refs": {
+  "groups": {
+   "g-mondi": {
+    "name": "Mondi ColorCopy",
+    "path": "Матеріали / Папір",
+    "options": []
+   },
+   "g-design": {
+    "name": "Дизайнерський картон",
+    "path": "Матеріали / Картон",
+    "options": []
+   },
+   "g-binding": {
+    "name": "Скріплення",
+    "path": "Постдрук",
+    "options": []
+   },
+   "g-crease": {
+    "name": "Бігування",
+    "path": "Постдрук",
+    "options": [
+     {
+      "id": "op-fold",
+      "name": "Напрямок",
+      "params": [
+       {
+        "id": "v",
+        "name": "Вертикально"
+       },
+       {
+        "id": "h",
+        "name": "Горизонтально"
+       }
+      ]
+     }
+    ]
+   },
+   "g-perf": {
+    "name": "Перфорація",
+    "path": "Постдрук",
+    "options": []
+   },
+   "g-round": {
+    "name": "Заокруглення кутів",
+    "path": "Постдрук",
+    "options": [
+     {
+      "id": "op-corners",
+      "name": "Кути",
+      "params": [
+       {
+        "id": "all",
+        "name": "Усі"
+       },
+       {
+        "id": "top",
+        "name": "Верхні"
+       },
+       {
+        "id": "bottom",
+        "name": "Нижні"
+       }
+      ]
+     }
+    ]
+   },
+   "g-drill": {
+    "name": "Свердління отворів",
+    "path": "Постдрук",
+    "options": [
+     {
+      "id": "op-place",
+      "name": "Місце",
+      "params": [
+       {
+        "id": "tl",
+        "name": "Ліво верх"
+       },
+       {
+        "id": "t",
+        "name": "Центр верх"
+       },
+       {
+        "id": "tr",
+        "name": "Право верх"
+       },
+       {
+        "id": "r",
+        "name": "Право центр"
+       },
+       {
+        "id": "br",
+        "name": "Право низ"
+       },
+       {
+        "id": "b",
+        "name": "Центр низ"
+       },
+       {
+        "id": "bl",
+        "name": "Ліво низ"
+       },
+       {
+        "id": "l",
+        "name": "Ліво центр"
+       }
+      ]
+     }
+    ]
+   },
+   "g-personal": {
+    "name": "Персоналізація",
+    "path": "Кастомізація",
+    "options": []
+   },
+   "g-numbering": {
+    "name": "Нумерація",
+    "path": "Кастомізація",
+    "options": []
+   },
+   "g-handwork": {
+    "name": "Ручні роботи",
+    "path": "Кастомізація",
+    "options": []
+   }
+  },
+  "items": {
+   "1839": {
+    "name": "Mondi ColorCopy 160 г/м²",
+    "article": "816",
+    "groupId": "g-mondi"
+   },
+   "1842": {
+    "name": "Mondi ColorCopy 200 г/м²",
+    "article": "839",
+    "groupId": "g-mondi"
+   },
+   "1843": {
+    "name": "Mondi ColorCopy 250 г/м²",
+    "article": "825",
+    "groupId": "g-mondi"
+   },
+   "3080": {
+    "name": "Скоба",
+    "article": "881",
+    "groupId": "g-binding"
+   },
+   "3081": {
+    "name": "Пружина",
+    "article": "882",
+    "groupId": "g-binding"
+   },
+   "3082": {
+    "name": "Клей",
+    "article": "883",
+    "groupId": "g-binding"
+   }
+  },
+  "machines": {}
+ }
+}

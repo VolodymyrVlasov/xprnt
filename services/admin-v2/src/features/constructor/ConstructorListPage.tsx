@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { columnVisibilityFeature, createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
-import { CircleHelp, Copy, History, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { CircleHelp, Copy, Download, History, LayoutGrid, Pencil, Plus, Power, RefreshCw, SearchX, Upload } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -31,6 +31,9 @@ import { useProductFilters } from './filters'
 import { ProductHistory } from './ProductHistory'
 import { productIcon, STATUS_LABEL, STATUSES } from './labels'
 import { StatusPill } from './StatusPill'
+import { ImportDialog, type OpenedFile } from './transfer/ImportDialog'
+import { exportProducts } from './transfer/io'
+import { FileError, parseFile } from './transfer/model'
 import type { Issue, ProductRow, TemplateKey } from './types'
 
 const ROW_H = 46
@@ -81,6 +84,31 @@ export function ConstructorListPage() {
   const catName = (id: string | null) => categories.data?.find((c) => c.id === id)?.name ?? '—'
   const [historyOf, setHistoryOf] = useState<ProductRow | null>(null)
   const refresh = () => qc.invalidateQueries({ queryKey: productKeys.all })
+  const input = useRef<HTMLInputElement>(null)
+  const [opened, setOpened] = useState<OpenedFile[] | null>(null)
+  const openFiles = async (list: FileList | null) => {
+    const files = await Promise.all(
+      [...(list ?? [])].map(async (f): Promise<OpenedFile> => {
+        const base = { id: crypto.randomUUID(), fileName: f.name }
+        try {
+          return { ...base, file: parseFile(await f.text()) }
+        } catch (e) {
+          return { ...base, file: null, error: e instanceof FileError ? e.message : 'Не вдалося прочитати файл' }
+        }
+      }),
+    )
+    // the same file may be chosen again
+    if (input.current) input.current.value = ''
+    if (files.length) setOpened(files)
+  }
+  const exportSelected = async () => {
+    try {
+      const noPhoto = await exportProducts(selected.map((p) => p.id))
+      if (noPhoto.length) toast.warning('Фото не потрапило у файл', { description: noPhoto.join(', ') })
+    } catch (e) {
+      toast.error('Не вдалося експортувати', { description: e instanceof ApiError ? e.detail : undefined })
+    }
+  }
   const create = () => navigate('/catalog/constructor/new')
 
   // «Калькулятор» and «Стан» are one field: on = Увімкнено (validated), off = Вимкнено
@@ -160,6 +188,17 @@ export function ConstructorListPage() {
           <Plus />
           Новий виріб
         </Button>
+        <Button variant="outline" onClick={() => input.current?.click()}>
+          <Upload />
+          Імпорт
+        </Button>
+        {selected.length > 0 && (
+          <Button variant="outline" onClick={() => void exportSelected()}>
+            <Download />
+            Експорт {selected.length}
+          </Button>
+        )}
+        <input ref={input} type="file" accept=".json,application/json" multiple hidden onChange={(e) => void openFiles(e.target.files)} />
         <ConstructorTabs active="products" />
       </div>
 
@@ -303,6 +342,10 @@ export function ConstructorListPage() {
                 </ContextMenuItem>
               </>
             )}
+            <ContextMenuItem disabled={!selected.length} onSelect={() => void exportSelected()}>
+              <Download />
+              Експортувати у файл{selected.length > 1 ? `и (${selected.length})` : ''}
+            </ContextMenuItem>
             <ContextMenuItem disabled={!selected.length} onSelect={() => selected.forEach((p) => toggleCalc(p, p.status !== 'enabled'))}>
               <Power />
               {selected.length === 1 && selected[0].status === 'enabled' ? 'Вимкнути калькулятор' : 'Увімкнути калькулятор'}
@@ -311,6 +354,7 @@ export function ConstructorListPage() {
         </ContextMenu>
       )}
 
+      {opened && <ImportDialog opened={opened} onClose={() => setOpened(null)} />}
       <ProductHistory product={historyOf} onClose={() => setHistoryOf(null)} />
 
       <RailStack tabs={[{ label: 'Фільтри й налаштування', badge: groups || undefined, onClick: () => setPanel('template') }]} />

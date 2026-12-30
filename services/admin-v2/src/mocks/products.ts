@@ -43,6 +43,7 @@ export function productSources(): Sources {
       return {
         id: i.id,
         name: i.name,
+        article: i.article,
         groupId: i.groupId,
         carrier: i.carrier,
         sizes: i.sizes.filter((x) => x.w > 0 && x.h > 0).map((x) => ({ w: x.w, h: x.h })),
