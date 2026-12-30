@@ -2,6 +2,8 @@ import logging
 
 import httpx
 
+from src.services.telegram import NotSent, Unknown
+
 logger = logging.getLogger(__name__)
 
 # the service answers 200 to every request, the result is in the body: accepted, sent
@@ -38,6 +40,22 @@ class TurboSMSService:
             logger.error("TurboSMS send_otp failed: %s", answer.get("response_status"))
             return False
         return True
+
+    async def send(self, phone: str, text: str, key: str) -> None:
+        """Raises NotSent or Unknown. The same `key` never sends twice, so a request without an answer is repeated once."""
+        body = {"recipients": [phone.lstrip("+")], "sms": {"sender": self.sender, "text": text}, "sequence_id": key[:40]}
+        for last in (False, True):
+            try:
+                answer = await self._post("/message/send.json", body)
+                break
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if last:
+                    raise NotSent("TurboSMS не відповідає")
+            except (httpx.HTTPError, ValueError):
+                if last:
+                    raise Unknown
+        if answer.get("response_code") not in SENT and "DUPLICATE" not in str(answer.get("response_status")):
+            raise NotSent(f"TurboSMS: {answer.get('response_status')}")
 
     async def balance(self) -> dict:
         """The answer as it is: response_code 0 — the key works."""

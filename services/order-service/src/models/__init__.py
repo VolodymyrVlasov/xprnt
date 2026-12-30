@@ -38,6 +38,8 @@ from src.models.chat import (  # noqa: F401
     ChatRooms,
     Chats,
     Notifications,
+    OrderSends,
+    Outbox,
     RoomMessages,
 )
 from src.models.shipment import Shipments  # noqa: F401
