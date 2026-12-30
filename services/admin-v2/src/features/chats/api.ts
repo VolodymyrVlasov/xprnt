@@ -2,7 +2,7 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 
 import { useCurrentUser } from '@/features/auth/authStore'
 import { api } from '@/lib/api'
-import { SAMPLE_CLIENTS } from '@/lib/env'
+import { CHAT_CLIENTS, REAL_CHATS } from '@/lib/env'
 
 import type { AiLogRow } from './aiTypes'
 import type { Channel, ChannelSettings, ChatContext, ChatFile, ChatRow, ChatSettings, ChatTab, ChatView, ContactOption, ReachView, IncomingMessage, RoomMessage, RoomRow } from './types'
@@ -51,11 +51,19 @@ function useWrite<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => void refreshChats(qc) })
 }
 export const useSend = (id: string) => useWrite((b: Outgoing) => api.post<ChatView>(`/chats/${enc(id)}/messages`, b))
+/** the file is stored first, the message carries its id; the samples keep the name and the size */
+export const uploadChatFile = REAL_CHATS
+  ? (file: File) => {
+      const body = new FormData()
+      body.append('file', file)
+      return api.post<ChatFile>('/chats/files', body)
+    }
+  : undefined
 export const useAutoReply = (id: string) => useWrite((act: 'send' | 'hold') => api.post<ChatView>(`/chats/${enc(id)}/auto`, { act }))
 export const useSaveRequisites = () => {
   const qc = useQueryClient()
   return useWrite(async (b: { companyId: string; values: Record<string, string> }) => {
-    await api.put(`${SAMPLE_CLIENTS}/companies/${enc(b.companyId)}`, b.values)
+    await api.put(`${CHAT_CLIENTS}/companies/${enc(b.companyId)}`, b.values)
     void qc.invalidateQueries({ queryKey: ['clients'] })
   })
 }
@@ -94,4 +102,4 @@ export function useSaveChatSettings() {
     },
   })
 }
-export const useChannelAct = () => useWrite((b: { channel: Channel; act: 'connect' | 'disconnect' | 'check'; body?: { account: string; key: string } }) => api.post<ChannelSettings>(`/chats/channels/${b.channel}/${b.act}`, b.body ?? {}))
+export const useChannelAct = () => useWrite((b: { channel: Channel; act: 'connect' | 'disconnect' | 'check'; body?: { account: string; key: string; imap?: string; smtp?: string } }) => api.post<ChannelSettings>(`/chats/channels/${b.channel}/${b.act}`, b.body ?? {}))

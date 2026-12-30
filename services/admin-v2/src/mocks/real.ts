@@ -6,7 +6,7 @@
  */
 import type { RequestHandler } from 'msw'
 
-import { REAL_CATALOG, REAL_CLIENTS, REAL_DELIVERY, REAL_MONEY, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
+import { REAL_CATALOG, REAL_CHATS, REAL_CLIENTS, REAL_DELIVERY, REAL_MONEY, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
 const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', '/exchange-rates', '/dictionaries$', '/files/']
@@ -24,6 +24,8 @@ const ORDERS = [
   // counted from the orders and their money
   '/analytics/', '/users/me/dashboard$',
   // the queue is made of the orders, and the deadline of an order comes from the queue
+  // messages to clients that wait 30 seconds, and documents to print
+  '/outbox$',
   '/production/(plan|ready|settings|tasks/:id)$', '/work-ops$',
   // an order reserves its material and writes it off at «Готово»
   '/stock/',
@@ -31,6 +33,8 @@ const ORDERS = [
 
 /** ТТН of Nova Poshta */
 const DELIVERY = ['/orders/:\\w+/shipment(/number)?$', '/shipments/', '/delivery-settings(/|$)', '/references/np-(cities|warehouses|streets)$']
+/** «Чати» and the bell; the demo message of a client goes too */
+const CHATS = ['/chats(/|$)', '/notifications', '/__demo/client-message$']
 /** the act of reconciliation goes with the contracts */
 const MONEY = ['/fiscal/', '/pos/', '/bank/', '/payment-settings', '/orders/:\\w+/(return|pay-link)$', '/print-forms/receipts/']
 
@@ -45,8 +49,9 @@ export const isClients = (h: RequestHandler) => CLIENTS.test(String((h.info as {
 export const isOrders = answers(ORDERS)
 export const isDelivery = answers(DELIVERY)
 export const isMoney = answers(MONEY)
+export const isChats = answers(CHATS)
 export const withoutReal = (all: RequestHandler[]) =>
-  all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)) && !(REAL_ORDERS && isOrders(h)) && !(REAL_MONEY && isMoney(h)) && !(REAL_DELIVERY && isDelivery(h)))
+  all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)) && !(REAL_ORDERS && isOrders(h)) && !(REAL_MONEY && isMoney(h)) && !(REAL_DELIVERY && isDelivery(h)) && !(REAL_CHATS && isChats(h)))
 
 /** the role in a token of order-service: the mocks answer it as the demo user of the same role */
 export function roleOfJwt(auth: string | null): string | null {
