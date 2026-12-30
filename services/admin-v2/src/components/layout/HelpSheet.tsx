@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { HELP } from '@/features/help/content'
+import { HELP } from '@/features/help/topics'
 import { useProcesses } from '@/features/help/api'
 import { useAsk, useAskOn } from '@/features/help/ask'
 import { AnswerCard, AskField } from '@/features/help/AskParts'
