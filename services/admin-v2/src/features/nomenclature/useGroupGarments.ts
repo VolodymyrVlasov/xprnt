@@ -2,12 +2,13 @@ import { useSources } from '@/features/constructor/api'
 import { groupItems } from '@/features/constructor/model/sources'
 import { useGarmentTemplates } from '@/features/garments/api'
 import { garmentLinks, hasGarments, previewColors } from '@/features/garments/model/template'
+import { REAL_LAYOUTS } from '@/lib/env'
 import { plural } from '@/lib/format'
 
 /** null — nothing to show: still loading, or the group has neither sizes nor templates */
 export function useGroupGarments(groupId: string | null) {
   const templates = useGarmentTemplates()
-  const { ix } = useSources(true)
+  const { ix } = useSources(!REAL_LAYOUTS)
   const group = groupId === null ? undefined : ix?.groups.get(groupId)
   if (!group || !templates.data || !hasGarments(templates.data, group)) return null
   const links = garmentLinks(templates.data, group, groupItems(ix!, group.id))

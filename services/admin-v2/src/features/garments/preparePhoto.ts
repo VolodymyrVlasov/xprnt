@@ -1,6 +1,8 @@
 /** A photo of a shirt from a file: the background is removed, the picture is cut to the shirt and made smaller. */
 import { removeBackground, uploadDesignFile } from '@/features/designer/api'
+import { REAL_LAYOUTS } from '@/lib/env'
 
+import { uploadGarmentPhoto } from './api'
 import { guessMarks, PHOTO_GAP } from './model/photo'
 import type { GarmentPhoto } from './types'
 
@@ -38,6 +40,8 @@ function frame({ canvas: { width: w, height: h }, data }: Pixels) {
   return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }
 }
 
+const blobOf = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('empty'))), 'image/webp', 0.9))
+
 /** throws ApiError when the file is wrong or the background stays */
 export async function preparePhoto(file: File, size: string): Promise<GarmentPhoto> {
   const uploaded = await uploadDesignFile(file, () => undefined)
@@ -50,5 +54,7 @@ export async function preparePhoto(file: File, size: string): Promise<GarmentPho
   out.width = shirt.w + 2 * gap
   out.height = shirt.h + 2 * gap
   out.getContext('2d')!.drawImage(picture.canvas, gap - shirt.x, gap - shirt.y)
-  return { url: out.toDataURL('image/webp', 0.9), name: file.name, pxW: out.width, pxH: out.height, size, placed: {}, marks: guessMarks({ x: gap, y: gap, w: shirt.w, h: shirt.h }) }
+  // the samples keep the photo in the template itself
+  const url = REAL_LAYOUTS ? await uploadGarmentPhoto(await blobOf(out), `${file.name.replace(/\.[^.]+$/, '')}.webp`) : out.toDataURL('image/webp', 0.9)
+  return { url, name: file.name, pxW: out.width, pxH: out.height, size, placed: {}, marks: guessMarks({ x: gap, y: gap, w: shirt.w, h: shirt.h }) }
 }

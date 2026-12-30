@@ -102,7 +102,7 @@ export const expectedFiles = (p: P, v: CalcValues, ix: SourceIndex) => designPla
 /** the files of a design: every original by its print, the file for printing that the backend makes later */
 export function designFiles(p: P, v: CalcValues, ix: SourceIndex): Pick<OrderItemFiles, 'layout' | 'design' | 'layouts' | 'print'> {
   const places = designPlaces(p, v, ix) ?? []
-  const layouts = places.flatMap((x) => (v.design?.layouts.find((l) => placeId(l) === placeId(x))?.files ?? []).map((f) => ({ label: placeName(x, places), original: f.name, name: f.name })))
+  const layouts = places.flatMap((x) => (v.design?.layouts.find((l) => placeId(l) === placeId(x))?.files ?? []).map((f) => ({ label: placeName(x, places), original: f.name, name: f.name, id: f.id })))
   const design = (v.shirt ? places.length : v.design) ? places.map((x) => placeName(x, places)).join('; ') : null
   if (!v.shirt) return { layout: layouts[0]?.name ?? null, design, layouts }
   const cfg = getParam(p, 'print')

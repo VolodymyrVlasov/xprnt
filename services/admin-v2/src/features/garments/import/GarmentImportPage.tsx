@@ -18,6 +18,7 @@ import { dataOf, headersOf, type SheetFile, withCsv, withSheet } from '@/feature
 import { type BadFile, download, FilesCard, isBad } from '@/features/import/FilesCard'
 import { ImportSteps } from '@/features/import/ImportSteps'
 import { ApiError } from '@/lib/api'
+import { REAL_LAYOUTS } from '@/lib/env'
 
 import { garmentKeys, importGarments, useGarmentTemplates } from '../api'
 import type { GarmentTemplate } from '../types'
@@ -46,7 +47,7 @@ function recognise(f: SheetFile, ix: SourceIndex): GarmentFile {
 /** /catalog/constructor/garments/import — Tpl-Import-1…4 */
 export function GarmentImportPage() {
   const templates = useGarmentTemplates()
-  const sources = useSources(true)
+  const sources = useSources(!REAL_LAYOUTS)
   const navigate = useNavigate()
   if (templates.isError || sources.isError)
     return (

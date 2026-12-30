@@ -8,7 +8,7 @@ import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'ms
 import type { AiSettings } from '@/features/chats/aiTypes'
 import type { SystemModule } from '@/features/modules/contract'
 import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
-import { REAL_CHATS, REAL_DELIVERY, REAL_MODULES, REAL_MONEY, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
+import { REAL_CHATS, REAL_DELIVERY, REAL_LAYOUTS, REAL_MODULES, REAL_MONEY, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
 
 import { chatStore } from './chatStore'
 import { SERVICE_MODULES } from './data/serviceModules'
@@ -66,6 +66,8 @@ export const moduleBridge: RequestHandler[] = [
     const id = String(params.id)
     // a sample module: the next handler answers
     if (!WORDS.includes(id) && !owned(id) && allModules().some((m) => m.id === id && m.type !== 'file')) return undefined
+    // a sample file is known to the samples only
+    if (!REAL_LAYOUTS && new URL(request.url).pathname.endsWith('/run')) return undefined
     if (request.method === 'GET') return passthrough()
     const r = await ask(request)
     // the editor and the preflight of the samples read the programs from the store
