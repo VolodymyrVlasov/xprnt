@@ -98,8 +98,10 @@ export const useReturnable = (ref: string) => useQuery({ queryKey: ['orders', 'r
 /** paid orders for «Фіскалізувати чек» */
 export const useReceiptOrders = (q: string, enabled: boolean) =>
   useQuery({ queryKey: [FISCAL, 'orders', q], queryFn: ({ signal }) => api.get<OrderMoney[]>('/fiscal/orders', { q: q || undefined }, signal), enabled, placeholderData: keepPreviousData })
+/** digits from the tax service; a receipt issued offline has letters and dashes */
+const FISCAL_NUMBER = /^[\w-]{10,64}$/
 export const useLookup = (orderId: string | undefined, number: string) =>
-  useQuery({ queryKey: ['fiscal-lookup', orderId, number], queryFn: ({ signal }) => api.get<{ number: string; amount: number; register: string }>('/fiscal/lookup', { orderId, number }, signal), enabled: Boolean(orderId) && /^\d{10}$/.test(number), retry: false })
+  useQuery({ queryKey: ['fiscal-lookup', orderId, number], queryFn: ({ signal }) => api.get<{ number: string; amount: number; register: string }>('/fiscal/lookup', { orderId, number }, signal), enabled: Boolean(orderId) && FISCAL_NUMBER.test(number), retry: false })
 export const useTargets = (operationId: string | null, q: string) =>
   useQuery({ queryKey: [BANK, 'targets', operationId, q], queryFn: ({ signal }) => api.get<Target[]>('/bank/targets', { operationId: operationId ?? undefined, q: q || undefined }, signal), placeholderData: keepPreviousData })
 export const useMoneySettings = (enabled = true) => useQuery({ queryKey: ['payment-settings'], queryFn: ({ signal }) => api.get<MoneySettings>('/payment-settings', undefined, signal), enabled })
@@ -127,6 +129,14 @@ export interface PaymentResult {
   receipt: Receipt | null
 }
 
+/** a page of LiqPay or monopay for the client */
+export interface PayLink {
+  url: string
+  method: PayWay
+  amount: number
+  until: string
+}
+
 /** Money changes orders, journals, super-orders and shifts at once: everything of them is read again. */
 export function useMoneyWrites() {
   const qc = useQueryClient()
@@ -146,6 +156,7 @@ export function useMoneyWrites() {
   return {
     pay: (ref: string, b: PaymentForm) => w(api.post<PaymentResult>(`/orders/${enc(ref)}/payments`, b)),
     check: (ref: string) => w(api.post<{ payment: Payment | null; money: OrderMoney }>(`/orders/${enc(ref)}/payments/check`)),
+    payLink: (ref: string, method: PayWay) => w(api.post<PayLink>(`/orders/${enc(ref)}/pay-link`, { method })),
     cancelPayment: (id: string, reason: string) => w(api.post<Payment>(`/payments/${enc(id)}/cancel`, { reason })),
     issue: (b: { key: string; orderId: string; method: PayWay; amount: number; reason: string; send: boolean }) => w(api.post<ReceiptView>('/fiscal/receipts', b)),
     recordOutside: (b: { key: string; orderId: string; number: string; at: string; reason: string }) => w(api.post<ReceiptView>('/fiscal/receipts/outside', b)),

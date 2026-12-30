@@ -8,7 +8,7 @@ import { bypass, http, HttpResponse, passthrough, type RequestHandler } from 'ms
 import type { AiSettings } from '@/features/chats/aiTypes'
 import type { SystemModule } from '@/features/modules/contract'
 import type { DiscountSettings, MessageSettings } from '@/features/settings/types'
-import { REAL_DELIVERY, REAL_MODULES, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
+import { REAL_DELIVERY, REAL_MODULES, REAL_MONEY, REAL_ORDERS, REAL_SETTINGS } from '@/lib/env'
 
 import { chatStore } from './chatStore'
 import { SERVICE_MODULES } from './data/serviceModules'
@@ -18,8 +18,9 @@ import { activeModules, allModules } from './moduleStore'
 import { officeStore } from './officeStore'
 import { settingsStore } from './settingsStore'
 
-/** service modules of order-service that the panel already uses: panel_default.json also has «Каса», its screens are still samples */
-export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_DELIVERY ? ['np'] : [])]
+export const MONEY_MODULES = ['kasa', 'liqpay', 'monopay', 'terminal', 'privat', 'mono']
+/** service modules of order-service that the panel already uses: those of the money and «Нова Пошта» come with their screens */
+export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_MONEY ? MONEY_MODULES : []), ...(REAL_DELIVERY ? ['np'] : [])]
 /** words of /modules/… that are not an id of a module */
 const WORDS = ['active', 'keys', 'programs', 'ai']
 

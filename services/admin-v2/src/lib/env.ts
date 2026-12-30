@@ -6,6 +6,7 @@
  * `products` — «Конструктор виробів», «Вироби» and the calculator of an order; needs `people` and `catalog`.
  * `orders` — «Замовлення», money marked by hand, printed forms of an order, «Графік робіт», «Операції й норми»; needs `people`, `clients` and `products`:
  *   the server counts every line itself.
+ * `money` — «Каса», «Банк», receipts, returns, online payment and their modules; needs `orders` and `modules`, without them it stays a sample.
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
  * `delivery` — ТТН of Nova Poshta, its settings and directories; needs `orders` and `modules`.
  */
@@ -18,7 +19,8 @@ export const REAL_PRODUCTS = real('products')
 export const REAL_ORDERS = real('orders')
 export const REAL_MODULES = real('modules')
 export const REAL_SETTINGS = real('settings')
-export const REAL_DELIVERY = real('delivery')
+export const REAL_MONEY = REAL_ORDERS && REAL_MODULES && real('money')
+export const REAL_DELIVERY = REAL_ORDERS && REAL_MODULES && real('delivery')
 /** chats and contracts keep the sample clients until their steps: mocks/browser.ts answers them here */
 export const SAMPLE_CLIENTS = USE_MOCKS && REAL_CLIENTS ? '/__demo' : ''
 /** the sample orders and shirts keep the sample products, nomenclature and equipment */

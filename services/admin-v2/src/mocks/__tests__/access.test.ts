@@ -10,7 +10,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, r
 vi.mock('msw', async (load) => ({ ...(await load<typeof import('msw')>()), delay: async () => undefined }))
 
 const { handlers } = await import('../handlers')
-const { isCatalog, isDelivery, isOrders, isPeople, isProducts, roleOfJwt } = await import('../real')
+const { isCatalog, isDelivery, isMoney, isOrders, isPeople, isProducts, roleOfJwt } = await import('../real')
 const { resetDb, userByRole } = await import('../db')
 const { makeToken } = await import('../handlers/utils')
 
@@ -63,6 +63,7 @@ it('sections of VITE_REAL_API give way to the server, the rest stays', () => {
   expect(handlers.filter(isProducts).map(path).sort()).toMatchSnapshot('products')
   expect(handlers.filter(isOrders).map(path).sort()).toMatchSnapshot('orders')
   expect(handlers.filter(isDelivery).map(path).sort()).toMatchSnapshot('delivery')
+  expect(handlers.filter(isMoney).map(path).sort()).toMatchSnapshot('money')
   expect(roleOfJwt(`Bearer a.${btoa(JSON.stringify({ sub: '1', role: 'manager' }))}.c`.replace(/=/g, ''))).toBe('manager')
   expect(roleOfJwt('Bearer mock')).toBeNull()
 })

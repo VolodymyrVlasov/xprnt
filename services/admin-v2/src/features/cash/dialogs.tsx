@@ -36,8 +36,10 @@ export function CashDialog({ shift: start, drawers = [], kind, onClose }: { shif
         icon: out ? <ArrowUpFromLine /> : <ArrowDownToLine />,
         disabled: !amount || tooMuch,
         run: () =>
-          attempt('Готівку не проведено')(writes.moveCash(shift, { key, kind, amount: amount!, comment }), () => {
-            toast.success(`${out ? 'Видано' : 'Внесено'} ${formatMoney(amount!)}`)
+          attempt('Готівку не проведено')(writes.moveCash(shift, { key, kind, amount: amount!, comment }), (r) => {
+            // the register took the request and did not answer: the system repeats it by itself
+            if (r.state === 'error') toast.warning('Каса ще не відповіла', { description: r.error?.text })
+            else toast.success(`${out ? 'Видано' : 'Внесено'} ${formatMoney(amount!)}`)
             onClose()
           }),
       }}
