@@ -1,4 +1,5 @@
 import { GUIDES } from './guides'
+import { SCENARIOS } from './scenarios'
 
 /** Help topic of a route (GET /help/{route} on the backend; here — the extracted boards). */
 export function helpKeyFor(pathname: string): string {
@@ -46,6 +47,7 @@ export const processKey = (id: string) => `p-${id}`
 
 /** Topics of the section in the order of the menu. */
 export const HELP_GROUPS: Array<{ label: string; keys: string[] }> = [
+  { label: 'Сценарії', keys: Object.keys(SCENARIOS) },
   { label: 'Початок', keys: ['Login', 'Layout'] },
   { label: 'Робота', keys: ['Dashboard', 'Chat', 'Orders', 'Order-New', 'Calc', 'Order-Detail', 'History', 'Related', 'Print', 'Merged', 'Cash', 'Bank'] },
   { label: 'Аналітика', keys: ['Analytics'] },
