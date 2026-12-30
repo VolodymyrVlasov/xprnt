@@ -7,7 +7,7 @@ import calendar
 import logging
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Optional, Sequence
 
@@ -254,9 +254,9 @@ async def journal(db: AsyncSession, q: dict[str, Any], skip_state: bool = False)
     if q.get("manager"):
         where.append(SuperOrders.manager_name == q["manager"])
     if q.get("from"):
-        where.append(SuperOrders.created_at >= datetime.combine(q["from"], time(), KYIV))
+        where.append(SuperOrders.created_at >= datetime.combine(q["from"], time(), KYIV).astimezone(timezone.utc))
     if q.get("to"):
-        where.append(SuperOrders.created_at < datetime.combine(q["to"] + timedelta(days=1), time(), KYIV))
+        where.append(SuperOrders.created_at < datetime.combine(q["to"] + timedelta(days=1), time(), KYIV).astimezone(timezone.utc))
     found = list((await db.execute(select(SuperOrders).where(*where))).scalars())
     need, tab, states = q["q"].strip().lower(), q["tab"], q["states"]
     tabs = {"open": ("open",), "due": ("invoiced", "partial")}.get(tab, STATES)
