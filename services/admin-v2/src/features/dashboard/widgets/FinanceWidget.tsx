@@ -21,11 +21,14 @@ const KPIS: Kpi[] = [
 ]
 
 const MINUS = '−'
+const avgCheck = (t: FinanceTotals) => (t.orders ? formatMoney(t.avg_check, 0) : '—')
 
 function Delta({ cur, prev, kind, vs }: { cur: number; prev: number; kind: 'pct' | 'abs'; vs: string }) {
+  // nothing to compare with
+  if (kind === 'pct' && prev <= 0) return <span className="text-[13px] leading-[18px] text-muted-foreground">— до {vs}</span>
   const diff = cur - prev
   const up = diff >= 0
-  const text = kind === 'pct' ? formatPercent(prev ? (Math.abs(diff) / prev) * 100 : 0) : formatInt(Math.abs(diff))
+  const text = kind === 'pct' ? formatPercent((Math.abs(diff) / prev) * 100) : formatInt(Math.abs(diff))
   const Icon = up ? TrendingUp : TrendingDown
   return (
     <span className="flex items-center gap-1.5 text-[13px] leading-[18px] text-muted-foreground">
@@ -58,7 +61,7 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
               <div key={k.key} className="flex flex-col gap-0.5 rounded-md border px-3.5 py-3">
                 <span className="text-xs leading-4 text-muted-foreground">{k.label}</span>
                 <span className="num text-[22px] leading-[30px] font-semibold tracking-[-0.015em]">
-                  {k.money ? formatMoney(q.data.total[k.key], 0) : formatInt(q.data.total[k.key])}
+                  {k.key === 'avg_check' ? avgCheck(q.data.total) : k.money ? formatMoney(q.data.total[k.key], 0) : formatInt(q.data.total[k.key])}
                 </span>
                 <Delta cur={q.data.total[k.key]} prev={q.data.prev[k.key]} kind={k.delta} vs={vs} />
               </div>
@@ -81,7 +84,7 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
                     <td className="font-medium">{c.name}</td>
                     <td className="text-right">{formatMoney(c.revenue, 0)}</td>
                     <td className="text-right">{formatInt(c.orders)}</td>
-                    <td className="text-right">{formatMoney(c.avg_check, 0)}</td>
+                    <td className="text-right">{avgCheck(c)}</td>
                     <td className="text-right">{formatInt(c.quote_requests)}</td>
                   </tr>
                 ))}
@@ -89,7 +92,7 @@ export function FinanceWidget({ w, edit, period, setPeriod }: WidgetProps) {
                   <td>Разом</td>
                   <td className="text-right">{formatMoney(q.data.total.revenue, 0)}</td>
                   <td className="text-right">{formatInt(q.data.total.orders)}</td>
-                  <td className="text-right">{formatMoney(q.data.total.avg_check, 0)}</td>
+                  <td className="text-right">{avgCheck(q.data.total)}</td>
                   <td className="text-right">{formatInt(q.data.total.quote_requests)}</td>
                 </tr>
               </tbody>

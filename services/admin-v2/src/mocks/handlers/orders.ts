@@ -60,8 +60,9 @@ const branchParam = (url: URL, key: string) => db.branches.find((b) => b.id === 
 
 function parseFilters(url: URL): Filters {
   return {
-    from: url.searchParams.get('from'),
-    to: url.searchParams.get('to'),
+    // the samples keep no day of the payment: the day of the order stands for it
+    from: url.searchParams.get('from') ?? url.searchParams.get('paid_from'),
+    to: url.searchParams.get('to') ?? url.searchParams.get('paid_to'),
     statuses: list(url, 'status') as OrderStatus[],
     participants: list(url, 'participants').map((p) => {
       const [role, id] = p.split(':')

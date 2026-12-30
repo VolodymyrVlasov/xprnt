@@ -29,6 +29,9 @@ export interface JournalFilters {
   /** «Філія»: accepts and hands over / makes; null — any */
   branch: string | null
   production: string | null
+  /** opened from a report: orders with the first payment in these days (yyyy-MM-dd), of one own company */
+  paid?: { from: string; to: string } | null
+  seller?: { id: string; name: string } | null
 }
 
 const ymd = (d: Date) => format(d, 'yyyy-MM-dd')
@@ -45,7 +48,7 @@ export const DEFAULT_STATUSES: OrderStatus[] = ['calculation', 'remind', 'pendin
 
 /** Default: current month (logic/05, «Період») + the 7 pipeline states. «Скинути» returns here. */
 export function defaultFilters(): JournalFilters {
-  return { preset: 'month', ...presetRange('month'), statuses: [...DEFAULT_STATUSES], participants: [], noExecutor: false, channels: [], payment: 'all', branch: null, production: null }
+  return { preset: 'month', ...presetRange('month'), statuses: [...DEFAULT_STATUSES], participants: [], noExecutor: false, channels: [], payment: 'all', branch: null, production: null, paid: null, seller: null }
 }
 
 interface JournalState {
@@ -74,6 +77,19 @@ export const useJournalStore = create<JournalState>()(
   ),
 )
 
+const OWNER = 'xprnt-orders-owner'
+/** whose filters are kept in this tab of the browser: `user:role` */
+export const journalOwner = () => sessionStorage.getItem(OWNER)
+export const ownJournal = (key: string) => sessionStorage.setItem(OWNER, key)
+
+/** «Замовлення» with exactly the orders a report has counted */
+export function openReported(owner: string, f: Pick<JournalFilters, 'paid'> & Partial<JournalFilters>) {
+  ownJournal(owner)
+  const s = useJournalStore.getState()
+  s.setTab('all')
+  s.resetFilters({ ...defaultFilters(), preset: null, from: null, to: null, statuses: [], ...f })
+}
+
 /** Query params for GET /orders and /orders/facets */
 export function filtersToQuery(f: JournalFilters) {
   return {
@@ -86,6 +102,9 @@ export function filtersToQuery(f: JournalFilters) {
     payment: f.payment !== 'all' ? f.payment : undefined,
     branch: f.branch ?? undefined,
     production: f.production ?? undefined,
+    paid_from: f.paid?.from,
+    paid_to: f.paid?.to,
+    seller: f.seller?.id,
   }
 }
 
@@ -119,7 +138,7 @@ const ROLE_SHORT: Record<Participant['role'], string> = { client: 'Клієнт'
 export const participantRole = (r: Participant['role']) => ROLE_SHORT[r]
 
 export interface FilterChip {
-  key: 'status' | 'period' | 'participants' | 'sale' | 'branch'
+  key: 'status' | 'period' | 'participants' | 'sale' | 'branch' | 'paid' | 'seller'
   label: string
   clear: Partial<JournalFilters>
 }
@@ -134,6 +153,8 @@ export function filterChips(f: JournalFilters): FilterChip[] {
   if (people) chips.push({ key: 'participants', label: `Учасники: ${people}`, clear: { participants: [], noExecutor: false } })
   if (f.channels.length || f.payment !== 'all') chips.push({ key: 'sale', label: `Продаж: ${saleSummary(f)}`, clear: { channels: [], payment: 'all' } })
   if (f.branch || f.production) chips.push({ key: 'branch', label: 'Філія', clear: { branch: null, production: null } })
+  if (f.paid) chips.push({ key: 'paid', label: `Оплачено: ${f.paid.from === f.paid.to ? dm(f.paid.from) : `${dm(f.paid.from)} – ${dm(f.paid.to)}`}`, clear: { paid: null } })
+  if (f.seller) chips.push({ key: 'seller', label: `Компанія: ${f.seller.name}`, clear: { seller: null } })
   return chips
 }
 

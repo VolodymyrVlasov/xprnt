@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router'
-import { ArrowRight, CircleAlert, Columns3, EyeOff, GripVertical, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ChartNoAxesColumn, CircleAlert, Columns3, EyeOff, GripVertical, type LucideIcon } from 'lucide-react'
 
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
@@ -123,6 +123,11 @@ export function WidgetSkeleton({ rows = 4, height = 20 }: { rows?: number; heigh
       ))}
     </div>
   )
+}
+
+/** the period has no money yet */
+export function NoSales() {
+  return <StateBlock className="py-8" icon={<ChartNoAxesColumn />} title="За цей період оплат немає" />
 }
 
 /** Legend swatch 10×10 */

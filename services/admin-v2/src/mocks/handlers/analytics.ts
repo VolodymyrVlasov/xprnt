@@ -2,7 +2,7 @@ import { startOfMonth } from 'date-fns'
 import { http, HttpResponse } from 'msw'
 
 import { DEMO_NOW } from '@/lib/clock'
-import type { TopCategory, TopProduct } from '@/types'
+import type { RevenuePlan, TopCategory, TopProduct } from '@/types'
 
 import { CATEGORY_PRODUCTS, REVENUE_PLAN_AMOUNT, SELLER_COMPANIES, TOP_CATEGORIES } from '../data/artboard'
 import { channels, finance, periodScale, revenueSeries, split, ymd } from '../data/series'
@@ -17,6 +17,10 @@ function range(url: URL) {
 /** Analytics endpoints are admin-only («Фінансові дані»). */
 const adminOnly = (role: string) => (role === 'admin' ? null : error(403, 'Фінансові дані доступні лише адміністратору'))
 
+/** «План доходу» until the page is reloaded; every month of the samples has the same one */
+const plans = new Map<string, RevenuePlan>()
+const planOf = (month: string): RevenuePlan => plans.get(month) ?? { month, amount: REVENUE_PLAN_AMOUNT, distribution: 'even', history: [] }
+
 const SHARES = [0.34, 0.24, 0.18, 0.14, 0.1]
 
 export const analyticsHandlers = [
@@ -30,7 +34,7 @@ export const analyticsHandlers = [
       const part = branchShare(ctx)
       const f = finance(from, to)
       if (part === 1) return HttpResponse.json(f)
-      return HttpResponse.json({ total: split(f.total, part), prev: split(f.prev, part), by_company: f.by_company.map((c) => ({ ...c, ...split(c, part) })) })
+      return HttpResponse.json({ total: split(f.total, part), prev: split(f.prev, part), by_company: f.by_company.map((c) => ({ ...c, ...split(c, part), prev: split(c.prev, part) })) })
     }),
   ),
 
@@ -63,15 +67,30 @@ export const analyticsHandlers = [
       const { from, to } = range(url)
       const group = (url.searchParams.get('group') ?? 'day') as 'hour' | 'day' | 'month'
       const part = branchShare(ctx)
-      return HttpResponse.json(revenueSeries(from, to, group).map((p) => ({ ...p, revenue: Math.round(p.revenue * part), orders: Math.round(p.orders * part) })))
+      return HttpResponse.json(revenueSeries(from, to, group, planOf(ymd(from).slice(0, 7)).amount).map((p) => ({ ...p, revenue: Math.round(p.revenue * part), orders: Math.round(p.orders * part), plan: p.plan && p.plan * part })))
     }),
   ),
 
   http.get(
     `${API}/analytics/plan`,
     handle((ctx) => {
-      const month = ctx.url.searchParams.get('month') ?? ymd(startOfMonth(DEMO_NOW)).slice(0, 7)
-      return HttpResponse.json({ month, amount: Math.round(REVENUE_PLAN_AMOUNT * branchShare(ctx)), distribution: 'even' })
+      const denied = adminOnly(ctx.user.role.role)
+      if (denied) return denied
+      const plan = planOf(ctx.url.searchParams.get('month') ?? ymd(startOfMonth(DEMO_NOW)).slice(0, 7))
+      return HttpResponse.json({ ...plan, amount: plan.amount && Math.round(plan.amount * branchShare(ctx)) })
+    }),
+  ),
+
+  http.put(
+    `${API}/analytics/plan`,
+    handle(async ({ request, user }) => {
+      const denied = adminOnly(user.role.role)
+      if (denied) return denied
+      const b = (await request.json()) as Pick<RevenuePlan, 'month' | 'amount' | 'distribution'>
+      const change = { id: crypto.randomUUID(), at: new Date().toISOString(), author: `${user.name} ${user.lastname ?? ''}`.trim(), amount: b.amount, distribution: b.distribution }
+      const plan = { ...b, history: [change, ...planOf(b.month).history] }
+      plans.set(b.month, plan)
+      return HttpResponse.json(plan)
     }),
   ),
 
@@ -82,7 +101,7 @@ export const analyticsHandlers = [
       const denied = adminOnly(user.role.role)
       if (denied) return denied
       const { from, to } = range(url)
-      const metric = url.searchParams.get('metric') === 'qty' ? 'qty' : 'revenue'
+      const metric = url.searchParams.get('metric') === 'revenue' ? 'revenue' : 'qty'
       const limit = Number(url.searchParams.get('limit') ?? 5)
       const k = periodScale(from, to) * branchShare(ctx)
       const rows: TopCategory[] = TOP_CATEGORIES.map((c) => ({
@@ -90,16 +109,17 @@ export const analyticsHandlers = [
         name: c.name,
         revenue: Math.round((c.revenue * k) / 100) * 100,
         qty: Math.max(1, Math.round(c.qty * k)),
+        pieces: Math.max(1, Math.round(c.qty * k)) * 100,
       }))
       rows.sort((a, b) => b[metric] - a[metric])
       if (limit >= 10) {
         // the report shows 10 rows: the known categories + more + «Інше»
         const more = [['Брошури', 72_400, 18], ['Книги', 58_900, 9], ['Друк на чашках', 41_200, 47], ['Друк на полотні', 33_700, 12]] as const
-        for (const [name, revenue, qty] of more) if (!rows.some((r) => r.name === name)) rows.push({ id: name, name, revenue: Math.round((revenue * k) / 100) * 100, qty: Math.max(1, Math.round(qty * k)) })
+        for (const [name, revenue, qty] of more) if (!rows.some((r) => r.name === name)) rows.push({ id: name, name, revenue: Math.round((revenue * k) / 100) * 100, qty: Math.max(1, Math.round(qty * k)), pieces: Math.max(1, Math.round(qty * k)) * 100 })
         rows.sort((a, b) => b[metric] - a[metric])
         const top = rows.slice(0, 9)
         const rest = rows.slice(9)
-        top.push({ id: 'other', name: 'Інше', revenue: rest.reduce((x, r) => x + r.revenue, 0) + Math.round((220_860 * k) / 100) * 100, qty: rest.reduce((x, r) => x + r.qty, 0) + Math.round(74 * k) })
+        top.push({ id: 'other', name: 'Інше', revenue: rest.reduce((x, r) => x + r.revenue, 0) + Math.round((220_860 * k) / 100) * 100, qty: rest.reduce((x, r) => x + r.qty, 0) + Math.round(74 * k), pieces: rest.reduce((x, r) => x + r.pieces, 0) + Math.round(74 * k) * 100 })
         return HttpResponse.json(top)
       }
       return HttpResponse.json(rows.slice(0, limit))
@@ -124,6 +144,7 @@ export const analyticsHandlers = [
         name,
         revenue: Math.round((base.revenue * k * SHARES[i]) / 100) * 100,
         qty: Math.max(1, Math.round(base.qty * k * SHARES[i])),
+        pieces: Math.max(1, Math.round(base.qty * k * SHARES[i])) * 100,
       }))
       return HttpResponse.json(rows)
     }),

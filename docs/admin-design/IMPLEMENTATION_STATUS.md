@@ -641,7 +641,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 
 ### Інше
 - Сповіщення: `GET /notifications?cursor`, `GET /notifications/threads?tab&q`, `PATCH /notifications/read`, push (WebSocket `orders.created` тощо).
-- Аналітика: `GET /analytics/finance`, `/analytics/revenue/daily`, `/analytics/plan?month`, `/analytics/categories/top`, `/analytics/categories/{id}/products/top`, `/analytics/channels` — нічого з цього в order-service немає.
+- Аналітика й дашборд: зроблено на сервері 30.12.2026 (`/analytics/*`, `/users/me/dashboard`), вмикається з `orders`. Немає: борду «План доходу», рядка «Офлайн» на полотні, експорту звітів, графіка фінансів по днях, типової розкладки ролі від адміністратора, кнопки «Видати замовлення» у віджеті.
 - Довідка: `GET /help/{route}` → markdown.
 - Система: `GET /admin/purge/check?type&ids` + видалення з перевіркою залежностей; матриця прав ролей (Permissions); `GET /nav/counters`, `GET /dashboard/attention`.
 

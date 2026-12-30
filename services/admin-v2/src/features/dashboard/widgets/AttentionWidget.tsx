@@ -9,6 +9,9 @@ import { WIDGETS } from '../widgetRegistry'
 import type { WidgetProps } from './types'
 import { WidgetCard, WidgetError, WidgetSkeleton } from './WidgetCard'
 
+/** the badge has the whole number */
+const SHOWN = 8
+
 /** «Потребують уваги»: overdue in paid/execution/printing, preflight errors, unpaid. */
 export function AttentionWidget({ w, edit }: WidgetProps) {
   const q = useAttention()
@@ -41,7 +44,7 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
               </tr>
             </thead>
             <tbody className="[&_td]:h-8 [&_td]:px-3 [&_td]:py-1.5 [&_tr:not(:last-child)>td]:border-b">
-              {q.data.items.map((a) => {
+              {q.data.items.slice(0, SHOWN).map((a) => {
                 const Icon = a.severity === 'error' ? CircleAlert : TriangleAlert
                 return (
                   <tr key={a.order_id}>
