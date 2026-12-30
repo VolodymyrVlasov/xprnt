@@ -1,7 +1,7 @@
 """«Договори», the public offer and «Зведені замовлення»; only new tables and empty columns
 
 Revision ID: a7e4c2f19d63
-Revises: f1b6d3a80c94
+Revises: a4c7e2b95d38
 Create Date: 2026-12-30 02:57:28.173880
 
 Nothing entered before changes. The templates of the texts are written by the seeds at the start of the service.
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'a7e4c2f19d63'
-down_revision: Union[str, None] = 'f1b6d3a80c94'
+down_revision: Union[str, None] = 'a4c7e2b95d38'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

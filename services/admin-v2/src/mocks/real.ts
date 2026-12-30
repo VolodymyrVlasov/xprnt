@@ -21,6 +21,8 @@ const ORDERS = [
   '/orders/:\\w+/(status|items|items/:\\w+|accept|comments|repeat|reprint|history|related|message|notify|confirmation|confirmation/copied|money|returnable|payments|payments/check|documents)$',
   '/payments/:id/cancel$', '/users/me/order-tabs$', '/users/me/table-settings/orders$', '/dashboard/attention$', '/print-forms/(documents|issued|reconciliation)$',
   '/references/(organizations|branches|delivery-types|payment-types)$',
+  // counted from the orders and their money
+  '/analytics/', '/users/me/dashboard$',
   // the queue is made of the orders, and the deadline of an order comes from the queue
   // messages to clients that wait 30 seconds, and documents to print
   '/outbox$',

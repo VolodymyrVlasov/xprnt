@@ -2,7 +2,7 @@
  * Deterministic generated analytics: same date → same numbers, no storage needed.
  * Hand-written artboard values override the generated ones where they exist.
  */
-import { addDays, differenceInCalendarDays, format, isAfter, isWeekend, startOfDay } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, getDaysInMonth, isAfter, isWeekend, startOfDay } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
 import type { ChannelStat, FinanceResponse, FinanceTotals, RevenuePoint } from '@/types'
@@ -54,6 +54,9 @@ function totals(from: Date, to: Date): FinanceTotals {
   }
 }
 
+/** «План доходу» of the samples: even, 1 500 000 a month */
+const planOf = (day: Date, amount: number) => amount / getDaysInMonth(day)
+
 export function split(t: FinanceTotals, share: number): FinanceTotals {
   const revenue = Math.round(t.revenue * share)
   const orders = Math.round(t.orders * share)
@@ -66,7 +69,7 @@ export function finance(from: Date, to: Date): FinanceResponse {
     return {
       total: FINANCE_WEEK.total,
       prev: FINANCE_WEEK.prev,
-      by_company: FINANCE_WEEK.by_company.map((t, i) => ({ ...t, company_id: SELLER_COMPANIES[i].id, name: SELLER_COMPANIES[i].name })),
+      by_company: FINANCE_WEEK.by_company.map((t, i) => ({ ...t, company_id: SELLER_COMPANIES[i].id, name: SELLER_COMPANIES[i].name, prev: split(FINANCE_WEEK.prev, COMPANY_SHARE[i]) })),
     }
   }
   const len = differenceInCalendarDays(to, from) + 1
@@ -75,10 +78,11 @@ export function finance(from: Date, to: Date): FinanceResponse {
   const isYear = len > 300 || (from.getMonth() === 0 && from.getDate() === 1 && len > 31)
   const prevFrom = isYear ? new Date(from.getFullYear() - 1, from.getMonth(), from.getDate()) : addDays(from, len === 1 ? -1 : -7 * Math.ceil(len / 7))
   const prevTo = isYear ? new Date(to.getFullYear() - 1, to.getMonth(), to.getDate()) : addDays(prevFrom, len - 1)
+  const prev = totals(prevFrom, prevTo)
   return {
     total,
-    prev: totals(prevFrom, prevTo),
-    by_company: SELLER_COMPANIES.map((c, i) => ({ ...split(total, COMPANY_SHARE[i]), company_id: c.id, name: c.name })),
+    prev,
+    by_company: SELLER_COMPANIES.map((c, i) => ({ ...split(total, COMPANY_SHARE[i]), company_id: c.id, name: c.name, prev: split(prev, COMPANY_SHARE[i]) })),
   }
 }
 
@@ -88,7 +92,7 @@ export function periodScale(from: Date, to: Date): number {
 }
 
 /** GET /analytics/revenue/daily?from&to&group=hour|day|month */
-export function revenueSeries(from: Date, to: Date, group: 'hour' | 'day' | 'month'): RevenuePoint[] {
+export function revenueSeries(from: Date, to: Date, group: 'hour' | 'day' | 'month', plan: number | null): RevenuePoint[] {
   if (group === 'hour') {
     // 9 working hours 10:00…18:00 of one day
     const total = dailyRevenue(from)
@@ -98,7 +102,7 @@ export function revenueSeries(from: Date, to: Date, group: 'hour' | 'day' | 'mon
     return weights.map((w, i) => {
       const h = 10 + i
       const revenue = h <= lastHour ? Math.round((total * w) / sum / 10) * 10 : 0
-      return { date: `${ymd(from)}T${String(h).padStart(2, '0')}:00`, revenue, orders: Math.round(revenue / AVG_CHECK) }
+      return { date: `${ymd(from)}T${String(h).padStart(2, '0')}:00`, revenue, orders: Math.round(revenue / AVG_CHECK), plan: plan && planOf(from, plan) / 9 }
     })
   }
   if (group === 'month') {
@@ -106,10 +110,10 @@ export function revenueSeries(from: Date, to: Date, group: 'hour' | 'day' | 'mon
       const start = new Date(from.getFullYear(), m, 1)
       const end = new Date(from.getFullYear(), m + 1, 0)
       const t = isAfter(start, DEMO_NOW) ? { revenue: 0, orders: 0 } : totals(start, end)
-      return { date: ymd(start), revenue: t.revenue, orders: t.orders }
+      return { date: ymd(start), revenue: t.revenue, orders: t.orders, plan }
     })
   }
-  return eachDay(from, to).map((d) => ({ date: ymd(d), revenue: dailyRevenue(d), orders: dailyOrders(d) }))
+  return eachDay(from, to).map((d) => ({ date: ymd(d), revenue: dailyRevenue(d), orders: dailyOrders(d), plan: plan && planOf(d, plan) }))
 }
 
 /** GET /analytics/channels?from&to */

@@ -31,7 +31,7 @@ import { COLUMN_META } from './columns'
 import { BulkStatusDialog } from './dialogs/BulkStatusDialog'
 import { CommentDialog } from './dialogs/CommentDialog'
 import { ShortcutsDialog } from './dialogs/ShortcutsDialog'
-import { defaultFilters, filterChips, type JournalFilters, useJournalStore } from './filters'
+import { defaultFilters, filterChips, journalOwner, type JournalFilters, ownJournal, useJournalStore } from './filters'
 import { JournalPanel } from './JournalPanel'
 import { OrdersTable } from './OrdersTable'
 import { useSelection } from './useSelection'
@@ -59,11 +59,11 @@ export function OrdersPage() {
   }, [role, user.id])
   const store = useJournalStore()
   const ownerKey = `${user.id}:${role}`
-  const owner = useRef<string | null>(sessionStorage.getItem('xprnt-orders-owner'))
+  const owner = useRef<string | null>(journalOwner())
   useEffect(() => {
     if (owner.current !== ownerKey) {
       owner.current = ownerKey
-      sessionStorage.setItem('xprnt-orders-owner', ownerKey)
+      ownJournal(ownerKey)
       store.resetFilters(defaults)
     }
   }, [ownerKey, defaults, store])
@@ -279,6 +279,17 @@ export function OrdersPage() {
           </Button>
         )}
         <OrderTabs value={tab} onChange={store.setTab} filters={filters} />
+        {/* opened from a report: these two are not in the panel of filters */}
+        {chips
+          .filter((c) => c.key === 'paid' || c.key === 'seller')
+          .map((c) => (
+            <span key={c.key} className="num flex h-7 items-center gap-1 rounded-md bg-muted pr-1 pl-2.5 text-[13px]">
+              {c.label}
+              <button type="button" aria-label={`Прибрати «${c.label}»`} className="grid size-5 cursor-pointer place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground" onClick={() => store.setFilters(c.clear)}>
+                <X className="size-3.5" />
+              </button>
+            </span>
+          ))}
         {(n >= 2 || (phone && n > 0)) && (
           <span className="flex items-center gap-1">
             <span className="text-[13px]">Вибрано {n}</span>

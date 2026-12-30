@@ -71,7 +71,10 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/services/bank_feed.py | When a statement is asked for and what is done with new operations; the place it has stopped at is in `money_connections.info` |
 | src/services/bank.py | Allocation, hints, refunds, payouts of LiqPay and monopay, the journal and the accounts |
 | src/services/bank_rules.py | Numbers of orders, fees and days in the purpose of a payment |
-| src/services/order_journal.py | Filters, tabs, facets, counters, the dashboard |
+| src/services/order_journal.py | Filters (also `paid_from`, `paid_to`, `seller` for reports), tabs, facets, counters, «Потребують уваги» |
+| src/services/analytics.py, src/routes/analytics.py | Reports and widgets counted from orders, payments, refunds, chats; revenue plan |
+| src/services/dashboard.py | Layout of the dashboard of an employee |
+| tests/test_analytics.py | Every report against an independent count over 400 random orders; rights. Also run it with `TEST_DB_URL` |
 | src/services/order_docs.py, src/services/order_messages.py | Which forms an order has; the text for the client |
 | src/models,schemas,routes/production.py | Norms, rules of the plan, moves by hand, the saved plan; /production/*, /work-ops |
 | src/services/plan.py | The planner without a database: port of admin-v2 `production/model/plan.ts`; `settle` keeps what has begun |
@@ -228,6 +231,12 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | work_pins | a move by hand: task id · employeeId, start |
 | work_tasks | (id, branchId) PK: the last plan, so that begun operations stay in place |
 
+### Analytics (`src/models/analytics.py`)
+| Table | Contents |
+|---|---|
+| revenue_plans | plan of a month for a branch or for all, spread, history |
+| dashboard_views | layout of widgets of an employee |
+
 ### Stock (`src/models/stock.py`)
 | Table | What is in it |
 |---|---|
@@ -366,6 +375,16 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET · PUT | /delivery-settings; PUT · DELETE /delivery-settings/{company}; POST …/check | admin | the key never comes back |
 | GET | /references/np-cities?q=\|text=, np-warehouses?city=&kind=&q=, np-streets?city=&q= | staff | the server searches, answers are kept for 6 hours |
 
+### Analytics (30.12.2026; right `fin:finance`, `from`, `to`, `compare_from`, `compare_to`, branch filter)
+| Method | Path | Note |
+|---|---|---|
+| GET | /analytics/finance, /finance/monthly | revenue = received minus returned by the day of the money; an order counts on the day of its first payment |
+| GET | /analytics/revenue/daily | points by hour, day or month, each with its plan |
+| GET · PUT | /analytics/plan | month, amount, spread even/workdays, history; own plan for each branch and for all together |
+| GET | /analytics/categories/top, /categories/{id}/products/top | money of an order split between lines by price |
+| GET | /analytics/channels, /channels/weekly | offline, new clients, conversion of enquiries |
+| GET · PUT · DELETE | /users/me/dashboard | layout; no right to finance needed |
+
 ### Stock (30.12.2026, camelCase, right `stock`; `branchId` as in GET /branches)
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -475,7 +494,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base |
 | c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base |
 | b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee |
-| f1b6d3a80c94 | e6fa1c4d8b59 | the stock_* tables; balances entered in nomenclature move to the first branch, metres are split into rolls; checked on a filled base both ways (head) |
+| f1b6d3a80c94 | e6fa1c4d8b59 | the stock_* tables; balances entered in nomenclature move to the first branch, metres are split into rolls; checked on a filled base both ways |
+| a4c7e2b95d38 | f1b6d3a80c94 | revenue_plans, dashboard_views; only two new tables (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0

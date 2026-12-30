@@ -1,4 +1,4 @@
-import { Globe, Mail, MessageSquare, Send } from 'lucide-react'
+import { Globe, Mail, MessageSquare, Send, Store } from 'lucide-react'
 
 import { formatInt, formatMoney, formatPercent } from '@/lib/format'
 import type { ChannelStat } from '@/types'
@@ -15,10 +15,13 @@ const CHANNELS: Array<{ id: ChannelStat['channel']; label: string; icon: typeof 
   { id: 'viber', label: 'Viber', icon: MessageSquare, color: 'var(--chart-3)' },
   { id: 'email', label: 'E-mail', icon: Mail, color: 'var(--chart-4)' },
 ]
+/** orders made in the office: a row only when there are some, else the shares would hide them */
+const OFFICE = { id: 'offline', label: 'Офлайн', icon: Store, color: 'var(--chart-5)' } as const
 
 /** Widget-Channels: bar = share of orders; row: share %, orders, revenue. */
 export function ChannelsWidget({ w, edit, period }: WidgetProps) {
   const q = useChannels(period)
+  const shown = q.data?.some((c) => c.channel === 'offline' && (c.orders || c.revenue)) ? [...CHANNELS, OFFICE] : CHANNELS
   const total = q.data?.reduce((s, c) => s + c.orders, 0) ?? 0
 
   return (
@@ -30,13 +33,13 @@ export function ChannelsWidget({ w, edit, period }: WidgetProps) {
       ) : (
         <>
           <div className="flex h-3 gap-0.5 overflow-hidden rounded-md" role="img" aria-label="Частка замовлень за каналами">
-            {CHANNELS.map((c) => {
+            {shown.map((c) => {
               const s = q.data.find((d) => d.channel === c.id)
               return <div key={c.id} className="h-full" style={{ width: `${total ? ((s?.orders ?? 0) / total) * 100 : 0}%`, background: c.color }} />
             })}
           </div>
           <div className="flex flex-col gap-2.5">
-            {CHANNELS.map((c) => {
+            {shown.map((c) => {
               const s = q.data.find((d) => d.channel === c.id) ?? { orders: 0, revenue: 0 }
               const Icon = c.icon
               return (

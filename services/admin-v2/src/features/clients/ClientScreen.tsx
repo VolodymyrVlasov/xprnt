@@ -24,7 +24,7 @@ import { OfferAcceptedDialog } from '@/features/contracts/OfferDialog'
 import { openPrint } from '@/features/print-forms/api'
 import { ApiError } from '@/lib/api'
 import { bankOf } from '@/lib/bank'
-import { REAL_CLIENTS } from '@/lib/env'
+import { REAL_CLIENTS, REAL_ORDERS } from '@/lib/env'
 import { formatDate, formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
@@ -36,6 +36,8 @@ import { createClient, edrLookup, findDuplicates, saveCompany, saveContact, setM
 import { MergeDialog } from './MergeDialog'
 import { ClientAvatar, Messengers } from './parts'
 
+/** sample contracts, which come to the server with the orders, do not know real clients */
+const NO_CONTRACTS = REAL_CLIENTS && !REAL_ORDERS
 const ROLES = ['контактна особа', 'директор', 'бухгалтер', 'власник', 'менеджер із закупівель']
 
 interface ContactDraft {
@@ -584,7 +586,6 @@ function Row({ children, action }: { children: React.ReactNode; action?: React.R
 /** a company: its contract or a new one; a contact: the same, and without a contract the public offer */
 function ContractLink({ clientId, name, company }: { clientId: string | null; name: string; company?: boolean }) {
   const go = useNavigate()
-  // contracts are still samples and do not know real clients
   const q = useClientContract(NO_CONTRACTS ? null : clientId)
   const [dialog, setDialog] = useState(false)
   const c = q.data

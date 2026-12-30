@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format, startOfWeek, startOfYear } from 'date-fns'
+import { addDays, differenceInCalendarDays, endOfMonth, format, isLastDayOfMonth, startOfWeek, startOfYear, subMonths, subYears } from 'date-fns'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -31,7 +31,10 @@ export function customPeriod(from: Date, to: Date): Period {
   return { preset: 'custom', from: ymd(from), to: ymd(to) }
 }
 
-/** Same stretch of the previous period (week: Mon–Wed of last week). Mirrors the mock/back-end rule. */
+/**
+ * Same stretch of the previous period: Mon–Wed of last week, 1–25 of last month. The server compares with these very
+ * dates, so what the page says is what was counted.
+ */
 export function prevRange(p: Period): { from: Date; to: Date } {
   const from = parseYmd(p.from)
   const to = parseYmd(p.to)
@@ -39,8 +42,17 @@ export function prevRange(p: Period): { from: Date; to: Date } {
   if (p.preset === 'year' || len > 300) {
     return { from: new Date(from.getFullYear() - 1, from.getMonth(), from.getDate()), to: new Date(to.getFullYear() - 1, to.getMonth(), to.getDate()) }
   }
-  const prevFrom = addDays(from, len === 1 ? -1 : -7 * Math.ceil(len / 7))
+  if (p.preset === 'custom' && len > 1 && from.getDate() === 1 && from.getMonth() === to.getMonth()) {
+    const last = endOfMonth(subMonths(from, 1))
+    return { from: subMonths(from, 1), to: to.getDate() < last.getDate() && !isLastDayOfMonth(to) ? new Date(last.getFullYear(), last.getMonth(), to.getDate()) : last }
+  }
+  const prevFrom = addDays(from, p.preset === 'today' || (len === 1 && p.preset === 'custom') ? -1 : -7 * Math.ceil(len / 7))
   return { from: prevFrom, to: addDays(prevFrom, len - 1) }
+}
+
+/** the same dates a year ago (Report-Finance) */
+export function lastYear(p: Period): { from: Date; to: Date } {
+  return { from: subYears(parseYmd(p.from), 1), to: subYears(parseYmd(p.to), 1) }
 }
 
 export function periodLabel(p: Period): string {
