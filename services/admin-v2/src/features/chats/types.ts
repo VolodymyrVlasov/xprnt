@@ -56,6 +56,10 @@ export interface ChatMessage {
   orderNumber?: string | null
   /** the AI answered a typical question by itself */
   ai?: boolean
+  /** the channel has not answered: nobody knows whether the client has it */
+  unknown?: boolean
+  /** on its way now */
+  sending?: boolean
   /** the order sent for confirmation: its text has prices */
   confirm?: boolean
 }
@@ -140,6 +144,11 @@ export interface ChannelSettings {
   connected: boolean
   enabled: boolean
   checkedAt: string | null
+  /** from the server: false — the program cannot work with this channel yet; absent in the samples */
+  supported?: boolean
+  /** servers of a mailbox, when they are not of a well-known mail */
+  imap?: string
+  smtp?: string
 }
 export type ClientAccess = 'none' | 'read' | 'reply'
 export interface RoleAccess {
