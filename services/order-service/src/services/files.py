@@ -28,6 +28,19 @@ def file_url(file_id: Optional[uuid.UUID | str]) -> Optional[str]:
     return f"/api/v1/files/{file_id}" if file_id else None
 
 
+def file_out(f: StoredFiles) -> dict:
+    """A file of a message."""
+    out = {"name": f.name, "size": f.size, "id": str(f.id), "url": file_url(f.id)}
+    return {**out, "preview": out["url"]} if f.type.startswith("image/") and f.type in SHOWN else out
+
+
+async def stored_file(db: AsyncSession, file_id: Optional[uuid.UUID]) -> StoredFiles:
+    row = await db.get(StoredFiles, file_id) if file_id else None
+    if not row:
+        raise HTTPException(422, "Файл не завантажено")
+    return row
+
+
 async def save_file(db: AsyncSession, file: UploadFile, user_id: uuid.UUID, limit_mb: int) -> StoredFiles:
     if (file.size or 0) > limit_mb * MB:
         raise HTTPException(413, f"Файл більший за {limit_mb} МБ")
@@ -52,6 +65,21 @@ async def save_file(db: AsyncSession, file: UploadFile, user_id: uuid.UUID, limi
     await run_in_threadpool(write)
     db.add(row)
     await db.commit()
+    return row
+
+
+async def keep_bytes(db: AsyncSession, name: str, type_: str, data: bytes) -> StoredFiles:
+    """A file a client has sent. Without commit."""
+    clean = name.replace("\\", "/").rsplit("/", 1)[-1].strip()[:200]
+    row = StoredFiles(id=uuid.uuid4(), name=clean or "file", type=type_[:128], size=len(data), user_id=None)
+
+    def write() -> None:
+        to = path_of(row.id)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_bytes(data)
+
+    await run_in_threadpool(write)
+    db.add(row)
     return row
 
 

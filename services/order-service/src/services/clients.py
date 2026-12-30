@@ -728,9 +728,13 @@ def _merge_points(keep: Contacts, drop: Contacts, taken: set[str]) -> None:
 
 
 async def _move_links(db: AsyncSession, kind: str, keep_id: uuid.UUID, drop_id: uuid.UUID) -> int:
-    """Everything that refers to a client. Contracts and chats join with their steps."""
+    """Everything that refers to a client. Contracts join with their step."""
     link = Orders.contact_id if kind == "contacts" else Orders.payer_id
     await db.execute(update(Orders).where(link == drop_id).values({link: keep_id}))
+    if kind == "contacts":
+        from src.services import chats
+
+        await chats.merged(db, keep_id, drop_id)
     mine, other, main_there = (
         ("contact_id", "company_id", "is_main_contact") if kind == "contacts" else ("company_id", "contact_id", "is_main")
     )

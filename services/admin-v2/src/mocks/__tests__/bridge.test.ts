@@ -11,7 +11,7 @@ vi.stubGlobal('location', { origin: 'http://localhost' })
 vi.mock('msw', async (load) => ({ ...(await load<typeof import('msw')>()), delay: async () => undefined }))
 
 const { handlers } = await import('../handlers')
-const { moduleBridge, MONEY_MODULES, SERVER_MODULES, settingsBridge } = await import('../bridge')
+const { moduleBridge, CHAT_MODULES, MONEY_MODULES, SERVER_MODULES, settingsBridge } = await import('../bridge')
 const { SERVICE_MODULES, PROGRAM_TEXT } = await import('../data/serviceModules')
 const { seedModules } = await import('../data/modules')
 const { seedAiSettings } = await import('../data/chatAi')
@@ -47,7 +47,7 @@ it('order-service describes its modules, programs, texts and limits in the same 
   const ai = seedAiSettings()
   const office = seedOffice()
   expect(same).toEqual({
-    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, ...MONEY_MODULES, 'np'].includes(m.id)),
+    services: SERVICE_MODULES.filter((m) => [...SERVER_MODULES, ...MONEY_MODULES, ...CHAT_MODULES, 'np'].includes(m.id)),
     programText: PROGRAM_TEXT,
     programs: seedModules().filter((p) => p.builtin).map(({ id, name, version, place, params, source }) => ({ id, name, version, place, params, source })),
     // clients get no answers of the AI until the admin switches them on

@@ -19,6 +19,8 @@ import { officeStore } from './officeStore'
 import { settingsStore } from './settingsStore'
 
 export const MONEY_MODULES = ['kasa', 'liqpay', 'monopay', 'terminal', 'privat', 'mono']
+/** come with «Чати»: until then their conversations are samples */
+export const CHAT_MODULES = ['telegram', 'whatsapp', 'viber', 'instagram', 'email']
 /** service modules of order-service that the panel already uses: those of the money and «Нова Пошта» come with their screens */
 export const SERVER_MODULES = ['sms', 'edo', 'ai', 'google', ...(REAL_MONEY ? MONEY_MODULES : []), ...(REAL_DELIVERY ? ['np'] : [])]
 /** words of /modules/… that are not an id of a module */

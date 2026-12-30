@@ -23,7 +23,7 @@ from src.schemas.equipment import (
     FolderOut,
 )
 from src.schemas.nomenclature import EquipmentPage
-from src.services import constructor, equipment as eq
+from src.services import bell, constructor, equipment as eq
 from src.services import nomenclature as nom
 from src.services.access import STAFF_ROLES, role_of
 from src.services.files import file_url, files_by_id, save_file
@@ -305,6 +305,8 @@ async def create_event(
         ev.repair_cost_uah = ev.repair_cost * (await current_fx(db))[ev.currency]
     db.add(ev)
     e.status = "repair" if broken else "working"
+    if broken:
+        await bell.broken(db, user, e.id, e.name, body.comment)
     await db.commit()
     out = _event(ev, await has_right(db, user, "fin:finance"))
     return {"id": str(ev.id), "status": e.status, "event": out.model_dump(by_alias=True, mode="json", exclude_none=True)}

@@ -97,5 +97,6 @@ class StoredFiles(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     type: Mapped[str] = mapped_column(String(128), default="", nullable=False)
     size: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column("userId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    # NULL — a client has sent it
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column("userId", PG_UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column("createdAt", DateTime(timezone=True), default=_utcnow, nullable=False)
