@@ -489,11 +489,13 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 
 ## 44. Цех: Склад і переоблік
 
+30.12.2026: з `orders` у `VITE_REAL_API` усі екрани працюють з order-service.
+
 | Екран | Маршрут | Стан | Що зробити |
 |---|---|---|---|
 | Stock-List, Stock-Docs | `/stock` | ✅ ×2 | пошук за штрихкодом — коли в позиції зʼявиться штрихкод |
 | Stock-Receipt | `/stock/receipts/:id` | ✅ | — |
-| Stock-Scan | `/stock` → «Розпізнати документ» | ✅ | підключити модель разом із бекендом |
+| Stock-Scan | `/stock` → «Розпізнати документ» | ✅ | перевірити на справжніх накладних із ключем Claude |
 | Stock-Scan-Review, -Invoice | `/stock/receipts/:id` | ✅ ×2 | — |
 | Stock-Writeoff | `/stock` → «Списання» | ✅ | — |
 | Count-New, -Fill, -Review | `/stock`, `/stock/counts/:id` | ✅ ×3 | — |

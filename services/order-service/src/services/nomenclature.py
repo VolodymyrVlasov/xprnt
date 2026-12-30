@@ -232,15 +232,6 @@ def assign(f: dict, b: BulkAssign, machines: Mapping[uuid.UUID, Equipment], item
     return f
 
 
-# ---------------------------------------------------------------- stock
-
-def stock_of(i: NomItems) -> float:
-    """the opening balance, until «Склад» counts the documents"""
-    if i.carrier == "roll":
-        return round(sum(w["restMp"] for w in i.roll_widths), 2)
-    return sum(s["stock"] for s in i.sizes)
-
-
 def individual_reason(i: NomItems, g_tiers: list[dict]) -> Optional[str]:
     if not i.tiers:
         return None

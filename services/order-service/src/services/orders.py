@@ -34,7 +34,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, queue
+from src.services import bell, clients, queue, stock
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -474,6 +474,7 @@ async def reprint(db: AsyncSession, user: Users, ref: str, b: ReprintInput) -> O
         line = _copied([it])[0]
         line.position, line.qty = n, x.qty
         line.price, line.discount = cents(it.price * x.qty / it.qty), Decimal(0)
+        line.consumption = [{**c, "qty": round(c["qty"] * x.qty / it.qty, 4)} for c in it.consumption]
         lines.append(line)
     why = {"number": o.number, "reason": b.reason, "responsible": b.responsible, "loss": 0}
     r = _copy_of(
@@ -518,6 +519,7 @@ async def _go(db: AsyncSession, user: Users, o: Orders, to: str) -> None:
     if to == "paid":
         await pay_rest(db, user, o)
     _dates(o, before)
+    await stock.follow_order(db, o, before)
     await queue.message(db, user, o, queue.event_of(o))
     await queue.documents(db, user, o, before)
 
@@ -540,6 +542,7 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
             raise conflict("Перехід недоступний")
         if not b.reason:
             raise bad("Вкажіть причину скасування")
+        await stock.write_off_canceled(db, o, b.write_off)
         await _go(db, user, o, "canceled")
         add_comment(db, o, user, f"✕ Замовлення скасовано: {b.reason}{f'. {b.comment}' if b.comment else ''}", system=True)
         log(db, o, user, "status", f"Замовлення скасовано · {b.reason}", **{"from": before, "to": "canceled"})

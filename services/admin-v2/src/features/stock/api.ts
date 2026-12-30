@@ -3,7 +3,6 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@t
 import { journal } from '@/features/money/api'
 import type { Movement } from '@/features/nomenclature/types'
 import { api } from '@/lib/api'
-import { REAL_ORDERS } from '@/lib/env'
 import type { Carrier } from '@/features/nomenclature/types'
 
 import type { BalancePage, CountReason, CountStart, CountView, DocPage, DocState, DocType, DocView, OrderMaterial, ReceiptSave, ReceiptView, StockGroup, TransferSave, TransferView, WriteoffBody } from './types'
@@ -83,7 +82,7 @@ export const useDuplicate = (supplierId: string | null, invoiceNo: string, excep
 export const useCount = (id: string) => useQuery({ queryKey: [KEY, 'count', id], queryFn: ({ signal }) => api.get<CountView>(`/stock/counts/${enc(id)}`, undefined, signal), ...LIVE })
 export const useTransfer = (id: string | null) => useQuery({ queryKey: [KEY, 'transfer', id], queryFn: ({ signal }) => api.get<TransferView>(`/stock/transfers/${enc(id!)}`, undefined, signal), enabled: Boolean(id) })
 export const useItemMovements = (itemId: number) => useQuery({ queryKey: [KEY, 'movements', itemId], queryFn: ({ signal }) => api.get<Movement[]>(`/nomenclature/items/${itemId}/movements`, undefined, signal), ...LIVE })
-export const useOrderMaterials = (ref: string, enabled: boolean) => useQuery({ queryKey: [KEY, 'order', ref], queryFn: ({ signal }) => api.get<OrderMaterial[]>(`/stock/orders/${enc(ref)}/materials`, undefined, signal), enabled: enabled && !REAL_ORDERS, ...LIVE })
+export const useOrderMaterials = (ref: string, enabled: boolean) => useQuery({ queryKey: [KEY, 'order', ref], queryFn: ({ signal }) => api.get<OrderMaterial[]>(`/stock/orders/${enc(ref)}/materials`, undefined, signal), enabled, ...LIVE })
 
 // ---------------------------------------------------------------- writes
 export interface Saved {
