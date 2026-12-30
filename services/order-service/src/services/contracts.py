@@ -134,7 +134,7 @@ class Office:
         """What is the same in every text; an empty value leaves a yellow place."""
         s = self.settings
         return {
-            "branch_address": f"м. {full_address(self.branch)}", "phone": phone_text(self.branch.phone),
+            "branch_address": f"м. {full_address(self.branch)}" if self.branch.city and self.branch.address else "[адреса видачі]", "phone": phone_text(self.branch.phone),
             "site": s["site"] or "[адреса сайту]", "email": s["email"] or "[e-mail]",
         }
 
@@ -194,7 +194,7 @@ def _sheet(o: Office, c: Contracts, b: Buyer, a: Optional[ContractAddenda] = Non
     }
     return build_sheet(
         template.title, sections if sections is not None else template.sections if a else sections_of(o, c), values,
-        TEXTS[template.kind]["preamble"], doc.terms["pay"], f"м. {o.branch.city}", day_text(doc.date),
+        TEXTS[template.kind]["preamble"], doc.terms["pay"], f"м. {o.branch.city or '[місто]'}", day_text(doc.date),
         [own.director if own.form == "tov" else own.name, c.signer or b.row.name],
     )
 
@@ -210,7 +210,9 @@ def sections_of(o: Office, c: Contracts) -> list[dict]:
 def office_problem(o: Office, sections: list[dict]) -> list[dict[str, str]]:
     uses = lambda v: any(f"{{{v}}}" in c for s in sections for c in s["clauses"])  # noqa: E731
     s = o.settings
-    names = [n for n, no in (("адреса сайту", not s["site"] and uses("site")), ("e-mail для звернень", not s["email"] and uses("email"))) if no]
+    # the city stands at the top of every contract
+    where = (("адреса сайту", not s["site"] and uses("site")), ("e-mail для звернень", not s["email"] and uses("email")), ("місто й адреса філії", not o.branch.city or not o.branch.address))
+    names = [n for n, no in where if no]
     return [{"kind": "office", "text": f"Не вказано: {', '.join(names)}"}] if names else []
 
 

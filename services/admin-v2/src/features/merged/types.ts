@@ -1,6 +1,6 @@
 /**
  * «Зведені замовлення» (docs/admin-design/specs/29-merged-orders.md): orders of one payer collected for one
- * invoice. Mock contract, camelCase, ours until order-service has one.
+ * invoice. The contract of order-service too (schemas/merged.py).
  */
 import type { OrderStatus } from '@/types'
 

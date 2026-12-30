@@ -31,6 +31,8 @@ async def desk(shop):  # noqa: F811
         for s in text:
             s["clauses"] = [c.replace("[", "").replace("]", "") for c in s["clauses"]]
         await shop("PUT", f"/contract-templates/{t}", {"sections": text})
+    main = (await shop("GET", "/branches"))[0]
+    await shop("PUT", f"/branches/{main['id']}", {**main, "city": "Київ", "address": "вул. Тестова, 1"})
     settings = await shop("GET", "/contract-settings")
     assert settings["offerSellers"] == [shop.company]
     saved = await shop("PUT", "/contract-settings", {**settings, "site": "https://shop.test/", "email": "hi@shop.test"})
@@ -107,7 +109,7 @@ async def test_what_a_draft_lacks(shop):  # noqa: F811
     assert (await shop.no("POST", "/contracts", {**body, "terms": terms(until=day(-1))}))[0] == 422
     c = await shop("POST", "/contracts", body, 201)
     kinds = [p["kind"] for p in c["problems"]]
-    assert kinds[:2] == ["seller", "buyer"] and "place" in str(kinds)
+    assert kinds[:3] == ["seller", "buyer", "office"] and "місто й адреса філії" in c["problems"][2]["text"] and "place" in str(kinds)
     assert (await shop.no("POST", f"/contracts/{c['id']}/send", {"channel": "paper"}))[0] == 409
     await shop("DELETE", f"/contracts/{c['id']}", code=204)
     buyer = (await shop("GET", f"/contracts/buyers?id={shop.payer}"))[0]

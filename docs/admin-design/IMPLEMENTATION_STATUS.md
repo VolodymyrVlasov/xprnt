@@ -350,7 +350,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Merged-New | `/super-orders` → «Нове зведене» | ✅ | платник, його неоплачені замовлення, умова з договору |
 | Merged-Open | `/super-orders/:id` | ✅ | реквізити, склад, умова рахунку |
 | Merged-Add | `/super-orders/:id` | ✅ | додати замовлення платника |
-| Merged-Invoice | `/super-orders/:id` | ✅ | організація, дати, канали; надсилання лише фіксується |
+| Merged-Invoice | `/super-orders/:id` | ✅ | організація, дати, канали; 30.12: рахунок, оплати й склад веде order-service (`orders` у `VITE_REAL_API`), лист і Telegram справжні |
 | Merged-Payment | `/super-orders/:id` | ✅ | повна й часткова оплата, від найстаршого замовлення |
 | Merged-Part | `/super-orders/:id` | ✅ | надходження, залишок, «Оновити рахунок» |
 | Merged-Print | `/super-orders`, `/super-orders/:id` | ✅ | рахунок, видаткова, акт звірки; ТТН і маркування пакетом на кожне замовлення |
@@ -473,7 +473,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 |---|---|---|---|
 | Contr-List | `/clients/contracts` | ✅ | — |
 | Contr-New, -Draft, -Signed, -Amend, -End | `/clients/contracts/:id` | ✅ ×5 | «від імені якого діє» замість «в особі» |
-| Contr-Send, -Sign | вікна договору й додаткової угоди | ✅ ×2 | лист і Вчасно.ЕДО — за бекендом, PDF робить вікно друку |
+| Contr-Send, -Sign | вікна договору й додаткової угоди | ✅ ×2 | 30.12: з `orders` у `VITE_REAL_API` лист із PDF надсилає order-service; Вчасно.ЕДО ще немає |
 | Contr-Set | `/system/settings/contracts` | ✅ | додано «Адреса сайту» й «Перевірив» |
 | Offer-Edit, -Publish | `/system/settings/contracts/offer` | ✅ ×2 | — |
 | Offer-Accepted | картка контакта | ✅ | прийняття виводиться з оплачених замовлень |
