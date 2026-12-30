@@ -92,10 +92,12 @@ export const orderBridge: RequestHandler[] = [
   http.get(`${API}/nav/counters`, async ({ request }) => {
     const headers = { Authorization: request.headers.get('Authorization') ?? '', 'X-Branch-Id': request.headers.get('X-Branch-Id') ?? '' }
     const get = (path: string) => fetch(bypass(`${location.origin}${API}${path}`, { headers }))
-    const [samples, fresh, unread] = await Promise.all([navCounters({ request, params: {} }), get('/orders/?group=new&limit=1'), REAL_CHATS ? get('/chats/unread') : null])
+    const [samples, fresh, unread, errors] = await Promise.all([navCounters({ request, params: {} }), get('/orders/?group=new&limit=1'), REAL_CHATS ? get('/chats/unread') : null, REAL_LAYOUTS ? get('/preflight/count') : null])
     if (!samples || !fresh.ok) return undefined
     const counters = (await samples.json()) as Record<string, number>
     if (unread) counters.chats = unread.ok ? Object.values((await unread.json()) as Record<string, number>).reduce((a, b) => a + b, 0) : 0
+    // the server refuses those who have no «Префлайт»
+    if (errors && 'preflight' in counters) counters.preflight = errors.ok ? ((await errors.json()) as { count: number }).count : 0
     return HttpResponse.json('orders' in counters ? { ...counters, orders: ((await fresh.json()) as { total: number }).total } : counters)
   }),
 ]

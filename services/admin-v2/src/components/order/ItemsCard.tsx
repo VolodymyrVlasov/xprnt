@@ -111,13 +111,17 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                   <span className="truncate text-xs leading-4 text-muted-foreground">{it.params}</span>
                   <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
                     <StateLink ok={it.layoutOk} label="Макет" title="Відкрити файл макета" />
-                    {/* the server has no preflight and imposition yet */}
-                    {!REAL_ORDERS && (
+                    {/* with real orders these wait for the word `layouts` */}
+                    {(!REAL_ORDERS || REAL_LAYOUTS) && (
                       <>
                         <span className="text-muted-foreground">·</span>
                         <StateLink ok={it.preflightOk} label="Префлайт" title="Відкрити звіт префлайту" href={reportLinks?.(idx).preflight} />
-                        <span className="text-muted-foreground">·</span>
-                        <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
+                        {it.onSheets !== false && (
+                          <>
+                            <span className="text-muted-foreground">·</span>
+                            <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
+                          </>
+                        )}
                       </>
                     )}
                   </span>

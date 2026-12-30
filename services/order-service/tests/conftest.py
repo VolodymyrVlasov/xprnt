@@ -43,6 +43,7 @@ async def api(monkeypatch, capsys, tmp_path):
     app.dependency_overrides[get_db] = db
     app.state.redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test/api/v1") as client:
+        client.sessions = sessions
         client.link = re.search(r"/set-password#(\S+)", capsys.readouterr().out).group(1)
         yield client
     app.dependency_overrides.clear()

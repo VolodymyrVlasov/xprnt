@@ -69,3 +69,5 @@
 - Якщо програма має ключ, він приходить у `Authorization: Bearer {ключ}`. Чекаємо 120 секунд, відповідь до 300 МБ.
 - Файл не підходить → 422 `{"detail": "причина українською"}`: її побачить людина. 401/403, 5xx або тиша → модуль отримує стан «Не відповідає».
 - `image`: `context` = `{pxW, pxH, wMm, hMm}`; відповідь 200 — нове зображення (PNG, JPEG, WebP, PDF або SVG за `Content-Type`). Той самий файл із тими самими параметрами вдруге не надсилається.
+- `preflight`: `context` = `{tech, wMm, hMm, qty}` (`tech` — «Тех. вимоги» виробу); відповідь 200 — JSON `{"checks": [{"name", "expected", "actual", "status": "ok|warn|error"}], "log": [рядки]}`. Кожен файл позиції — окремим запитом.
+- `imposition`: `file` — перший файл позиції, `context` = `{layout, params, qty, item}` (`layout` — порахована розкладка `SheetLayout`); відповідь 200 — `application/pdf` (спуск) або `application/zip` (PDF спуску й файл порізки, до 10 файлів).

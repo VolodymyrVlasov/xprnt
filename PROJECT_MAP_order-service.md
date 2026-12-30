@@ -87,6 +87,9 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/services/designs.py | Settings, fonts, files and designs of Product Designer; `hold` keeps the designs of an order |
 | src/services/pictures.py | What is inside a picture, PDF, SVG or font; previews; the simple removal of a background. Slow: run in a thread |
 | src/services/programs.py | The bridge to the programs connected by an address: `process`, `Refused`, `Silent` |
+| src/models/prepress.py, src/schemas/prepress.py, src/routes/prepress.py | «Префлайт» and «Імпозинг»: two tables, the journals, reports and actions |
+| src/services/prepress.py | Which lines are checked and laid out (`touch`), the worker `follow_prepress`, `unprepared` (what stops printing), journals and reports |
+| src/services/preflight.py, src/services/imposition.py | The built-in checks of a file and the bridge to a preflight program; the layout on a sheet without a database |
 | src/services/garments.py | «Лекала»: the rules of admin-v2 `model/template.ts` |
 | src/services/stock_scan.py, src/services/invoice_reader.py | Draft of a receipt from a photo or PDF; the model is Claude Haiku through the official SDK. Never run with a real key |
 | src/models,schemas/contract.py, src/routes/contracts.py | «Договори», addenda, templates, the public offer |
@@ -245,6 +248,8 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | design_files | originalId, previewId → stored_files; sourceId, `madeBy` {module, version, values} for the result of a module; format, size, `facts` |
 | designs | id of the editor, sides, edges, `sold` |
 | garment_templates | name, groupId → nom_groups, attributes, neck, fit, sizes, photos, points |
+| order_item_checks | one per line with a stored file: `key` of what was checked, state, checks, log, approval; a line sold before has none |
+| order_item_layouts | one per line printed on sheets: hand-set params, layout, files of a program, state |
 
 ### Schedule of the workshop (`src/models/production.py`)
 | Table | What is in it |
@@ -439,6 +444,10 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | POST | /designs/files/{id}/{preflight,remove-background}, /modules/{id}/run | a connected program works on the original |
 | GET · PUT | /designs/{id} | the id is given by the editor; a design of an order does not change (409) |
 | GET · POST · PUT · DELETE | /garment-templates[/{id}], /import (all or nothing), /photos | — |
+| GET | /preflight, /preflight/{count,profiles,{O-0001-1}} | journals: right `preflight`; a report: right `orders` |
+| PUT · POST | /preflight/profiles/base (admin), /preflight/{ref}/{check,approve,file} | prepress and admin, until the order is being printed |
+| GET | /imposition, /imposition/{ref}, /{ref}/setup | journal and setup: right `imposition` |
+| POST · PUT | /imposition/{ref}/{preview,run}, /imposition/{ref}/params | prepress and admin |
 
 ### Super-orders (30.12.2026, camelCase, right `super_orders` and prices)
 | Method | Path | Notes |
@@ -549,7 +558,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | f1b6d3a80c94 | e6fa1c4d8b59 | the stock_* tables; balances entered in nomenclature move to the first branch, metres are split into rolls; checked on a filled base both ways |
 | a4c7e2b95d38 | f1b6d3a80c94 | revenue_plans, dashboard_views; only two new tables |
 | a7e4c2f19d63 | a4c7e2b95d38 | contracts, addenda, templates, offer versions, super_orders and their tables; empty columns of orders, order_payments, bank_allocations, issued_forms; checked on bases filled at b812cee; going back stops while there are contracts or super-orders |
-| 616405452556 | a7e4c2f19d63 | design_files, designs, garment_templates; only new tables (head) |
+| 616405452556 | a7e4c2f19d63 | design_files, designs, garment_templates; only new tables |
+| a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0

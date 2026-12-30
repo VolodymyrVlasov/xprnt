@@ -44,6 +44,8 @@ export interface OrderItem {
   layoutOk: boolean
   preflightOk: boolean
   imposeOk: boolean
+  /** printed on sheets, so there is a layout to make; the sample orders do not say it */
+  onSheets?: boolean
   materials: OrderItemMaterial[]
   /** the same materials by the ids of the nomenclature: the reserve and the write-off of the stock */
   consumption?: Consumption[]

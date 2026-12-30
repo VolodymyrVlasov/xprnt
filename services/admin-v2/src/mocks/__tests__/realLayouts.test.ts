@@ -16,14 +16,14 @@ const left = async (words: string) => {
   const { withoutReal } = await import('../real')
   return withoutReal(handlers).map((h: RequestHandler) => String((h.info as { path?: unknown }).path).replace('/api/v1', ''))
 }
-const OURS = /^\/(designs|garment-templates)|\/run$/
+const OURS = /^\/(designs|garment-templates|preflight|imposition)|\/run$/
 
 it('files, designs and shirts are answered by the server', async () => {
-  expect((await left(`${ALL},layouts`)).filter((p) => OURS.test(p) && !p.startsWith('/imposition'))).toEqual([])
+  expect((await left(`${ALL},layouts`)).filter((p) => OURS.test(p))).toEqual([])
 })
 it('without the word, or without the modules, they stay samples', async () => {
   for (const words of [ALL, 'people,clients,catalog,products,orders,layouts']) {
     vi.resetModules()
-    expect(await left(words)).toEqual(expect.arrayContaining(['/designs/files', '/designs/:id', '/garment-templates', '/modules/:id/run']))
+    expect(await left(words)).toEqual(expect.arrayContaining(['/designs/files', '/designs/:id', '/garment-templates', '/modules/:id/run', '/preflight', '/imposition']))
   }
 })

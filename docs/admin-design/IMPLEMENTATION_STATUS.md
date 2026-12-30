@@ -446,7 +446,7 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Екран | Маршрут | Стан | Що зробити |
 |---|---|---|---|
 | Pre-List, -All, -Filters | `/production/preflight` | ✅ ×3 | — |
-| Pre-Approve, -Replace | журнал і `/preflight/:id` | ✅ ×2 | справжня перевірка файлу — за модулем префлайту |
+| Pre-Approve, -Replace | журнал і `/preflight/:id` | ✅ ×2 | на сервері є проста перевірка; шрифти й покриття фарбою — за модулем префлайту |
 | Pre-Profiles, -Profile-Base | `/production/preflight` → «Профілі» | ✅ ×2 | — |
 | Imp-List, -Filters | `/production/imposition` | ✅ ×2 | — |
 | Imp-Params | журнал і `/imposition/:id` | ✅ | файли спуску й порізки — за модулем імпозингу; формат порізки не визначено |

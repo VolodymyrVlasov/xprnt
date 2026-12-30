@@ -48,3 +48,4 @@ from src.models.shipment import Shipments  # noqa: F401
 from src.models.contract import ContractAddenda, ContractEvents, Contracts, ContractTemplates, OfferVersions  # noqa: F401
 from src.models.merged import SuperOrderEvents, SuperOrderPayments, SuperOrders  # noqa: F401
 from src.models.design import DesignFiles, Designs, GarmentTemplates  # noqa: F401
+from src.models.prepress import ItemChecks, ItemLayouts  # noqa: F401

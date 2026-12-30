@@ -14,9 +14,8 @@ import { Columns } from '@/features/cash/CashPage'
 import { attempt, useOne } from '@/features/money/form'
 import { CheckList, type Column, JournalTable, Tabs, Two } from '@/features/money/parts'
 import { formatDate, formatInt } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 
-import { type ImpositionCol, useImpositionList, useImpositionStore, usePrepressWrites } from './api'
+import { type ImpositionCol, downloadOf, useImpositionList, useImpositionStore, usePrepressWrites } from './api'
 import { ParamsDialog } from './dialogs'
 import { IMPOSITION_LABEL, IMPOSITION_STATES, percent } from './model'
 import { ImpositionBadge } from './parts'
@@ -86,7 +85,7 @@ export function ImpositionListPage() {
           <Button variant="ghost" size="icon" aria-label="Перерахувати" title="Перерахувати" disabled={!row?.open || row.state === 'waiting' || busy} onClick={() => void again()}>
             <RefreshCw className={busy ? 'animate-spin' : undefined} />
           </Button>
-          <Button variant="ghost" size="icon" aria-label="Завантажити файли" title="Завантажити файли" disabled={!ready} onClick={() => notImplemented('Файли спуску')}>
+          <Button variant="ghost" size="icon" aria-label="Завантажити файли" title="Завантажити файли" disabled={!ready} onClick={() => void downloadOf(row!.id)}>
             <Download />
           </Button>
         </div>
