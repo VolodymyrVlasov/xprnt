@@ -1,11 +1,13 @@
 import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, Layers, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, X } from 'lucide-react'
 import { Fragment, lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { CalcValues } from '@/features/constructor/types'
-import { REAL_ORDERS } from '@/lib/env'
+import { ApiError } from '@/lib/api'
+import { REAL_LAYOUTS, REAL_ORDERS } from '@/lib/env'
 import { formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -233,14 +235,20 @@ function StateLink({ ok, label, title, href }: { ok: boolean; label: string; tit
   )
 }
 
-function FileRow({ icon: Icon, label, file, url }: { icon: typeof FileText; label: string; file: string | null; url?: string }) {
+/** loaded together with the first file: the editor is not a part of the order page */
+const original = (id: string, name: string) =>
+  void import('@/features/designer/api')
+    .then((m) => m.downloadOriginal(id, name))
+    .catch((e: unknown) => toast.error(e instanceof ApiError ? e.detail : 'Не вдалося завантажити файл'))
+
+function FileRow({ icon: Icon, label, file, url, onOpen }: { icon: typeof FileText; label: string; file: string | null; url?: string; onOpen?: () => void }) {
   return (
     <li className="relative pl-5 before:absolute before:top-0 before:left-0 before:h-[17px] before:w-3.5 before:rounded-bl-md before:border-b before:border-l before:border-input after:absolute after:top-[17px] after:bottom-0 after:left-0 after:border-l after:border-input last:after:hidden">
       <div className="flex min-h-[34px] items-center gap-2.5 border-b border-border/70 pr-1">
         <Icon className="size-4 flex-none text-muted-foreground" />
         <span className="w-[110px] flex-none text-muted-foreground">{label}</span>
         {file ? (
-          <a {...(url ? { href: url, target: '_blank', rel: 'noreferrer' } : { href: '#', onClick: (e: React.MouseEvent) => e.preventDefault() })} className="truncate" title={`Відкрити ${file}`}>
+          <a {...(url ? { href: url, target: '_blank', rel: 'noreferrer' } : { href: '#', onClick: (e: React.MouseEvent) => (e.preventDefault(), onOpen?.()) })} className="truncate" title={`${onOpen ? 'Завантажити' : 'Відкрити'} ${file}`}>
             {file}
           </a>
         ) : (
@@ -281,7 +289,7 @@ function ItemTree({ item }: { item: OrderItem }) {
             <>
               <FileRow icon={Layers} label="Дизайн" file={item.files.design ?? null} />
               {item.files.layouts.map((f, i) => (
-                <FileRow key={i} icon={FileText} label={f.label} file={f.name} />
+                <FileRow key={i} icon={FileText} label={f.label} file={f.name} onOpen={REAL_LAYOUTS && f.id ? () => original(f.id!, f.name) : undefined} />
               ))}
               {item.files.print && <FileRow icon={MapIcon} label={item.files.print.label} file={item.files.print.name} />}
             </>

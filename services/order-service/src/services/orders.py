@@ -34,7 +34,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, merged, queue, stock, terms
+from src.services import bell, clients, designs, merged, queue, stock, terms
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -245,6 +245,7 @@ async def change_items(db: AsyncSession, user: Users, ref: str, b: ItemsInput) -
     # the discount of the whole order is kept, as long as there is something to take it from
     o.total, o.summary = total_of(lines, o.discount), summary_of(lines)
     log(db, o, user, "production", "Змінено склад виробів")
+    await designs.hold(db, [i.config for i in lines])
     await db.flush()
     if await received(db, o.id) > 0:
         await follow_money(db, user, o)
@@ -407,6 +408,7 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     name_layouts(o.number, items)
     db.add(o)
     await db.flush()
+    await designs.hold(db, [i.config for i in items])
     log(db, o, user, "origin", f"Створено {'розрахунок' if b.as_quote else 'замовлення'} · {CHANNEL[b.channel]}")
     await merged.collect(db, o)
     await queue.documents(db, user, o)

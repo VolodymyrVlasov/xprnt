@@ -168,7 +168,7 @@ function SideRow({ name, place, layout, thumb, goodDpi, accept, locked, busy, fr
                 <span className="num inline-flex items-center gap-1 text-xs text-muted-foreground">
                   {fileSize(f.size)} · {low && <TriangleAlert className="size-3.5 text-warning" aria-label="Низька якість" />}
                   {f.dpi === null ? 'вектор' : `${f.dpi} dpi`}
-                  {f.preflight && ` · ${f.preflight.colorModel}`}
+                  {f.preflight?.colorModel && ` · ${f.preflight.colorModel}`}
                 </span>
                 {f.preflight && (
                   <button type="button" className="cursor-pointer border-none bg-transparent p-0 text-[13px] text-primary" onClick={() => notImplemented('Повний звіт префлайту')}>

@@ -19,7 +19,7 @@ export interface OrderItemFiles {
   /** goods from Product Designer: what the design prints on */
   design?: string | null
   /** originals by sides; `name` gets the number of the order when it is saved: «O-0943_1_Перед_logo.pdf» */
-  layouts?: { label: string; original: string; name: string }[]
+  layouts?: { label: string; original: string; name: string; id?: string }[]
   /** the file for printing, made by the backend from the originals and the design */
   print?: { label: string; name: string | null }
   /** only when the product needs it (plotter / die cutting); undefined = not applicable */
