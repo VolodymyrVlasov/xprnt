@@ -297,6 +297,7 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - Права: `/users/me` віддає `rights` (лише відмінності ролі), `applyRights` (`lib/permissions.ts`) міняє `NAV_ACCESS`, `CAPABILITIES`, `WIDGET_RIGHTS` для поточної людини; стандартні — `DEFAULT_ACCESS`, `DEFAULT_CAPABILITIES`. `permissions.test.ts` звіряє їх із `order-service/src/rights_default.json`.
 - `mocks/access.ts` — та сама логіка входу для прототипу. Тести: `mocks/__tests__/access.test.ts`.
 - `lib/copy.ts`: `copyLater` — копіювання тексту, який ще готує сервер (Safari).
+- `lib/lanAddress.ts`: коли панель відкрито за IP у локальній мережі (http), повертає `crypto.randomUUID` і `navigator.clipboard.writeText`; `main.tsx` імпортує його першим.
 
 ## Companies and branches module (28.12.2026)
 - `features/companies/model.ts` (чисті функції): `takes`, `defaultCompany`, `companyFor` — хто приймає вибраний спосіб оплати (`retail`: готівка, термінал, онлайн; без нього лише рахунок); `limitLeft`, `limitState`, `otherIncome` — залишок річного ліміту, менеджер бачить лише попередження; `incomeLimit` — річний ліміт з мінімальної зарплати, новий рік додається в `MIN_WAGE`; контрольні цифри ЄДРПОУ, РНОКПП, IBAN; `missing` — чого бракує для рахунка.

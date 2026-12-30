@@ -1,3 +1,4 @@
+import '@/lib/lanAddress'
 import '@/styles/globals.css'
 
 import { StrictMode } from 'react'
