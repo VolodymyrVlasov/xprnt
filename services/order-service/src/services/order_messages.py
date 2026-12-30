@@ -1,26 +1,38 @@
-"""Texts for the client about an order, by the templates of «Повідомлення».
+"""Messages to the client about an order, by the templates of «Повідомлення»: the text, the channel and the sending.
 
-Nothing is sent from here: the channels come with «Чати», so there is only the text, and a manager copies it.
+What goes by itself waits in outbox.py first.
 """
+import hashlib
+import json
 import re
+import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.chat import OrderSends
 from src.models.client import Contacts
 from src.models.order import Orders
 from src.models.staff import Branches
 from src.models.user import Users
-from src.services import acquiring
-from src.services.access import aware, role_of, utcnow
+from src.schemas.order import SendInput
+from src.services import acquiring, chats, clients, modules, rooms
+from src.services.access import aware, full_name, role_of, utcnow
+from src.services.chat_settings import channels_on
+from src.services.channels import LABEL
+from src.services.clients import phone_of
 from src.services.order_base import OFFICE, cents, day_text, forbidden, log, money_text, order_to_write
 from src.services.order_states import DEAD, QUOTES
 from src.services.panel import EVENTS, message_settings
 from src.services.production import ready_by_schedule
 from src.services.staff import KYIV, bad, conflict, full_address, hours_text
+from src.services.telegram import NotSent, Unknown
 
-NO_CHANNEL = "Надсилання зʼявиться з розділом «Чати»: скопіюйте текст"
+SMS_LENGTH = 661
+UNKNOWN = "Невідомо, чи дійшло до клієнта"
 
 
 def _int(n: int) -> str:
@@ -116,8 +128,42 @@ async def text_for(db: AsyncSession, o: Orders, event: str) -> dict:
     text = t.text if b.map else re.sub(r"\n?.*\{map\}.*", "", t.text)
     # what has no value stays in braces: the manager sees what to write
     text = re.sub(r"\{([^{}]*)\}", lambda m: values.get(m[1]) or m[0], text)
-    # nobody can be written to yet, so the document does not offer it
-    return {"mode": "off", "text": text, "channel": None, "channels": []}
+    to = await channels_for(db, contact)
+    # nobody can be written to while no channel is on, so the document does not offer it
+    mode = t.mode if to.any_on else "off"
+    return {"mode": mode, "text": text, "channel": to.usual, "channels": [{"channel": c, "address": a} for c, a in to.ways]}
+
+
+@dataclass
+class Ways:
+    # some channel is on, whether this client has it or not
+    any_on: bool
+    # channel, address; the last used one first
+    ways: list[tuple[str, str]]
+    # offered to a person
+    usual: Optional[str]
+    # chosen when nobody looks: SMS costs money, so only when the settings name it
+    auto: Optional[str]
+
+
+async def channels_for(db: AsyncSession, contact: Optional[Contacts]) -> Ways:
+    s, sms = await message_settings(db), await modules.is_on(db, "sms")
+    any_on = sms or bool(await channels_on(db))
+    if not contact:
+        return Ways(any_on, [], None, None)
+    open_ = [r for r in await chats.reach(db, contact) if r["address"] and r["reply"]["mode"] == "free"]
+    open_.sort(key=lambda r: r["lastAt"].timestamp() if r["lastAt"] else 0, reverse=True)
+    ways = [(r["channel"], r["address"]) for r in open_]
+    phone = phone_of(contact)
+    if sms and phone and phone.startswith("+380"):
+        ways.append(("sms", phone))
+    has = dict(ways)
+    # the last contact is a channel with a conversation; e-mail and SMS by themselves are only the spare way
+    talked = open_[0]["channel"] if open_ and open_[0]["lastAt"] else None
+    wanted = talked if s.first == "last" else s.first if s.first in has else None
+    best = wanted or (s.spare if s.spare in has else None)
+    free = next((c for c in has if c != "sms"), None)
+    return Ways(any_on, ways, best or free or next(iter(has), None), best or free)
 
 
 async def _to_send(db: AsyncSession, user: Users, ref: str) -> Orders:
@@ -130,10 +176,24 @@ async def _to_send(db: AsyncSession, user: Users, ref: str) -> Orders:
     return o
 
 
+def _shown(o: Orders) -> str:
+    """What the client confirms."""
+    lines = [[i.name, i.params, i.qty, str(cents(i.price)), str(cents(i.discount))] for i in o.items]
+    d = o.delivery
+    what = [lines, str(cents(o.total)), o.finish_at and aware(o.finish_at).isoformat(), d["type"], d.get("city"), d.get("point"), o.payment_method]
+    return hashlib.sha256(json.dumps(what, ensure_ascii=False).encode()).hexdigest()
+
+
 async def confirmation(db: AsyncSession, user: Users, ref: str) -> dict:
     """«Надіслати клієнту»."""
     o = await _to_send(db, user, ref)
-    return {**await text_for(db, o, "accepted"), "mode": "manual", "client": o.contact_name, "sent": None, "changed": False}
+    q = select(OrderSends).where(OrderSends.order_id == o.id).order_by(OrderSends.id.desc()).limit(1)
+    last = (await db.execute(q)).scalar_one_or_none()
+    sent = {"at": aware(last.at), "author": last.author, "channel": last.channel, "address": last.address} if last else None
+    return {
+        **await text_for(db, o, "accepted"), "mode": "manual", "client": o.contact_name, "sent": sent,
+        "changed": bool(last and last.state != _shown(o)),
+    }
 
 
 async def copied(db: AsyncSession, user: Users, ref: str) -> None:
@@ -141,3 +201,65 @@ async def copied(db: AsyncSession, user: Users, ref: str) -> None:
     o = await _to_send(db, user, ref)
     log(db, o, user, "comments", "Скопійовано текст замовлення для клієнта")
     await db.commit()
+
+
+# ---------------------------------------------------------------- sending
+
+async def deliver(
+    db: AsyncSession, o: Orders, channel: str, text: str, key: str, author: Optional[Users] = None, confirm: bool = False
+) -> tuple[str, bool]:
+    """To a conversation, or by SMS that leaves only the history of the order. Commits.
+
+    The address and whether it has gone for certain; raises NotSent.
+    """
+    contact = await db.get(Contacts, o.contact_id) if o.contact_id else None
+    address = dict((await channels_for(db, contact)).ways).get(channel)
+    if not address:
+        raise NotSent(f"{LABEL.get(channel, channel)} недоступний")
+    if channel == "sms":
+        if len(text) > SMS_LENGTH:
+            raise NotSent(f"SMS вміщує до {SMS_LENGTH} знаків")
+        service = await modules.sms_service(db)
+        # nothing is locked while the service answers
+        await db.commit()
+        try:
+            await service.send(address, text, key)
+        except Unknown:
+            return address, False
+        return address, True
+    # the lock waits for a conversation that is being linked now
+    contact = await clients.get_client(db, "contacts", contact.id, lock=True)
+    c, i = await chats.identity_for(db, contact, channel)
+    m = await chats.send(
+        db, c, i, text, author=author, auto=author is None, confirm=confirm, order_number=o.number, subject=f"Замовлення {o.number}"
+    )
+    if author:
+        await rooms.mark_read(db, author, str(i.chat_id))
+    return address, m.state == "sent"
+
+
+async def _by_hand(db: AsyncSession, user: Users, o: Orders, channel: str, text: str, confirm: bool) -> str:
+    text = text.strip()
+    if not text or re.search(r"\{[^{}]*\}", text):
+        raise bad("Заповніть текст повідомлення")
+    try:
+        address, sure = await deliver(db, o, channel, text, f"m{uuid.uuid4().hex}", user, confirm)
+    except NotSent as e:
+        raise bad(str(e))
+    what = "Замовлення надіслано клієнту" if confirm else "Клієнту надіслано повідомлення"
+    if confirm:
+        again = select(OrderSends.id).where(OrderSends.order_id == o.id).limit(1)
+        what += " ще раз" if (await db.execute(again)).first() else ""
+        db.add(OrderSends(order_id=o.id, author=full_name(user), channel=channel, address=address, state=_shown(o)))
+    log(db, o, user, "comments", f"{what} · {LABEL[channel]}{'' if sure else f' · {UNKNOWN.lower()}'}")
+    await db.commit()
+    return address
+
+
+async def confirm(db: AsyncSession, user: Users, ref: str, b: SendInput) -> None:
+    await _by_hand(db, user, await _to_send(db, user, ref), b.channel, b.text, True)
+
+
+async def notify(db: AsyncSession, user: Users, ref: str, b: SendInput) -> None:
+    """«Повідомити клієнта?»"""
+    await _by_hand(db, user, await order_to_write(db, user, ref, office=True), b.channel, b.text, False)

@@ -17,7 +17,7 @@ from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.order import OrderMoney, Payment, PaymentInput, Receipt, Refund
-from src.services import bell, modules
+from src.services import bell, modules, queue
 from src.services.access import aware, full_name, utcnow
 from src.services.order_base import METHOD, cents, log, moment_text, money_text, next_number, own_companies, short_name, takes
 from src.services.order_states import DEAD, stage
@@ -181,6 +181,7 @@ async def start_paid(db: AsyncSession, user: Users, o: Orders) -> None:
         await _exact_ready(db, user, o)
         o.status, o.auto_started = "execution", True
         await bell.moved(db, user, o, "paid")
+        await queue.message(db, user, o, "paid")
         log(db, o, user, "status", "Оплачено, взято в роботу автоматично", **{"from": "paid", "to": "execution"})
 
 

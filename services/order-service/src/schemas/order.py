@@ -219,6 +219,18 @@ class CommentsInput(BaseModel):
     notify: bool = False
 
 
+class SendInput(BaseModel):
+    channel: Literal["telegram", "whatsapp", "viber", "instagram", "email", "sms"]
+    text: Annotated[str, StringConstraints(max_length=10_000)]
+    # the check of the form by the AI: there is none on the server yet
+    force: bool = False
+
+
+class OutboxInput(BaseModel):
+    ids: list[uuid.UUID] = Field(max_length=500)
+    action: Literal["cancel", "pause", "send"]
+
+
 class Comment(BaseModel):
     id: uuid.UUID
     order_id: uuid.UUID

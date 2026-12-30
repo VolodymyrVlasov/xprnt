@@ -14,6 +14,7 @@ from src.models.order import IssuedForms, Orders
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
 from src.schemas.order import DocRow, IssuedInput
+from src.services import queue
 from src.services.access import aware, full_name, utcnow
 from src.services.clients import phone_of
 from src.services.order_base import cents, forbidden, log, order_to_write, own_companies, sees_prices, short_name, split_sum
@@ -224,6 +225,7 @@ async def issue(db: AsyncSession, user: Users, forms: list[IssuedInput]) -> None
             db.add(row)
         row.date, row.company_id, row.state = f.date, f.company_id, state_of(o)
         what = "Повторно надруковано форму" if again else "Створено друковану форму"
+        await queue.drop(db, o, f.kind)
         log(db, o, user, "documents", f"{what} «{LABEL[f.kind]}» № {f.number}")
         await db.flush()
     await db.commit()

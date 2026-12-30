@@ -325,7 +325,8 @@ async def test_text_for_the_client(shop):
     assert m["channels"] == [] and "1/1 НАЛІПКА КРУГЛА" in m["text"] and "Оплата за рахунком № O-0001" in m["text"]
     assert re.search(r"Готовність: \d+ робоч\w+ (день|дні|днів)", m["text"]) and "{" not in m["text"]
     await shop("POST", "/orders/O-0001/confirmation/copied", code=204)
-    assert (await shop.no("POST", "/orders/O-0001/confirmation", {"channel": "email", "text": "x"}))[0] == 409
+    assert (await shop.no("POST", "/orders/O-0001/confirmation", {"channel": "email", "text": "x"}))[0] == 422
+    assert await shop("GET", "/orders/O-0001/history") and not any(x["event"] not in ("invoice", "waybill") for x in await shop("GET", "/outbox"))
     assert (await shop("GET", "/orders/O-0001/message?event=readyPickup"))["mode"] == "off"
 
 

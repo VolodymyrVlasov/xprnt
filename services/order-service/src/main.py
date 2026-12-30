@@ -18,6 +18,7 @@ from src.services.chat_worker import follow_bell, follow_mail, follow_telegram
 from src.services.money_worker import follow_cash
 from src.services.office import follow_nbu
 from src.services.shipments import follow_parcels
+from src.services.outbox import follow_outbox
 from src.services.otp import OTPService
 from src.services.production import follow_clock
 
@@ -38,7 +39,7 @@ async def lifespan(app: FastAPI):
     await seed_reference_data()
     await seed_staff()
     beside = [asyncio.create_task(f(AsyncSessionLocal)) for f in (
-        follow_nbu, follow_cash, follow_clock, follow_parcels, follow_bell, follow_telegram, follow_mail,
+        follow_nbu, follow_cash, follow_clock, follow_parcels, follow_bell, follow_telegram, follow_mail, follow_outbox,
     )]
     logger.info("✅ xprnt order-service ready")
     yield

@@ -34,7 +34,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, stock
+from src.services import bell, clients, queue, stock
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -395,6 +395,7 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     db.add(o)
     await db.flush()
     log(db, o, user, "origin", f"Створено {'розрахунок' if b.as_quote else 'замовлення'} · {CHANNEL[b.channel]}")
+    await queue.documents(db, user, o)
     await db.commit()
     return o
 
@@ -451,6 +452,7 @@ async def repeat(db: AsyncSession, user: Users, ref: str, with_changes: bool) ->
     how = "зі змінами" if with_changes else "без змін"
     log(db, o, user, "documents", f"Створено повтор {r.number} · {how}")
     log(db, r, user, "origin", f"Повтор замовлення {o.number} · {how}")
+    await queue.documents(db, user, r)
     await db.commit()
     return r
 
@@ -518,6 +520,8 @@ async def _go(db: AsyncSession, user: Users, o: Orders, to: str) -> None:
         await pay_rest(db, user, o)
     _dates(o, before)
     await stock.follow_order(db, o, before)
+    await queue.message(db, user, o, queue.event_of(o))
+    await queue.documents(db, user, o, before)
 
 
 def carried(db: AsyncSession, o: Orders, to: str, service: str, text: str) -> None:

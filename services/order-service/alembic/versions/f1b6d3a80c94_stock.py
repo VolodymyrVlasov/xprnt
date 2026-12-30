@@ -1,7 +1,7 @@
 """«Склад»: balances of every branch, rolls and documents; the balances of the nomenclature move into them
 
 Revision ID: f1b6d3a80c94
-Revises: d5e9b3c27f48
+Revises: e6fa1c4d8b59
 Create Date: 2026-12-30 02:23:49.607063
 
 Everything entered in «Номенклатура» goes to the first branch, which was the only stock. The old values stay in the JSON
@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'f1b6d3a80c94'
-down_revision: Union[str, None] = 'd5e9b3c27f48'
+down_revision: Union[str, None] = 'e6fa1c4d8b59'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

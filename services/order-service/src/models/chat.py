@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSON, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -141,3 +141,37 @@ class Notifications(Base):
     read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     __table_args__ = (UniqueConstraint("userId", "key"), Index("ix_notifications_user", "userId", "at"))
+
+
+class Outbox(Base):
+    """Automatic messages to clients before they go, and documents offered for printing (services/outbox.py)."""
+
+    __tablename__ = "outbox"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    # an event of «Повідомлення», or invoice, waybill
+    event: Mapped[str] = mapped_column(String(16), nullable=False)
+    # telegram, email, sms, print; empty — not chosen yet
+    channel: Mapped[str] = mapped_column(String(16), default="", nullable=False)
+    # who caused it; empty — the program: money from the bank
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column("userId", Uuid, ForeignKey("users.id"), nullable=True)
+    # new, count, paused, morning, print, sending, sent
+    state: Mapped[str] = mapped_column(String(8), nullable=False)
+    # when it goes; when it went; when the sending began
+    at: Mapped[datetime] = mapped_column(Moment, nullable=False)
+
+
+class OrderSends(Base):
+    """«Надіслати клієнту»: when the order went to the client for confirmation."""
+
+    __tablename__ = "order_sends"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    at: Mapped[datetime] = mapped_column(Moment, default=_utcnow, nullable=False)
+    author: Mapped[str] = mapped_column(String, nullable=False)
+    channel: Mapped[str] = mapped_column(String(16), nullable=False)
+    address: Mapped[str] = mapped_column(String(320), nullable=False)
+    # a digest of what the client has seen: another one — the order has changed since
+    state: Mapped[str] = mapped_column(String(64), nullable=False)
