@@ -54,8 +54,8 @@ async def get_dictionaries(db: AsyncSession = Depends(get_db), _: Users = Depend
 
 
 @router.put("/dictionaries", response_model=Dictionaries)
-async def put_dictionaries(body: Dictionaries, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
-    await office.save_dictionaries(db, body)
+async def put_dictionaries(body: Dictionaries, db: AsyncSession = Depends(get_db), user: Users = Depends(admin_only)):
+    await office.save_dictionaries(db, user, body)
     return await office.dictionaries(db)
 
 

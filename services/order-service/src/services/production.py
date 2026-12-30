@@ -232,6 +232,9 @@ class Shop:
             self.now, self.people, lambda e, day: self.intervals(e, day, branch_id), ops, rule, self.pins, begun,
         )
         out = build_plan(planner, queue, rule["bufferMin"])
+        for t in out["tasks"]:
+            if moved := self.pins.get(t["id"], {}).get("moved"):
+                t["moved"] = moved
         planned = {t["id"] for t in out["tasks"]}
         tasks = [*(t for t in begun if t["id"] not in planned), *out["tasks"]]
         return {**out, "tasks": tasks, "planner": planner, "alias": alias, "ops": ops}
@@ -291,6 +294,11 @@ async def load_rules(db: AsyncSession) -> dict[str, Json]:
     return {str(r.branch_id): {k: getattr(r, c) for k, c in RULE_COLUMNS.items()} for r in rows}
 
 
+def _pin(p: WorkPins) -> Json:
+    moved = p.author and p.moved_at and {"by": p.author, "at": kyiv(p.moved_at).isoformat(timespec="minutes"), "was": p.was}
+    return {"employeeId": p.employee_id and str(p.employee_id), "start": p.start, **({"moved": moved} if moved else {})}
+
+
 async def load_shop(db: AsyncSession, since: Optional[date] = None) -> Shop:
     """`since` — the first day of the past to show; without it only what is not over yet."""
     now = utcnow()
@@ -329,7 +337,7 @@ async def load_shop(db: AsyncSession, since: Optional[date] = None) -> Shop:
         machines=machines,
         ops=await work_ops(db, machines),
         rules=await load_rules(db),
-        pins={p.task_id: {"employeeId": p.employee_id and str(p.employee_id), "start": p.start} for p in pins},
+        pins={p.task_id: _pin(p) for p in pins},
         orders=orders,
         tasks=tasks,
         status=status,

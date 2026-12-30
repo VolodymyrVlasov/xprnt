@@ -18,7 +18,7 @@ from src.models.nomenclature import NomGroups, NomItems, NomPrices
 from src.models.order import OrderItems
 from src.models.stock import StockBalances, StockDocs, StockLines, StockRolls
 from src.models.user import Users
-from src.services import clients, nomenclature as nom, stock
+from src.services import clients, nomenclature as nom, people, stock
 from src.services.access import full_name, utcnow
 from src.services.baf_import import SOURCE, lock
 from src.services.baf_records import MODEL, chunks, clear_shelf, dump, key_of, put_shelf, restore, shelves
@@ -33,6 +33,7 @@ WHERE = {
     "orders": "є в замовленнях", "baf_orders": "є в іншому замовленні з BAF", "chats": "є в чатах", "contracts": "має договір",
     "super_orders": "є у зведеному замовленні", "company_members": "привʼязано до іншого клієнта", "nom_items": "вибрано в номенклатурі",
     "stock_lines": "є рух на складі", "stock_docs": "є в документах складу",
+    "employees": "є працівником", "dictionary_rows": "є постачальником",
 }
 MAX_REASONS = 5
 
@@ -199,9 +200,14 @@ async def undo(db: AsyncSession, user: Users, import_id: uuid.UUID) -> BafImport
                 await clear_shelf(db, x.id)
             for ids in chunks(x.id for x in gone):
                 await db.execute(delete(NomPrices).where(NomPrices.item_id.in_(ids)).execution_options(synchronize_session="fetch"))
+        # imported before the suppliers had cards: the program has made the card itself
+        cards = [("contacts", x.contact_id) if x.contact_id else ("companies", x.company_id) for x in gone] if kind == "supplier" else []
         for x in gone:
             await db.delete(x)
         await db.flush()
+        for of, id_ in cards:
+            if id_ and str(id_) not in made.get("company", {}):
+                await people.forget_supplier(db, of, id_)
     job.undone_at, job.undone_by = utcnow(), full_name(user)
     try:
         await db.commit()

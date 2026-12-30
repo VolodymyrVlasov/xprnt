@@ -11,7 +11,7 @@ from src.models.staff import Employees
 from src.models.user import Users
 from src.schemas.chat import ChannelOut, ChatRules, ChatSettings, RoleAccess, RulesChange
 from src.services import modules, panel
-from src.services.access import STAFF_ROLES, aware, role_of
+from src.services.access import STAFF_ROLES, aware, role_of, roles_of
 from src.services.rights import has_right
 from src.services.staff import KYIV, all_branches, bad
 
@@ -106,7 +106,11 @@ async def save(db: AsyncSession, b: RulesChange) -> ChatSettings:
 async def access_of(db: AsyncSession, user: Users) -> RoleAccess:
     if role_of(user) not in STAFF_ROLES or not await has_right(db, user, "chats"):
         return RoleAccess(**_CLOSED)
-    return (await rules_of(db)).access[role_of(user)]
+    rules = (await rules_of(db)).access
+    # several rights: the widest of them; a right without the chats of clients says nothing about whose chats are seen
+    mine = sorted((rules[r] for r in roles_of(user)), key=lambda a: ("reply", "read", "none").index(a.clients))
+    everybody = any(a.scope == "all" for a in mine if a.clients != "none")
+    return mine[0].model_copy(update={"scope": "all"}) if everybody else mine[0]
 
 
 async def people(db: AsyncSession) -> list[Users]:

@@ -102,7 +102,7 @@ async def test_admin_cannot_lock_himself_out(api, boss):
     me = (await api.get("/employees", headers=boss)).json()["employees"][0]
     me = {**me, "lastname": "Перший"}
     assert (await api.put(f"/employees/{me['id']}", json=me, headers=boss)).status_code == 200
-    for change in ({"role": "manager"}, {"access": {"enabled": False}}):
+    for change in ({"roles": ["manager"]}, {"access": {"enabled": False}}):
         assert (await api.put(f"/employees/{me['id']}", json={**me, **change}, headers=boss)).status_code == 409
     assert (await api.post(f"/employees/{me['id']}/reset", headers=boss)).status_code == 409
 
@@ -114,7 +114,7 @@ async def test_only_the_admin_manages_access(api, boss):
     people = (await api.get("/employees", headers=his)).json()["employees"]
     assert len(people) == 3 and all(p["access"] is None for p in people)
     calls = [
-        api.put(f"/employees/{e['id']}", json={**e, "role": "admin"}, headers=his),
+        api.put(f"/employees/{e['id']}", json={**e, "roles": ["admin"]}, headers=his),
         api.post(f"/employees/{other['id']}/link", headers=his),
         api.post(f"/employees/{other['id']}/reset", headers=his),
         api.put(f"/users/{other['id']}", json={"phone1": "0501112233"}, headers=his),

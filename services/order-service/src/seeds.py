@@ -12,6 +12,7 @@ from src.services.access import STAFF_ROLES, link_token
 from src.services.contracts import seed_templates
 from src.services.modules import seed_programs
 from src.services.office import seed_reasons
+from src.services.people import make_missing_cards, write_card
 from src.services.rooms import seed_rooms
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ async def _seed_employee_cards(db: AsyncSession, branch: Branches) -> None:
         title = {"admin": "Адміністратор", "manager": "Менеджер"}.get(role, "Друкар")
         db.add(Employees(id=user_id, title=title, branch_id=branch.id))
     await db.commit()
+    await make_missing_cards(db)
 
 
 async def first_admin_link(db: AsyncSession, email: str = "") -> None:
@@ -111,8 +113,11 @@ async def first_admin_link(db: AsyncSession, email: str = "") -> None:
             db.add(e)
             await db.flush()
             await db.refresh(e, ["user"])
+            await write_card(db, None, e, e.user)
         elif wanted and e.user.email != wanted:
+            was = {"phone": e.user.phone1 or "", "email": e.user.email or "", "telegram": e.user.telegram or ""}
             e.user.email = wanted
+            await write_card(db, None, e, e.user, was)
     token = link_token(e)
     await db.commit()
     # print: the log level of the server hides info

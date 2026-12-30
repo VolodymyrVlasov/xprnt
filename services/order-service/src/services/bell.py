@@ -15,7 +15,7 @@ from src.models.chat import Notifications
 from src.models.order import Orders
 from src.models.user import Users
 from src.schemas.chat import ChatRules, ReadInput
-from src.services.access import aware, full_name, role_of, utcnow
+from src.services.access import aware, full_name, roles_of, utcnow
 from src.services.chat_settings import people, rules_of
 from src.services.order_states import LABEL
 from src.services.production import executors_of
@@ -42,7 +42,7 @@ async def ring(
     """Without commit. With a key a person is told only once."""
     allowed = (rules or await rules_of(db)).events[type_]
     for u in users:
-        if not allowed.get(role_of(u)):
+        if not any(allowed.get(r) for r in roles_of(u)):
             continue
         values = {
             "id": uuid.uuid4(), "user_id": u.id, "type": type_, "key": key, "actor": actor, "title": title, "text": text[:2000],
@@ -127,7 +127,7 @@ async def waiting(db: AsyncSession) -> None:
     late = {c.id: (c, n) for c in found if (n := work_minutes(hours, c.waiting_since, now)) > rules.sla_minutes}
     for u in staff if late else ():
         where = await chats.visible(db, u)
-        if where is None or not rules.events["waiting"].get(role_of(u)):
+        if where is None or not any(rules.events["waiting"].get(r) for r in roles_of(u)):
             continue
         mine = (await db.execute(select(Chats).where(where, Chats.id.in_(late)))).scalars().all()
         for r in await chats.rows(db, u, list(mine), rules):
@@ -142,7 +142,7 @@ async def waiting(db: AsyncSession) -> None:
 
 async def _mine(db: AsyncSession, user: Users) -> list[Notifications]:
     events = (await rules_of(db)).events
-    told = [e for e, roles in events.items() if roles.get(role_of(user))]
+    told = [e for e, roles in events.items() if any(roles.get(r) for r in roles_of(user))]
     q = select(Notifications).where(Notifications.user_id == user.id, Notifications.type.in_(told), Notifications.at > utcnow() - KEPT)
     return list((await db.execute(q.order_by(Notifications.at.desc()).limit(500))).scalars())
 

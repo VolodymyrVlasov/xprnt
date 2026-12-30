@@ -4,7 +4,7 @@ import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 
 from fastapi import HTTPException, Request, Response, status
 from jose import JWTError, jwt
@@ -33,11 +33,22 @@ def aware(at: datetime) -> datetime:
 
 
 # who writes down what nobody has asked for: a payment from the service, a receipt repeated at night
-SYSTEM: Any = SimpleNamespace(id=None, name="Система", lastname="", role=None)
+SYSTEM: Any = SimpleNamespace(id=None, name="Система", lastname="", role=None, extra_roles=[])
 
 
 def role_of(user: Users) -> str:
+    """The highest right of a person: the admin, then the manager, prepress, postpress."""
     return user.role.role if user.role else ""
+
+
+def roles_of(user: Users) -> list[str]:
+    """Every right of a person, the highest first. What a person may do is what any of them allows."""
+    return sort_roles([role_of(user), *(user.extra_roles or [])])
+
+
+def sort_roles(roles: Iterable[str]) -> list[str]:
+    known = {*roles}
+    return [r for r in STAFF_ROLES if r in known] or [*known]
 
 
 def full_name(user: Users) -> str:

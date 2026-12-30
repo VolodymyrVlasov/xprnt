@@ -5,12 +5,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import get_current_user, get_db, require_role
-from src.models.staff import UserSessions
+from src.models.staff import Employees, UserSessions
 from src.models.user import Users
 from src.repository.user import user_repo
 from src.schemas.user import MeResponse, UserResponse, UserUpdate
 from src.schemas.staff import PasswordInput, ProfileInput, SessionRow, UserAccess
-from src.services.access import STAFF_ROLES, close_sessions, open_sessions, role_of, set_password
+from src.services.access import STAFF_ROLES, close_sessions, open_sessions, roles_of, set_password
+from src.services import people
 from src.services.auth import verify_password
 from src.services.rights import changed_rights
 from src.services.staff import bad, check_contacts, clean_contacts, conflict
@@ -19,9 +20,14 @@ from src.services.user import update_user
 router = APIRouter(prefix="/users", tags=["users"])
 
 
+def _main(u: Users) -> dict[str, str]:
+    """What the card of an employee has from the sign-in, before a change."""
+    return {"phone": u.phone1 or "", "email": u.email or "", "telegram": people._telegram(u.telegram or "")}
+
+
 async def _me(db: AsyncSession, me: Users) -> MeResponse:
     out = MeResponse.model_validate(me)
-    out.rights = await changed_rights(db, role_of(me))
+    out.rights, out.roles = await changed_rights(db, me), roles_of(me)
     return out
 
 
@@ -38,9 +44,13 @@ async def update_me(data: ProfileInput, db: AsyncSession = Depends(get_db), me: 
     if not email:
         raise bad("Перевірте e-mail")
     await check_contacts(db, me.id, email, phone)
+    e = await db.get(Employees, me.id)
+    main = _main(me)
     me.name, me.lastname, me.email, me.phone1 = data.name, data.lastname, email, phone or None
     me.telegram = data.telegram or None
     try:
+        if e:
+            await people.write_card(db, me, e, me, main)
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -136,4 +146,10 @@ async def update_user_route(
         # a phone is a login: nobody may take the one of another person
         _, data.phone1 = clean_contacts("", data.phone1)
         await check_contacts(db, user_id, "", data.phone1)
-    return await update_user(db, user_id, data)
+    e = await db.get(Employees, user_id)
+    main = _main(e.user) if e else None
+    user = await update_user(db, user_id, data)
+    if e:
+        await people.write_card(db, current_user, e, user, main)
+        await db.commit()
+    return user

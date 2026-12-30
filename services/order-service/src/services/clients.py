@@ -380,7 +380,8 @@ async def filtered(
     if tab not in MODEL and not saved:
         raise missing("Вкладку не знайдено")
     kind, f = (saved.kind, saved.filter) if saved else (tab, TabFilter())
-    where = [matches(kind, q)]
+    # those who are only employees or suppliers are found by the search, not by the journal of clients
+    where = [matches(kind, q), MODEL[kind].is_client]
     if f.q:
         where.append(matches(kind, f.q))
     owes = debt or f.balance
@@ -421,8 +422,10 @@ async def _contact_hits(db: AsyncSession, found: list[Contacts]) -> list[Contact
 
 
 async def search(db: AsyncSession, q: str) -> ClientSearch:
-    contacts = await portion(db, "contacts", matches("contacts", q), 0, 6)
-    companies = await portion(db, "companies", matches("companies", q), 0, 6)
+    # an employee or a supplier may become a client by an order, but is not offered before a name is typed
+    of = lambda kind: matches(kind, q) if fold(q) else and_(matches(kind, q), MODEL[kind].is_client)  # noqa: E731
+    contacts = await portion(db, "contacts", of("contacts"), 0, 6)
+    companies = await portion(db, "companies", of("companies"), 0, 6)
     links = await _links(db, "companies", [c.id for c in companies])
     return ClientSearch(
         contacts=await _contact_hits(db, contacts),
@@ -622,7 +625,7 @@ def _set_points(c: Contacts, points: list[Point]) -> None:
 
 def write(c: Any, body: ContactInput | CompanyInput) -> None:
     """Checks and writes what is sent."""
-    sent = body.model_fields_set - {"ignore_duplicates"}
+    sent = body.model_fields_set - {"ignore_duplicates", "lastname"}
     if "name" in sent and body.name:
         c.name = body.name
     if not c.name:
@@ -653,10 +656,17 @@ async def create(db: AsyncSession, user: Users, kind: str, body: ContactInput | 
 
 async def change(db: AsyncSession, user: Users, kind: str, client_id: uuid.UUID, body: ContactInput | CompanyInput) -> Any:
     c = await get_client(db, kind, client_id, lock=True)
+    from src.services import people
+
     before, was = snapshot(c), _identity(c)
+    e = await people.employee_of(db, c.id) if kind == "contacts" else None
+    main = people.identity(c) if e else {}
     with db.no_autoflush:
         write(c, body)
+        if e:
+            await people.write_user(db, user, e, c, main, body.lastname)
         await mark_duplicate(db, kind, c, was, body.ignore_duplicates)
+        await people.rename_supplier(db, kind, c)
     if diff := changes(before, snapshot(c)):
         log(db, user, c.id, "Змінено дані", diff)
     await db.commit()
@@ -802,7 +812,14 @@ async def merge(db: AsyncSession, user: Users, kind: str, body: MergeInput) -> A
     # always in the same order, so two merges of one pair do not wait for each other
     pair = {i: await get_client(db, kind, i, lock=True) for i in sorted((body.keep_id, body.merge_id))}
     keep, drop = pair[body.keep_id], pair[body.merge_id]
+    from src.services import people
+
     taken = set(body.fields)
+    e = await people.merge_roles(db, user, kind, keep, drop)
+    if e:
+        # the sign-in of an employee never changes by a merge
+        same = {"name", "phone", "email"}
+        taken = taken - same if people.identity(keep)["name"] == full_name(e.user) else taken | same
     before = snapshot(keep)
 
     if "name" in taken:
@@ -822,7 +839,13 @@ async def merge(db: AsyncSession, user: Users, kind: str, body: MergeInput) -> A
         keep.edo = keep.edo or drop.edo
     labels = {a["label"] for a in keep.addresses}
     keep.addresses = clean_addresses(Address(**a) for a in [*keep.addresses, *(a for a in drop.addresses if a["label"] not in labels)])
+    if e:
+        main = {"phone": e.user.phone1, "email": e.user.email}
+        rank = lambda p: main.get(p.kind) != p.value  # noqa: E731
+        keep.name = full_name(e.user)
+        _set_points(keep, sorted(_points(keep), key=rank))
     index(keep)
+    await people.rename_supplier(db, kind, keep)
 
     model = MODEL[kind]
     moved = await _move_links(db, kind, keep.id, drop.id)

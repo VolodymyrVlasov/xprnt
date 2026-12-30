@@ -47,6 +47,15 @@ class Segment(Camel):
     end: str
 
 
+class Moved(Camel):
+    """Who has handed the work over."""
+
+    by: str
+    at: str
+    # whose it was
+    was: Optional[str]
+
+
 class PlanTask(Camel):
     id: str
     order: str
@@ -64,6 +73,7 @@ class PlanTask(Camel):
     segments: list[Segment]
     minutes: int
     pinned: bool
+    moved: Optional[Moved] = None
 
 
 class BlockedStep(Camel):

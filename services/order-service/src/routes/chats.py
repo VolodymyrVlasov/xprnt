@@ -22,7 +22,7 @@ from src.schemas.chat import (
     UnlinkInput,
 )
 from src.services import bell, channels, chat_settings, chats, clients, modules, rooms
-from src.services.access import STAFF_ROLES, full_name, role_of
+from src.services.access import STAFF_ROLES, full_name, role_of, roles_of
 from src.services.files import file_out, save_file
 from src.services.rights import require_right
 from src.services.staff import conflict
@@ -40,7 +40,7 @@ async def context(db: AsyncSession = Depends(get_db), user: Users = Depends(allo
     return {
         "access": await chat_settings.access_of(db, user), "channels": [c for c in chat_settings.CHANNELS if c in on],
         "templates": rules.templates, "slaMinutes": rules.sla_minutes,
-        "people": [{"id": u.id, "name": full_name(u), "role": role_of(u)} for u in await chat_settings.people(db)],
+        "people": [{"id": u.id, "name": full_name(u), "role": role_of(u), "roles": roles_of(u)} for u in await chat_settings.people(db)],
     }
 
 
@@ -51,9 +51,9 @@ async def unread(db: AsyncSession = Depends(get_db), user: Users = Depends(allow
 
 @router.get("/chats/incoming")
 async def incoming(db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)) -> list[dict]:
-    events, role = (await chat_settings.rules_of(db)).events, role_of(user)
-    out = await chats.incoming(db, user) if events["client_message"][role] else []
-    return out + (await rooms.incoming(db, user) if events["colleague_message"][role] else [])
+    events, roles = (await chat_settings.rules_of(db)).events, roles_of(user)
+    out = await chats.incoming(db, user) if any(events["client_message"].get(r) for r in roles) else []
+    return out + (await rooms.incoming(db, user) if any(events["colleague_message"].get(r) for r in roles) else [])
 
 
 @router.post("/chats/files", status_code=status.HTTP_201_CREATED)

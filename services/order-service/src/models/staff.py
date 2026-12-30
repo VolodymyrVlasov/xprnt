@@ -39,11 +39,19 @@ class WorkSchedules(TimestampMixin, Base):
 
 
 class Employees(TimestampMixin, Base):
-    """The working side of a user with a staff role; name, contacts, role and password are in `users`."""
+    """The working side of a user with a staff role; the role and the password are in `users`.
+
+    The name, phones and e-mails are in the card of the person (`contacts`), `users` keeps a copy of the main ones for the
+    sign-in: services/people.py keeps both the same.
+    """
 
     __tablename__ = "employees"
 
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), ForeignKey("users.id"), primary_key=True)
+    # NULL only until the server starts next time: seeds.py makes the missing cards
+    contact_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        "contactId", PG_UUID(as_uuid=True), ForeignKey("contacts.id"), unique=True, nullable=True
+    )
     title: Mapped[str] = mapped_column(String, default="", nullable=False)
     plan: Mapped[str] = mapped_column(String(16), default="none", nullable=False)
     schedule_id: Mapped[Optional[uuid.UUID]] = mapped_column(

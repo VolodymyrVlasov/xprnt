@@ -5,10 +5,11 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.dependencies import get_db
+from src.dependencies import get_current_user, get_db
 from src.models.user import Users
 from src.schemas.clients import (
     Balance,
+    CardRoles,
     ClientIds,
     ClientInput,
     ClientOrder,
@@ -27,15 +28,36 @@ from src.schemas.clients import (
     Member,
     MemberInput,
     MergeInput,
+    SupplierRow,
+    Supply,
     Tab,
 )
-from src.services import baf, clients, search
+from src.services import baf, clients, people, search
 from src.services.access import aware
-from src.services.rights import require_right
+from src.services.rights import has_right, require_right
 from src.services.staff import bad
 
 router = APIRouter(tags=["clients"])
 allowed = require_right("clients")
+
+
+async def card_reader(
+    client_id: uuid.UUID, user: Users = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> Users:
+    """The section of clients, or «Працівники» for the card of an employee."""
+    if await has_right(db, user, "clients") or await has_right(db, user, "employees") and await people.employee_of(db, client_id):
+        return user
+    raise people.forbidden("Немає доступу до розділу")
+
+
+async def _view(db: AsyncSession, user: Users, kind: str, c: Any) -> ContactView | CompanyView:
+    card = await clients.view(db, kind, c)
+    if kind == "contacts" and not await has_right(db, user, "clients"):
+        # only the person: what they order and for whom is for those who work with clients
+        card = card.model_copy(update={
+            "companies": [], "balance": 0, "orders_count": 0, "orders_sum": 0, "last_order_at": None, "contract": None,
+        })
+    return card.model_copy(update=await people.card_extras(db, user, kind, c))
 
 
 async def _page(db: AsyncSession, user: Users, kind: str, tab: str, q: str, balance, companies, cursor: int, limit: int) -> dict[str, Any]:
@@ -138,36 +160,64 @@ async def duplicates_of_company(
 
 @router.post("/contacts/merge", response_model=ContactView)
 async def merge_contacts(body: MergeInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
-    return await clients.view(db, "contacts", await clients.merge(db, user, "contacts", body))
+    return await _view(db, user, "contacts", await clients.merge(db, user, "contacts", body))
 
 
 @router.post("/companies/merge", response_model=CompanyView)
 async def merge_companies(body: MergeInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
-    return await clients.view(db, "companies", await clients.merge(db, user, "companies", body))
+    return await _view(db, user, "companies", await clients.merge(db, user, "companies", body))
 
 
 @router.get("/contacts/{client_id}", response_model=ContactView)
-async def get_contact(client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)):
-    return await clients.view(db, "contacts", await clients.get_client(db, "contacts", client_id))
+async def get_contact(client_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: Users = Depends(card_reader)):
+    return await _view(db, user, "contacts", await clients.get_client(db, "contacts", client_id))
 
 
 @router.get("/companies/{client_id}", response_model=CompanyView)
-async def get_company(client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)):
-    return await clients.view(db, "companies", await clients.get_client(db, "companies", client_id))
+async def get_company(client_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
+    return await _view(db, user, "companies", await clients.get_client(db, "companies", client_id))
 
 
 @router.put("/contacts/{client_id}", response_model=ContactView)
 async def save_contact(
-    client_id: uuid.UUID, body: ContactInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)
+    client_id: uuid.UUID, body: ContactInput, db: AsyncSession = Depends(get_db), user: Users = Depends(card_reader)
 ):
-    return await clients.view(db, "contacts", await clients.change(db, user, "contacts", client_id, body))
+    return await _view(db, user, "contacts", await clients.change(db, user, "contacts", client_id, body))
 
 
 @router.put("/companies/{client_id}", response_model=CompanyView)
 async def save_company(
     client_id: uuid.UUID, body: CompanyInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)
 ):
-    return await clients.view(db, "companies", await clients.change(db, user, "companies", client_id, body))
+    return await _view(db, user, "companies", await clients.change(db, user, "companies", client_id, body))
+
+
+@router.put("/contacts/{client_id}/roles", response_model=ContactView)
+async def set_contact_roles(
+    client_id: uuid.UUID, body: CardRoles, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)
+):
+    return await _view(db, user, "contacts", await people.set_roles(db, user, "contacts", client_id, body))
+
+
+@router.put("/companies/{client_id}/roles", response_model=CompanyView)
+async def set_company_roles(
+    client_id: uuid.UUID, body: CardRoles, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)
+):
+    return await _view(db, user, "companies", await people.set_roles(db, user, "companies", client_id, body))
+
+
+@router.get("/clients/suppliers", response_model=list[SupplierRow])
+async def list_suppliers(
+    q: str = Query("", max_length=200), db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)
+):
+    return await people.suppliers(db, q.strip())
+
+
+@router.get("/clients/{kind}/{client_id}/supplies", response_model=list[Supply])
+async def client_supplies(
+    kind: Kind, client_id: uuid.UUID, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)
+):
+    return await people.supplies(db, user, kind, client_id)
 
 
 @router.put("/members", response_model=Member)
@@ -179,7 +229,7 @@ async def save_member(body: MemberInput, db: AsyncSession = Depends(get_db), use
 
 @router.get("/clients/{kind}/{client_id}/history", response_model=list[Event])
 async def client_history(
-    kind: Kind, client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)
+    kind: Kind, client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(card_reader)
 ):
     return await clients.history(db, kind, client_id)
 

@@ -1,7 +1,7 @@
 """«Працівники»: people, their sign-in, schedules and shifts. The admin edits, everyone of the workshop sees who works when."""
 import uuid
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dependencies import get_db, require_role
-from src.models.production import WorkPins
+from src.models.production import WorkNorms, WorkPins
 from src.models.staff import Branches, Employees, Shifts, WorkSchedules
 from src.models.user import Users
 from src.schemas.staff import (
@@ -20,10 +20,11 @@ from src.schemas.staff import (
     EmployeeResponse,
     EmployeesState,
     ShiftInput,
+    Skill,
     WorkSchedule,
 )
-from src.services import staff
-from src.services.access import STAFF_ROLES, close_sessions, drop_link, full_name, link_token, role_of, utcnow
+from src.services import clients, people, production, staff
+from src.services.access import STAFF_ROLES, close_sessions, drop_link, full_name, link_token, role_of, roles_of, utcnow
 from src.services.rights import require_right
 from src.services.work_hours import distribute, shift_branch
 
@@ -57,7 +58,7 @@ async def _employee(db: AsyncSession, employee_id: uuid.UUID) -> Employees:
 def _keep_access(body: EmployeeInput, e: Employees | None) -> None:
     """Without this the right to the section would be a way to become an admin."""
     if not e:
-        if body.role == "admin":
+        if "admin" in body.roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Права дає лише адміністратор")
         body.access.enabled = False
         return
@@ -65,7 +66,7 @@ def _keep_access(body: EmployeeInput, e: Employees | None) -> None:
     if e.user.is_active and contacts != (e.user.email or "", e.user.phone1 or ""):
         # both are a login of the person
         raise HTTPException(status.HTTP_403_FORBIDDEN, "E-mail і телефон людини, яка входить у систему, змінює адміністратор")
-    body.role, body.access.enabled = role_of(e.user), e.user.is_active
+    body.role, body.roles, body.access.enabled = role_of(e.user), roles_of(e.user), e.user.is_active
 
 
 async def _save(db: AsyncSession, message: str) -> None:
@@ -97,6 +98,10 @@ async def save_employee(
         _keep_access(body, e)
     user = e.user if e else Users(name=body.name, hashed_password=None)
     email, phone = staff.clean_contacts(body.email, body.phone)
+    card = None if e or not body.contact_id else await clients.get_client(db, "contacts", body.contact_id, lock=True)
+    if card and await people.employee_of(db, card.id):
+        raise staff.conflict("Це вже працівник")
+    main = {"phone": user.phone1 or "", "email": user.email or "", "telegram": people._telegram(user.telegram or "")}
     await staff.check_employee(db, body, e and e.id, email, phone)
 
     branches = {str(b.id): b.name for b in await staff.all_branches(db)}
@@ -124,16 +129,18 @@ async def save_employee(
     was_active = user.is_active if e else None
     user.name, user.lastname = body.name, body.lastname
     user.email, user.phone1 = email or None, phone or None
-    user.role_id = await staff.role_id(db, body.role)
+    user.role_id, user.extra_roles = await staff.role_id(db, body.role), body.roles[1:]
     user.is_active = body.access.enabled
     if not e:
+        if card:
+            user.telegram = main["telegram"] = people.identity(card)["telegram"] or None
         db.add(user)
         try:
             await db.flush()
         except IntegrityError:
             await db.rollback()
             raise staff.conflict("Такий e-mail уже використовується")
-        e = Employees(id=user.id)
+        e = Employees(id=user.id, contact_id=card and card.id)
         db.add(e)
     e.title, e.plan, e.schedule_id = body.title, body.plan, body.schedule_id
     e.other_job = _dump(body.other_job) if body.other_job else None
@@ -144,6 +151,10 @@ async def save_employee(
         if not user.is_active:
             drop_link(e)
             await close_sessions(db, user.id)
+    contact = await people.write_card(db, me, e, user, main)
+    await people.rename_supplier(db, "contacts", contact)
+    if card:
+        clients.log(db, me, card.id, "Додано роль «Працівник»", e.title)
     await _save(db, "Такий e-mail уже використовується")
     await db.refresh(user)
     await db.refresh(e)
@@ -180,6 +191,54 @@ async def reset_password(employee_id: uuid.UUID, db: AsyncSession = Depends(get_
     drop_link(e)
     await close_sessions(db, e.id)
     return await _link(db, e)
+
+
+@router.delete("/employees/{employee_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def drop_role(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), me: Users = Depends(admin_only)):
+    """Takes the role of an employee from the card."""
+    await people.drop_employee(db, me, await _employee(db, employee_id))
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------------------------------------------------------------- skills
+
+async def _skills(db: AsyncSession, e: Employees) -> list[Skill]:
+    """The operations the branches of the person can do."""
+    shop = await production.load_shop(db)
+    places = [b for b in shop.workshops if staff.can_work_at(role_of(e.user), e.branch_id, e.extra_branch_ids, b)]
+    own = {o["key"] for b in places for o in shop.branch_ops(b)[0] if not o.get("absent")}
+    return [
+        Skill(key=o["key"], kind=o["kind"], name=o["name"], machine_name=o["machineName"], level=o["people"].get(str(e.id), "none"))
+        for o in shop.ops if o["key"] in own
+    ]
+
+
+@router.get("/employees/{employee_id}/skills", response_model=list[Skill])
+async def get_skills(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(may_edit)):
+    return await _skills(db, await _employee(db, employee_id))
+
+
+@router.put("/employees/{employee_id}/skills", response_model=list[Skill])
+async def put_skills(
+    employee_id: uuid.UUID, body: dict[str, Literal["main", "backup", "none"]],
+    db: AsyncSession = Depends(get_db), _: Users = Depends(may_edit),
+):
+    """Only what this person does; the norms and the other people of an operation stay as they are."""
+    e = await _employee(db, employee_id)
+    now = {s.key: s.level for s in await _skills(db, e)}
+    if set(body) - set(now):
+        raise staff.bad("Операції вже немає. Оновіть сторінку")
+    for key, level in body.items():
+        if level == now[key]:
+            continue
+        row = await db.get(WorkNorms, key, with_for_update=True)
+        if not row:
+            row = WorkNorms(key=key, setup_min=production.NORM["setupMin"], per_hour=None, people={})
+            db.add(row)
+        others = {k: v for k, v in row.people.items() if k != str(e.id)}
+        row.people = others if level == "none" else {**others, str(e.id): level}
+    await db.commit()
+    return await _skills(db, e)
 
 
 # ---------------------------------------------------------------- schedules

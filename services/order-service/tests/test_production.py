@@ -285,11 +285,12 @@ async def test_who_sees_the_schedule(api, boss, works):
     _, worker = await staff_of(api, boss, "postpress")
     code = lambda h, m, p, b=None: api.request(m, p, json=b, headers=h)  # noqa: E731
     ready = {"items": [{"steps": [], "dryHours": 0}]}
-    assert (await code(manager, "GET", "/production/plan")).status_code == 403
+    assert (await code(manager, "GET", "/production/plan")).status_code == 200
     assert (await code(manager, "POST", "/production/ready", ready)).status_code == 200
     assert (await code(worker, "GET", "/production/plan")).status_code == 200
     for h in (manager, worker):
         assert (await code(h, "PUT", "/work-ops", [])).status_code == 403
-        assert (await code(h, "PUT", "/production/tasks/O-1:pack", {})).status_code == 403
+        # anybody may hand a work over, this one is not in the plan
+        assert (await code(h, "PUT", "/production/tasks/O-1:pack", {})).status_code == 404
         assert (await code(h, "PUT", "/production/settings", {})).status_code == 403
     assert (await api.get("/production/plan")).status_code in (401, 403)

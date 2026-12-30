@@ -23,6 +23,8 @@ class ClientMixin(TimestampMixin):
     search: Mapped[str] = mapped_column(Text, default="", nullable=False)
     # [{id, label, type, isDefault}]
     addresses: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # False: only an employee or a supplier, the journal of clients does not show it
+    is_client: Mapped[bool] = mapped_column("isClient", Boolean, default=True, server_default="true", nullable=False)
 
 
 class Contacts(ClientMixin, Base):

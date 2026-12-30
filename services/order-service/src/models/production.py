@@ -50,6 +50,10 @@ class WorkPins(TimestampMixin, Base):
     task_id: Mapped[str] = mapped_column("taskId", String(200), primary_key=True)
     employee_id: Mapped[Optional[uuid.UUID]] = mapped_column("employeeId", Uuid, ForeignKey("employees.id"), nullable=True)
     start: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # who has handed the work over, when and whose it was; empty — only the time was changed
+    author: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    moved_at: Mapped[Optional[datetime]] = mapped_column("movedAt", DateTime(timezone=True), nullable=True)
+    was: Mapped[Optional[str]] = mapped_column(String, nullable=True)
 
 
 class WorkTasks(Base):
