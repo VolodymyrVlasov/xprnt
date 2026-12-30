@@ -29,6 +29,8 @@ interface RequestOptions {
   query?: Query
   body?: unknown
   signal?: AbortSignal
+  /** the answer is a file */
+  blob?: boolean
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -80,6 +82,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     throw new ApiError(0, 'Немає звʼязку з сервером', null)
   }
 
+  if (opts.blob && res.ok) return (await res.blob()) as T
   const text = await res.text()
   let data: unknown = null
   if (text) {
@@ -109,6 +112,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
 
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
+  blob: (path: string, query?: Query, signal?: AbortSignal) => request<Blob>('GET', path, { query, signal, blob: true }),
   post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', path, { body, signal }),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, { body }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),

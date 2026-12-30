@@ -25,6 +25,7 @@ from src.schemas.module import AiSettings, CheckResult, KeyInput, Manifest, Prog
 from src.services import connections
 from src.services.access import aware, utcnow
 from src.services.google_auth import GoogleAuthService
+from src.services.order_states import QUOTES
 from src.services.sms import TurboSMSService
 from src.services.staff import bad, conflict, missing
 from src.services.vault import seal, unseal
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 DEFAULT = json.loads((Path(__file__).parent.parent / "panel_default.json").read_text(encoding="utf-8"))
 SERVICES: dict[str, dict] = {m["id"]: m for m in DEFAULT["services"]}
 # modules with a key of their own: PUT /modules/{id}/key
+# «Нова Пошта» has its own form: services/delivery.py
 KEYED = ("sms", "google", "ai", "edo")
 # service of a company (money_connections) → its module; the keys are entered in money_settings.py
 MONEY = {"prro": "kasa", "privat": "privat", "mono": "mono", "liqpay": "liqpay", "monopay": "monopay"}
@@ -244,6 +246,11 @@ async def _waiting(db: AsyncSession, m: dict) -> int:
     """Open cases that will stop with the module."""
     if m["type"] == "fiscal":
         q = select(func.count()).select_from(Receipts).where(Receipts.state == "error")
+    elif m["type"] == "delivery":
+        # taken to work, but still without a ТТН
+        off = (*QUOTES, "canceled", "returned", "shipped", "successful")
+        places = (await db.execute(select(Orders.delivery).where(Orders.status.not_in(off)))).scalars()
+        return sum(d["type"] == "np" and not d.get("ttn") for d in places)
     else:
         off = ("calculation", "remind", "canceled", "returned", "successful")
         q = select(func.count()).select_from(Orders).where(
@@ -296,11 +303,13 @@ async def _ask(db: AsyncSession, module_id: str) -> Optional[str]:
             problem = await connections.sms(key, name)
         elif module_id == "google":
             problem = await connections.google(name, key, panel_callback())
+        elif module_id == "np":
+            problem = await connections.np(key)
         elif module_id == "edo":
             problem = await connections.edo(key)
         else:
             problem = await connections.claude(key)
-        if problem and module_id == "edo":
+        if problem and module_id in ("edo", "np"):
             company = await db.get(OwnCompanies, uuid.UUID(k.scope))
             return f"{company.name}: {problem}" if company else problem
         if problem:

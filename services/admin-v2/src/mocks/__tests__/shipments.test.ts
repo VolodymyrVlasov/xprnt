@@ -82,6 +82,12 @@ describe('text of a client', () => {
   })
 })
 
+it('places of the real directory: a town with its region, a point of another kind of name', () => {
+  const r = recognize('Олена Коваль, Львів, відділення 7', ['Львів, Львівська обл.'])
+  expect(r).toMatchObject({ recipient: 'Олена Коваль', city: 'Львів, Львівська обл.', point: '№7' })
+  expect(merge(input(), r, ['Відділення №70 · А', 'Поштомат №7 · Б', 'Пункт №7 · В'])).toMatchObject({ city: 'Львів, Львівська обл.', point: 'Пункт №7 · В' })
+})
+
 describe('ТТН of an order', () => {
   it('is created once and shown in the journal', () => {
     const o = fresh()

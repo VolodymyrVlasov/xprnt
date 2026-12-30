@@ -8,13 +8,14 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useModuleOn } from '@/features/modules/api'
 import { useShipmentDialog } from '@/features/shipments/api'
+import { SearchPick } from '@/features/shipments/fields'
 import { formatMoney } from '@/lib/format'
 import { notImplemented } from '@/lib/notImplemented'
 import { formatPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import type { DeliveryType } from '@/types'
 
-import { useBranches, useNpCities, useNpWarehouses } from './api'
+import { useBranches } from './api'
 import { MegaGrid3, MegaTop } from './MegaMenu'
 import { NpNumber, NpTtnNew, NpTtnView } from './DeliveryNp'
 import { Avatar, IcoTile, Line, SecHead, Stages } from './parts'
@@ -50,8 +51,6 @@ export function DeliveryMega({
   const openShipment = useShipmentDialog((s) => s.open)
   const set = (p: Partial<ReqDelivery>) => onChange({ ...value, ...p })
   const payerText = value.type === 'taxi' ? (value.payer === 'sender' ? 'друкарня' : 'клієнт') : value.payer === 'sender' ? 'відправник' : 'отримувач'
-  const cities = useNpCities()
-  const warehouses = useNpWarehouses(value.city)
   const branches = useBranches()
   const branch = branches.data?.find((b) => b.id === branchId)
   const travels = Boolean(branchId && productionBranchId && branchId !== productionBranchId)
@@ -206,34 +205,8 @@ export function DeliveryMega({
             </div>
             <div className="flex flex-col gap-2 text-[13px]">
               <SecHead icon={<MapPin />}>Адреса</SecHead>
-              <Field label="Місто">
-                <Select value={value.city ?? undefined} disabled={!editable} onValueChange={(v) => set({ city: v, warehouse: null })}>
-                  <SelectTrigger className={cn('w-full', !value.city && 'border-destructive')} aria-label="Місто">
-                    <SelectValue placeholder="Виберіть місто" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(cities.data ?? []).map((c) => (
-                      <SelectItem key={c.id} value={c.name}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label="Відділення / поштомат">
-                <Select value={value.warehouse ?? undefined} disabled={!editable || !value.city} onValueChange={(v) => set({ warehouse: v })}>
-                  <SelectTrigger className={cn('w-full', value.city && !value.warehouse && 'border-destructive')} aria-label="Відділення">
-                    <SelectValue placeholder={value.city ? 'Виберіть відділення' : 'Спершу місто'} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(warehouses.data ?? []).map((w) => (
-                      <SelectItem key={w.id} value={w.name}>
-                        {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
+              <SearchPick label="Місто" value={value.city ?? ''} from={{ name: 'np-cities' }} disabled={!editable} invalid={!value.city} onPick={(city) => city !== value.city && set({ city, warehouse: null })} />
+              <SearchPick label="Відділення / поштомат" value={value.warehouse ?? ''} from={{ name: 'np-warehouses', city: value.city ?? '' }} disabled={!editable || !value.city} invalid={Boolean(value.city) && !value.warehouse} onPick={(warehouse) => set({ warehouse })} />
               <Line icon={<Clock4 />}>Пн–Нд 8:00–21:00</Line>
             </div>
             {recipient}

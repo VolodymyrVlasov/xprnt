@@ -2,6 +2,7 @@ import { addMinutes } from 'date-fns'
 import { delay, http, HttpResponse } from 'msw'
 
 import { companyFor, takes } from '@/features/companies/model'
+import { kindOf } from '@/features/shipments/model'
 import { eventOf } from '@/features/settings/model'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
@@ -50,6 +51,8 @@ interface Filters {
   production: string | null
 }
 
+/** a line of a directory has what is searched for */
+const found = (line: string, url: URL) => line.toLowerCase().includes((url.searchParams.get('q') ?? '').toLowerCase())
 const list = (url: URL, key: string) => (url.searchParams.get(key) ?? '').split(',').filter(Boolean)
 
 /** a branch that is gone filters nothing */
@@ -543,6 +546,7 @@ export const orderHandlers = [
     `${API}/references/np-cities`,
     handle(({ url }) => {
       const q = (url.searchParams.get('q') ?? '').toLowerCase()
+      // `text` — the towns of a pasted text: the page finds them itself in a short list
       return HttpResponse.json(NP_CITIES.filter((c) => c.toLowerCase().includes(q)).map((c) => ({ id: c, name: c })))
     }),
   ),
@@ -550,11 +554,11 @@ export const orderHandlers = [
     `${API}/references/np-warehouses`,
     handle(({ url }) => {
       const city = url.searchParams.get('city') ?? ''
-      return HttpResponse.json(pointsOf(city).map((w) => ({ id: w, name: w })))
+      return HttpResponse.json(pointsOf(city).filter((w) => found(w, url) && (!url.searchParams.get('kind') || kindOf(w) === url.searchParams.get('kind'))).map((w) => ({ id: w, name: w })))
     }),
   ),
   http.get(
     `${API}/references/np-streets`,
-    handle(() => HttpResponse.json(['вул. Велика Васильківська', 'вул. Шевченка', 'вул. Грушевського', 'вул. Соборна', 'просп. Незалежності', 'вул. Лесі Українки'].map((s) => ({ id: s, name: s })))),
+    handle(({ url }) => HttpResponse.json(['вул. Велика Васильківська', 'вул. Шевченка', 'вул. Грушевського', 'вул. Соборна', 'просп. Незалежності', 'вул. Лесі Українки'].filter((s) => found(s, url)).map((s) => ({ id: s, name: s })))),
   ),
 ]

@@ -1,5 +1,5 @@
 import { Printer, Trash2 } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { FormDialog } from '@/components/shared/FormDialog'
@@ -7,8 +7,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
 import { useCopies } from '@/features/print-forms/api'
+import { ApiError } from '@/lib/api'
+import { REAL_DELIVERY } from '@/lib/env'
 
-import { useLabels, useShipment, useShipmentDialog, useShipmentWrites } from './api'
+import { useLabels, useMarking, useShipment, useShipmentDialog, useShipmentWrites } from './api'
 import { placeOf, ttnText } from './model'
 import { TtnDialog } from './TtnForm'
 import { TtnLabel } from './TtnLabel'
@@ -18,7 +20,7 @@ export function ShipmentDialogs() {
   const { target, close } = useShipmentDialog()
   if (target?.type === 'form') return <TtnDialog key={target.order} order={target.order} draft={target.draft} onClose={close} />
   if (target?.type === 'delete') return <DeleteDialog order={target.order} onClose={close} />
-  if (target?.type === 'labels') return <LabelsDialog orders={target.orders} onClose={close} />
+  if (target?.type === 'labels') return REAL_DELIVERY ? <MarkingDialog orders={target.orders} onClose={close} /> : <LabelsDialog orders={target.orders} onClose={close} />
   return null
 }
 
@@ -67,6 +69,45 @@ function printLabels(html: string) {
   document.body.append(frame)
 }
 
+/** the marking as Nova Poshta makes it: a PDF, shown and printed as it is */
+function MarkingDialog({ orders, onClose }: { orders: string[]; onClose: () => void }) {
+  const copies = useCopies()
+  const q = useMarking(orders, copies && copies('marking100'))
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!q.data) return
+    const u = URL.createObjectURL(q.data)
+    setUrl(u)
+    return () => URL.revokeObjectURL(u)
+  }, [q.data])
+  return (
+    <FormDialog
+      title={orders.length > 1 ? `Маркування ТТН · ${orders.length}` : 'Маркування ТТН'}
+      width={480}
+      onClose={onClose}
+      action={{
+        label: 'Друкувати',
+        icon: <Printer />,
+        disabled: !url,
+        run: async () => {
+          frame.current!.contentWindow!.focus()
+          frame.current!.contentWindow!.print()
+        },
+      }}
+    >
+      {q.isError ? (
+        <Note tone="bad">{q.error instanceof ApiError ? q.error.detail : 'Не вдалося отримати маркування'}</Note>
+      ) : !url ? (
+        <Skeleton className="mx-auto size-[378px]" />
+      ) : (
+        <iframe ref={frame} title="Маркування ТТН" src={url} className="h-[60vh] w-full rounded-md border" />
+      )}
+    </FormDialog>
+  )
+}
+
+/** the samples have no PDF: the label is drawn here */
 function LabelsDialog({ orders, onClose }: { orders: string[]; onClose: () => void }) {
   const q = useLabels(orders)
   const copies = useCopies()

@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 (online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
+_Last updated: 2026-12-30 (ТТН of Nova Poshta; online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-30 (online payment; «Банк»; «Каса»; schedule 
 | Dev port | 8000 (host) → 8000 (container) |
 | Health | GET /health → {"status": "ok", "service": "order-service"} |
 | Docs | /docs, /redoc |
-| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand, schedule of the workshop and the ready time |
+| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand, ТТН of Nova Poshta, schedule of the workshop and the ready time |
 
 ## File index
 | File | Responsibility |
@@ -84,11 +84,16 @@ _Last updated: 2026-12-30 (online payment; «Банк»; «Каса»; schedule 
 | src/services/auth.py | bcrypt hashing, JWT access/refresh create + verify |
 | src/services/user.py | create_user, update_user |
 | src/services/otp.py | OTP generate/store/verify in Redis (cooldown, attempts) |
+| src/models/shipment.py, src/schemas/shipment.py, src/routes/shipments.py | ТТН, its settings and the directories of Nova Poshta |
+| src/services/novaposhta.py | Client of Nova Poshta API 2.0. Directories, price, day of arrival and tracking were run live without a key; everything that needs a key never was |
+| src/services/delivery.py | Module `np`: a key, a contact person and the places of dispatch per own company, defaults of a new ТТН |
+| src/services/shipments.py | Create, change, delete, marking PDF, `follow_parcels` every 30 min |
 | src/services/sms.py | TurboSMS send_otp (never raises) |
 | src/services/google_auth.py | Google OAuth code exchange + userinfo (raw httpx) |
 | src/utils/phone.py | Phone normalisation for SMS login |
 | tests/test_orders.py | From placing an order to «Готово», payments, rights, numbers, merging of clients |
 | tests/test_acquiring.py | Online payment with both services played by `Pay` |
+| tests/test_shipments.py | ТТН with Nova Poshta played by `NovaPoshta` |
 | tests/test_bank.py | «Банк» with both banks played by `Banks` |
 | tests/test_cash.py | «Каса» with a register played by `Kasa`; `TEST_DB_URL` adds the test of simultaneous requests |
 | FULL_SNAPSHOT.md, SUMMARY.md | Older generated snapshots (07.05.2026) — superseded by this map |
@@ -207,6 +212,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | receipts | tag (unique, sent to the register), number (fiscal), kind sale/return/cashIn/cashOut, state done/error, lines, returned, posting, attempts, uncertain, retryAt |
 | issued_forms | number and day of a printed form; the file itself is not stored |
 | order_views | saved tabs and columns of a person |
+| shipments | one live ТТН of an order: ttn, ref, company, sender, data JSON of the form, cost, eta, state, the last words of tracking |
 
 ### Schedule of the workshop (`src/models/production.py`)
 | Table | What is in it |
@@ -333,6 +339,16 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /dashboard/attention, /references/organizations, /references/delivery-types, /references/payment-types | |
 | GET · PUT | /users/me/order-tabs, /users/me/table-settings/orders | |
 
+### ТТН of Nova Poshta (30.12.2026, camelCase)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET · POST · PUT · DELETE | /orders/{ref}/shipment | right `orders`, office | the window «ТТН»: draft from the order, why it is blocked; changes only before the dispatch |
+| PUT | /orders/{ref}/shipment/number | the same | a ТТН made outside; it is not followed |
+| POST | /shipments/quote | the same | cost and day of arrival |
+| GET | /shipments/marking?orders=&copies= | the same | one PDF 100 × 100 for several orders |
+| GET · PUT | /delivery-settings; PUT · DELETE /delivery-settings/{company}; POST …/check | admin | the key never comes back |
+| GET | /references/np-cities?q=\|text=, np-warehouses?city=&kind=&q=, np-streets?city=&q= | staff | the server searches, answers are kept for 6 hours |
+
 ### Schedule of the workshop (30.12.2026, camelCase)
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -372,6 +388,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | Auth | Email + password (bcrypt), SMS OTP (TurboSMS, Redis TTL, cooldown, max attempts → 429), Google OAuth. Access JWT 30 min (type=access, sub, role), refresh JWT 30 days in HttpOnly cookie `refresh_token` |
 | Orders | the state goes only by `order_states.NEXT`, an admin may set any; every change writes an event; «Оплачено» follows the sum of live payments; a paid order starts by itself when its layouts are checked |
 | Receipts | no second receipt for the same money: the row is saved first, an unanswered request is only repeated with the same tag, a refused one may change its content; the drawer and the number of the shift are those of the register |
+| ТТН | made with the key of one company for all orders; limits of a branch or a locker come from the directory; tracking moves «Готово» → «Відправлено» → «Успішно», a refusal is only a comment; after a timeout of «save» the person is told to look into the cabinet first |
 | Order numbers | `order_counters`; O- for the panel, W- for the site |
 
 ## Config / Env vars
@@ -402,6 +419,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | TurboSMS (api.turbosms.ua) | SMS OTP, check of the key | src/services/sms.py | with a key in «Модулі»; always answers 200, the result is `response_code` |
 | Google OAuth | Social login, check of the key | src/services/google_auth.py, src/routes/auth.py | with a key in «Модулі» |
 | vchasno.ua, api.anthropic.com | only the check of the key | src/services/connections.py | functions come with their sections |
+| api.novaposhta.ua, my.novaposhta.ua | ТТН, directories, tracking, marking | src/services/novaposhta.py | with a key in «Модулі»; never run with a real key |
 | bank.gov.ua | Rates of EUR and USD, hourly | src/services/office.py | Active; failure non-fatal |
 | Redis | OTP, OAuth state | src/services/otp.py | Active |
 
@@ -424,10 +442,11 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a9d3e5f71c26 | e7f0a2c95b18 | work_norms, plan_settings, work_pins, work_tasks; only new tables, checked on a filled database |
 | a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base |
 | b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base |
-| c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base (head) |
+| c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base |
+| b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee (head) |
 
 ## Requirements (pinned)
-fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
+fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · pypdf 7.4.2 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
 
 ## Known issues and TODOs
 | Location | Note |
@@ -440,10 +459,10 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Feature | Status |
 |---|---|
 | Merged orders | mocks of admin-v2 |
-| Nova Post integration | column only |
+| Nova Poshta: changes after the dispatch, contract payment, cash on delivery | not made; cash on delivery is refused by the owner |
 | Email notifications | none |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
-| Modules Нова Пошта, chat channels, BAF | come with their sections |
+| Modules: chat channels, BAF | come with their sections |
 | Search in ЄДР, contracts of clients | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Rolls and stock movements | «Склад» (step 7) |

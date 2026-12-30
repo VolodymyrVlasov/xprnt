@@ -63,8 +63,9 @@ class DeliveryInput(BaseModel):
 
 
 class Delivery(DeliveryInput):
-    # numbers come with the step «Нова Пошта»
     ttn: Optional[str] = None
+    # the number is typed by hand: the ТТН was made in the cabinet of Nova Poshta
+    manual: Optional[bool] = None
 
 
 class OrderInput(BaseModel):
@@ -282,7 +283,7 @@ class History(BaseModel):
 
 class RelatedDoc(BaseModel):
     id: str
-    type: Literal["payment", "refund", "fiscal", "fiscal_return", "repeat", "reprint"]
+    type: Literal["payment", "refund", "fiscal", "fiscal_return", "ttn", "repeat", "reprint"]
     number: str
     datetime: datetime
     amount: Optional[float]

@@ -76,7 +76,7 @@ export function shortPoint(f: Pick<ShipmentInput, 'kind' | 'point'>) {
   return f.kind === 'locker' ? `поштомат ${n}` : `відд. ${n}`
 }
 /** «№12 · вул. Хрещатик, 22»: the kind is already chosen above the field */
-export const pointText = (p: string) => p.replace(/^(Відділення|Поштомат)\s+/u, '')
+export const pointText = (p: string) => p.replace(/^(Відділення|Поштомат|Пункт)\s+/u, '')
 /** «відділення №57»: where the parcel goes from, without the address */
 export const fromPoint = (p: string) => p.split(' · ')[0].toLowerCase()
 export const placeOf = (f: ShipmentInput) => (f.kind === 'address' ? `${f.street}, ${f.house}${f.flat ? `, кв. ${f.flat}` : ''}` : f.point)
@@ -102,8 +102,11 @@ export function recognize(text: string, cities: string[]): Recognized {
   const r: Recognized = { seat: {} }
   const phone = text.match(/(?:\+?38)?0\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/)?.[0]
   if (phone) r.phone = normalizePhone(phone)
-  const city = cities.find((c) => new RegExp(`(?<![\\p{L}])${c}(?![\\p{L}])`, 'iu').test(text))
-  if (city) r.city = city
+  // «Львів, Львівська обл.» of the directory is just «Львів» for a client
+  const nameOf = (c: string) => c.split(',')[0]
+  const label = cities.find((c) => new RegExp(`(?<![\\p{L}])${nameOf(c)}(?![\\p{L}])`, 'iu').test(text))
+  const city = label && nameOf(label)
+  if (label) r.city = label
   // «Львів Олена Коваль»: a city is not a part of the name
   const rest = city ? text.replaceAll(new RegExp(city, 'giu'), ',') : text
   for (const m of rest.matchAll(/(?<!\p{L})\p{Lu}[\p{Ll}ʼ’'-]+[ \t]+\p{Lu}[\p{Ll}ʼ’'-]+(?:[ \t]+\p{Lu}[\p{Ll}ʼ’'-]+)?/gu)) {
@@ -133,7 +136,7 @@ export function recognize(text: string, cities: string[]): Recognized {
 export function merge(f: ShipmentInput, r: Recognized, points: string[]): ShipmentInput {
   const kind = r.kind ?? f.kind
   const moved = r.city !== undefined && r.city !== f.city
-  const found = r.point && points.find((p) => p.startsWith(`${KIND_LABEL[kind]} ${r.point} `) || p === `${KIND_LABEL[kind]} ${r.point}`)
+  const found = r.point && points.find((p) => p.split(' · ')[0].split(' ')[1] === r.point && kindOf(p) === kind)
   const count = r.places ?? f.seats.length
   const seats = Array.from({ length: count }, (_, i) => ({ ...(f.seats[i] ?? f.seats[0]), ...r.seat }))
   // «3 коробки, 6 кг» is the weight of all of them

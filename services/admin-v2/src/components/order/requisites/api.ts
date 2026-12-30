@@ -3,7 +3,6 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { Organization } from '@/features/companies/types'
 import { api } from '@/lib/api'
 import { ORDER_CLIENTS } from '@/lib/env'
-import type { ReferenceItem } from '@/types'
 import type { ClientSearchResult, CompanyView, ContactView } from '@/types/clients'
 
 /** a branch as an order needs it; the section «Філії» has the whole record (features/branches) */
@@ -43,7 +42,3 @@ const ref = <T,>(path: string, query?: Record<string, string | undefined>) => ({
 
 export const useOrganizations = () => useQuery(ref<Organization[]>('organizations'))
 export const useBranches = () => useQuery(ref<BranchRef[]>('branches'))
-export const useNpCities = () => useQuery(ref<ReferenceItem[]>('np-cities'))
-export function useNpWarehouses(city: string | null) {
-  return useQuery({ ...ref<ReferenceItem[]>('np-warehouses', { city: city ?? undefined }), enabled: Boolean(city) })
-}

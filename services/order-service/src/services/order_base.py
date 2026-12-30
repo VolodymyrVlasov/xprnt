@@ -131,6 +131,15 @@ def log(db: AsyncSession, o: Orders, user: Users, group: str, text: str, **data:
     )
 
 
+def service_log(db: AsyncSession, o: Orders, service: str, group: str, text: str, **data: Any) -> None:
+    """An event nobody has clicked: a service has told it."""
+    db.add(OrderEvents(order_id=o.id, author=service, role="", group=group, text=text, data={k: v for k, v in data.items() if v}))
+
+
+def service_comment(db: AsyncSession, o: Orders, service: str, text: str) -> None:
+    db.add(OrderComments(id=uuid.uuid4(), order_id=o.id, author=service, role="", text=text, system=True))
+
+
 def log_field(db: AsyncSession, o: Orders, user: Users, label: str, old: str, new: str, group: str = "status") -> None:
     if old != new:
         log(db, o, user, group, f"Змінено поле «{label}»", old=old, new=new)
