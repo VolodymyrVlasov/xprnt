@@ -64,7 +64,7 @@ async def index(db: AsyncSession) -> BafIndex:
             IndexCompany(id=c.id, name=c.name, code=c.code, baf_codes=codes.get(("company", str(c.id)), []))
             for c in companies if not c.merged_into_id
         ],
-        items=[IndexItem(id=i.id, name=i.name, group_id=i.group_id, baf_code=i.baf_code) for i in items],
+        items=[IndexItem(id=i.id, name=i.name, article=i.article, group_id=i.group_id, baf_code=i.baf_code) for i in items],
         groups=[IndexGroup(id=g.id, name=nodes[g.id].name, unit=g.unit) for g in groups.values()],
         suppliers=[IndexSupplier(id=s.id, name=s.name) for s in await suppliers(db)],
         orders=[f"{number}|{day.isoformat()}" for number, day in old],

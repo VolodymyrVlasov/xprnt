@@ -44,6 +44,40 @@ async def lock(db: AsyncSession) -> None:
         await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('baf'))"))
 
 
+CODE = re.compile(r"N-(\d{1,12})")
+
+
+def _last_number(codes: list) -> int:
+    """The highest code the program has made."""
+    return max((int(m[1]) for c in codes if c and (m := CODE.fullmatch(c))), default=0)
+
+
+class _Same:
+    """The position a row without a code speaks of."""
+
+    def __init__(self, items: list[NomItems]) -> None:
+        self.by_article: dict[str, list[NomItems]] = {}
+        self.by_name: dict[str, list[NomItems]] = {}
+        self.rows: set[tuple[str, str]] = set()
+        for i in items:
+            if i.article:
+                self.by_article.setdefault(clients.fold(i.article), []).append(i)
+            self.by_name.setdefault(clients.fold(i.name), []).append(i)
+
+    def find(self, r: ItemRow, taken: set[int]) -> Optional[NomItems]:
+        row = (clients.fold(r.article), clients.fold(r.name))
+        if row in self.rows:
+            raise Skip("Такий самий рядок уже є у файлі")
+        self.rows.add(row)
+        found = [i for i in self.by_article.get(row[0], []) if i.id not in taken] if row[0] else []
+        if len(found) != 1:
+            named = [i for i in found or self.by_name.get(row[1], []) if i.id not in taken and clients.fold(i.name) == row[1]]
+            if len(named) > 1 or len(found) > 1 and not named:
+                raise Skip("У номенклатурі є кілька таких позицій: впишіть код у рядок")
+            found = named
+        return found[0] if found else None
+
+
 class Skip(Exception):
     """The row cannot be written; the text says why."""
 
@@ -416,10 +450,23 @@ class Importer:
         self.shelf = await shelves(self.db, [i.id for i in items])
         seen: set[str] = set()
         touched: list[NomItems] = []
+        # rows without a code: what is here is found by the article, then by the name
+        here = _Same(items)
+        number = _last_number([*(i.baf_code for i in items), *(c for k, c in self.links if k == "item"), *(r.baf_code for r in rows)])
+        taken: set[int] = set()
         for r in rows:
             try:
-                if not r.baf_code or len(r.baf_code) > 64:
-                    raise Skip("Немає коду BAF" if not r.baf_code else "Задовгий код BAF")
+                if not r.baf_code:
+                    found = here.find(r, taken)
+                    if found and found.baf_code:
+                        r.baf_code = found.baf_code
+                    else:
+                        number += 1
+                        r.baf_code = f"N-{number:05d}"
+                        if found:
+                            by_code[r.baf_code] = found
+                if len(r.baf_code) > 64:
+                    raise Skip("Задовгий код BAF")
                 if r.baf_code in seen:
                     raise Skip("Такий код уже є у файлі")
                 seen.add(r.baf_code)
@@ -431,6 +478,8 @@ class Importer:
                 # the code was changed in the card by a person: the position is still the same
                 if not item and (link := self.links.get(("item", r.baf_code))):
                     item = by_id.get(link.ref)
+                if item and item.id in taken:
+                    raise Skip("Ця позиція вже є в іншому рядку")
                 key = clients.fold(r.name)
                 if not item and key in by_name:
                     item = by_name[key]
@@ -440,6 +489,7 @@ class Importer:
                 new = item is None
                 if item:
                     by_name.pop(key, None)
+                    taken.add(item.id)
                     if await self._fill_item(item, r, item.id in lines):
                         touched.append(item)
                         self.counts["items"].updated += 1
@@ -470,9 +520,12 @@ class Importer:
             raise Skip("Вкажіть ширину й довжину рулону")
         if r.carrier == "sheet" and g.unit == "sheet" and not (r.w and r.h):
             raise Skip("Вкажіть розмір аркуша")
+        # kept in the link too, so a value typed into the file later replaces the one made here
+        r.article = r.article or r.baf_code
+        r.short_name = r.short_name or re.sub(r" г/м².*$", "", r.name)
         i = NomItems(
             group_id=g.id, supplier_id=(await self._supplier(r.supplier))[0], article=r.article, name=r.name,
-            short_name=re.sub(r" г/м².*$", "", r.name), carrier=r.carrier, cost=round(r.cost, 6), currency="UAH",
+            short_name=r.short_name, description=r.description, carrier=r.carrier, cost=round(r.cost, 6), currency="UAH",
             # prices, machines and coatings come from the group
             sizes=[{"id": "s0", "w": r.w, "h": r.h}] if r.carrier == "sheet" else [],
             roll_widths=[{"id": f"w{r.roll_width:g}", "width": r.roll_width, "lengthM": r.roll_length_m}] if r.carrier == "roll" else [],
@@ -487,7 +540,7 @@ class Importer:
         self.records.touch("item", i, self.shelf.get(i.id))
 
     async def _fill_item(self, i: NomItems, r: ItemRow, moved: bool) -> bool:
-        """Only the cost, the supplier and the article (the stock is in `_stock`); the name, group and sizes stay."""
+        """Cost, supplier, article, short name and description (the stock is in `_stock`); the name, group and sizes stay."""
         link = self.links.get(("item", r.baf_code))
         base = link.data if link else {}
         title, changed = i.name, False
@@ -509,6 +562,15 @@ class Importer:
         elif value != i.article:
             self.note("items", r.baf_code, title, "change", f"Артикул: {_shown(i.article)} → {value}")
             i.article, changed = value, True
+        for field, key, label in (("short_name", "shortName", "Коротка назва"), ("description", "description", "Опис")):
+            was, given = getattr(i, field), getattr(r, field)
+            value, kept = settle(was, base.get(key), given)
+            if kept:
+                self._kept("items", r.baf_code, title, label, was, given)
+            elif value != was:
+                self.note("items", r.baf_code, title, "change", f"{label}: {_shown(was)} → {value}")
+                setattr(i, field, value)
+                changed = True
         mine = self.supplier_names.get(i.supplier_id or "", "")
         value, kept = settle(mine, base.get("supplier"), r.supplier)
         if value.casefold() == mine.casefold():
@@ -571,9 +633,9 @@ class Importer:
             data["shelf"] = {"qty": qty, "lie": self.shelf.get(i.id, {})}
         if r.cost > 0:
             data["cost"] = round(r.cost, 6)
-        for k in ("article", "supplier"):
-            if v := getattr(r, k):
-                data[k] = v
+        for field, key in (("article", "article"), ("supplier", "supplier"), ("short_name", "shortName"), ("description", "description")):
+            if v := getattr(r, field):
+                data[key] = v
         if not link or link.data != data or link.ref != str(i.id):
             self._link("item", r.baf_code, str(i.id), data)
 

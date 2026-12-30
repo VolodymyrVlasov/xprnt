@@ -9,7 +9,7 @@ export type BafKind = 'clients' | 'items' | 'orders' | 'lines'
 export interface BafIndex {
   contacts: { id: string; name: string; phones: string[]; emails: string[]; bafCodes: string[]; companyIds: string[] }[]
   companies: { id: string; name: string; code: string | null; bafCodes: string[] }[]
-  items: { id: number; name: string; groupId: string; bafCode: string | null }[]
+  items: { id: number; name: string; article: string; groupId: string; bafCode: string | null }[]
   groups: Pick<Group, 'id' | 'name' | 'unit'>[]
   suppliers: Supplier[]
   /** `orderKey` of the imported orders */
@@ -51,6 +51,8 @@ export interface ItemRowIn {
   key: string
   bafCode: string
   name: string
+  shortName: string
+  description: string
   article: string
   supplier: string
   groupId: string

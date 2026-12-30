@@ -198,6 +198,7 @@ export interface Item {
   cup?: CupSpec | null
   /** «Матеріал замовника»: price 0, only in the admin calculator */
   customerOwned?: boolean
+  description?: string
   /** code in BAF the item was imported by */
   bafCode?: string
 }

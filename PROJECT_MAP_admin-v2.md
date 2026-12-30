@@ -238,7 +238,7 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - Розділ дає перелік полів (`ImportField`: назва, псевдоніми, обовʼязковість) і власні кроки «Перевірка» та «Звіт». Зразок — `features/garments/import/`.
 
 ## BAF import (28.12.2026)
-- `features/baf/`: `fields.ts` (поля й псевдоніми колонок, `guessKind`), `values.ts` (розбір сум, дат, телефонів, розмірів, пачок), `model.ts` (`draftsOf` → `checkAll` → `bodyOf`), `checks.tsx` і `CheckCard.tsx` (віртуалізована таблиця), `BafImportPage`, `BafOrderPage`, `OpenOrders`.
+- `features/baf/`: `fields.ts` (поля й псевдоніми колонок, `guessKind`), `values.ts` (розбір сум, дат, телефонів, розмірів, пачок), `model.ts` (`draftsOf` → `checkAll` → `bodyOf`), `checks.tsx` і `CheckCard.tsx` (віртуалізована таблиця), `BafImportPage`, `BafOrderPage`, `OpenOrders`. Той самий імпорт приймає власну таблицю номенклатури: колонки `shortName`, `group`, `width`, `height`, `rollLength`, `description`; рядок без коду впізнається за артикулом, далі за назвою (spec 39).
 - Запис — `mocks/bafStore.ts`: упізнавання за кодом BAF, далі за ЄДРПОУ й телефоном; змінене вручну не перезаписується. Старі замовлення — `db.bafOrders`, окремо від `db.orders`.
 - Перетворення: `features/order-new/baf.ts`. `Order.baf.paid` рахується як отримане без чека, каси й ліміту доходу.
 - Обмеження: великий імпорт переповнює localStorage моків і тримається до перезавантаження; номенклатура — завжди до перезавантаження.

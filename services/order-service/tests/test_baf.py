@@ -152,6 +152,33 @@ def from_old(shop, old: dict, **x) -> dict:  # noqa: F811
     return {**shop.form, "contact_id": old["contactId"], "payer_company_id": None, "baf_order_id": old["id"], **x}
 
 
+async def test_rows_without_a_code_get_one_and_are_found_again(shop, call, paper):  # noqa: F811
+    def items(*rows) -> dict:
+        base = {"groupId": paper["id"], "carrier": "sheet", "w": 320, "h": 450, "cost": 2}
+        return body(paper["id"], clients=[], suppliers=[], orders=[], items=[{"key": str(n), "bafCode": "", **base, **r} for n, r in enumerate(rows)])
+
+    first = {"name": "Мат 130", "shortName": "М130", "description": "Для листівок"}
+    second = {"name": "Мат 300", "article": "CM300"}
+    r = await shop("POST", "/baf/import", items(first, second, first))
+    assert counts(r)[2] == (2, 0, 0, 1)
+
+    async def listed() -> dict:
+        rows = (await call("GET", "/nomenclature/items?limit=500"))["items"]
+        return {x["name"]: await call("GET", f"/nomenclature/items/{x['id']}") for x in rows if x["name"].startswith("Мат")}
+
+    was = await listed()
+    a, b = was["Мат 130"], was["Мат 300"]
+    assert (a["bafCode"], a["article"], a["shortName"], a["description"]) == ("N-00001", "N-00001", "М130", "Для листівок")
+    assert (b["bafCode"], b["article"]) == ("N-00002", "CM300")
+
+    # found by the name and by the article; a new row takes the next code
+    r = await shop("POST", "/baf/import", items({**first, "article": "CM130", "cost": 3}, {**second, "name": "Мат 300 г"}, {"name": "Мат 350"}))
+    assert counts(r)[2] == (1, 1, 1, 0)
+    now = await listed()
+    assert (now["Мат 130"]["id"], now["Мат 130"]["article"], now["Мат 130"]["cost"]["value"]) == (a["id"], "CM130", 3)
+    assert now["Мат 300"]["id"] == b["id"] and now["Мат 350"]["bafCode"] == "N-00003"
+
+
 async def test_an_old_order_made_new(shop, call, paper):  # noqa: F811
     old = (await imported(shop, paper["id"]))["Ф-1"]
     o = await shop("POST", "/orders", from_old(shop, old, payment_method="cash"), 201)

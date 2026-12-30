@@ -202,7 +202,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 |---|---|
 | nom_nodes | folders and groups of the tree: parentId, kind, name, position |
 | nom_groups | id = FK → nom_nodes.id; unit, tierVersions JSON [{from, tiers}], finishing, roll, dryHours, options, attributes, swatches, sides, service |
-| nom_items | integer id; groupId, supplierId, cost + currency, tiers NULL (NULL — the tiers of the group), finishing, roll, dryHours, sizes, rollWidths, thickness, attributes, cup, customerOwned |
+| nom_items | integer id; groupId, supplierId, description, cost + currency, tiers NULL (NULL — the tiers of the group), finishing, roll, dryHours, sizes, rollWidths, thickness, attributes, cup, customerOwned |
 | nom_prices | history: itemId, the day it works from, cost in ₴, 11 prices; a row in the future is a planned price |
 | equipment, equipment_folders, equipment_events | machines of a branch with options JSON; folders; breakdowns, repairs, moves |
 | stored_files | name, type, size of a file in FILES_DIR |
@@ -589,7 +589,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a7e4c2f19d63 | a4c7e2b95d38 | contracts, addenda, templates, offer versions, super_orders and their tables; empty columns of orders, order_payments, bank_allocations, issued_forms; checked on bases filled at b812cee; going back stops while there are contracts or super-orders |
 | 616405452556 | a7e4c2f19d63 | design_files, designs, garment_templates; only new tables |
 | a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 |
-| c3f8a5d16e42 | a6122537576c | baf_* tables; empty columns of orders and receipts; checked on a filled base (head) |
+| c3f8a5d16e42 | a6122537576c | baf_* tables; empty columns of orders and receipts; checked on a filled base |
+| d4b9e2a7c513 | c3f8a5d16e42 | nom_items.description (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0

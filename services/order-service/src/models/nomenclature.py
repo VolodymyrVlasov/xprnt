@@ -66,6 +66,7 @@ class NomItems(TimestampMixin, Base):
     article: Mapped[str] = mapped_column(String, default="", nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
     short_name: Mapped[str] = mapped_column("shortName", String, default="", nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     carrier: Mapped[str] = mapped_column(String(8), nullable=False)
     cost: Mapped[float] = mapped_column(Money, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
