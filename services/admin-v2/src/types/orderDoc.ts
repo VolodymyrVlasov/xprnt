@@ -44,6 +44,8 @@ export interface OrderDoc extends Order {
   on_contract: boolean
   /** why the unpaid order cannot start; a debt above the limit does not stop the admin */
   start_block: { text: string; adminMay: boolean } | null
+  /** why it is not ready to be printed (preflight, imposition); the server only */
+  print_block?: { text: string; adminMay: boolean } | null
   /** the order is in a super-order: one invoice and payment there */
   merged: OrderMergedInfo | null
   /** an order of a branch the person does not work in */
@@ -154,6 +156,6 @@ export interface ImpositionReport {
   done: { by: string; at: string } | null
   open: boolean
   /** the cutting file has no name with an extension yet: its format is not chosen */
-  files: Array<{ label: string; name: string }>
+  files: Array<{ label: string; name: string; url?: string }>
   log: string[]
 }

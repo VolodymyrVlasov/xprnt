@@ -16,6 +16,15 @@ export const uploadFont = (file: File) => {
   form.append('file', file)
   return api.post<DesignFont>('/designs/fonts', form)
 }
+/** the file as the customer has sent it, for the staff only; the editor shows its preview */
+export async function downloadOriginal(id: string, name: string) {
+  const url = URL.createObjectURL(await api.blob(`/designs/files/${id}/original`))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
 export const useDesignFiles = () => useQuery({ queryKey: designKeys.files, queryFn: ({ signal }) => api.get<DesignFile[]>('/designs/files', undefined, signal) })
 export const getDesign = (id: string, signal?: AbortSignal) => api.get<Design>(`/designs/${id}`, undefined, signal)
 

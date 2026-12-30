@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.order import OrderComments, OrderEvents, OrderItems, Orders
+from src.models.prepress import ItemChecks
 from src.models.shipment import Shipments
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
@@ -34,7 +35,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, merged, queue, stock, terms
+from src.services import bell, clients, designs, imposition, merged, prepress, queue, stock, terms
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -94,7 +95,7 @@ def item_out(i: OrderItems, prices: bool) -> ItemOut:
     values = {k: getattr(i, k) for k in ITEM_KEYS}
     if not prices:
         values |= {"price": 0, "discount": 0, "config": _config(i.config, False)}
-    return ItemOut(**values, id=str(i.id))
+    return ItemOut(**values, id=str(i.id), on_sheets=bool(imposition.parts_of(i.config)))
 
 
 def comment_out(c: OrderComments) -> Comment:
@@ -106,10 +107,12 @@ async def document(db: AsyncSession, user: Users, o: Orders) -> OrderDoc:
     prices = await sees_prices(db, user)
     q = select(OrderComments).where(OrderComments.order_id == o.id).order_by(OrderComments.at)
     block = (await terms.start_blocks(db, [o])).get(o.id)
+    unready = (await prepress.unprepared(db, [o])).get(o.id)
     return OrderDoc(
         on_contract=terms.on_contract(await terms.valid_of(db, terms.buyer_of(o))),
         # the sums of a contract are not for those who do not see prices
         start_block={"text": block.text if prices else "Немає оплати", "admin_may": block.admin_may} if block else None,
+        print_block={"text": unready, "admin_may": True} if unready else None,
         merged=await merged.info_for(db, o) if prices else None,
         **order_values(o, prices, await edo_of(db, [o])),
         **makers((await executors_of(db, [o])).get(o.id, {})),
@@ -212,6 +215,7 @@ async def change_items(db: AsyncSession, user: Users, ref: str, b: ItemsInput) -
         raise conflict(BUSY)
     prices = await sees_prices(db, user)
     before = {str(i.id): i for i in o.items}
+    keys = prepress.keys_of(o.items)
     lines: list[OrderItems] = []
     given: list[OrderItems] = []
     for n, x in enumerate(b.items):
@@ -220,9 +224,11 @@ async def change_items(db: AsyncSession, user: Users, ref: str, b: ItemsInput) -
         if it and _same_goods(it, x) and (not prices or x.price == float(it.price)):
             # sold already: the price stays, whatever the calculator says today
             had = it.discount
-            for k in ("name", "params", "layout_ok", "preflight_ok"):
+            checked = await db.get(ItemChecks, it.id)
+            for k in ("name", "params", "layout_ok") + (() if checked else ("preflight_ok",)):
                 setattr(it, k, getattr(x, k))
-            it.files = x.files
+            # the imposition is of the server, the form may hold an older one
+            it.files = {**x.files, **({"imposition": it.files["imposition"]} if "imposition" in (it.files or {}) else {})}
             if prices:
                 if cents(x.discount) > it.price:
                     raise bad("Знижка більша за ціну виробу")
@@ -245,7 +251,9 @@ async def change_items(db: AsyncSession, user: Users, ref: str, b: ItemsInput) -
     # the discount of the whole order is kept, as long as there is something to take it from
     o.total, o.summary = total_of(lines, o.discount), summary_of(lines)
     log(db, o, user, "production", "Змінено склад виробів")
+    await designs.hold(db, [i.config for i in lines])
     await db.flush()
+    await prepress.touch(db, o, keys)
     if await received(db, o.id) > 0:
         await follow_money(db, user, o)
     return await saved(db, user, o)
@@ -407,6 +415,8 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     name_layouts(o.number, items)
     db.add(o)
     await db.flush()
+    await designs.hold(db, [i.config for i in items])
+    await prepress.touch(db, o)
     log(db, o, user, "origin", f"Створено {'розрахунок' if b.as_quote else 'замовлення'} · {CHANNEL[b.channel]}")
     await merged.collect(db, o)
     await queue.documents(db, user, o)
@@ -463,6 +473,7 @@ async def repeat(db: AsyncSession, user: Users, ref: str, with_changes: bool) ->
     name_layouts(r.number, lines)
     db.add(r)
     await db.flush()
+    await prepress.touch(db, r)
     how = "зі змінами" if with_changes else "без змін"
     log(db, o, user, "documents", f"Створено повтор {r.number} · {how}")
     log(db, r, user, "origin", f"Повтор замовлення {o.number} · {how}")
@@ -500,6 +511,7 @@ async def reprint(db: AsyncSession, user: Users, ref: str, b: ReprintInput) -> O
     name_layouts(r.number, lines)
     db.add(r)
     await db.flush()
+    await prepress.touch(db, r)
     log(db, o, user, "documents", f"Створено передрук {r.number} · {b.reason}")
     log(db, r, user, "origin", f"Передрук (брак) замовлення {o.number} · {b.reason}")
     if b.comment:
@@ -567,7 +579,8 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
         return await saved(db, user, o)
 
     block = (await terms.start_blocks(db, [o])).get(o.id)
-    if refusal := document_refusal(role, before, b.status, block, waits_merged(o)):
+    unready = (await prepress.unprepared(db, [o])).get(o.id)
+    if refusal := document_refusal(role, before, b.status, block, waits_merged(o), unready):
         raise conflict(refusal)
     back = stage(b.status) < stage(before)
     if back and (not b.reason or len(b.comment) < 5):
@@ -591,7 +604,8 @@ async def bulk_status(db: AsyncSession, user: Users, b: BulkStatusInput) -> Bulk
     for o in (await db.execute(q)).scalars().all():
         # asked again for every order: the ones before have changed the debt
         block = (await terms.start_blocks(db, [o])).get(o.id)
-        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(role, o.status, b.status, block, waits_merged(o)):
+        unready = (await prepress.unprepared(db, [o])).get(o.id)
+        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(role, o.status, b.status, block, waits_merged(o), unready):
             skipped.append(o.number)
             continue
         before = o.status
@@ -665,7 +679,8 @@ async def history(db: AsyncSession, user: Users, ref: str, types: list[str]) -> 
         events=[
             Event(
                 id=str(e.id), at=aware(e.at), author=e.author, role=e.role, group=e.group, text=e.text,
-                from_=e.data.get("from"), **{k: e.data.get(k) for k in ("to", "old", "new", "skipped")},
+                from_=e.data.get("from"), **{k: e.data.get(k) for k in ("to", "old", "new", "skipped", "link")},
+                system=True if e.author in (prepress.PREFLIGHT, prepress.IMPOSITION) else None,
             )
             for e in shown
         ],

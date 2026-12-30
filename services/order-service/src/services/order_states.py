@@ -71,7 +71,14 @@ def _money_stop(role: str, status: str, to: str, block: Any, merged: bool) -> Op
     return None
 
 
-def journal_move(role: str, status: str, to: str, block: Any, merged: bool) -> bool:
+def _print_stop(role: str, status: str, to: str, unready: Optional[str]) -> Optional[str]:
+    """`unready` — what the preflight or the imposition has not finished (prepress.py); the admin may print anyway."""
+    if unready and stage(to) >= stage("printing") > stage(status) and role != "admin":
+        return unready
+    return None
+
+
+def journal_move(role: str, status: str, to: str, block: Any, merged: bool, unready: Optional[str] = None) -> bool:
     """One step from the journal; a cancel is a move too."""
     if status == to:
         return False
@@ -82,17 +89,15 @@ def journal_move(role: str, status: str, to: str, block: Any, merged: bool) -> b
     if to == "canceled":
         # on the press each order is asked how much material is gone (services/stock.py::write_off_canceled)
         return status not in FINAL and not stage("printing") <= stage(status) < stage("done")
-    return to in NEXT[status] and not _money_stop(role, status, to, block, merged)
+    return to in NEXT[status] and not _money_stop(role, status, to, block, merged) and not _print_stop(role, status, to, unready)
 
 
-def document_refusal(role: str, status: str, to: str, block: Any, merged: bool) -> Optional[str]:
+def document_refusal(role: str, status: str, to: str, block: Any, merged: bool, unready: Optional[str] = None) -> Optional[str]:
     """Why the document cannot go to this stage: any earlier or later one may be chosen. A cancel is not asked here.
-
-    The imposition is not required to print: the server has none until its step.
     """
     if stage(status) < 0 or to not in LIFECYCLE or stage(to) == stage(status):
         return "Перехід недоступний"
     allowed = DOCUMENT.get(role)
     if allowed and (status not in allowed or to not in allowed):
         return "Недоступно для вашої ролі"
-    return _money_stop(role, status, to, block, merged)
+    return _money_stop(role, status, to, block, merged) or _print_stop(role, status, to, unready)

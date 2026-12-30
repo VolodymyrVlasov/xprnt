@@ -19,7 +19,7 @@ export interface OrderItemFiles {
   /** goods from Product Designer: what the design prints on */
   design?: string | null
   /** originals by sides; `name` gets the number of the order when it is saved: «O-0943_1_Перед_logo.pdf» */
-  layouts?: { label: string; original: string; name: string }[]
+  layouts?: { label: string; original: string; name: string; id?: string }[]
   /** the file for printing, made by the backend from the originals and the design */
   print?: { label: string; name: string | null }
   /** only when the product needs it (plotter / die cutting); undefined = not applicable */
@@ -44,6 +44,8 @@ export interface OrderItem {
   layoutOk: boolean
   preflightOk: boolean
   imposeOk: boolean
+  /** printed on sheets, so there is a layout to make; the sample orders do not say it */
+  onSheets?: boolean
   materials: OrderItemMaterial[]
   /** the same materials by the ids of the nomenclature: the reserve and the write-off of the stock */
   consumption?: Consumption[]

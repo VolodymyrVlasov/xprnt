@@ -61,3 +61,13 @@
 - Маршрути: `/system/modules`, `/system/modules/:id`. Старі `/system/settings/modules`, `/delivery`, `/integrations`, `/payments` перенаправляють сюди.
 - API (order-service має SMS, Google, Вчасно.ЕДО, ШІ і програми файлів; решта модулів вигадана до своїх кроків): `GET /modules`, `GET /modules/active`, `GET /modules/keys`, `GET /modules/:id/impact`, `PUT /modules/:id`, `PUT|DELETE /modules/:id/key`, `POST /modules/:id/check`, `/modules/programs…`, `PUT /orders/:ref/shipment/number`.
 - Припущення: SMS, Google і Вчасно.ЕДО спершу «Не підключено», тому на вході лише e-mail; правила «Банку» спільні для обох виписок.
+
+## Програма, підключена за адресою
+Наш контракт (30.12.2026). Програма — окремий вебсервер у мережі друкарні. Реалізація: order-service `services/programs.py`.
+- `GET {адреса}/manifest` → `{name, version, place: image|preflight|imposition|roll, params[]}`; за ним програму підключають.
+- `POST {адреса}/process` — робота з файлом, `multipart/form-data`: `file` — оригінал, `job` — JSON `{place, values, context}`. `values` — параметри з картки модуля й вибрані людиною.
+- Якщо програма має ключ, він приходить у `Authorization: Bearer {ключ}`. Чекаємо 120 секунд, відповідь до 300 МБ.
+- Файл не підходить → 422 `{"detail": "причина українською"}`: її побачить людина. 401/403, 5xx або тиша → модуль отримує стан «Не відповідає».
+- `image`: `context` = `{pxW, pxH, wMm, hMm}`; відповідь 200 — нове зображення (PNG, JPEG, WebP, PDF або SVG за `Content-Type`). Той самий файл із тими самими параметрами вдруге не надсилається.
+- `preflight`: `context` = `{tech, wMm, hMm, qty}` (`tech` — «Тех. вимоги» виробу); відповідь 200 — JSON `{"checks": [{"name", "expected", "actual", "status": "ok|warn|error"}], "log": [рядки]}`. Кожен файл позиції — окремим запитом.
+- `imposition`: `file` — перший файл позиції, `context` = `{layout, params, qty, item}` (`layout` — порахована розкладка `SheetLayout`); відповідь 200 — `application/pdf` (спуск) або `application/zip` (PDF спуску й файл порізки, до 10 файлів).

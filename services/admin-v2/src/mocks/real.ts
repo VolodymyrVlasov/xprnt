@@ -6,7 +6,7 @@
  */
 import type { RequestHandler } from 'msw'
 
-import { REAL_CATALOG, REAL_CHATS, REAL_CLIENTS, REAL_DELIVERY, REAL_MONEY, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
+import { REAL_CATALOG, REAL_CHATS, REAL_CLIENTS, REAL_DELIVERY, REAL_LAYOUTS, REAL_MONEY, REAL_ORDERS, REAL_PEOPLE, REAL_PRODUCTS } from '@/lib/env'
 
 const PEOPLE = ['/auth/', '/users/me$', '/users/me/(access|password|sessions)', '/employees', '/work-schedules', '/shifts/', '/branches', '/own-companies', '/system/permissions$']
 const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', '/exchange-rates', '/dictionaries$', '/files/']
@@ -37,6 +37,8 @@ const ORDERS = [
 const DELIVERY = ['/orders/:\\w+/shipment(/number)?$', '/shipments/', '/delivery-settings(/|$)', '/references/np-(cities|warehouses|streets)$']
 /** «Чати» and the bell; the demo message of a client goes too */
 const CHATS = ['/chats(/|$)', '/notifications', '/__demo/client-message$']
+/** Product Designer, «Лекала», «Префлайт» and «Імпозинг» */
+const LAYOUTS = ['/designs/', '/garment-templates', '/modules/:id/run$', '/preflight(/|$)', '/imposition(/|$)']
 const MONEY = ['/fiscal/', '/pos/', '/bank/', '/payment-settings', '/orders/:\\w+/(return|pay-link)$', '/print-forms/receipts/']
 
 const answers = (paths: string[]) => {
@@ -51,8 +53,9 @@ export const isOrders = answers(ORDERS)
 export const isDelivery = answers(DELIVERY)
 export const isMoney = answers(MONEY)
 export const isChats = answers(CHATS)
+export const isLayouts = answers(LAYOUTS)
 export const withoutReal = (all: RequestHandler[]) =>
-  all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)) && !(REAL_ORDERS && isOrders(h)) && !(REAL_MONEY && isMoney(h)) && !(REAL_DELIVERY && isDelivery(h)) && !(REAL_CHATS && isChats(h)))
+  all.filter((h) => !(REAL_PEOPLE && isPeople(h)) && !(REAL_CLIENTS && isClients(h)) && !(REAL_CATALOG && isCatalog(h)) && !(REAL_PRODUCTS && isProducts(h)) && !(REAL_ORDERS && isOrders(h)) && !(REAL_MONEY && isMoney(h)) && !(REAL_DELIVERY && isDelivery(h)) && !(REAL_CHATS && isChats(h)) && !(REAL_LAYOUTS && isLayouts(h)))
 
 /** the role in a token of order-service: the mocks answer it as the demo user of the same role */
 export function roleOfJwt(auth: string | null): string | null {

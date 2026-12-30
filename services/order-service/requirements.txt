@@ -23,3 +23,9 @@ cryptography>=43
 anthropic==2.25.0
 pypdf==7.4.2
 fpdf2==2.9.0
+pillow>=12
+pypdfium2>=5
+resvg-py>=0.6
+numpy>=2
+fonttools>=4.60
+brotli>=1.1

@@ -3,6 +3,9 @@ import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@t
 import type { Tech } from '@/features/constructor/types'
 import { journal } from '@/features/money/api'
 import { api } from '@/lib/api'
+import { REAL_LAYOUTS } from '@/lib/env'
+import { notImplemented } from '@/lib/notImplemented'
+import type { ImpositionReport } from '@/types/orderDoc'
 
 import type { ImpositionPage, ImpositionParams, ImpositionRow, ImpositionSetup, ImpositionState, ImpositionTab, PreflightPage, PreflightProfile, PreflightRow, PreflightState, PreflightTab, SheetLayout } from './types'
 
@@ -70,9 +73,29 @@ export function usePrepressWrites() {
     check: (id: string) => done(api.post<PreflightRow>(`/preflight/${enc(id)}/check`)),
     approve: (id: string, reason: string) => done(api.post<PreflightRow>(`/preflight/${enc(id)}/approve`, { reason })),
     /** the mock takes only the name of the file */
-    replace: (id: string, file: File) => done(api.post<PreflightRow>(`/preflight/${enc(id)}/file`, { name: file.name })),
+    replace: (id: string, file: File) => {
+      const form = new FormData()
+      form.append('file', file)
+      return done(api.post<PreflightRow>(`/preflight/${enc(id)}/file`, REAL_LAYOUTS ? form : { name: file.name }))
+    },
     saveBase: (tech: Tech) => done(api.put<Tech>('/preflight/profiles/base', tech)),
     run: (id: string) => done(api.post<ImpositionRow>(`/imposition/${enc(id)}/run`)),
     setParams: (id: string, p: ImpositionParams) => done(api.put<ImpositionRow>(`/imposition/${enc(id)}/params`, p)),
   }
 }
+
+/** the sheet and the cutting file; only a connected program makes them */
+export async function downloadFiles(files: ImpositionReport['files']) {
+  const stored = files.filter((f) => f.url)
+  if (!stored.length) return notImplemented(REAL_LAYOUTS ? 'Файли спуску дає підключена програма' : 'Файли спуску')
+  for (const f of stored) {
+    const url = URL.createObjectURL(await api.blob(f.url!.replace(/^\/api\/v1/, '')))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = f.name
+    a.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  }
+}
+/** from the journal, which has no list of files */
+export const downloadOf = async (id: string) => downloadFiles((await api.get<ImpositionReport>(`/imposition/${enc(id)}`)).files)

@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useSources } from '@/features/constructor/api'
 import { changedText } from '@/features/constructor/changed'
 import { ConstructorTabs } from '@/features/constructor/ConstructorTabs'
+import { REAL_LAYOUTS } from '@/lib/env'
 
 import { useGarmentTemplates } from './api'
 import { thumbView } from './model/outline'
@@ -22,7 +23,7 @@ const WIDTHS = [undefined, 184, 104, 92, 110, 164, 184]
 export function GarmentListPage() {
   const navigate = useNavigate()
   const q = useGarmentTemplates()
-  const { ix } = useSources(true)
+  const { ix } = useSources(!REAL_LAYOUTS)
   const open = (id: string) => navigate(`/catalog/constructor/garments/${id}`)
   const ready = Boolean(q.data && ix)
   return (
