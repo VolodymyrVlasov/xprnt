@@ -298,7 +298,7 @@ def event(db: AsyncSession, s: SuperOrders, author: str, text: str, sub: str = "
 def join_block(o: Orders) -> Optional[str]:
     why = (
         f"вже у {o.super_order}" if o.super_order else {"canceled": "скасовано", "returned": "повернено"}.get(o.status)
-        or ("ще розрахунок" if o.status in QUOTES else "передрук без оплати" if o.reprint else None)
+        or ("ще розрахунок" if o.status in QUOTES else "передрук без оплати" if o.reprint else "частину оплачено в BAF" if o.baf_paid else None)
     )
     return f"{o.number}: {why}" if why else None
 
@@ -307,7 +307,7 @@ def _joinable() -> list[Any]:
     """Unpaid orders that are in no document. A part paid already stays with the order: the invoice is for whole orders."""
     some = select(OrderPayments.order_id).where(OrderPayments.canceled.is_(None))
     return [
-        Orders.super_order.is_(None), Orders.status.not_in((*QUOTES, *DEAD)), Orders.reprint.is_(None), Orders.total > 0,
+        Orders.super_order.is_(None), Orders.status.not_in((*QUOTES, *DEAD)), Orders.reprint.is_(None), Orders.total > 0, Orders.baf_paid == 0,
         Orders.payment_status.not_in(("paid", "refunded")), Orders.id.not_in(some),
     ]
 

@@ -20,6 +20,7 @@ from src.schemas.order import DocRow, IssuedInput
 from src.services import queue, terms
 from src.services.access import aware, full_name, utcnow
 from src.services.clients import phone_of
+from src.services.order_money import baf_refunds
 from src.services.order_base import cents, day_text, forbidden, log, order_to_write, own_companies, sees_prices, short_name, split_sum
 from src.services.order_states import stage
 from src.services.staff import KYIV, all_branches, bad, full_address, missing
@@ -314,6 +315,16 @@ async def _entries(db: AsyncSession, buyer_id: uuid.UUID) -> list[dict[str, Any]
         out.append({
             "date": _day(r.at), "text": f"Повернення оплати, {r.number}", "debit": Decimal(0), "credit": -cents(r.amount), "company": by[r.payment_id].company_id,
         })
+    # money paid in BAF counts from the day the order was made here
+    for o in orders.values():
+        if o.baf_paid:
+            out.append({
+                "date": _day(o.created_at), "text": f"Оплата за даними BAF, № {o.baf['number']}", "debit": Decimal(0),
+                "credit": cents(o.baf_paid), "company": companies[o.id],
+            })
+    for rows in (await baf_refunds(db, list(orders))).values():
+        for r in rows:
+            out.append({"date": _day(r.at), "text": f"Повернення оплати, {r.number}", "debit": Decimal(0), "credit": -cents(r.amount), "company": r.company_id})
     return sorted(out, key=lambda e: e["date"])
 
 

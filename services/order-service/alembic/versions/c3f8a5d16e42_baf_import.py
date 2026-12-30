@@ -1,7 +1,7 @@
 """Import from BAF: its journal, codes, old orders and money paid there; only new tables and empty columns
 
 Revision ID: c3f8a5d16e42
-Revises: a7e4c2f19d63
+Revises: a6122537576c
 Create Date: 2026-12-30 03:19:36.486101
 
 Nothing entered before changes: no order is made from an old one yet, so «bafPaid» of every order is 0.
@@ -14,7 +14,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'c3f8a5d16e42'
-down_revision: Union[str, None] = 'a7e4c2f19d63'
+down_revision: Union[str, None] = 'a6122537576c'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

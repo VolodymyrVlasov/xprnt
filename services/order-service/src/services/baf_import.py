@@ -7,7 +7,7 @@ a reason, the rest goes on. The preview is the same code without the commit.
 import re
 import uuid
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Callable, Optional
 
 from fastapi import HTTPException, Request
@@ -591,7 +591,9 @@ class Importer:
         for r in rows:
             try:
                 at, sums = self._order_values(r)
-                key = (r.number, at.date())
+                # the day of BAF is the local one
+                day = at.astimezone(KYIV).date()
+                key = (r.number, day)
                 if key in seen:
                     raise Skip("Такий номер і дата вже є у файлі")
                 contact, company = self._client_of(r)
@@ -605,7 +607,7 @@ class Importer:
                     "contact_id": contact and contact.id, "company_id": company and company.id,
                 }
                 if not old:
-                    o = BafOrders(id=uuid.uuid4(), number=r.number, day=at.date(), open=r.open, **values)
+                    o = BafOrders(id=uuid.uuid4(), number=r.number, day=day, open=r.open, **values)
                     self._search(o)
                     self.db.add(o)
                     self.records.made("order", o)
@@ -629,7 +631,7 @@ class Importer:
             raise Skip("Дату не розпізнано")
         if not 0 <= r.total <= MAX_MONEY or not 0 <= r.paid <= MAX_MONEY:
             raise Skip("Перевірте суму й оплату")
-        return at.replace(tzinfo=KYIV), {"total": cents(r.total), "paid": cents(r.paid)}
+        return at.replace(tzinfo=KYIV).astimezone(timezone.utc), {"total": cents(r.total), "paid": cents(r.paid)}
 
     def _client_of(self, r: OrderRow) -> tuple[Optional[Contacts], Optional[ClientCompanies]]:
         if r.client.row:

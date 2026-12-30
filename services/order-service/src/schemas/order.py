@@ -84,6 +84,8 @@ class OrderInput(BaseModel):
     # of the whole order; the lines have their own
     discount: Money = 0
     items: list[Item] = Field(max_length=100)
+    # made from an old order of BAF
+    baf_order_id: Optional[uuid.UUID] = None
     branch_id: Optional[uuid.UUID] = None
     production_branch_id: Optional[uuid.UUID] = None
 
@@ -130,7 +132,18 @@ class Reprint(BaseModel):
     loss: float = 0
 
 
+class OrderBaf(BaseModel):
+    """Types/index.ts OrderBaf: the old order it was made from."""
+
+    id: str
+    number: str
+    method: Optional[str] = None
+    paid: float = 0
+    discount: float = 0
+
+
 class OrderOut(BaseModel):
+    baf: Optional[OrderBaf] = None
     id: uuid.UUID
     order_number_id: int
     source: Literal["W", "O"]
@@ -311,7 +324,7 @@ class History(BaseModel):
 
 class RelatedDoc(BaseModel):
     id: str
-    type: Literal["merged", "payment", "refund", "fiscal", "fiscal_return", "ttn", "repeat", "reprint"]
+    type: Literal["baf", "merged", "payment", "refund", "fiscal", "fiscal_return", "ttn", "repeat", "reprint"]
     number: str
     datetime: datetime
     amount: Optional[float]
@@ -432,6 +445,17 @@ class Receipt(Camel):
     returned: Optional[list[ReturnedLine]]
     comment: str
     sent_at: Optional[datetime]
+    # a return of money paid in BAF: the number of the old order, the receipt of the sale is there
+    baf: Optional[str] = None
+
+
+class BafMoney(Camel):
+    """Paid before the import from BAF: received, but not in «Каса», «Банк» and the income limit."""
+
+    number: str
+    paid: float
+    refunded: float
+    method: Method
 
 
 class OrderMoney(Camel):
@@ -452,7 +476,7 @@ class OrderMoney(Camel):
     missing: float = 0
     payments: list[Payment]
     receipts: list[Receipt] = []
-    baf: None = None
+    baf: Optional[BafMoney] = None
 
 
 class PaymentResult(Camel):

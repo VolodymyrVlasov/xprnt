@@ -200,7 +200,7 @@ async def _unpaid(db: AsyncSession, scope: Scope, till: datetime) -> dict[uuid.U
     """What the clients owed at that moment for the orders that are alive now; an unfinished calculation is not a debt."""
     got = select(OrderPayments.order_id, func.sum(OrderPayments.amount).label("sum")).where(LIVE, OrderPayments.at < till)
     paid = got.group_by(OrderPayments.order_id).subquery()
-    left = Orders.total - func.coalesce(paid.c.sum, 0)
+    left = Orders.total - func.coalesce(paid.c.sum, 0) - Orders.baf_paid
     q = select(Orders.company_id, func.sum(case((left > 0, left), else_=0))).outerjoin(paid, paid.c.order_id == Orders.id)
     q = q.where(scope.orders, Orders.created_at < till, Orders.status.not_in((*DEAD, *QUOTES))).group_by(Orders.company_id)
     return {i: cents(x) for i, x in (await db.execute(q)).tuples().all()}

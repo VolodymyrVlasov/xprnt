@@ -229,12 +229,12 @@ def _sum(q: Any) -> Any:
 
 
 LIVE = and_(OrderPayments.order_id == Orders.id, OrderPayments.canceled.is_(None))
-RECEIVED = _sum(select(func.sum(OrderPayments.amount)).where(LIVE))
+RECEIVED = _sum(select(func.sum(OrderPayments.amount)).where(LIVE)) + Orders.baf_paid
 # the same as `missing` of the money of an order: received without a receipt
 MISSING = (
     _sum(select(func.sum(OrderPayments.amount)).where(LIVE, OrderPayments.method != "bank"))
     - _sum(select(func.sum(PaymentRefunds.amount)).join(OrderPayments, OrderPayments.id == PaymentRefunds.payment_id).where(LIVE, OrderPayments.method != "bank"))
-    - _sum(select(func.sum(case((Receipts.kind == "return", -Receipts.amount), else_=Receipts.amount))).where(Receipts.order_id == Orders.id, Receipts.state == "done"))
+    - _sum(select(func.sum(case((Receipts.kind == "return", -Receipts.amount), else_=Receipts.amount))).where(Receipts.order_id == Orders.id, Receipts.state == "done", Receipts.baf.is_(None)))
 )
 
 
