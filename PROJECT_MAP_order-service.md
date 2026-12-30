@@ -85,6 +85,12 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/services/stock.py | `lock`, `Shelves` (the only place that changes a balance), reserve and «У роботі», `follow_order` (write-off at «Готово»), balances for the calculator |
 | src/services/stock_docs.py | Receipts, write-offs, closing of a roll, counts, transfers, cancelling, the journal |
 | src/services/stock_scan.py, src/services/invoice_reader.py | Draft of a receipt from a photo or PDF; the model is Claude Haiku through the official SDK. Never run with a real key |
+| src/models,schemas/contract.py, src/routes/contracts.py | «Договори», addenda, templates, the public offer |
+| src/contract_texts.json, src/services/contract_text.py | First texts and the rules without a database: port of admin-v2 `features/contracts`; both JSON files are renewed by its `serverTexts.test.ts` (WRITE=1) |
+| src/services/contracts.py, offer.py, pdf.py | A contract from a draft to its end, letters with a PDF (fpdf2, src/fonts); versions of the offer |
+| src/services/terms.py | What the contract of a buyer lets today: `valid`, `debts`, `start_blocks` |
+| src/models,schemas,routes,services/merged.py | «Зведені замовлення»: composition, invoice, payments; the order of locks is in the docstring |
+| tests/test_contracts.py, test_merged.py, test_contract_text.py | Contracts and work without prepayment; super-orders with the bank; texts against the answers of the TS code |
 | tests/test_stock.py | Documents, orders, two branches, counts, rights; the reader is played by a function. Also run it with `TEST_DB_URL` |
 | src/models/reference.py | Roles, Teams |
 | src/repository/*.py | BaseRepository[T] and the repository of users |
@@ -205,7 +211,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 ### Orders (`src/models/order.py`)
 | Table | What is in it |
 |---|---|
-| order_counters | key (W, O, НР) PK · last; the row is locked while a number is taken, so numbers have no gaps or repeats |
+| order_counters | key (W, O, НР, ЗВ, РФ) PK · last; the row is locked while a number is taken, so numbers have no gaps or repeats |
 | orders | source + numberId UNIQUE, number (W-0001, O-0001) UNIQUE · contactId, payerId NULL and their names on the day of the order · companyId FK own_companies · branchId, productionBranchId · managerId · status, paymentStatus, paymentMethod · total, discount · channel, urgent, delivery JSON, summary · deadline, readyAt · canceledFrom, originId, reprint JSON |
 | order_items | position, name, params, qty, unit, price of the whole line, discount, minutes · layoutOk, preflightOk, imposeOk, ready · productId · materials, consumption, work, files, config JSON |
 | order_events | history: at, author, role, group, text, data |
@@ -215,13 +221,23 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | payment_links | id is the number of the order for the service, externalId (invoiceId of monopay), url, amount, state open/paid/closed, nextAt, paymentId, details of the card |
 | gateway_refunds | saved before the request; state asked/done/failed, recorded, form of the return |
 | bank_operations | externalId (unique in a company; `manual-…` until the statement has it), kind income/payout/expense/refund, state and left follow from the allocations, refunds JSON |
-| bank_allocations | operation → order and its payment |
+| bank_allocations | operation → order and its payment, or a super-order and its payment |
 | money_connections | (companyId, service, branch): name, test, account, since, error, info, drawer; the key is in module_keys with the scope `company` or `company:branch` |
 | cash_shifts | number of the register, openedAt, closedAt, closed JSON, drawer; one open shift per company and branch |
 | receipts | tag (unique, sent to the register), number (fiscal), kind sale/return/cashIn/cashOut, state done/error, lines, returned, posting, attempts, uncertain, retryAt |
 | issued_forms | number and day of a printed form; the file itself is not stored |
+| super_orders | number ЗВ-0001 PK, payerId or contactId, title, rule (empty — of the contract), invoiceNumber РФ-…, invoice JSON; `orders.superOrder` refers to it |
+| super_order_payments, super_order_events | one transfer for the document; its parts are rows of order_payments «НР-00012/1» with `superPaymentId`; history |
 | order_views | saved tabs and columns of a person |
 | shipments | one live ТТН of an order: ttn, ref, company, sender, data JSON of the form, cost, eta, state, the last words of tracking |
+
+### Contracts (`src/models/contract.py`)
+| Table | What is in it |
+|---|---|
+| contracts | number «22/2026» UNIQUE, date, payerId or contactId, sellerId, templateId, terms JSON {pay, limit, until}, prolong, sections (own text), state draft/sent/signed, frozen (the text as sent), signedAt, scan, end, files |
+| contract_addenda, contract_events | new terms from a day; history |
+| contract_templates | «sale», «addendum» from the seeds, copies of the admin |
+| offer_versions | published texts, never change; the draft and the settings are in panel_settings |
 
 ### Schedule of the workshop (`src/models/production.py`)
 | Table | What is in it |
@@ -397,6 +413,22 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET · POST · PUT | /stock/transfers…, /accept, /cancel | staff | between two branches |
 | GET | /stock/orders/{ref}/materials | staff | what an order on the press may have used; goes back as `writeOff` of its cancelling |
 
+### Contracts and the offer (30.12.2026, camelCase, right `clients` and prices; texts and settings — admin)
+| Method | Path | Notes |
+|---|---|---|
+| GET · POST · PATCH · DELETE | /contracts[/{id}], /contracts/{count,managers,buyers} | one contract per buyer that has not ended; only a draft changes |
+| POST | /contracts/{id}/{send,recall,sign,end,files}, /addenda | send: email (PDF from the mailbox of «Чати») or paper; `edo` → 409 |
+| GET · POST | /contracts/{id}/{text,text/preview,history}, /contract-files | — |
+| GET · PUT · POST | /contract-settings, /contract-templates…, /offer, /offer/{versions,draft,publish} | words of services are refused |
+| GET | /contacts/{id}/offer-acceptances, /print-forms/reconciliation | — |
+
+### Super-orders (30.12.2026, camelCase, right `super_orders` and prices)
+| Method | Path | Notes |
+|---|---|---|
+| GET · POST · PATCH · DELETE | /super-orders[/{number}], /{count,facets,payers,candidates}, /{number}/{orders,history} | composition changes only before the invoice |
+| POST · PUT · DELETE | /super-orders/{number}/invoice, /invoice/send | a failed letter leaves the invoice, the reason is in `problem` |
+| POST | /super-orders/{number}/payments, /payments/{id}/cancel | parts close the oldest orders first |
+
 ### Schedule of the workshop (30.12.2026, camelCase)
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -428,6 +460,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
 - **Chats (`routes/chats.py`, `services/{chats,channels,telegram,mail,chat_worker,rooms,bell,chat_settings}.py`, `models/chat.py`):** one conversation per client over all channels. Telegram (bot, also a bot connected to a business number) and one mailbox (IMAP + SMTP over TLS) are read by `chat_worker`; the place in the queue is in panel_settings `channel:<name>`. Letters that came before the connection are not read. `channels.deliver` sends: `NotSent` — surely not gone, state `unknown` — nobody knows, never sent again. Internal rooms: «Загальний», «Цех», direct, and the comments of an order. `bell.ring` puts a notification without commit.
 - **Messages about orders (`services/{order_messages,queue,outbox}.py`):** `queue.message` puts an automatic message into `outbox` in the same commit as its cause; `follow_outbox` holds it 30 s, waits for the allowed hours, sends. Nothing is queued while no channel is on; SMS only when chosen in «Повідомлення» and saved with the mark `sends`. Documents to print are offered from the same table. `order_sends` keeps what was sent for confirmation, to warn when the order has changed.
+- **Contracts (`services/terms.py`):** only a signed contract in force gives its terms, else the offer: 100 % before the work. Deferral, invoice per period or sum: an order starts unpaid while the debt is within the limit (above it only the admin lets it go); parts: after the advance. Orders of a contract with an invoice per period or sum join the open super-order by themselves (`merged.collect`).
+- **Super-orders:** an order inside takes no money of its own; the bank finds the document by РФ-, ЗВ- or the number of an order inside.
 - **Keys (`services/vault.py`):** Fernet with MODULE_KEYS_SECRET, else JWT_SECRET; both are tried when a key is opened. If the secret is lost, the keys are entered again.
 - **Sign-in by SMS and Google** works only through the modules (409 when off). SMS goes only to a phone of an existing user. `GET /auth/google?panel=true` — for employees: returns to ADMIN_URL/auth/google/callback, an unknown e-mail gets 403 and no account.
 - **Shifts (`services/work_hours.py`):** port of admin-v2 `production/model/shifts.ts`, compared by tests/data/distribute_vectors.json.
@@ -495,10 +529,11 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base |
 | b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee |
 | f1b6d3a80c94 | e6fa1c4d8b59 | the stock_* tables; balances entered in nomenclature move to the first branch, metres are split into rolls; checked on a filled base both ways |
-| a4c7e2b95d38 | f1b6d3a80c94 | revenue_plans, dashboard_views; only two new tables (head) |
+| a4c7e2b95d38 | f1b6d3a80c94 | revenue_plans, dashboard_views; only two new tables |
+| a7e4c2f19d63 | a4c7e2b95d38 | contracts, addenda, templates, offer versions, super_orders and their tables; empty columns of orders, order_payments, bank_allocations, issued_forms; checked on bases filled at b812cee; going back stops while there are contracts or super-orders (head) |
 
 ## Requirements (pinned)
-fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
+fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
 
 ## Known issues and TODOs
 | Location | Note |
@@ -510,12 +545,12 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
-| Merged orders | mocks of admin-v2 |
+| Sending through Вчасно.ЕДО, contracts and invoices too | refused with a reason |
 | Nova Poshta: changes after the dispatch, contract payment, cash on delivery | not made; cash on delivery is refused by the owner |
 | Email notifications | only «Чати» and messages about orders, from the mailbox of «Модулі» |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
 | Modules: WhatsApp, Viber, Instagram, BAF | not supported yet; AI in the chats answers nothing |
-| Search in ЄДР, contracts of clients | no source of data yet |
+| Search in ЄДР | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Stock: barcodes, reasons in «Довідники», the company that owns the stock | not decided |
 | Deleting positions, groups and folders of nomenclature | not in the panel either |

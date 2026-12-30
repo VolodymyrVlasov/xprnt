@@ -14,6 +14,7 @@ import { useModuleOn } from '@/features/modules/api'
 import { attempt } from '@/features/money/form'
 import { Pick } from '@/features/settings/Pick'
 import { now } from '@/lib/clock'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatDate, formatMoney } from '@/lib/format'
 
 import { uploadFile, useContractBuyers, useContractSettings, useContractTemplates, useContractWrites } from './api'
@@ -87,7 +88,8 @@ const ErrorLine = ({ text }: { text: string }) => (
 /** «Надіслати на підпис» (Contr-Send); on paper it opens the print window */
 export function SendDialog({ c, a, onPrint, onClose }: { c: ContractView; a?: AddendumView; onPrint: () => void; onClose: () => void }) {
   const writes = useContractWrites()
-  const edo = useModuleOn()('edo')
+  // order-service does not send documents to Вчасно.ЕДО yet
+  const edo = useModuleOn()('edo') && !REAL_ORDERS
   const [channel, setChannel] = useState<SendChannel>(c.buyerEmail ? 'email' : 'paper')
   const [email, setEmail] = useState(c.buyerEmail ?? '')
   return (

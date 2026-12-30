@@ -106,7 +106,7 @@ export const contractHandlers = [
     }),
   ),
   http.post(`${C}/:id/end`, onContract(async (c, ctx) => reply(store.end(db, c, await body<{ date: string; reason: EndReason }>(ctx), now(), nameOf(ctx.user)), view))),
-  // the file comes as a data URL: the real server will take the file itself
+  // the file comes as a data URL: the real server takes the file itself
   http.post(
     `${API}/contract-files`,
     staff(async (ctx) => {

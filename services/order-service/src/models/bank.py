@@ -56,9 +56,12 @@ class BankAllocations(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     operation_id: Mapped[uuid.UUID] = mapped_column("operationId", Uuid, ForeignKey("bank_operations.id"), index=True, nullable=False)
     position: Mapped[int] = mapped_column(nullable=False)
-    order_id: Mapped[uuid.UUID] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=False)
+    # an order, or a super-order with its payment
+    order_id: Mapped[Optional[uuid.UUID]] = mapped_column("orderId", Uuid, ForeignKey("orders.id"), index=True, nullable=True)
+    super_order: Mapped[Optional[str]] = mapped_column("superOrder", String(16), ForeignKey("super_orders.number"), index=True, nullable=True)
     # as it was: the number of an order does not change
     number: Mapped[str] = mapped_column(String(32), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
-    payment_id: Mapped[uuid.UUID] = mapped_column("paymentId", Uuid, ForeignKey("order_payments.id"), nullable=False)
+    payment_id: Mapped[Optional[uuid.UUID]] = mapped_column("paymentId", Uuid, ForeignKey("order_payments.id"), nullable=True)
+    super_payment_id: Mapped[Optional[uuid.UUID]] = mapped_column("superPaymentId", Uuid, ForeignKey("super_order_payments.id"), nullable=True)
     posting: Mapped[dict] = mapped_column(JSON, nullable=False)

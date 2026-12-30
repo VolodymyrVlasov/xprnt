@@ -1,6 +1,6 @@
 /**
  * «Зведені замовлення» (docs/admin-design/specs/29-merged-orders.md): orders of one payer collected for one
- * invoice. Mock contract, camelCase, ours until order-service has one.
+ * invoice. The contract of order-service too (schemas/merged.py).
  */
 import type { OrderStatus } from '@/types'
 
@@ -24,6 +24,8 @@ export interface MergedInvoice {
   amount: number
   channels: MergedChannel[]
   sentAt: string | null
+  /** why it did not go by the last channel */
+  problem?: string | null
 }
 
 export interface MergedPayment {
@@ -32,6 +34,8 @@ export interface MergedPayment {
   method: MergedPayMethod
   at: string
   amount: number
+  /** it is a line of a statement: canceled in «Банк» */
+  fromBank?: boolean
 }
 
 export interface MergedEvent {

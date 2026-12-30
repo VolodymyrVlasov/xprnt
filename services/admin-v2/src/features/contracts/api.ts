@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
 import { api } from '@/lib/api'
+import { REAL_ORDERS } from '@/lib/env'
 import type { CursorPage } from '@/types'
 
 import type { ContractBuyer, ContractDraft, ContractEvent, ContractFile, ContractPatch, ContractRow, ContractSettings, ContractState, ContractTemplateRow, ContractView, EndReason, OfferAcceptance, OfferRow, OfferVersion, PayKind, SendChannel, Terms, TextSection, TextView } from './types'
@@ -127,6 +128,11 @@ export function fileFits(f: File): boolean {
 }
 /** PDF or a picture; the server keeps the file, the contract gets its id */
 export async function uploadFile(file: File): Promise<ContractFile> {
+  if (REAL_ORDERS) {
+    const body = new FormData()
+    body.append('file', file)
+    return api.post<ContractFile>('/contract-files', body)
+  }
   const url = await new Promise<string>((done, failed) => {
     const r = new FileReader()
     r.onload = () => done(r.result as string)

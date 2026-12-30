@@ -341,10 +341,12 @@ export function InvoiceDialog({ doc, onClose, onIssue }: { doc: MergedView; onCl
 }
 
 /** «Внести оплату» (Merged-Payment): the list shows what this sum closes */
-export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClose: () => void; onPay: (b: { method: MergedPayMethod; amount: number; date: string }) => Promise<unknown> }) {
+export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClose: () => void; onPay: (b: { key: string; method: MergedPayMethod; amount: number; date: string }) => Promise<unknown> }) {
   const orgs = useOrganizations().data
   const seller = orgs?.find((o) => o.id === doc.invoice?.companyId)
   const moduleOn = useModuleOn()
+  // sent twice, the form makes one payment
+  const [key] = useState(() => crypto.randomUUID())
   const [method, setMethod] = useState<MergedPayMethod>('bank')
   const [text, setText] = useState(amountText(doc.due))
   const [date, setDate] = useState<string | null>(day(now()))
@@ -355,7 +357,7 @@ export function PaymentDialog({ doc, onClose, onPay }: { doc: MergedView; onClos
     return allocate(left, amount ?? 0)
   }, [doc.orders, amount])
   return (
-    <FormDialog title="Внести оплату" width={520} onClose={onClose} action={{ label: 'Внести', icon: <Check />, disabled: !amount || tooMuch || !date, run: () => onPay({ method, amount: amount!, date: date! }) }}>
+    <FormDialog title="Внести оплату" width={520} onClose={onClose} action={{ label: 'Внести', icon: <Check />, disabled: !amount || tooMuch || !date, run: () => onPay({ key, method, amount: amount!, date: date! }) }}>
       <Segmented
         ariaLabel="Спосіб"
         value={method}

@@ -1,7 +1,7 @@
 """Contract of «Банк» of admin-v2 (features/money/types.ts), camelCase."""
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional, Union
 
 from pydantic import Field, StringConstraints
 
@@ -10,13 +10,14 @@ from src.schemas.order import Method, Moment, Money, Posting, Status
 from src.schemas.staff import Camel, Text
 
 State = Literal["new", "done", "over", "payout", "expense", "refund"]
+# the id of an order or the number of a super-order
+TargetId = Union[uuid.UUID, str]
 Short = Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)]
 
 
 class Allocation(Camel):
-    # super-orders are not on the server yet
-    target: Literal["order"] = "order"
-    id: uuid.UUID
+    target: Literal["order", "merged"] = "order"
+    id: TargetId
     number: str
     amount: float
     payment_id: uuid.UUID
@@ -32,16 +33,16 @@ class PreparedRefund(Camel):
 
 
 class Hint(Camel):
-    target: Literal["order"] = "order"
-    id: uuid.UUID
+    target: Literal["order", "merged"] = "order"
+    id: TargetId
     number: str
     due: float
     why: str
 
 
 class Target(Camel):
-    target: Literal["order"] = "order"
-    id: uuid.UUID
+    target: Literal["order", "merged"] = "order"
+    id: TargetId
     number: str
     client: str
     created_at: datetime
@@ -102,7 +103,8 @@ class OperationRow(OperationBase):
 class AllocationView(Camel):
     allocation: Allocation
     contact: str
-    status: Status
+    # a super-order has no state of its own
+    status: Optional[Status] = None
     total: float
 
 

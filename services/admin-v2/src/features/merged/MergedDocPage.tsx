@@ -1,9 +1,10 @@
 import { format } from 'date-fns'
-import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, CreditCard, Landmark, ListPlus, Pencil, Printer, ReceiptText, RefreshCw, RotateCcw, Send, TriangleAlert, Undo2, Ungroup, X } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, CreditCard, Landmark, ListPlus, Pencil, Printer, ReceiptText, RefreshCw, RotateCcw, Send, Trash2, TriangleAlert, Undo2, Ungroup, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { CancelPaymentDialog } from '@/components/order/requisites/PaymentPaid'
 import { IcoTile } from '@/components/order/requisites/parts'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { openPrint } from '@/features/print-forms/api'
 import { now } from '@/lib/clock'
+import { REAL_ORDERS } from '@/lib/env'
 import { formatDate, formatDateTime, formatInt, formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -21,7 +23,7 @@ import { AddOrdersDialog, DisbandDialog, InvoiceDialog, PaymentDialog, Requisite
 import { overdueDays, ruleText } from './model'
 import { Collected, KeyValue, MergedHistory, PrintForms } from './parts'
 import { showError } from './showError'
-import type { MergedOrder, MergedPayMethod, MergedView } from './types'
+import type { MergedOrder, MergedPayment, MergedPayMethod, MergedView } from './types'
 
 const PAY_ICON: Record<MergedPayMethod, typeof Landmark> = { bank: Landmark, cash: Banknote, card: CreditCard }
 const PAY_LABEL: Record<MergedPayMethod, string> = { bank: 'На рахунок', cash: 'Готівка', card: 'Картка' }
@@ -62,6 +64,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
   const writes = useMergedWrites()
   const [dialog, setDialog] = useState<DialogKind | null>(null)
   const [history, setHistory] = useState(false)
+  const [canceling, setCanceling] = useState<MergedPayment | null>(null)
   const [busy, setBusy] = useState(false)
   const close = () => setDialog(null)
   const isOpen = doc.state === 'open'
@@ -215,6 +218,12 @@ function MergedDocument({ doc }: { doc: MergedView }) {
                     </span>
                   </span>
                   <span className="num font-medium">{formatMoney(p.amount)}</span>
+                  {/* the samples keep no parts of a payment to take back */}
+                  {REAL_ORDERS && !p.fromBank && (
+                    <Button variant="ghost" size="icon-sm" className="-mr-2" aria-label={`Скасувати ${p.number}`} title="Скасувати оплату" onClick={() => setCanceling(p)}>
+                      <Trash2 />
+                    </Button>
+                  )}
                 </div>
               )
             })}
@@ -237,6 +246,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
       </div>
 
       <MergedHistory doc={history ? doc : null} onClose={() => setHistory(false)} />
+      {canceling && <CancelPaymentDialog number={canceling.number} amount={canceling.amount} cancel={(reason) => writes.cancelPayment(doc.number, canceling.id, reason)} onClose={() => setCanceling(null)} />}
       {dialog === 'add' && <AddOrdersDialog doc={doc} onClose={close} onAdd={(ids) => act(writes.addOrders(doc.number, ids), `Додано до ${doc.number}`, 'Замовлення не додано')} />}
       {dialog === 'invoice' && <InvoiceDialog doc={doc} onClose={close} onIssue={(b) => act(writes.issueInvoice(doc.number, b), 'Рахунок виставлено', 'Рахунок не виставлено')} />}
       {dialog === 'pay' && <PaymentDialog doc={doc} onClose={close} onPay={(b) => act(writes.pay(doc.number, b), `Внесено ${formatMoney(b.amount)}`, 'Оплату не внесено')} />}
@@ -289,6 +299,12 @@ function InvoiceInfo({ doc }: { doc: MergedView }) {
         <span className="num flex items-center gap-1.5 text-xs text-muted-foreground">
           <Send className="size-3.5 flex-none" />
           Надіслано: {i.channels.map((c) => CHANNEL[c]).join(', ')} · {format(new Date(i.sentAt), 'dd.MM HH:mm')}
+        </span>
+      )}
+      {i.problem && (
+        <span role="alert" className="flex items-start gap-1.5 text-xs text-warning">
+          <TriangleAlert className="mt-px size-3.5 flex-none" />
+          Не надіслано. {i.problem}
         </span>
       )}
     </>

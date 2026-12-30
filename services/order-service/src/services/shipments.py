@@ -17,7 +17,7 @@ from src.models.shipment import Shipments
 from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.shipment import Draft, Quote, QuoteInput, Shipment, ShipmentInput, ShipmentView, Track
-from src.services import delivery, modules, novaposhta as np
+from src.services import delivery, modules, novaposhta as np, terms
 from src.services.access import aware, utcnow
 from src.services.clients import phone_of
 from src.services.order_base import find_order, log, order_to_write, sees_prices, service_comment, service_log, short_name
@@ -119,7 +119,7 @@ async def view(db: AsyncSession, user: Users, o: Orders) -> ShipmentView:
         shipment=shipment_out(s) if s else None,
         draft=await _draft(db, user, o, look_up=not s and not blocked),
         blocked=blocked,
-        unpaid=o.payment_status != "paid" and o.total > 0,
+        unpaid=o.payment_status != "paid" and o.total > 0 and not terms.on_contract(await terms.valid_of(db, terms.buyer_of(o))),
         scope="all" if not s or s.state == "created" else "none",
     )
 

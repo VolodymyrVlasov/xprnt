@@ -12,12 +12,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.merged import SuperOrderPayments
 from src.models.money import MoneyConnections, PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
 from src.models.user import Users
 from src.schemas.order import OrderMoney, Payment, PaymentInput, Receipt, Refund
-from src.services import bell, modules, queue
+from src.services import bell, modules, queue, terms
 from src.services.access import aware, full_name, utcnow
 from src.services.order_base import METHOD, cents, log, moment_text, money_text, next_number, own_companies, short_name, takes
 from src.services.order_states import DEAD, stage
@@ -104,6 +105,7 @@ async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]
     for r in (await db.execute(select(Receipts).where(Receipts.order_id.in_(ids)).order_by(Receipts.at, Receipts.created_at))).scalars():
         receipts[r.order_id].append(r)
     refunds = await refunds_of(db, [p.id for ps in payments.values() for p in ps])
+    under = await terms.valid(db, {terms.buyer_of(o) for o in orders})
     out = []
     for o in orders:
         company = companies[o.company_id]
@@ -121,6 +123,7 @@ async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]
                 company_name=short_name(company),
                 method=o.payment_method,
                 ways=[m for m in METHOD if takes(company, m) and m in on],
+                on_contract=terms.on_contract(under.get(terms.buyer_of(o))),
                 total=o.total,
                 received=got,
                 refunded=sum(back.values(), ZERO),
@@ -226,6 +229,8 @@ async def add_payment(db: AsyncSession, user: Users, o: Orders, b: PaymentInput)
             return
         if same:
             raise conflict("Оновіть сторінку й проведіть оплату ще раз")
+    if o.super_order:
+        raise conflict(f"Замовлення оплачується через {o.super_order}")
     if o.status in DEAD:
         raise conflict("Замовлення скасовано")
     if amount <= 0:
@@ -253,7 +258,7 @@ async def add_payment(db: AsyncSession, user: Users, o: Orders, b: PaymentInput)
         raise conflict(f"{short_name(company)} приймає лише оплату на рахунок")
     if b.method not in await ways_on(db):
         raise conflict(f"{METHOD[b.method]}: модуль вимкнено")
-    if amount < due:
+    if amount < due and not terms.on_contract(await terms.valid_of(db, terms.buyer_of(o))):
         raise bad(f"Без договору лише повна оплата: {money_text(due)}")
     await _post(db, user, o, b.method, amount, b.reason, b.at, b.key, b.external_id or None)
     await follow_money(db, user, o)
@@ -277,18 +282,39 @@ async def credit(
     return p
 
 
+async def credit_part(
+    db: AsyncSession, user: Users, o: Orders, whole: SuperOrderPayments, part: int, amount: Decimal, external_id: Optional[str] = None
+) -> None:
+    """The share of an order in a payment of its super-order. `o` is locked. Without commit."""
+    db.add(OrderPayments(
+        id=uuid.uuid4(), number=f"{whole.number}/{part}", order_id=o.id, company_id=whole.company_id, method=whole.method, amount=amount,
+        at=whole.at, external_id=external_id, posting=whole.posting, operation_id=whole.operation_id, super_payment_id=whole.id,
+    ))
+    o.payment_method = whole.method
+    await db.flush()
+    paid = await received(db, o.id) >= cents(o.total)
+    what = "Оплачено через зведене" if paid else "Частину оплачено через зведене"
+    log(db, o, user, "payment", f"{what} {whole.super_order} · {whole.number} · {money_text(amount)}")
+    await follow_money(db, user, o)
+
+
 async def typed_transfer(db: AsyncSession, order_id: uuid.UUID, amount: Decimal) -> Optional[OrderPayments]:
     """A transfer entered in the order by hand before the statement had it: the operation proves it instead of paying again."""
     q = select(OrderPayments).where(
         OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None), OrderPayments.method == "bank",
-        OrderPayments.operation_id.is_(None), OrderPayments.amount == amount,
+        OrderPayments.operation_id.is_(None), OrderPayments.amount == amount, OrderPayments.super_payment_id.is_(None),
     )
     found = (await db.execute(q.order_by(OrderPayments.at).execution_options(populate_existing=True))).scalars()
     return next((p for p in found if p.posting["manual"]), None)
 
 
-async def cancel_payment(db: AsyncSession, user: Users, o: Orders, p: OrderPayments, reason: str, from_bank: bool = False) -> None:
-    """Without commit."""
+async def cancel_payment(
+    db: AsyncSession, user: Users, o: Orders, p: OrderPayments, reason: str, from_bank: bool = False, whole: bool = False
+) -> None:
+    """`whole` — together with the other parts of a payment of the super-order. Without commit."""
+    if p.super_payment_id and not whole:
+        number = p.number.partition("/")[0]
+        raise conflict(f"{number} оплачує кілька замовлень: скасуйте його у зведеному{f' {o.super_order}' if o.super_order else ''}")
     if p.canceled:
         raise conflict("Оплату вже скасовано")
     if not reason:

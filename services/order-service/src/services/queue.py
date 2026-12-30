@@ -38,7 +38,8 @@ async def _put(db: AsyncSession, user: Any, o: Orders, event: str, state: str, c
 
 async def message(db: AsyncSession, user: Any, o: Orders, event: Optional[str]) -> None:
     """Without commit. Nothing is written down while no channel is on: the shop has not started to write to clients."""
-    if not event or o.reprint:
+    # a payment of a super-order is about all its orders, not about this one
+    if not event or o.reprint or (event == "paid" and o.super_order):
         return
     s = await message_settings(db)
     mode = next(t.mode for t in s.templates if t.event == event)
@@ -49,7 +50,9 @@ async def message(db: AsyncSession, user: Any, o: Orders, event: Optional[str]) 
 
 async def documents(db: AsyncSession, user: Any, o: Orders, before: str = "calculation") -> None:
     """The invoice of a new order, the waybill of a ready one are offered for printing, once. Without commit."""
-    if o.payment_method != "bank" or o.reprint or o.total <= 0 or not o.manager_id or stage(o.status) < stage("pending"):
+    if o.payment_method != "bank" or o.super_order or o.reprint or o.total <= 0:
+        return
+    if not o.manager_id or stage(o.status) < stage("pending"):
         return
     kinds = [k for k, now in (("invoice", before in QUOTES), ("waybill", stage(before) < stage("done") <= stage(o.status))) if now]
     for kind in kinds:

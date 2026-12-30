@@ -19,7 +19,7 @@ const CLIENTS = /\/api\/v1(\/(contacts|companies|members|clients)$|\/(contacts|c
 const ORDERS = [
   '/orders/?$', '/orders/(count|facets|transitions|participants/search|ready-for-pickup|bulk-status|comments)$', '/orders/:\\w+$',
   '/orders/:\\w+/(status|items|items/:\\w+|accept|comments|repeat|reprint|history|related|message|notify|confirmation|confirmation/copied|money|returnable|payments|payments/check|documents)$',
-  '/payments/:id/cancel$', '/users/me/order-tabs$', '/users/me/table-settings/orders$', '/dashboard/attention$', '/print-forms/(documents|issued)$',
+  '/payments/:id/cancel$', '/users/me/order-tabs$', '/users/me/table-settings/orders$', '/dashboard/attention$', '/print-forms/(documents|issued|reconciliation)$',
   '/references/(organizations|branches|delivery-types|payment-types)$',
   // counted from the orders and their money
   '/analytics/', '/users/me/dashboard$',
@@ -29,13 +29,14 @@ const ORDERS = [
   '/production/(plan|ready|settings|tasks/:id)$', '/work-ops$',
   // an order reserves its material and writes it off at «Готово»
   '/stock/',
+  // a contract decides whether an order may start unpaid and in which super-order it is collected
+  '/contracts', '/contract-(files|settings|templates)', '/offer(/|$)', '/contacts/:id/offer-acceptances$', '/super-orders',
 ]
 
 /** ТТН of Nova Poshta */
 const DELIVERY = ['/orders/:\\w+/shipment(/number)?$', '/shipments/', '/delivery-settings(/|$)', '/references/np-(cities|warehouses|streets)$']
 /** «Чати» and the bell; the demo message of a client goes too */
 const CHATS = ['/chats(/|$)', '/notifications', '/__demo/client-message$']
-/** the act of reconciliation goes with the contracts */
 const MONEY = ['/fiscal/', '/pos/', '/bank/', '/payment-settings', '/orders/:\\w+/(return|pay-link)$', '/print-forms/receipts/']
 
 const answers = (paths: string[]) => {

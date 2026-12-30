@@ -19,7 +19,7 @@ from src.models.order import Orders
 from src.models.staff import Branches
 from src.models.user import Users
 from src.schemas.order import SendInput
-from src.services import acquiring, chats, clients, modules, rooms
+from src.services import acquiring, chats, clients, modules, rooms, terms
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.chat_settings import channels_on
 from src.services.channels import LABEL
@@ -93,9 +93,15 @@ def _delivery(o: Orders, b: Branches) -> str:
     return ", ".join(x for x in ("Таксі", d.get("point")) if x)
 
 
+async def _on_contract(db: AsyncSession, o: Orders) -> bool:
+    return terms.on_contract(await terms.valid_of(db, terms.buyer_of(o)))
+
+
 async def _pay(db: AsyncSession, o: Orders) -> Optional[str]:
     if o.payment_status == "paid":
         return "Замовлення оплачено."
+    if await _on_contract(db, o):
+        return "Оплата за договором."
     if o.payment_method == "bank":
         return f"Оплата за рахунком № {o.number} від {day_text(o.created_at)}."
     if o.payment_method in acquiring.SERVICES:
@@ -117,7 +123,7 @@ async def text_for(db: AsyncSession, o: Orders, event: str) -> dict:
         "client": contact.name.split()[0] if contact else None,
         "order": o.number,
         "sum": money_text(o.total),
-        "ready": await _ready(db, o, b, accepted and o.payment_status != "paid"),
+        "ready": await _ready(db, o, b, accepted and o.payment_status != "paid" and not await _on_contract(db, o)),
         "ttn": o.delivery.get("ttn"),
         "address": _place(b),
         "map": b.map,

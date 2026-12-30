@@ -4,20 +4,23 @@ import json
 import re
 import uuid
 from datetime import date
-from typing import Any, Optional
+from decimal import Decimal
+from typing import Any, Iterable, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, Contacts
-from src.models.order import IssuedForms, Orders
+from src.models.merged import SuperOrderEvents, SuperOrders
+from src.models.money import PaymentRefunds
+from src.models.order import IssuedForms, OrderPayments, Orders
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
 from src.schemas.order import DocRow, IssuedInput
-from src.services import queue
+from src.services import queue, terms
 from src.services.access import aware, full_name, utcnow
 from src.services.clients import phone_of
-from src.services.order_base import cents, forbidden, log, order_to_write, own_companies, sees_prices, short_name, split_sum
+from src.services.order_base import cents, day_text, forbidden, log, order_to_write, own_companies, sees_prices, short_name, split_sum
 from src.services.order_states import stage
 from src.services.staff import KYIV, all_branches, bad, full_address, missing
 
@@ -60,8 +63,8 @@ def label_name(name: str, params: str) -> str:
 
 
 def has_docs(o: Orders) -> bool:
-    """A private person who pays by card gets a receipt, not an invoice."""
-    return o.payment_method == "bank" and o.reprint is None and o.total > 0 and stage(o.status) >= stage("pending")
+    """A private person who pays by card gets a receipt, an order of a super-order has the invoice there."""
+    return o.payment_method == "bank" and o.super_order is None and o.reprint is None and o.total > 0 and stage(o.status) >= stage("pending")
 
 
 def doc_date(o: Orders, kind: str) -> date:
@@ -108,7 +111,7 @@ def branch_out(b: Branches) -> dict[str, str]:
     return {"name": b.name, "city": b.city, "address": f"м. {address}" if b.city else address, "phone": b.phone}
 
 
-def _missing(c: OwnCompanies) -> list[str]:
+def missing_of(c: OwnCompanies) -> list[str]:
     code = "РНОКПП" if c.form == "fop" else "ЄДРПОУ"
     empty = (
         (not c.code, code), (c.vat and not c.vat_code, "ІПН"), (not c.address, "адреса"),
@@ -117,7 +120,7 @@ def _missing(c: OwnCompanies) -> list[str]:
     return [name for wrong, name in empty if wrong]
 
 
-def seller_out(c: OwnCompanies, phone: str) -> dict[str, Any]:
+def seller_out(c: OwnCompanies, phone: str, offer: set[str]) -> dict[str, Any]:
     fop = c.form == "fop"
     return {
         "id": c.id,
@@ -132,29 +135,38 @@ def seller_out(c: OwnCompanies, phone: str) -> dict[str, Any]:
         "phone": phone,
         "signerPost": "ФОП" if fop else "Директор",
         "signer": " ".join(reversed(c.name.split()[:2])) if fop else c.director,
-        # the public offer comes with the step «contracts»
-        "offer": False,
+        "offer": str(c.id) in offer,
         "accounts": [a["iban"] for a in sorted(c.accounts, key=lambda a: not a["isMain"])],
-        "missing": _missing(c),
+        "missing": missing_of(c),
     }
 
 
-async def _buyer(db: AsyncSession, o: Orders) -> dict[str, Any]:
-    contact = await db.get(Contacts, o.contact_id) if o.contact_id else None
+async def _sellers(db: AsyncSession, phone: str) -> list[dict[str, Any]]:
+    from src.services.offer import sellers_now
+
+    offer = await sellers_now(db)
+    return [seller_out(c, phone, offer) for c in await own_companies(db)]
+
+
+async def buyer_out(db: AsyncSession, contact_id: Optional[uuid.UUID], payer_id: Optional[uuid.UUID], name: str = "") -> dict[str, Any]:
+    contact = await db.get(Contacts, contact_id) if contact_id else None
     phone = phone_of(contact) if contact else None
-    out = {"name": o.contact_name, "shortName": o.contact_name, "code": None, "address": None, "phone": phone}
-    if o.payer_id:
-        c = await db.get(ClientCompanies, o.payer_id)
+    name = name or (contact.name if contact else "")
+    out = {"name": name, "shortName": name, "code": None, "address": None, "phone": phone}
+    if payer_id:
+        c = await db.get(ClientCompanies, payer_id)
         out = {"name": c.full_name or c.name, "shortName": c.name, "code": c.code, "address": c.address or None, "phone": c.phone or phone}
-    return {**out, "contract": None, "contractSeller": None}
+    v = await terms.valid_of(db, payer_id or contact_id)  # type: ignore[arg-type]
+    number = f"{v.contract.number} від {day_text(v.contract.date)}" if v else None
+    return {**out, "contract": number, "contractSeller": str(v.contract.seller_id) if v else None}
 
 
 NOBODY = {"name": "", "shortName": "", "code": None, "address": None, "phone": None, "contract": None, "contractSeller": None}
 
 
-def _lines(o: Orders, prices: bool) -> list[dict[str, Any]]:
+def _lines(o: Orders, prices: bool, total: Optional[Decimal] = None) -> list[dict[str, Any]]:
     """The lines add up to the total: the discount of the order is spread over them."""
-    parts = split_sum(cents(o.total), [cents(i.price) - cents(i.discount) for i in o.items])
+    parts = split_sum(cents(o.total) if total is None else total, [cents(i.price) - cents(i.discount) for i in o.items])
     return [
         {
             "name": goods_name(i.name, i.params), "label": label_name(i.name, i.params), "quantity": i.qty,
@@ -172,38 +184,67 @@ async def pack(db: AsyncSession, user: Users, refs: list[str]) -> dict[str, Any]
     if not refs or any(r not in by for r in refs):
         raise missing("Замовлення не знайдено")
     branches = {b.id: b for b in await all_branches(db)}
+    company_of = await _companies_of(db, found)
     docs = []
     for r in refs:
         o = by[r]
         state = state_of(o)
-        buyer = await _buyer(db, o)
-        forms = [
-            {
-                "kind": f.kind, "ref": o.number, "number": f.number, "date": f.date, "companyId": f.company_id,
-                "at": aware(f.at), "author": f.author, "changed": f.state != state,
-            }
-            for f in await issued(db, o)
-        ]
+        buyer = await buyer_out(db, o.contact_id, o.payer_id, o.contact_name)
+        forms = [{**form_out(f, o.number), "changed": f.state != state} for f in await issued(db, o)]
         d = o.delivery
         taxi = ", ".join(x for x in (d.get("city"), d.get("point")) if x) if d["type"] == "taxi" else ""
         docs.append({
-            "ref": o.number, "merged": False, "superOrder": None, "branch": branch_out(branches[o.branch_id]),
-            "companyId": o.company_id, "buyer": buyer if prices else NOBODY, "lines": _lines(o, prices),
+            "ref": o.number, "merged": False, "superOrder": o.super_order, "branch": branch_out(branches[o.branch_id]),
+            "companyId": company_of[o.id], "buyer": buyer if prices else NOBODY, "lines": _lines(o, prices),
             "total": float(o.total) if prices else None, "ttn": d.get("ttn"),
-            "dates": {k: doc_date(o, k) for k in ("invoice", "waybill")},
+            **({} if o.super_order else {"dates": {k: doc_date(o, k) for k in ("invoice", "waybill")}}),
             "deliveryAddress": (taxi or buyer["address"] or "") if prices else "", "invoice": None,
-            "issued": forms if prices else [], 
+            "issued": forms if prices else [],
             # filled in by routes/print_forms.py
             "receipts": [],
         })
     phone = next(iter(branches.values())).phone
-    return {"sellers": [seller_out(c, phone) for c in await own_companies(db)] if prices else [], "docs": docs}
+    return {"sellers": await _sellers(db, phone) if prices else [], "docs": docs}
+
+
+def form_out(f: IssuedForms, ref: str) -> dict[str, Any]:
+    return {"kind": f.kind, "ref": ref, "number": f.number, "date": f.date, "companyId": f.company_id, "at": aware(f.at), "author": f.author}
+
+
+async def _companies_of(db: AsyncSession, orders: Iterable[Orders]) -> dict[uuid.UUID, uuid.UUID]:
+    """Orders of a super-order are sold by the company that has issued its invoice."""
+    numbers = {o.super_order for o in orders if o.super_order}
+    found = (await db.execute(select(SuperOrders).where(SuperOrders.number.in_(numbers)))).scalars() if numbers else ()
+    by = {s.number: uuid.UUID(s.invoice["companyId"]) for s in found if s.invoice}
+    return {o.id: by.get(o.super_order or "", o.company_id) for o in orders}
+
+
+async def merged_pack(db: AsyncSession, s: SuperOrders) -> dict[str, Any]:
+    """Goods of every order of the super-order that is not canceled; what was paid on its own is not in the invoice."""
+    from src.services import contracts, merged
+
+    m = (await merged.sums(db, [s.number]))[s.number]
+    orders = [o for o in reversed(m.counted) if not s.invoice or m.to_pay(o) > 0]
+    branches = await all_branches(db)
+    branch = next((b for b in branches if orders and b.id == orders[0].branch_id), branches[0])
+    contact = (await contracts.buyers_by(db, [s.buyer_id]))[s.buyer_id].contact
+    buyer = await buyer_out(db, contact.id if contact else None, s.payer_id, "" if s.payer_id else s.payer_name)
+    invoice = s.invoice and {"number": s.invoice_number, **{k: s.invoice[k] for k in ("date", "dueDate", "companyId")}}
+    forms = select(IssuedForms).where(IssuedForms.super_order == s.number).order_by(IssuedForms.at, IssuedForms.id)
+    doc = {
+        "ref": s.number, "merged": True, "superOrder": None, "branch": branch_out(branch),
+        "companyId": s.invoice["companyId"] if s.invoice else orders[0].company_id if orders else "", "buyer": buyer,
+        "lines": [{**line, "order": o.number} for o in orders for line in _lines(o, True, m.to_pay(o))],
+        "total": float(sum((m.to_pay(o) for o in orders), Decimal(0))), "ttn": None, "deliveryAddress": buyer["address"] or "",
+        "invoice": invoice, "issued": [form_out(f, s.number) for f in (await db.execute(forms)).scalars()], "receipts": [],
+    }
+    return {"sellers": await _sellers(db, branches[0].phone), "docs": [doc]}
 
 
 async def sellers_and_branch(db: AsyncSession, branch_id: uuid.UUID) -> dict[str, Any]:
     branches = await all_branches(db)
     branch = next((b for b in branches if b.id == branch_id), branches[0])
-    return {"sellers": [seller_out(c, branches[0].phone) for c in await own_companies(db)], "branch": branch_out(branch)}
+    return {"sellers": await _sellers(db, branches[0].phone), "branch": branch_out(branch)}
 
 
 async def issue(db: AsyncSession, user: Users, forms: list[IssuedInput]) -> None:
@@ -214,18 +255,91 @@ async def issue(db: AsyncSession, user: Users, forms: list[IssuedInput]) -> None
         raise bad("Вкажіть номер")
     companies = {c.id for c in await own_companies(db)}
     for f in forms:
-        o = await order_to_write(db, user, f.ref)
+        s = await db.get(SuperOrders, f.ref)
+        o = None if s else await order_to_write(db, user, f.ref)
         if f.company_id not in companies:
             raise bad("Виберіть організацію")
-        same = (IssuedForms.order_id == o.id, IssuedForms.kind == f.kind, IssuedForms.number == f.number)
+        same = (IssuedForms.order_id == o.id if o else IssuedForms.super_order == f.ref, IssuedForms.kind == f.kind, IssuedForms.number == f.number)
         row: Optional[IssuedForms] = (await db.execute(select(IssuedForms).where(*same))).scalar_one_or_none()
         again = row is not None
         if not row:
-            row = IssuedForms(order_id=o.id, kind=f.kind, number=f.number, author=full_name(user))
+            row = IssuedForms(order_id=o.id if o else None, super_order=None if o else f.ref, kind=f.kind, number=f.number, author=full_name(user))
             db.add(row)
-        row.date, row.company_id, row.state = f.date, f.company_id, state_of(o)
+        row.date, row.company_id, row.state = f.date, f.company_id, state_of(o) if o else ""
         what = "Повторно надруковано форму" if again else "Створено друковану форму"
-        await queue.drop(db, o, f.kind)
-        log(db, o, user, "documents", f"{what} «{LABEL[f.kind]}» № {f.number}")
+        text = f"{what} «{LABEL[f.kind]}» № {f.number}"
+        if o:
+            await queue.drop(db, o, f.kind)
+            log(db, o, user, "documents", text)
+        else:
+            db.add(SuperOrderEvents(super_order=f.ref, author=full_name(user), text=text))
         await db.flush()
     await db.commit()
+
+
+# ---------------------------------------------------------------- act of reconciliation
+
+HANDED = ("shipped", "successful")
+PAID_BY = {
+    "bank": "Оплата на рахунок", "cash": "Оплата готівкою", "card": "Оплата карткою", "liqpay": "Оплата карткою", "monopay": "Оплата карткою",
+}
+
+
+async def _entries(db: AsyncSession, buyer_id: uuid.UUID) -> list[dict[str, Any]]:
+    """Everything between the print shop and the client: goods handed over are the debit, money is the credit."""
+    orders = {o.id: o for o in (await db.execute(select(Orders).where(terms.of_buyers(Orders, [buyer_id])))).scalars()}
+    companies = await _companies_of(db, orders.values())
+    q = select(IssuedForms).where(IssuedForms.order_id.in_(list(orders)), IssuedForms.kind == "waybill").order_by(IssuedForms.at, IssuedForms.id)
+    waybills = {f.order_id: f for f in (await db.execute(q)).scalars()}
+    out = []
+    for o in orders.values():
+        if o.status in HANDED and o.total > 0:
+            f = waybills.get(o.id)
+            out.append({
+                "date": f.date if f else _day(o.done_at or o.finish_at or o.created_at), "text": f"Видаткова накладна № {f.number if f else o.number}",
+                "debit": cents(o.total), "credit": Decimal(0), "company": f.company_id if f else companies[o.id],
+            })
+    q = select(OrderPayments).where(OrderPayments.order_id.in_(list(orders)), OrderPayments.canceled.is_(None)).order_by(OrderPayments.at, OrderPayments.number)
+    payments = list((await db.execute(q)).scalars())
+    whole: dict[str, dict[str, Any]] = {}
+    for p in payments:
+        # parts of one transfer for a super-order are one line
+        number = p.number.partition("/")[0]
+        if number not in whole:
+            whole[number] = {"date": _day(p.at), "text": f"{PAID_BY[p.method]}, {number}", "debit": Decimal(0), "credit": Decimal(0), "company": p.company_id}
+            out.append(whole[number])
+        whole[number]["credit"] += cents(p.amount)
+    by = {p.id: p for p in payments}
+    for r in (await db.execute(select(PaymentRefunds).where(PaymentRefunds.payment_id.in_(list(by))).order_by(PaymentRefunds.at))).scalars():
+        out.append({
+            "date": _day(r.at), "text": f"Повернення оплати, {r.number}", "debit": Decimal(0), "credit": -cents(r.amount), "company": by[r.payment_id].company_id,
+        })
+    return sorted(out, key=lambda e: e["date"])
+
+
+async def reconciliation(db: AsyncSession, client_id: uuid.UUID, company_id: Optional[uuid.UUID], from_: date, to: date) -> dict[str, Any]:
+    from src.services.contracts import buyers_by
+
+    b = (await buyers_by(db, [client_id])).get(client_id)
+    if not b:
+        raise missing("Клієнта не знайдено")
+    if from_ > to:
+        raise bad("Перевірте період")
+    entries, own = await _entries(db, client_id), await own_companies(db)
+    if not own:
+        raise bad("Спершу додайте свою компанію в розділі «Компанії»")
+    if not company_id:
+        # the company the client works with: the largest turnover
+        turnover = lambda c: sum((e["debit"] + abs(e["credit"]) for e in entries if e["company"] == c.id), Decimal(0))  # noqa: E731
+        company_id = max(own, key=lambda c: (turnover(c), c.is_default)).id
+    mine = [e for e in entries if e["company"] == company_id]
+    branches = await all_branches(db)
+    contact = b.contact.id if b.contact else None
+    return {
+        **await sellers_and_branch(db, branches[0].id), "companyId": company_id, "from": from_, "to": to,
+        "buyer": await buyer_out(db, contact, client_id if b.company else None),
+        "opening": float(sum((e["debit"] - e["credit"] for e in mine if e["date"] < from_), Decimal(0))),
+        "rows": [
+            {"date": e["date"], "text": e["text"], "debit": float(e["debit"]), "credit": float(e["credit"])} for e in mine if from_ <= e["date"] <= to
+        ],
+    }

@@ -1,5 +1,5 @@
 """States of an order; the same as admin-v2 lib/status.ts."""
-from typing import Optional
+from typing import Any, Optional
 
 LABEL = {
     "calculation": "Розрахунок",
@@ -59,14 +59,20 @@ def stage(status: str) -> int:
 
 
 NO_MONEY = "Немає оплати (публічна оферта)"
+THROUGH_MERGED = "Оплата через зведене замовлення"
 
 
-def _unpaid_start(status: str, to: str, paid: bool) -> bool:
-    return not paid and stage(to) >= stage("execution") > stage(status)
+def _money_stop(role: str, status: str, to: str, block: Any, merged: bool) -> Optional[str]:
+    """`block` — why it does not start unpaid (terms.py), None — it may; `merged` — it waits for the money of its super-order."""
+    if merged and to == "paid":
+        return THROUGH_MERGED
+    if block and stage(to) >= stage("execution") > stage(status) and not (block.admin_may and role == "admin"):
+        return block.text
+    return None
 
 
-def journal_move(role: str, status: str, to: str, paid: bool) -> bool:
-    """One step from the journal; a cancel is a move too. An unpaid order does not start: contracts come later."""
+def journal_move(role: str, status: str, to: str, block: Any, merged: bool) -> bool:
+    """One step from the journal; a cancel is a move too."""
     if status == to:
         return False
     if role in JOURNAL:
@@ -76,10 +82,10 @@ def journal_move(role: str, status: str, to: str, paid: bool) -> bool:
     if to == "canceled":
         # on the press each order is asked how much material is gone (services/stock.py::write_off_canceled)
         return status not in FINAL and not stage("printing") <= stage(status) < stage("done")
-    return to in NEXT[status] and not _unpaid_start(status, to, paid)
+    return to in NEXT[status] and not _money_stop(role, status, to, block, merged)
 
 
-def document_refusal(role: str, status: str, to: str, paid: bool) -> Optional[str]:
+def document_refusal(role: str, status: str, to: str, block: Any, merged: bool) -> Optional[str]:
     """Why the document cannot go to this stage: any earlier or later one may be chosen. A cancel is not asked here.
 
     The imposition is not required to print: the server has none until its step.
@@ -89,4 +95,4 @@ def document_refusal(role: str, status: str, to: str, paid: bool) -> Optional[st
     allowed = DOCUMENT.get(role)
     if allowed and (status not in allowed or to not in allowed):
         return "Недоступно для вашої ролі"
-    return NO_MONEY if _unpaid_start(status, to, paid) else None
+    return _money_stop(role, status, to, block, merged)
