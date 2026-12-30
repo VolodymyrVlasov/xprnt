@@ -74,7 +74,8 @@ def journal_move(role: str, status: str, to: str, paid: bool) -> bool:
         if status not in before or to not in after:
             return False
     if to == "canceled":
-        return status not in FINAL
+        # on the press each order is asked how much material is gone (services/stock.py::write_off_canceled)
+        return status not in FINAL and not stage("printing") <= stage(status) < stage("done")
     return to in NEXT[status] and not _unpaid_start(status, to, paid)
 
 

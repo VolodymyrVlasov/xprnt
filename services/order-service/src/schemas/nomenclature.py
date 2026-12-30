@@ -128,18 +128,22 @@ class CostInput(Camel):
     currency: Currency
 
 
+# what lies on the shelves: an order may take it below zero; read only for a new position
+Rest = Annotated[float, Field(ge=-100_000_000, le=100_000_000, allow_inf_nan=False)]
+
+
 class SheetSize(Camel):
     id: Id
     w: Size
     h: Size
-    stock: Size = 0
+    stock: Rest = 0
 
 
 class RollWidth(Camel):
     id: Id
     width: Size
     length_m: Size
-    rest_mp: Size = 0
+    rest_mp: Rest = 0
 
 
 class CupSpec(Camel):

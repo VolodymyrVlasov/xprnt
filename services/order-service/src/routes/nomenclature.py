@@ -3,11 +3,11 @@ import copy
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.dependencies import get_db, require_role
+from src.dependencies import get_current_user, get_db, require_role
 from src.models.nomenclature import NomGroups, NomItems, NomNodes, NomPrices
 from src.models.user import Users
 from src.schemas.nomenclature import (
@@ -25,14 +25,18 @@ from src.schemas.nomenclature import (
     PriceVersion,
     WidthRest,
 )
+from src.schemas.stock import CloseRoll
 from src.services import constructor, nomenclature as nom
 from src.services.equipment import all_machines, with_nested
 from src.services.nomenclature import dump
 from src.services.office import current_fx, suppliers
+from src.services.order_base import forbidden
 from src.services.pricing import Fx, cost_uah, tier_prices
 from src.services.rights import has_right, require_right
 from src.services.sources import build_sources
-from src.services.staff import bad, missing, today
+from src.services.staff import bad, conflict, missing, my_branches, scope_of, today
+from src.services.stock import Rests, lock, opening, rests, used_sizes
+from src.services.stock_docs import close_roll, movements_of, rolls_of
 from src.utils.sorting import page_of
 
 router = APIRouter(prefix="/nomenclature", tags=["nomenclature"])
@@ -212,9 +216,12 @@ async def _item_detail(db: AsyncSession, user: Users, i: NomItems) -> ItemDetail
         )
         for p in (await db.execute(q)).scalars()
     ]
-    keys = [k for k in ItemInput.model_fields if k not in ("cost", "tiers")]
+    keys = [k for k in ItemInput.model_fields if k not in ("cost", "tiers", "sizes", "roll_widths")]
+    here = (await rests(db)).sizes
     return ItemDetail(
         **{k: getattr(i, k) for k in keys},
+        sizes=[{**s, "stock": here.get((i.id, s["id"]), 0)} for s in i.sizes],
+        roll_widths=[{**w, "restMp": here.get((i.id, w["id"]), 0)} for w in i.roll_widths],
         id=i.id,
         cost={"value": i.cost, "currency": i.currency} if finance else None,
         tiers=i.tiers if finance else None,
@@ -224,7 +231,9 @@ async def _item_detail(db: AsyncSession, user: Users, i: NomItems) -> ItemDetail
     )
 
 
-def _row(i: NomItems, g: NomGroups, group_name: str, supplier: Optional[str], shorts: dict[str, str], fx: Fx, finance: bool) -> ItemRow:
+def _row(
+    i: NomItems, g: NomGroups, group_name: str, supplier: Optional[str], shorts: dict[str, str], fx: Fx, finance: bool, here: Rests
+) -> ItemRow:
     day = today()
     f = nom.finishing_of(i, g)
     cost = cost_uah(i.cost, i.currency, fx)
@@ -244,8 +253,8 @@ def _row(i: NomItems, g: NomGroups, group_name: str, supplier: Optional[str], sh
         individual=bool(i.tiers),
         equipment=[shorts.get(b["equipmentId"], "") for b in on],
         print_defaults={b["equipmentId"]: b["modes"][0] for b in f["print"] if b["modes"]},
-        stock=nom.stock_of(i),
-        stock_by_width=[WidthRest(width=w["width"], rest_mp=w["restMp"]) for w in i.roll_widths],
+        stock=here.items.get(i.id, 0),
+        stock_by_width=[WidthRest(width=w["width"], rest_mp=here.sizes.get((i.id, w["id"]), 0)) for w in i.roll_widths],
         format=size,
         scheduled=not i.tiers and bool(nom.planned(g, day)),
     )
@@ -281,6 +290,7 @@ async def list_items(
         start = next((n for n in nodes if str(n) == folderId), None)
         inside &= with_nested(nodes.values(), start) if start else set()
     items = await nom.load_items(db, inside)
+    here = await rests(db)
     text = q.strip().lower()
     if len(text) >= 2:
         items = [i for i in items if any(text in x.lower() for x in (i.name, i.short_name, i.article, str(i.id)))]
@@ -298,9 +308,9 @@ async def list_items(
     if carrier:
         items = [i for i in items if i.carrier in carrier.split(",")]
     if stock in ("some", "zero"):
-        items = [i for i in items if (nom.stock_of(i) > 0) == (stock == "some")]
+        items = [i for i in items if (here.items.get(i.id, 0) > 0) == (stock == "some")]
     if stockBelow and stockBelow > 0:
-        items = [i for i in items if nom.stock_of(i) < stockBelow]
+        items = [i for i in items if here.items.get(i.id, 0) < stockBelow]
     if indiv:
         items = [i for i in items if i.tiers]
     day = today()
@@ -315,8 +325,8 @@ async def list_items(
     if scheduled:
         items = [i for i in items if not i.tiers and nom.planned(groups[i.group_id], day)]
     tabs = {
-        "in_stock": [i for i in items if nom.stock_of(i) > 0],
-        "none": [i for i in items if nom.stock_of(i) == 0 and not i.under_order],
+        "in_stock": [i for i in items if here.items.get(i.id, 0) > 0],
+        "none": [i for i in items if here.items.get(i.id, 0) == 0 and not i.under_order],
         "under_order": [i for i in items if i.under_order],
     }
     rows = tabs.get(tab, items)
@@ -325,13 +335,13 @@ async def list_items(
     shorts = {str(m.id): m.short_name or m.name for m in await all_machines(db)}
     return ItemsPage(
         total=len(rows),
-        items=[_row(i, groups[i.group_id], nodes[i.group_id].name, names.get(i.supplier_id), shorts, fx, finance) for i in page],
+        items=[_row(i, groups[i.group_id], nodes[i.group_id].name, names.get(i.supplier_id), shorts, fx, finance, here) for i in page],
         next_cursor=after,
         counts={"all": len(items), **{k: len(v) for k, v in tabs.items()}},
     )
 
 
-async def _fill(db: AsyncSession, i: NomItems, b: ItemInput, new: bool) -> None:
+async def _fill(db: AsyncSession, i: NomItems, b: ItemInput) -> None:
     if not b.name:
         raise bad("Вкажіть назву")
     g = await db.get(NomGroups, b.group_id)
@@ -355,19 +365,26 @@ async def _fill(db: AsyncSession, i: NomItems, b: ItemInput, new: bool) -> None:
         i.finishing = nom.clean_finishing(b.finishing, machines, await nom.load_groups(db), await nom.load_items(db))
     else:
         i.finishing = None
-    # the balance of what is already saved changes only by documents
-    sheets = {s["id"]: s["stock"] for s in i.sizes or []}
-    rolls = {w["id"]: w["restMp"] for w in i.roll_widths or []}
-    i.sizes = [{**dump(s), "stock": s.stock if new else sheets.get(s.id, 0)} for s in b.sizes]
-    i.roll_widths = [{**dump(w), "restMp": w.rest_mp if new else rolls.get(w.id, 0)} for w in b.roll_widths]
+    rows = b.roll_widths if b.carrier == "roll" else b.sizes
+    if len({x.id for x in rows}) != len(rows):
+        raise bad("Розміри повторюються")
+    if i.id and await used_sizes(db, i.id) - {x.id for x in rows}:
+        raise conflict("Розмір має залишок на складі: спершу спишіть його")
+    # the balance changes only by documents
+    i.sizes = [s.model_dump(by_alias=True, exclude={"stock"}) for s in b.sizes]
+    i.roll_widths = [w.model_dump(by_alias=True, exclude={"rest_mp"}) for w in b.roll_widths]
 
 
 @router.post("/items", response_model=ItemDetail, status_code=status.HTTP_201_CREATED)
-async def create_item(body: ItemInput, db: AsyncSession = Depends(get_db), user: Users = Depends(admin_only)):
+async def create_item(request: Request, body: ItemInput, db: AsyncSession = Depends(get_db), user: Users = Depends(admin_only)):
     i = NomItems()
-    await _fill(db, i, body, new=True)
+    await _fill(db, i, body)
     db.add(i)
     await db.flush()
+    if stock := {x.id: x.rest_mp for x in body.roll_widths} if i.carrier == "roll" else {x.id: x.stock for x in body.sizes}:
+        await lock(db)
+        # the branch chosen in the header, else the first one
+        await opening(db, i, uuid.UUID((await scope_of(db, user, request))[0]), stock)
     await nom.reprice(db, await current_fx(db), [i])
     await db.commit()
     return await _item_detail(db, user, i)
@@ -396,9 +413,9 @@ async def bulk_assign(body: BulkAssign, db: AsyncSession = Depends(get_db), _: U
     return {"changed": changed}
 
 
-async def _item(db: AsyncSession, id_: int, lock: bool = False) -> NomItems:
+async def _item(db: AsyncSession, id_: int, to_write: bool = False) -> NomItems:
     q = select(NomItems).where(NomItems.id == id_)
-    i = (await db.execute(q.with_for_update() if lock else q)).scalar_one_or_none()
+    i = (await db.execute(q.with_for_update() if to_write else q)).scalar_one_or_none()
     if not i:
         raise missing(NO_ITEM)
     return i
@@ -410,8 +427,6 @@ async def duplicate_item(id_: int, db: AsyncSession = Depends(get_db), user: Use
     own = {"id", "name", "baf_code", "created_at", "updated_at"}
     values = {a.key: copy.deepcopy(getattr(src, a.key)) for a in NomItems.__mapper__.column_attrs if a.key not in own}
     i = NomItems(**values, name=f"{src.name} (копія)")
-    i.sizes = [{**s, "stock": 0} for s in i.sizes]
-    i.roll_widths = [{**w, "restMp": 0} for w in i.roll_widths]
     db.add(i)
     await db.flush()
     await nom.reprice(db, await current_fx(db), [i])
@@ -426,21 +441,41 @@ async def get_item(id_: int, db: AsyncSession = Depends(get_db), user: Users = D
 
 @router.put("/items/{id_}", response_model=ItemDetail)
 async def save_item(id_: int, body: ItemInput, db: AsyncSession = Depends(get_db), user: Users = Depends(admin_only)):
-    i = await _item(db, id_, lock=True)
-    await _fill(db, i, body, new=False)
+    await lock(db)
+    i = await _item(db, id_, to_write=True)
+    await _fill(db, i, body)
     await nom.reprice(db, await current_fx(db), [i])
     await db.commit()
     return await _item_detail(db, user, i)
 
 
-# ---------------------------------------------------------------- what waits for other steps
+# ---------------------------------------------------------------- what the documents of «Склад» have changed
+
+async def can_see_stock(user: Users = Depends(get_current_user), db: AsyncSession = Depends(get_db)) -> Users:
+    if not await has_right(db, user, "nomenclature") and not await has_right(db, user, "stock"):
+        raise forbidden("Немає доступу до розділу")
+    return user
+
+
+async def _branches(db: AsyncSession, user: Users) -> list[uuid.UUID]:
+    return [b.id for b in (await my_branches(db, user))[0]]
+
 
 @router.get("/items/{id_}/rolls")
+async def rolls(id_: int, db: AsyncSession = Depends(get_db), user: Users = Depends(can_see_stock)):
+    return await rolls_of(db, await _item(db, id_), await _branches(db, user))
+
+
 @router.get("/items/{id_}/movements")
-async def no_documents(id_: int, db: AsyncSession = Depends(get_db), _: Users = Depends(can_read)):
-    """Rolls and movements come from the documents of «Склад», which is still a part of the prototype."""
-    await _item(db, id_)
-    return []
+async def movements(id_: int, db: AsyncSession = Depends(get_db), user: Users = Depends(can_see_stock)):
+    return await movements_of(db, await _item(db, id_), await _branches(db, user))
+
+
+@router.post("/rolls/{id_}/close")
+async def close(id_: uuid.UUID, body: CloseRoll, db: AsyncSession = Depends(get_db), user: Users = Depends(can_see_stock)):
+    out = await close_roll(db, user, id_, body.actual_core_mm, await _branches(db, user))
+    await db.commit()
+    return out
 
 
 @router.get("/mode-usage")

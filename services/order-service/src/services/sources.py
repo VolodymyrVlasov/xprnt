@@ -8,6 +8,7 @@ from src.services.equipment import all_machines
 from src.services.office import current_fx
 from src.services.pricing import amort_per_unit, cost_uah, option_prices, tier_prices
 from src.services.staff import today
+from src.services.stock import for_calculator
 
 
 async def build_sources(db: AsyncSession) -> dict[str, Any]:
@@ -16,6 +17,7 @@ async def build_sources(db: AsyncSession) -> dict[str, Any]:
     groups = await nom.load_groups(db)
     fx = await current_fx(db)
     day = today()
+    stock, reserve = await for_calculator(db)
 
     def machine(e) -> dict:
         amort = amort_per_unit(e.amort_cost, e.amort_units, e.amort_currency, fx)
@@ -51,7 +53,7 @@ async def build_sources(db: AsyncSession) -> dict[str, Any]:
                 "id": i.id, "name": i.name, "groupId": str(i.group_id), "carrier": i.carrier,
                 "sizes": [{"w": s["w"], "h": s["h"]} for s in i.sizes if s["w"] > 0 and s["h"] > 0],
                 "rollWidths": [{"width": w["width"], "lengthM": w["lengthM"]} for w in i.roll_widths],
-                "stock": nom.stock_of(i), "reserve": 0, "thickness": i.thickness, "attributes": i.attributes,
+                "stock": stock.get(i.id, 0), "reserve": reserve.get(i.id, 0), "thickness": i.thickness, "attributes": i.attributes,
                 "cup": i.cup, "finishing": i.finishing, "roll": i.roll, "customerOwned": i.customer_owned,
                 "prices": tier_prices(cost_uah(i.cost, i.currency, fx), nom.tiers_of(i, groups[i.group_id], day)),
             }

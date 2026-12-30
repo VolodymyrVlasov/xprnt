@@ -74,7 +74,8 @@ class NomItems(TimestampMixin, Base):
     finishing: Mapped[Optional[dict]] = mapped_column(NullJSON, nullable=True)
     roll: Mapped[Optional[dict]] = mapped_column(NullJSON, nullable=True)
     dry_hours: Mapped[Optional[float]] = mapped_column("dryHours", Float, nullable=True)
-    # [{id, w, h, stock}], [{id, width, lengthM, restMp}]; the balances are the opening ones until «Склад» is real
+    # [{id, w, h}], [{id, width, lengthM}]; what lies on the shelves is in models/stock.py;
+    # old rows still have `stock` and `restMp` of before «Склад», nobody reads them
     sizes: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     roll_widths: Mapped[list] = mapped_column("rollWidths", JSON, default=list, nullable=False)
     under_order: Mapped[bool] = mapped_column("underOrder", Boolean, default=False, nullable=False)
