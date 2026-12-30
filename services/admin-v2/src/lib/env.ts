@@ -10,7 +10,7 @@
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
  * `delivery` — ТТН of Nova Poshta, its settings and directories; needs `orders` and `modules`.
  * `chats` — «Чати», the bell and the channels of «Модулі»; needs `orders`, `modules` and `settings`: automatic messages follow all three.
- * `layouts` — files, designs and settings of Product Designer, «Лекала»; needs `orders` and `modules`: the shirts are those of
+ * `layouts` — files, designs and settings of Product Designer, «Лекала», «Префлайт», «Імпозинг»; needs `orders` and `modules`: the shirts are those of
  *   the nomenclature, the effects are the programs of «Модулі».
  */
 export const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false'

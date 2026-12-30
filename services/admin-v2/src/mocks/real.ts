@@ -37,8 +37,8 @@ const ORDERS = [
 const DELIVERY = ['/orders/:\\w+/shipment(/number)?$', '/shipments/', '/delivery-settings(/|$)', '/references/np-(cities|warehouses|streets)$']
 /** «Чати» and the bell; the demo message of a client goes too */
 const CHATS = ['/chats(/|$)', '/notifications', '/__demo/client-message$']
-/** Product Designer and «Лекала» */
-const LAYOUTS = ['/designs/', '/garment-templates', '/modules/:id/run$']
+/** Product Designer, «Лекала», «Префлайт» and «Імпозинг» */
+const LAYOUTS = ['/designs/', '/garment-templates', '/modules/:id/run$', '/preflight(/|$)', '/imposition(/|$)']
 const MONEY = ['/fiscal/', '/pos/', '/bank/', '/payment-settings', '/orders/:\\w+/(return|pay-link)$', '/print-forms/receipts/']
 
 const answers = (paths: string[]) => {

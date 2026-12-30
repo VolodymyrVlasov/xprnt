@@ -45,6 +45,7 @@ class Item(Camel):
 class ItemOut(Item):
     id: str
     ready: bool
+    on_sheets: bool = False
 
 
 class ItemsInput(BaseModel):
@@ -261,6 +262,8 @@ class OrderDoc(OrderOut):
     # the terms of a contract let the buyer pay later or in parts
     on_contract: bool
     start_block: Optional[StartBlock]
+    # why it is not ready to be printed: preflight, imposition
+    print_block: Optional[StartBlock] = None
     # OrderMergedInfo of admin-v2 features/merged/types.ts
     merged: Optional[dict[str, Any]]
     view_only: bool
@@ -294,6 +297,8 @@ class Event(BaseModel):
     old: Optional[str] = None
     new: Optional[str] = None
     skipped: Optional[list[Status]] = None
+    link: Optional[str] = None
+    system: Optional[bool] = None
 
 
 class History(BaseModel):

@@ -9,13 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { attempt } from '@/features/money/form'
-import { usePrepressWrites } from '@/features/prepress/api'
+import { downloadFiles, usePrepressWrites } from '@/features/prepress/api'
 import { checkedToast } from '@/features/prepress/checkedToast'
 import { ApproveDialog, ParamsDialog, ReplaceDialog } from '@/features/prepress/dialogs'
 import { canPrepress, percent } from '@/features/prepress/model'
 import { SheetPicture } from '@/features/prepress/parts'
 import { formatDateTime, formatInt, plural } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useImposition, usePreflight } from './api'
@@ -211,7 +210,7 @@ export function ImpositionPage() {
                 Параметри
               </Button>
             )}
-            <Button variant="outline" onClick={() => notImplemented('Файли спуску')}>
+            <Button variant="outline" onClick={() => void downloadFiles(r.files)}>
               <Download />
               Завантажити файли
             </Button>
@@ -277,7 +276,7 @@ export function ImpositionPage() {
                       {f.name}
                     </span>
                   </span>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Завантажити: ${f.label}`} onClick={() => notImplemented('Файли спуску')}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Завантажити: ${f.label}`} onClick={() => void downloadFiles([f])}>
                     <Download />
                   </Button>
                 </div>
