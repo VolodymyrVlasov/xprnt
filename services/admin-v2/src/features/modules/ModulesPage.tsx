@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleAlert, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleHelp, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -77,6 +77,14 @@ function Modules() {
           <Plus />
           Підключити модуль
         </Button>
+        {open && open.type !== 'file' && (
+          <Button variant="ghost" className={cn('ml-auto', !id && 'phone:hidden')} asChild>
+            <Link to={`/help/Mod-${open.id}`} className="text-foreground no-underline">
+              <CircleHelp />
+              Як налаштувати
+            </Link>
+          </Button>
+        )}
       </div>
       {!list.data || !open ? (
         <Skeleton className="h-96" />

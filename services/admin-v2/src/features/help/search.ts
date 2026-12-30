@@ -1,4 +1,4 @@
-import { HELP } from './content'
+import { HELP } from './topics'
 import { processKey } from './topic'
 import type { Process } from './types'
 

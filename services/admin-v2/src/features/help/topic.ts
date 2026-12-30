@@ -1,3 +1,5 @@
+import { GUIDES } from './guides'
+
 /** Help topic of a route (GET /help/{route} on the backend; here — the extracted boards). */
 export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/login')) return 'Login'
@@ -19,7 +21,10 @@ export function helpKeyFor(pathname: string): string {
   if (pathname.startsWith('/system/employees')) return 'Employees'
   if (pathname.startsWith('/chats') || pathname === '/system/settings/chats') return 'Chat'
   if (pathname.startsWith('/clients/contracts') || pathname.startsWith('/system/settings/contracts')) return 'Contracts'
-  if (pathname.startsWith('/system/modules')) return 'Modules'
+  if (pathname.startsWith('/system/modules')) {
+    const id = `Mod-${pathname.split('/')[3] ?? ''}`
+    return id in GUIDES ? id : 'Modules'
+  }
   if (pathname.startsWith('/system/settings')) return 'Settings'
   if (pathname.startsWith('/profile')) return 'Profile'
   if (pathname.startsWith('/help')) return 'About'
@@ -46,5 +51,6 @@ export const HELP_GROUPS: Array<{ label: string; keys: string[] }> = [
   { label: 'Аналітика', keys: ['Analytics'] },
   { label: 'Каталоги', keys: ['Products', 'Constructor', 'Nomenclature', 'Clients', 'Contracts'] },
   { label: 'Цех', keys: ['Preflight', 'Imposition', 'Schedule', 'Equipment', 'Stock'] },
+  { label: 'Модулі', keys: Object.keys(GUIDES) },
   { label: 'Система', keys: ['Profile', 'Companies', 'Branches', 'Employees', 'Modules', 'Settings', 'Purge'] },
 ]

@@ -44,7 +44,7 @@ function Connection({ c }: { c: ChannelSettings }) {
   const run = (b: Parameters<typeof act.mutate>[0], done: string, description?: string) =>
     act.mutate(b, { onSuccess: () => (void refresh(), setKey(''), toast.success(done, { description })), onError: (e) => toast.error((e as Error).message) })
   const real = c.supported !== undefined
-  const keyLabel = (real && KEY[c.channel]) || 'Ключ доступу'
+  const keyLabel = KEY[c.channel] || 'Ключ доступу'
   // the server asks Telegram for the name of the bot
   const named = Boolean(account.trim()) || (real && c.channel === 'telegram')
   return (

@@ -3,7 +3,17 @@
 export interface HelpTopic {
   title: string
   intro: string
-  sections: Array<{ h: string; items: string[] }>
+  /** what a reader must know before the steps */
+  note?: string
+  sections: Array<{
+    h: string
+    items: string[]
+    /** the lines are done one after another */
+    steps?: boolean
+    /** picture public/help/<shot>.webp and <shot>-phone.webp */
+    shot?: string
+    links?: Array<{ label: string; url: string }>
+  }>
 }
 
 export const HELP: Record<string, HelpTopic> = {
