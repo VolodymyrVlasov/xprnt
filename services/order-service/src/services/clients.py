@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.client import ClientCompanies, ClientEvents, ClientTabs, CompanyMembers, ContactPoints, Contacts
 from src.models.contract import Contracts
+from src.models.baf import BafOrders, BafRefunds
 from src.models.merged import SuperOrders
 from src.models.money import PaymentRefunds
 from src.models.order import OrderPayments, Orders
@@ -209,7 +210,16 @@ def balance(kind: str) -> Any:
         .correlate(model)
         .scalar_subquery()
     )
-    return paid - back - taken
+    # paid in BAF for the orders made from the old ones, and what of it went back for the dead ones
+    carried = select(func.coalesce(func.sum(Orders.baf_paid), 0)).where(own).correlate(model).scalar_subquery()
+    carried_back = (
+        select(func.coalesce(func.sum(BafRefunds.amount), 0))
+        .join(Orders, Orders.id == BafRefunds.order_id)
+        .where(own, Orders.status.in_(DEAD))
+        .correlate(model)
+        .scalar_subquery()
+    )
+    return paid + carried - back - carried_back - taken
 
 
 async def totals(db: AsyncSession, kind: str, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
@@ -751,6 +761,8 @@ async def _move_links(db: AsyncSession, kind: str, keep_id: uuid.UUID, drop_id: 
     await _move_contracts(db, kind, keep_id, drop_id)
     link = Orders.contact_id if kind == "contacts" else Orders.payer_id
     await db.execute(update(Orders).where(link == drop_id).values({link: keep_id}))
+    old = BafOrders.contact_id if kind == "contacts" else BafOrders.company_id
+    await db.execute(update(BafOrders).where(old == drop_id).values({old: keep_id}))
     if kind == "contacts":
         from src.services import chats
 

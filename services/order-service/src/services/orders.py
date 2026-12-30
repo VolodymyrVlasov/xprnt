@@ -35,7 +35,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import bell, clients, designs, imposition, merged, prepress, queue, stock, terms
+from src.services import baf, bell, clients, designs, imposition, merged, prepress, queue, stock, terms
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -400,8 +400,11 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     made = branches.get(b.production_branch_id) if b.production_branch_id else workshop
     if not made or not made.workshop:
         raise bad("Філія не має цеху")
+    old = await baf.convertible(db, b.baf_order_id) if b.baf_order_id else None
     items = [OrderItems(id=uuid.uuid4(), position=n, **await sell(db, user, x)) for n, x in enumerate(b.items)]
-    await check_discount(db, user, items, discount)
+    # the price agreed in BAF is not a discount of the manager
+    agreed = old is not None and total_of(items, discount) >= old.total
+    await check_discount(db, user, items, Decimal(0) if agreed else discount)
     total = total_of(items, discount)
     o = Orders(
         id=uuid.uuid4(), source="O", company_id=seller.id, branch_id=branch.id, production_branch_id=made.id,
@@ -411,6 +414,8 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
         deadline_has_time=b.deadline_has_time, items=items,
     )
     await _set_client(db, o, b.contact_id, b.payer_company_id)
+    if old:
+        baf.take(o, old, discount)
     await _number(db, o)
     name_layouts(o.number, items)
     db.add(o)
@@ -418,6 +423,8 @@ async def create(db: AsyncSession, user: Users, request: Request, b: OrderInput)
     await designs.hold(db, [i.config for i in items])
     await prepress.touch(db, o)
     log(db, o, user, "origin", f"Створено {'розрахунок' if b.as_quote else 'замовлення'} · {CHANNEL[b.channel]}")
+    if old:
+        await baf.converted(db, user, o, old)
     await merged.collect(db, o)
     await queue.documents(db, user, o)
     await db.commit()
@@ -759,5 +766,8 @@ async def related(db: AsyncSession, user: Users, ref: str) -> Related:
         )
     got, back = (money.received, money.refunded) if money else (0, 0)
     fiscalized = money.fiscalized if money else 0
-    summary = {"received": got, "refunded": back, "balance": round(got - back, 2), "fiscalized": fiscalized, "carried": 0}
+    carried = round(money.baf.paid - money.baf.refunded, 2) if money and money.baf else 0
+    if o.baf and prices:
+        tree = [*await baf.related(db, o), *tree]
+    summary = {"received": got, "refunded": back, "balance": round(got - back, 2), "fiscalized": fiscalized, "carried": carried}
     return Related(number=o.number, summary=summary, tree=tree)

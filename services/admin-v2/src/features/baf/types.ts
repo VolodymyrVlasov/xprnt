@@ -1,4 +1,4 @@
-/** Import from BAF (docs/admin-design/specs/39-baf-import.md). Mock contract, to be confirmed with the backend. */
+/** Import from BAF (docs/admin-design/specs/39-baf-import.md). The server: order-service routes/baf.py. */
 import type { Carrier, Group, Supplier } from '@/features/nomenclature/types'
 import type { PaymentMethod } from '@/types'
 
@@ -61,8 +61,8 @@ export interface ItemRowIn {
   rollWidth: number
   /** ₴ in the unit of the group */
   cost: number
-  /** sheets, pieces or running metres */
-  stock: number
+  /** sheets, pieces or running metres; null — the file has no column of the stock */
+  stock: number | null
   /** a roll, m */
   rollLengthM: number
 }
@@ -91,17 +91,55 @@ export interface OrderRowIn {
   open: boolean
   lines: BafLine[]
 }
-export interface ImportBody {
+/** what of the files is written */
+export interface ImportLists {
   clients: ClientRow[]
   suppliers: { key: string; name: string }[]
   items: ItemRowIn[]
   orders: OrderRowIn[]
 }
+export interface ImportBody extends ImportLists {
+  /** one for one set of rows: sent twice, it is written once */
+  key: string
+  /** names of the files, for the list of imports */
+  files: string[]
+}
 export interface ImportCount {
   created: number
   updated: number
+  /** already the same here */
+  same: number
+  /** left out by the server, the reason is in the notes */
+  skipped: number
 }
-export type ImportResult = Record<keyof ImportBody, ImportCount>
+export type ImportCounts = Record<keyof ImportLists, ImportCount>
+export type NoteKind = 'change' | 'kept' | 'warning' | 'skipped'
+export interface ImportNote {
+  list: keyof ImportLists
+  code: string
+  title: string
+  kind: NoteKind
+  text: string
+}
+/** of an import, or of what it would do (/baf/preview) */
+export interface ImportResult extends ImportCounts {
+  id: string | null
+  /** how many notes of every kind; `notes` are the first of them */
+  totals: Partial<Record<NoteKind, number>>
+  notes: ImportNote[]
+  /** where the stock goes, when there are several branches */
+  branch: string | null
+}
+export interface ImportInfo extends ImportCounts {
+  id: string
+  at: string
+  author: string
+  files: string[]
+  undoneAt: string | null
+  undoneBy: string | null
+  /** only the last one */
+  canUndo: boolean
+}
 
 // ---------------------------------------------------------------- an old order
 

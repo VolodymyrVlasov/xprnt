@@ -84,6 +84,11 @@ class Orders(TimestampMixin, Base):
     origin_id: Mapped[Optional[uuid.UUID]] = mapped_column("originId", Uuid, ForeignKey("orders.id"), index=True, nullable=True)
     reprint: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
 
+    # made from an old order of BAF: {id, number, method, discount}; `baf_paid` — what the client had paid there.
+    # It is received, but is not a payment of the program: it was counted and fiscalized in BAF
+    baf: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+    baf_paid: Mapped[Decimal] = mapped_column("bafPaid", Money, default=0, server_default="0", nullable=False)
+
     items: Mapped[list["OrderItems"]] = relationship(
         order_by="OrderItems.position", cascade="all, delete-orphan", lazy="selectin"
     )

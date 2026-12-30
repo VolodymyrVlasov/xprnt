@@ -83,7 +83,7 @@ async def dues(db: AsyncSession, buyers: Iterable[uuid.UUID]) -> list[tuple[Orde
         select(OrderPayments.order_id.label("order"), func.sum(OrderPayments.amount).label("sum"))
         .where(OrderPayments.canceled.is_(None)).group_by(OrderPayments.order_id).subquery()
     )
-    left = Orders.total - func.coalesce(paid.c.sum, 0)
+    left = Orders.total - func.coalesce(paid.c.sum, 0) - Orders.baf_paid
     q = select(Orders, left).outerjoin(paid, paid.c.order == Orders.id).order_by(Orders.created_at)
     found = await db.execute(q.where(of_buyers(Orders, ids), Orders.status.not_in(NOT_SOLD), left > 0))
     return [(o, cents(due)) for o, due in found.all()]
@@ -116,7 +116,7 @@ async def start_blocks(db: AsyncSession, orders: Iterable[Orders]) -> dict[uuid.
             out[o.id] = Block(NO_MONEY)
         elif v.pay["kind"] == "prepay":
             out[o.id] = Block("Немає оплати (за договором передоплата 100 %)")
-        elif v.pay["kind"] == "parts" and cents(got.get(o.id, 0)) < (need := cents(o.total * v.pay["advance"] / 100)):
+        elif v.pay["kind"] == "parts" and cents(got.get(o.id, 0)) + cents(o.baf_paid or 0) < (need := cents(o.total * v.pay["advance"] / 100)):
             out[o.id] = Block(f"Наперед потрібно {money_text(need)} ({v.pay['advance']} %)")
         elif debt.get(buyer_of(o), ZERO) > cents(v.terms["limit"]):
             out[o.id] = Block(limit_text(debt[buyer_of(o)], v.terms["limit"]), admin_may=True)

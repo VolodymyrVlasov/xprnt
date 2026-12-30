@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.baf import BafRefunds
 from src.models.money import PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.user import Users
@@ -13,7 +14,7 @@ from src.schemas.money import ReturnInput
 from src.services import acquiring
 from src.services.access import utcnow
 from src.services.order_base import METHOD, cents, log, money_text, next_number, split_sum
-from src.services.order_money import follow_money, posting_of, refunds_of
+from src.services.order_money import baf_method, baf_refunds, follow_money, needs_receipt, posting_of, refunds_of
 from src.services.order_states import stage
 from src.services.receipts import draft, need_cash, receipt_line, register_of, send
 from src.services.staff import bad, conflict
@@ -46,8 +47,11 @@ async def returnable(db: AsyncSession, o: Orders) -> dict[str, Any]:
     """The receipts are split by the items: a discount of the order falls on all of them."""
     all_ = await _receipts(db, o)
     sales = [r for r in all_ if r.kind == "sale" and r.state == "done"]
-    back = [line for r in all_ if r.kind == "return" for line in r.returned or []]
-    values = split_sum(sum((cents(r.amount) for r in sales), ZERO), [cents(i.price) - cents(i.discount) for i in o.items])
+    old = (await baf_refunds(db, [o.id])).get(o.id, [])
+    carried = cents(o.baf_paid or 0)
+    # a return of money of BAF without a receipt keeps its lines itself
+    back = [line for r in [*(x for x in all_ if x.kind == "return"), *old] for line in r.returned or []]
+    values = split_sum(sum((cents(r.amount) for r in sales), carried), [cents(i.price) - cents(i.discount) for i in o.items])
     lines = []
     for i, value in zip(o.items, values):
         mine = [x for x in back if x["itemId"] == str(i.id)]
@@ -58,6 +62,11 @@ async def returnable(db: AsyncSession, o: Orders) -> dict[str, Any]:
             "rest": max(ZERO, value * left / i.qty - spent), "made": made_state(o.canceled_from or o.status, i.ready),
         })
     sources = [{"id": r.id, "number": r.number, "method": r.method, "left": left_of(r, all_)} for r in sales]
+    if carried:
+        sources.append({
+            "id": "baf", "number": o.baf["number"], "method": baf_method(o),
+            "left": max(ZERO, carried - sum((cents(x.amount) for x in old), ZERO)), "baf": True,
+        })
     return {
         "orderId": o.id, "number": o.number, "left": sum((s["left"] for s in sources), ZERO), "lines": lines,
         "sources": [s for s in sources if s["left"] > 0],
@@ -157,10 +166,14 @@ async def return_order(db: AsyncSession, who: Users, o: Orders, b: ReturnInput) 
         q = select(Receipts).where(Receipts.key == b.key, Receipts.kind == "return", Receipts.order_id == o.id)
         if same := list((await db.execute(q)).scalars()):
             return same
+        q = select(BafRefunds.id).where(BafRefunds.key == b.key, BafRefunds.order_id == o.id)
+        if (await db.execute(q.limit(1))).first():
+            return []
     base = await returnable(db, o)
     if base["left"] <= 0:
         sold = select(Receipts.id).where(Receipts.order_id == o.id, Receipts.kind == "sale", Receipts.state == "done")
-        raise conflict("Чек уже повернено" if (await db.execute(sold.limit(1))).first() else "Чека продажу немає")
+        returned = (await db.execute(sold.limit(1))).first() or (await baf_refunds(db, [o.id]))
+        raise conflict("Чек уже повернено" if returned else "Чека продажу немає")
     total, lines = _chosen(base, b)
     plan, rest = [], total
     for s in base["sources"]:
@@ -173,7 +186,9 @@ async def return_order(db: AsyncSession, who: Users, o: Orders, b: ReturnInput) 
         await need_cash(db, await register_of(db, o.company_id, o.branch_id, lock=True), cash)
     by_method: dict[str, Decimal] = {}
     for s, part in plan:
-        by_method[s["method"]] = by_method.get(s["method"], ZERO) + part
+        # what was paid in BAF is not known to the service of today: it is given back by hand
+        if not s.get("baf"):
+            by_method[s["method"]] = by_method.get(s["method"], ZERO) + part
     needs = {i: part for m, amount in by_method.items() if m in acquiring.SERVICES for i, part in await _parts(db, o, m, amount)}
     if needs and not await acquiring.give_back(db, who, o, b.model_dump(mode="json"), needs):
         # the service has given it back; the order may have changed meanwhile, so everything is checked again
@@ -182,12 +197,24 @@ async def return_order(db: AsyncSession, who: Users, o: Orders, b: ReturnInput) 
     made = []
     for s, part in plan:
         mine = _take(lines, part)
-        await _refund(db, who, o, s["method"], part, b.reason)
-        sale = sales[s["id"]]
+        returned = [{**x, "sum": float(x["sum"])} for x in mine]
+        old = s.get("baf")
+        receipt = needs_receipt(s["method"])
+        if old:
+            db.add(BafRefunds(
+                id=uuid.uuid4(), key=b.key, number=f"ПП-{await next_number(db, 'ПП'):05d}", order_id=o.id, company_id=o.company_id,
+                method=s["method"], amount=part, at=utcnow(), posting=posting_of(who, b.reason), returned=[] if receipt else returned,
+            ))
+        else:
+            await _refund(db, who, o, s["method"], part, b.reason)
+        if not receipt:
+            continue
+        sale = None if old else sales[s["id"]]
         r = draft(
-            who, b.reason, key=b.key, kind="return", company_id=sale.company_id, branch_id=sale.branch_id, order_id=o.id,
-            source_id=sale.id, method=s["method"], amount=part, comment=b.comment,
-            returned=[{**x, "sum": float(x["sum"])} for x in mine],
+            who, b.reason, key=b.key, kind="return", company_id=sale.company_id if sale else o.company_id,
+            branch_id=sale.branch_id if sale else o.branch_id, order_id=o.id,
+            source_id=sale.id if sale else None, baf=s["number"] if old else None, method=s["method"], amount=part, comment=b.comment,
+            returned=returned,
             lines=[receipt_line(x["name"], x["quantity"] or 1, x["sum"]) for x in mine],
         )
         db.add(r)

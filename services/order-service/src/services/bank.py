@@ -369,7 +369,7 @@ async def _goals(db: AsyncSession, refs: Iterable[str]) -> dict[str, Goal]:
 
 async def _received(db: AsyncSession, o: Orders) -> Decimal:
     q = select(func.coalesce(func.sum(OrderPayments.amount), 0)).where(OrderPayments.order_id == o.id, OrderPayments.canceled.is_(None))
-    return cents((await db.execute(q)).scalar_one())
+    return cents((await db.execute(q)).scalar_one()) + cents(o.baf_paid or 0)
 
 
 async def _due(db: AsyncSession, x: Goal) -> Decimal:

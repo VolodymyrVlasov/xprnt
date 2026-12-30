@@ -2,7 +2,7 @@
  * Import from BAF over the mock data, without HTTP. Records are recognised by the code of BAF; what is already in
  * the system is only filled in, so nothing typed by a person is lost. Old orders touch neither money nor stock.
  */
-import type { BafIndex, BafOrder, BafOrderView, ClientRow, ImportBody, ImportResult, ItemRowIn, OrderRowIn } from '@/features/baf/types'
+import type { BafIndex, BafOrder, BafOrderView, ClientRow, ImportLists, ItemRowIn, OrderRowIn } from '@/features/baf/types'
 import { orderKey } from '@/features/baf/values'
 import type { Item, Supplier } from '@/features/nomenclature/types'
 import type { Order } from '@/types'
@@ -100,15 +100,16 @@ function supplierId(nom: BafNom, name: string): string | null {
 function writeItem(nom: BafNom, r: ItemRowIn): boolean {
   const s = nom.state
   const old = s.items.find((i) => i.bafCode === r.bafCode)
-  const roll = (id: number, width: number) => ({ id: `r-${id}-baf`, branchId: MAIN_BRANCH, no: `R-${String(id).padStart(4, '0')}`, width, lengthM: Math.max(r.rollLengthM, r.stock), restMp: r.stock, openedAt: null, status: 'new' as const })
+  const roll = (id: number, width: number) => ({ id: `r-${id}-baf`, branchId: MAIN_BRANCH, no: `R-${String(id).padStart(4, '0')}`, width, lengthM: Math.max(r.rollLengthM, r.stock ?? 0), restMp: r.stock ?? 0, openedAt: null, status: 'new' as const })
   if (old) {
     old.cost = { value: r.cost, currency: 'UAH' }
     old.supplierId ??= supplierId(nom, r.supplier)
+    if (r.stock === null) return false
     if (old.carrier === 'sheet' && old.sizes[0]) old.sizes[0].stock = r.stock
     if (old.carrier === 'roll' && old.rollWidths[0]) {
       old.rollWidths[0].restMp = r.stock
       // the rolls opened here are counted by the documents, only the imported one follows BAF
-      s.rolls[old.id] = [...(s.rolls[old.id] ?? []).filter((x) => x.id !== `r-${old.id}-baf`), ...(r.stock > 0 ? [roll(old.id, old.rollWidths[0].width)] : [])]
+      s.rolls[old.id] = [...(s.rolls[old.id] ?? []).filter((x) => x.id !== `r-${old.id}-baf`), ...((r.stock ?? 0) > 0 ? [roll(old.id, old.rollWidths[0].width)] : [])]
     }
     return false
   }
@@ -125,14 +126,14 @@ function writeItem(nom: BafNom, r: ItemRowIn): boolean {
     // prices, machines and coatings come from the group
     tiers: null,
     finishing: null,
-    sizes: r.carrier === 'sheet' ? [{ id: 's0', w: r.w, h: r.h, stock: r.stock }] : [],
-    rollWidths: r.carrier === 'roll' ? [{ id: `w${r.rollWidth}`, width: r.rollWidth, lengthM: r.rollLengthM, restMp: r.stock }] : [],
+    sizes: r.carrier === 'sheet' ? [{ id: 's0', w: r.w, h: r.h, stock: r.stock ?? 0 }] : [],
+    rollWidths: r.carrier === 'roll' ? [{ id: `w${r.rollWidth}`, width: r.rollWidth, lengthM: r.rollLengthM, restMp: r.stock ?? 0 }] : [],
     roll: null,
     dryHours: null,
     underOrder: false,
     bafCode: r.bafCode,
   }
-  if (r.carrier === 'roll' && r.stock > 0) s.rolls[id] = [roll(id, r.rollWidth)]
+  if (r.carrier === 'roll' && (r.stock ?? 0) > 0) s.rolls[id] = [roll(id, r.rollWidth)]
   s.items.push(item)
   return true
 }
@@ -153,7 +154,7 @@ function writeOrder(db: BafDb, r: OrderRowIn, done: Map<string, Written>, known:
 }
 
 /** clients, then nomenclature, then orders: each next list refers to the previous ones */
-export function importBaf(db: BafDb, nom: BafNom, body: ImportBody, at: Date): ImportResult {
+export function importBaf(db: BafDb, nom: BafNom, body: ImportLists, at: Date): Record<keyof ImportLists, { created: number; updated: number }> {
   const since = `${String(at.getMonth() + 1).padStart(2, '0')}.${at.getFullYear()}`
   const done = new Map<string, Written>()
   const count = (made: boolean[]) => ({ created: made.filter(Boolean).length, updated: made.filter((x) => !x).length })

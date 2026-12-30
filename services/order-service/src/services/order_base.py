@@ -221,6 +221,7 @@ def order_values(o: Orders, prices: bool, edo: set[uuid.UUID]) -> dict[str, Any]
             "canceled_from", "auto_started",
         )},
         **at,
+        "baf": {**o.baf, "paid": float(o.baf_paid) if prices else 0, "discount": o.baf.get("discount", 0) if prices else 0} if o.baf else None,
         "order_number_id": o.number_id,
         "super_order_id": o.super_order,
         "customer_id": o.payer_id or o.contact_id,

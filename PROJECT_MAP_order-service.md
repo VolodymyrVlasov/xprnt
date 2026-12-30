@@ -72,6 +72,12 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/services/bank.py | Allocation, hints, refunds, payouts of LiqPay and monopay, the journal and the accounts |
 | src/services/bank_rules.py | Numbers of orders, fees and days in the purpose of a payment |
 | src/services/order_journal.py | Filters (also `paid_from`, `paid_to`, `seller` for reports), tabs, facets, counters, «Потребують уваги» |
+| src/models/baf.py, src/schemas/baf.py | `baf_imports`, `baf_import_rows`, `baf_links`, `baf_orders`, `baf_refunds`; JSON of the import wizard |
+| src/routes/baf.py | Import from BAF and old orders: `/baf/*` |
+| src/services/baf_import.py, src/services/baf_undo.py | Writing the lists of the wizard (preview is the same code without commit); cancelling the last import |
+| src/services/baf.py | Old orders: lists, views, turning one into a usual order |
+| src/services/search.py, src/routes/search.py | Global search: clients, orders (old ones too), ТТН, products |
+| tests/test_baf.py | Import and cancelling beside hand-entered records, money of old orders, search, rights |
 | src/services/analytics.py, src/routes/analytics.py | Reports and widgets counted from orders, payments, refunds, chats; revenue plan |
 | src/services/dashboard.py | Layout of the dashboard of an employee |
 | tests/test_analytics.py | Every report against an independent count over 400 random orders; rights. Also run it with `TEST_DB_URL` |
@@ -276,6 +282,17 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 
 A balance is changed only with documents, under one lock. `stock` and `reserved` in the JSON of nom_items are not read any more.
 
+### BAF (30.12.2026)
+| Table | Contents |
+|---|---|
+| baf_imports | journal of imports: unique key of the wizard, files, result, undoneAt |
+| baf_import_rows | every record an import created or changed (`before`, `after`) — what cancelling works from |
+| baf_links | (kind, code of BAF) → record here; `data` is what BAF gave last time |
+| baf_orders | old orders, unique (number, day); `orderId` — the usual order made from it |
+| baf_refunds | money paid in BAF and given back here |
+
+Added columns: `orders.baf`, `orders.bafPaid` (0), `receipts.baf`.
+
 ## Enums
 States of an order are strings, see `src/services/order_states.py`. No enum types in the database.
 
@@ -473,7 +490,19 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /api/v1/users/{user_id} | get_user | Yes | any |
 | PUT | /api/v1/users/{user_id} | update_user_route | Yes | any |
 
+### Import from BAF and search (30.12.2026, camelCase)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | /baf/preview, /baf/import | admin, right `orders` | the lists of the wizard; preview writes nothing; the same key is written once |
+| GET | /baf/index, /baf/imports | admin | codes, phones and groups for the check; past imports |
+| POST | /baf/imports/{id}/undo | admin | only the last one and only while its records are untouched (409) |
+| GET | /baf/orders?open=1, /baf/orders/{id} | admin, manager with prices | old orders |
+| GET | /search?q&limit | staff, by rights and branches | from 4 characters |
+
+`POST /orders` takes `baf_order_id`: a second order from the same old one is 409.
+
 ## Business logic summary
+- **BAF (`services/{baf_import,baf_undo,baf}.py`):** what a person changed here is not overwritten by a later import. Money paid in BAF (`orders.bafPaid`) counts as received, but is not a payment or a receipt and is not in the cash desk, the bank or the income; its refunds lower the income of the year. No relationship() between the models: flush before a row that needs a foreign key.
 - **Sign-in (`services/access.py`):** every login ends in `sign_in`: a row in user_sessions, its id is `sid` of the tokens. `get_current_user` checks the session and `isActive` on each request, so access closes at once (design-service reads only the token: up to 30 min). 5 wrong passwords → 15 min (Redis `login_fail:<email>`).
 - **Link:** JWT type `link` with a nonce stored in employees; one use, 7 days.
 - **First admin (`seeds.py`):** while no admin has a password, the start prints a one-time link (ADMIN_EMAIL, ADMIN_URL); later `python -m src.admin_link EMAIL`. The old password of admin@xprnt.com is removed by the migration.
@@ -559,7 +588,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a4c7e2b95d38 | f1b6d3a80c94 | revenue_plans, dashboard_views; only two new tables |
 | a7e4c2f19d63 | a4c7e2b95d38 | contracts, addenda, templates, offer versions, super_orders and their tables; empty columns of orders, order_payments, bank_allocations, issued_forms; checked on bases filled at b812cee; going back stops while there are contracts or super-orders |
 | 616405452556 | a7e4c2f19d63 | design_files, designs, garment_templates; only new tables |
-| a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 (head) |
+| a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 |
+| c3f8a5d16e42 | a6122537576c | baf_* tables; empty columns of orders and receipts; checked on a filled base (head) |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
@@ -574,11 +604,12 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 ## What is NOT implemented
 | Feature | Status |
 |---|---|
+| BAF: import in the background, a new group of nomenclature from the import, OData | not made; column names of the real BAF are not checked |
 | Sending through Вчасно.ЕДО, contracts and invoices too | refused with a reason |
 | Nova Poshta: changes after the dispatch, contract payment, cash on delivery | not made; cash on delivery is refused by the owner |
 | Email notifications | only «Чати» and messages about orders, from the mailbox of «Модулі» |
 | Sending of messages, use of the discount limit | the settings are stored; orders use them in their step |
-| Modules: WhatsApp, Viber, Instagram, BAF | not supported yet; AI in the chats answers nothing |
+| Modules: WhatsApp, Viber, Instagram | not supported yet; AI in the chats answers nothing |
 | Search in ЄДР | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
 | Stock: barcodes, reasons in «Довідники», the company that owns the stock | not decided |

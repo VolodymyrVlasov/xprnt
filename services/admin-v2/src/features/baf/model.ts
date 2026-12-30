@@ -7,7 +7,7 @@ import type { Mapping } from '@/features/import/columns'
 import type { Group, Item, Unit } from '@/features/nomenclature/types'
 import { formatPhone, normalizePhone, phoneValid } from '@/lib/phone'
 
-import type { BafIndex, BafKind, BafLine, ClientRow, CompanyPart, ContactPart, ImportBody, ItemRowIn, MergeTarget, OrderRowIn } from './types'
+import type { BafIndex, BafKind, BafLine, ClientRow, CompanyPart, ContactPart, ImportLists, ItemRowIn, MergeTarget, OrderRowIn } from './types'
 import { amount, dateOf, documentOf, isClosed, isLegal, isPack, isRollUnit, isService, isSoleTrader, isSquare, isWalkIn, methodOf, orderKey, packOf, personOf, phonesOf, rollWidthOf, round, sheetOf } from './values'
 
 export type RowState = 'new' | 'update' | 'check' | 'double' | 'error' | 'skip'
@@ -66,6 +66,8 @@ export interface ItemDraft {
   /** ₴ and quantity in the unit of BAF */
   bafCost: number | null
   bafStock: number
+  /** the file has a column of the stock */
+  hasStock: boolean
   /** typed over the calculated ones */
   cost: number | null
   stock: number | null
@@ -205,6 +207,7 @@ function itemDraft(r: Raw, key: string, guess: (name: string) => string | null, 
     pack,
     bafCost: amount(r.cost ?? ''),
     bafStock: amount(r.stock ?? '') ?? 0,
+    hasStock: r.stock !== undefined,
     cost: null,
     stock: null,
     checked: false,
@@ -427,7 +430,7 @@ const sameWords = (d: ItemDraft, nom: NomIndex) => {
   return words(nom.groups.find((g) => g.id === d.groupId)?.name ?? '').every((w) => text.includes(w))
 }
 
-const itemRow = ({ d, cost, stock }: CheckedItem): ItemRowIn => ({ key: d.key, bafCode: d.code, name: d.name, article: d.article, supplier: d.supplier, groupId: d.groupId ?? '', carrier: d.carrier, w: d.w, h: d.h, rollWidth: d.rollWidth, cost, stock, rollLengthM: d.carrier === 'roll' ? d.per || 50 : 0 })
+const itemRow = ({ d, cost, stock }: CheckedItem): ItemRowIn => ({ key: d.key, bafCode: d.code, name: d.name, article: d.article, supplier: d.supplier, groupId: d.groupId ?? '', carrier: d.carrier, w: d.w, h: d.h, rollWidth: d.rollWidth, cost, stock: d.hasStock || d.stock !== null ? stock : null, rollLengthM: d.carrier === 'roll' ? d.per || 50 : 0 })
 
 // ---------------------------------------------------------------- check: orders
 
@@ -492,7 +495,7 @@ export function checkAll(d: Drafts, ix: BafIndex, picks: Picks): Checked {
   const clients = checkClients(d.clients, ix, picks)
   return { clients, items: checkItems(d.items, ix, picks), orders: checkOrders(d.orders, clients, ix, picks) }
 }
-export const bodyOf = (c: Checked): ImportBody => ({
+export const bodyOf = (c: Checked): ImportLists => ({
   clients: c.clients.filter((x) => x.on && x.make !== 'supplier').map(clientRow),
   suppliers: c.clients.filter((x) => x.on && x.make === 'supplier').map((x) => ({ key: x.d.key, name: x.d.company.name })),
   items: c.items.filter((x) => x.on).map(itemRow),

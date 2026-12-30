@@ -12,12 +12,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.baf import BafRefunds
 from src.models.merged import SuperOrderPayments
 from src.models.money import MoneyConnections, PaymentRefunds, Receipts
 from src.models.order import OrderPayments, Orders
 from src.models.staff import OwnCompanies
 from src.models.user import Users
-from src.schemas.order import OrderMoney, Payment, PaymentInput, Receipt, Refund
+from src.schemas.order import BafMoney, OrderMoney, Payment, PaymentInput, Receipt, Refund
 from src.services import bell, modules, queue, terms
 from src.services.access import aware, full_name, utcnow
 from src.services.order_base import METHOD, cents, log, moment_text, money_text, next_number, own_companies, short_name, takes
@@ -38,14 +39,32 @@ async def payments_of(db: AsyncSession, order_id: uuid.UUID) -> list[OrderPaymen
     return list((await db.execute(q)).scalars())
 
 
+def baf_method(o: Orders) -> str:
+    """How the client had paid in BAF: the money goes back this way."""
+    return (o.baf or {}).get("method") or o.payment_method or "cash"
+
+
+async def baf_refunds(db: AsyncSession, order_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, list[BafRefunds]]:
+    out: dict[uuid.UUID, list[BafRefunds]] = {}
+    q = select(BafRefunds).where(BafRefunds.order_id.in_(list(order_ids))).order_by(BafRefunds.at, BafRefunds.number)
+    for r in (await db.execute(q)).scalars():
+        out.setdefault(r.order_id, []).append(r)
+    return out
+
+
 async def received(db: AsyncSession, order_id: uuid.UUID) -> Decimal:
+    """Payments of the program and what the client had paid in BAF before."""
     q = select(func.coalesce(func.sum(OrderPayments.amount), 0))
-    return cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
+    got = cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
+    carried = (await db.execute(select(Orders.baf_paid).where(Orders.id == order_id))).scalar_one_or_none()
+    return got + cents(carried or 0)
 
 
 async def refunded(db: AsyncSession, order_id: uuid.UUID) -> Decimal:
     q = select(func.coalesce(func.sum(PaymentRefunds.amount), 0)).join(OrderPayments, OrderPayments.id == PaymentRefunds.payment_id)
-    return cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
+    back = cents((await db.execute(q.where(OrderPayments.order_id == order_id, OrderPayments.canceled.is_(None)))).scalar_one())
+    q = select(func.coalesce(func.sum(BafRefunds.amount), 0)).where(BafRefunds.order_id == order_id)
+    return back + cents((await db.execute(q)).scalar_one())
 
 
 async def income_of(db: AsyncSession, companies: list[OwnCompanies], year: int) -> dict[uuid.UUID, Decimal]:
@@ -60,8 +79,11 @@ async def income_of(db: AsyncSession, companies: list[OwnCompanies], year: int) 
     q = select(OrderPayments.company_id, func.sum(PaymentRefunds.amount)).group_by(OrderPayments.company_id)
     q = q.join(PaymentRefunds, PaymentRefunds.payment_id == OrderPayments.id)
     back = dict((await db.execute(q.where(live, PaymentRefunds.at >= start, PaymentRefunds.at < end))).tuples().all())
+    # money paid in BAF was counted there; given back here, it leaves the income of the year
+    q = select(BafRefunds.company_id, func.sum(BafRefunds.amount)).where(BafRefunds.at >= start, BafRefunds.at < end)
+    old = dict((await db.execute(q.group_by(BafRefunds.company_id))).tuples().all())
     other = {c.id: c.other_income["amount"] if c.other_income["year"] == year else 0 for c in companies}
-    return {c.id: cents(got.get(c.id, 0)) - cents(back.get(c.id, 0)) + cents(other[c.id]) for c in companies}
+    return {c.id: cents(got.get(c.id, 0)) - cents(back.get(c.id, 0)) - cents(old.get(c.id, 0)) + cents(other[c.id]) for c in companies}
 
 
 def payment_out(p: OrderPayments, refunds: Iterable[PaymentRefunds] = ()) -> Payment:
@@ -73,7 +95,7 @@ def payment_out(p: OrderPayments, refunds: Iterable[PaymentRefunds] = ()) -> Pay
 def receipt_values(r: Receipts) -> dict[str, Any]:
     keys = (
         "id", "tag", "number", "kind", "state", "company_id", "branch_id", "shift_id", "order_id", "method", "amount", "posting",
-        "outside", "error", "attempts", "source_id", "returned", "comment",
+        "outside", "error", "attempts", "source_id", "returned", "comment", "baf",
     )
     return {**{k: getattr(r, k) for k in keys}, "at": aware(r.at), "sent_at": r.sent_at and aware(r.sent_at)}
 
@@ -106,14 +128,17 @@ async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]
         receipts[r.order_id].append(r)
     refunds = await refunds_of(db, [p.id for ps in payments.values() for p in ps])
     under = await terms.valid(db, {terms.buyer_of(o) for o in orders})
+    given = await baf_refunds(db, ids)
     out = []
     for o in orders:
         company = companies[o.company_id]
         live = [p for p in payments[o.id] if not p.canceled]
         back = {p.id: sum((cents(r.amount) for r in refunds.get(p.id, [])), ZERO) for p in live}
-        got = sum((cents(p.amount) for p in live), ZERO)
+        carried = cents(o.baf_paid or 0)
+        carried_back = sum((cents(r.amount) for r in given.get(o.id, [])), ZERO)
+        got = sum((cents(p.amount) for p in live), carried)
         need = sum((cents(p.amount) - back[p.id] for p in live if needs_receipt(p.method)), ZERO)
-        done = sum(((-1 if r.kind == "return" else 1) * cents(r.amount) for r in receipts[o.id] if r.state == "done"), ZERO)
+        done = sum(((-1 if r.kind == "return" else 1) * cents(r.amount) for r in receipts[o.id] if r.state == "done" and not r.baf), ZERO)
         out.append(
             OrderMoney(
                 order_id=o.id,
@@ -126,12 +151,13 @@ async def money_many(db: AsyncSession, orders: list[Orders]) -> list[OrderMoney]
                 on_contract=terms.on_contract(under.get(terms.buyer_of(o))),
                 total=o.total,
                 received=got,
-                refunded=sum(back.values(), ZERO),
+                refunded=sum(back.values(), carried_back),
                 due=max(ZERO, cents(o.total) - got),
                 fiscalized=done,
                 missing=max(ZERO, need - done),
                 payments=[payment_out(p, refunds.get(p.id, [])) for p in payments[o.id]],
                 receipts=[Receipt(**receipt_values(r)) for r in receipts[o.id]],
+                baf=BafMoney(number=o.baf["number"], paid=carried, refunded=carried_back, method=baf_method(o)) if carried else None,
             )
         )
     return out
