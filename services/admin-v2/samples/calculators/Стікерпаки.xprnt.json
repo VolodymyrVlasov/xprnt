@@ -1,0 +1,421 @@
+{
+ "format": "xprnt-calculator",
+ "version": 1,
+ "product": {
+  "name": "Стікерпаки",
+  "categoryId": "cat-sticker",
+  "templateKey": "sticker",
+  "description": "",
+  "icon": null,
+  "params": [
+   {
+    "type": "size",
+    "fields": {
+     "width": {
+      "enabled": true,
+      "min": 20,
+      "max": 420,
+      "step": 1
+     },
+     "height": {
+      "enabled": true,
+      "min": 20,
+      "max": 420,
+      "step": 1
+     },
+     "diameter": {
+      "enabled": false,
+      "min": 20,
+      "max": 300,
+      "step": 1
+     },
+     "radius": {
+      "enabled": false,
+      "min": 1,
+      "max": 50,
+      "step": 1
+     }
+    },
+    "presets": [
+     {
+      "name": "A6",
+      "width": 105,
+      "height": 148,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "A5",
+      "width": 148,
+      "height": 210,
+      "diameter": 0,
+      "radius": 0
+     },
+     {
+      "name": "A4",
+      "width": 210,
+      "height": 297,
+      "diameter": 0,
+      "radius": 0
+     }
+    ],
+    "defaultPreset": 0,
+    "allowCustom": true
+   },
+   {
+    "type": "material",
+    "groups": [
+     {
+      "groupId": "g-raflatac",
+      "excludedItemIds": []
+     }
+    ],
+    "defaultItemId": 3300,
+    "onlyInStock": false,
+    "showStock": true
+   },
+   {
+    "type": "print",
+    "disabledOptionKeys": [],
+    "order": [],
+    "defaultOptionKey": "CMYK 4+0",
+    "required": true
+   },
+   {
+    "type": "cut",
+    "disabledOptionKeys": [
+     "Kiss-cut",
+     "Die-cut"
+    ],
+    "order": [],
+    "defaultOptionKey": "Стікерпак",
+    "required": true
+   },
+   {
+    "type": "coating",
+    "disabledItemIds": [],
+    "order": [],
+    "allowDifferentSides": false,
+    "defaultItemId": null
+   },
+   {
+    "type": "custom",
+    "groups": [
+     {
+      "groupId": "g-personal",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": true,
+      "repeatable": false,
+      "options": []
+     },
+     {
+      "groupId": "g-numbering",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "item",
+      "askCount": false,
+      "maxCount": 10,
+      "defaultCount": 1,
+      "dataFile": true,
+      "repeatable": false,
+      "options": []
+     },
+     {
+      "groupId": "g-handwork",
+      "excludedItemIds": [],
+      "defaultItemId": null,
+      "per": "order",
+      "askCount": true,
+      "maxCount": 8,
+      "defaultCount": 1,
+      "dataFile": false,
+      "repeatable": false,
+      "options": []
+     }
+    ]
+   },
+   {
+    "type": "quantity",
+    "min": 10,
+    "max": 100000,
+    "step": 10,
+    "default": 100,
+    "multiRun": {
+     "enabled": true,
+     "presets": [
+      100,
+      500,
+      1000
+     ]
+    }
+   },
+   {
+    "type": "sets",
+    "min": 1,
+    "max": 1000,
+    "step": 1,
+    "default": 1,
+    "multiRun": {
+     "enabled": false,
+     "presets": []
+    }
+   }
+  ],
+  "calculation": {
+   "code": "// Результат розрахунку: усі поля видно в картці «Результат»\nconst result = {\n  perSheet: 0,\n  sheets: 0,\n  items: 0,\n  material: 0,\n  print: 0,\n  coatingFront: 0,\n  cut: 0,\n  minCut: 0,\n  custom: []\n};\n\n// Наліпок на аркуші: для кола ширина і висота дорівнюють діаметру\nlet itemWidth = width + bleed * 2;\nlet itemHeight = height + bleed * 2;\nif (diameter) {\n  itemWidth = diameter + bleed * 2;\n  itemHeight = diameter + bleed * 2;\n}\nresult.perSheet = itemsPerSheet(itemWidth, itemHeight, material, gap, margin);\n\n// Прямокутні kiss-cut: наліпки впритул, сусідні мають спільну лінію різу\nlet grid = null;\nif (cut && cut.type === \"kiss\" && !diameter && !radius) {\n  grid = gridPerSheet(width, height, material, bleed, margin);\n  result.perSheet = grid.columns * grid.rows;\n}\n\n// Приладка, аркуші: лише якщо є двосторонній друк або покриття\nlet extraSheets = 0;\nif (print.sides === 2 || coatingFront) {\n  extraSheets = makeready;\n}\n\n// Аркушів і наліпок на тираж\nresult.sheets = (Math.ceil(quantity / result.perSheet) + extraSheets) * sets;\nconst printedItems = Math.ceil(quantity / result.perSheet) * result.perSheet * sets;\nresult.items = quantity * sets;\nif (cut && cut.type === \"kiss\") {\n  // Kiss-cut видають аркушами: кількість кратна аркушу, вгору\n  result.items = printedItems;\n}\n\n// Матеріал, аркуші\nresult.material = result.sheets;\n\n// Друк, кліки\nresult.print = result.sheets * clicksPerSheet(print, material);\n\n// Покриття, аркуші: лише лице\nif (coatingFront) {\n  result.coatingFront = result.sheets;\n}\n\n// Порізка, метри контуру: якщо дешевше мінімальної — береться мінімальна\nif (cut) {\n  let itemMeters = 0;\n  if (cut.type === \"pack\") {\n    // Стікерпак: метри на пак за сумою сторін\n    const sides = width + height;\n    itemMeters = 1.4;\n    if (sides >= 255) { itemMeters = 1.8; }\n    if (sides >= 360) { itemMeters = 2.2; }\n    if (sides >= 510) { itemMeters = 2.8; }\n    if (sides >= 720) { itemMeters = 3.5; }\n  } else if (grid) {\n    // Лінії сітки виходять за крайні наліпки на 1 мм з кожного боку; метри на одну наліпку\n    const vertical = (grid.columns + 1) * (grid.rows * grid.height + 2);\n    const horizontal = (grid.rows + 1) * (grid.columns * grid.width + 2);\n    itemMeters = (vertical + horizontal) / 1000 / result.perSheet;\n  } else {\n    itemMeters = contourLength(width, height, diameter, radius);\n    if (cut.type === \"die\") {\n      // Другий контур: підкладка, на 1 мм далі з кожного боку\n      if (diameter) {\n        itemMeters += contourLength(0, 0, diameter + 2, 0);\n      } else {\n        itemMeters += contourLength(width + 2, height + 2, 0, radius ? radius + 1 : 0);\n      }\n    }\n  }\n  // Ріжуться повні аркуші. Вгору до 1 м; round прибирає похибку дробів, щоб рівні 140 м не стали 141\n  const cutMeters = Math.ceil(Math.round(itemMeters * printedItems * 1000) / 1000);\n  const cutCost = getPrice(cut, cutMeters) * cutMeters;\n  const minCutCost = getPrice(minCut, sets) * sets;\n  if (cutCost < minCutCost) {\n    result.minCut = sets;\n  } else {\n    result.cut = cutMeters;\n  }\n}\n\n// Кастомізація: на виріб або на замовлення\nresult.custom = custom.map(function (item) {\n  if (item.per === \"order\") { return item.count; }\n  return item.count * result.items;\n});\n",
+   "isDefault": true,
+   "extras": [
+    {
+     "name": "minCut",
+     "itemId": 3087
+    }
+   ],
+   "examples": [
+    {
+     "id": "ex-pack-a6",
+     "label": "A6 · 100 шт",
+     "values": {
+      "size": {
+       "preset": 0,
+       "width": 105,
+       "height": 148,
+       "diameter": 0,
+       "radius": 0
+      },
+      "materialId": 3300,
+      "printKey": "CMYK 4+0",
+      "cutKey": "Стікерпак",
+      "coatingFrontId": null,
+      "coatingBackId": null,
+      "custom": [],
+      "quantity": 100,
+      "sets": 1
+     },
+     "expected": 833,
+     "prices": {}
+    }
+   ]
+  },
+  "tech": {
+   "bleedMm": 2,
+   "gapMm": 2,
+   "makeready": 2,
+   "rotate": true,
+   "safeMm": 2,
+   "sizeToleranceMm": 1,
+   "minDpi": 300,
+   "tacMax": 300,
+   "fonts": "outlined",
+   "orientation": "any",
+   "colorModels": [
+    "cmyk",
+    "rgbToCmyk"
+   ],
+   "formats": [
+    "pdf"
+   ],
+   "springZoneMm": 10,
+   "rules": [
+    {
+     "id": "r1",
+     "optionKey": "cut:Kiss-cut",
+     "requirement": "cutLayer",
+     "value": "CutContour",
+     "level": "error"
+    },
+    {
+     "id": "r2",
+     "optionKey": "cut:Die-cut",
+     "requirement": "cutLayer",
+     "value": "CutContour",
+     "level": "error"
+    },
+    {
+     "id": "r3",
+     "optionKey": "cut:Стікерпак",
+     "requirement": "cutLayer",
+     "value": "CutContour",
+     "level": "error"
+    },
+    {
+     "id": "r4",
+     "optionKey": "print:W+CMY 4+0",
+     "requirement": "whiteLayer",
+     "value": "White",
+     "level": "error"
+    },
+    {
+     "id": "r5",
+     "optionKey": "cut:Стікерпак",
+     "requirement": "itemGap",
+     "value": "3",
+     "level": "warning"
+    }
+   ]
+  },
+  "view": {
+   "admin": {
+    "left": [
+     {
+      "id": "material",
+      "visible": true
+     },
+     {
+      "id": "print",
+      "visible": true,
+      "width": "half"
+     },
+     {
+      "id": "sheet",
+      "visible": true,
+      "width": "half"
+     },
+     {
+      "id": "cut",
+      "visible": true
+     },
+     {
+      "id": "coating",
+      "visible": true
+     },
+     {
+      "id": "custom",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "presets",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "sheetScheme",
+      "visible": true
+     }
+    ],
+    "footer": [
+     {
+      "id": "breakdown",
+      "visible": true
+     },
+     {
+      "id": "multiRun",
+      "visible": true
+     }
+    ]
+   },
+   "site": {
+    "left": [
+     {
+      "id": "numbers",
+      "visible": true
+     },
+     {
+      "id": "presets",
+      "visible": true
+     },
+     {
+      "id": "material",
+      "visible": true
+     },
+     {
+      "id": "print",
+      "visible": true,
+      "width": "half"
+     },
+     {
+      "id": "cut",
+      "visible": true,
+      "width": "half"
+     },
+     {
+      "id": "coating",
+      "visible": true
+     },
+     {
+      "id": "custom",
+      "visible": true
+     }
+    ],
+    "main": [
+     {
+      "id": "productScheme",
+      "visible": true
+     },
+     {
+      "id": "price",
+      "visible": true
+     },
+     {
+      "id": "requirements",
+      "visible": true
+     }
+    ],
+    "side": [],
+    "footer": []
+   }
+  }
+ },
+ "photo": null,
+ "refs": {
+  "groups": {
+   "g-raflatac": {
+    "name": "Raflatac",
+    "path": "Матеріали / Самоклейка",
+    "options": []
+   },
+   "g-personal": {
+    "name": "Персоналізація",
+    "path": "Кастомізація",
+    "options": []
+   },
+   "g-numbering": {
+    "name": "Нумерація",
+    "path": "Кастомізація",
+    "options": []
+   },
+   "g-handwork": {
+    "name": "Ручні роботи",
+    "path": "Кастомізація",
+    "options": []
+   },
+   "g-plotcut": {
+    "name": "Плотерна різка",
+    "path": "Порізка",
+    "options": []
+   }
+  },
+  "items": {
+   "3087": {
+    "name": "Мінімальна порізка",
+    "article": "888",
+    "groupId": "g-plotcut"
+   },
+   "3300": {
+    "name": "Паперова самоклейка UPM Raflatac SRA3+",
+    "article": "898",
+    "groupId": "g-raflatac"
+   }
+  },
+  "machines": {}
+ }
+}

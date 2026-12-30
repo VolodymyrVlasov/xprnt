@@ -623,6 +623,8 @@ export interface SourceGroup {
 export interface SourceItem {
   id: number
   name: string
+  /** the supplier article; calculator files find a position by it */
+  article?: string
   groupId: string
   carrier: Carrier
   /** sheet formats, the first is the default */
