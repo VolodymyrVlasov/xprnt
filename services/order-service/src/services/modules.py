@@ -424,6 +424,11 @@ async def _program(db: AsyncSession, program_id: str) -> FilePrograms:
     raise missing("Модуль не знайдено")
 
 
+async def working(db: AsyncSession, place: str) -> list[FilePrograms]:
+    """Programs that are switched on at a place; only an image may have several."""
+    return [p for p in await _stored_programs(db) if p.place == place and p.enabled]
+
+
 def program_out(p: FilePrograms) -> dict:
     return {
         "id": p.id, "name": p.name, "version": p.version, "place": p.place, "params": p.params, "values": p.values,
@@ -468,12 +473,16 @@ async def add_program(db: AsyncSession, b: ProgramInput) -> dict:
     return program_out(p)
 
 
-async def save_values(db: AsyncSession, program_id: str, values: dict[str, Any]) -> dict:
-    p = await _program(db, program_id)
+def check_values(p: FilePrograms, values: dict[str, Any]) -> None:
     params = {x.key: x for x in Manifest(name=p.name, version=p.version, place=p.place, params=p.params).params}
     for key, value in values.items():
         if key not in params or not params[key].fits(value):
             raise bad(f"Перевірте значення: {params[key].label if key in params else key}")
+
+
+async def save_values(db: AsyncSession, program_id: str, values: dict[str, Any]) -> dict:
+    p = await _program(db, program_id)
+    check_values(p, values)
     p.values = {**p.values, **values}
     await db.commit()
     return program_out(p)

@@ -83,6 +83,12 @@ async def keep_bytes(db: AsyncSession, name: str, type_: str, data: bytes) -> St
     return row
 
 
+async def drop_file(db: AsyncSession, row: StoredFiles) -> None:
+    """A file nobody uses yet. Without commit."""
+    path_of(row.id).unlink(missing_ok=True)
+    await db.delete(row)
+
+
 async def files_by_id(db: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, StoredFiles]:
     found = await db.execute(select(StoredFiles).where(StoredFiles.id.in_(set(ids))))
     return {f.id: f for f in found.scalars()}
