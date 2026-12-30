@@ -11,6 +11,7 @@ from src.models.user import Users
 from src.services.access import STAFF_ROLES, link_token
 from src.services.modules import seed_programs
 from src.services.office import seed_reasons
+from src.services.rooms import seed_rooms
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ async def seed_reference_data() -> None:
         await _seed_teams(db)
         await seed_reasons(db)
         await seed_programs(db)
+        await seed_rooms(db)
 
 
 async def seed_staff() -> None:

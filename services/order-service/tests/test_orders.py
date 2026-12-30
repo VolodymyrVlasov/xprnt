@@ -403,3 +403,23 @@ async def test_merged_clients_keep_their_orders(shop):
     assert [o["number"] for o in await shop("GET", f"/clients/contacts/{other}/orders")] == ["O-0001"]
     # the name is as it was in the order
     assert (await shop("GET", "/orders/O-0001"))["contact_name"] == "Клієнт Перший"
+
+
+async def test_talk_about_an_order_and_the_bell(shop, api, boss):
+    e, his = await staff_of(api, boss, "manager")
+    o = await shop.order()
+    n = o["number"]
+    him = Shop(api, his)
+    assert await him("GET", "/chats/internal?tab=orders") == []
+    await shop("POST", f"/orders/{n}/comments", {"text": "@Тест, глянь"}, 201)
+    room = (await him("GET", "/chats/internal?tab=mentions"))[0]
+    assert room["id"] == f"order:{n}" and room["unread"] == 1 and room["orderNumber"] == n
+    assert (await him("GET", f"/chats/internal/order:{n}/messages"))["messages"][0]["text"] == "@Тест, глянь"
+    assert (await him("GET", "/notifications"))["items"][0]["order"] == n
+    await him("POST", f"/chats/internal/order:{n}/read", code=204)
+    assert (await him("GET", "/notifications"))["unread"] == 0
+    # my order is moved by somebody else; what I do myself does not ring
+    await him("PUT", f"/orders/{n}/status", {"status": "canceled", "reason": "Клієнт відмовився"})
+    ring = await shop("GET", "/notifications")
+    assert ring["total"] == 1 and ring["items"][0]["type"] == "status" and "Скасовано" in ring["items"][0]["title"]
+    assert (await him("GET", "/notifications"))["total"] == 1

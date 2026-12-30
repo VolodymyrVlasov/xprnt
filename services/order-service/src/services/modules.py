@@ -244,6 +244,10 @@ def plural(n: int, forms: list[str]) -> str:
 
 async def _waiting(db: AsyncSession, m: dict) -> int:
     """Open cases that will stop with the module."""
+    if m["type"] == "channel":
+        from src.services.chats import clients_waiting
+
+        return await clients_waiting(db, m["channel"])
     if m["type"] == "fiscal":
         q = select(func.count()).select_from(Receipts).where(Receipts.state == "error")
     elif m["type"] == "delivery":
@@ -291,6 +295,10 @@ async def _ask(db: AsyncSession, module_id: str) -> Optional[str]:
         from src.services import money_settings
 
         return await money_settings.check_module(db, module_id)
+    if SERVICES[module_id]["type"] == "channel" and module_id != "sms":
+        from src.services import channels
+
+        return await channels.ask(db, module_id)
     row = await _row(db, module_id)
     if module_id == "ai" and _ai(row)["model"] == "local":
         return await connections.local_model(_ai(row)["server"])

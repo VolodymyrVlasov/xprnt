@@ -11,9 +11,10 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import acquiring, auth, bank, branches, cash, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
+from src.routes import acquiring, auth, bank, branches, cash, chats, clients, constructor, employees, equipment, modules, nomenclature, office, orders, panel
 from src.routes import print_forms, production, references, shipments, system, users
 from src.seeds import seed_reference_data, seed_staff
+from src.services.chat_worker import follow_bell, follow_mail, follow_telegram
 from src.services.money_worker import follow_cash
 from src.services.office import follow_nbu
 from src.services.shipments import follow_parcels
@@ -36,7 +37,9 @@ async def lifespan(app: FastAPI):
         await conn.execute(text("SELECT 1"))
     await seed_reference_data()
     await seed_staff()
-    beside = [asyncio.create_task(f(AsyncSessionLocal)) for f in (follow_nbu, follow_cash, follow_clock, follow_parcels)]
+    beside = [asyncio.create_task(f(AsyncSessionLocal)) for f in (
+        follow_nbu, follow_cash, follow_clock, follow_parcels, follow_bell, follow_telegram, follow_mail,
+    )]
     logger.info("✅ xprnt order-service ready")
     yield
 
@@ -84,6 +87,7 @@ PREFIX = "/api/v1"
 app.include_router(auth.router, prefix=PREFIX)
 app.include_router(users.router, prefix=PREFIX)
 app.include_router(clients.router, prefix=PREFIX)
+app.include_router(chats.router, prefix=PREFIX)
 app.include_router(orders.router, prefix=PREFIX)
 app.include_router(cash.router, prefix=PREFIX)
 app.include_router(bank.router, prefix=PREFIX)

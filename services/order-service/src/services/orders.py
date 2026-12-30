@@ -34,7 +34,7 @@ from src.schemas.order import (
     RequisitesInput,
     StatusInput,
 )
-from src.services import clients
+from src.services import bell, clients
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
@@ -508,6 +508,9 @@ def _dates(o: Orders, before: str) -> None:
 async def _go(db: AsyncSession, user: Users, o: Orders, to: str) -> None:
     before = o.status
     o.status, o.auto_started = to, False
+    if to != "paid":
+        # start_paid tells about the next state at once
+        await bell.moved(db, user, o, before)
     if to == "canceled":
         o.canceled_from = before
     if to == "paid":
@@ -588,6 +591,7 @@ async def comment(db: AsyncSession, user: Users, ref: str, b: CommentInput) -> C
         if stored:
             file |= {"id": str(stored.id), "url": file_url(stored.id)}
     c = add_comment(db, o, user, b.text, file)
+    await bell.mentioned(db, user, b.text, order=o.number)
     log(db, o, user, "comments", f"Додано файл «{b.file.name}» до коментарів" if b.file else "Додано коментар")
     await db.commit()
     return comment_out(c)
@@ -599,6 +603,7 @@ async def comment_many(db: AsyncSession, user: Users, ids: list[uuid.UUID], text
     for i in dict.fromkeys(ids):
         o = await order_to_write(db, user, str(i))
         add_comment(db, o, user, text)
+        await bell.mentioned(db, user, text, order=o.number)
         log(db, o, user, "comments", "Додано коментар")
     await db.commit()
     return len(set(ids))
