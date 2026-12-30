@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 (ТТН of Nova Poshta; online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
+_Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -12,7 +12,7 @@ _Last updated: 2026-12-30 (ТТН of Nova Poshta; online payment; «Банк»; 
 | Dev port | 8000 (host) → 8000 (container) |
 | Health | GET /health → {"status": "ok", "service": "order-service"} |
 | Docs | /docs, /redoc |
-| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand, ТТН of Nova Poshta, schedule of the workshop and the ready time |
+| Status | Working: sign-in, employees, branches, own companies, rights, nomenclature, equipment, rates, dictionaries, clients, modules, settings, orders with payments marked by hand, ТТН of Nova Poshta, schedule of the workshop and the ready time, stock of every branch |
 
 ## File index
 | File | Responsibility |
@@ -77,6 +77,12 @@ _Last updated: 2026-12-30 (ТТН of Nova Poshta; online payment; «Банк»; 
 | src/services/plan.py | The planner without a database: port of admin-v2 `production/model/plan.ts`; `settle` keeps what has begun |
 | src/services/production.py | `load_shop` (people, machines, orders, norms), `ready_by_schedule`, `advance` (the plan of this minute), `follow_clock` |
 | tests/test_plan.py, tests/data/plan_vectors.json, tests/test_production.py | The planner against the answers of the TS code; queue, deadline, clock, rights |
+| src/models,schemas,routes/stock.py | «Склад»: balances, rolls, documents and their lines, what a supplier calls an item |
+| src/services/stock_model.py | Rules without a database: port of admin-v2 `mocks/stockStore.ts` and `features/stock/model.ts` |
+| src/services/stock.py | `lock`, `Shelves` (the only place that changes a balance), reserve and «У роботі», `follow_order` (write-off at «Готово»), balances for the calculator |
+| src/services/stock_docs.py | Receipts, write-offs, closing of a roll, counts, transfers, cancelling, the journal |
+| src/services/stock_scan.py, src/services/invoice_reader.py | Draft of a receipt from a photo or PDF; the model is Claude Haiku through the official SDK. Never run with a real key |
+| tests/test_stock.py | Documents, orders, two branches, counts, rights; the reader is played by a function. Also run it with `TEST_DB_URL` |
 | src/models/reference.py | Roles, Teams |
 | src/repository/*.py | BaseRepository[T] and the repository of users |
 | src/routes/*.py | HTTP layer, one file per prefix (see Endpoints) |
@@ -222,6 +228,17 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | work_pins | a move by hand: task id · employeeId, start |
 | work_tasks | (id, branchId) PK: the last plan, so that begun operations stay in place |
 
+### Stock (`src/models/stock.py`)
+| Table | What is in it |
+|---|---|
+| stock_balances | PK (itemId, sizeId, branchId) · qty; sheets and pieces, may be below zero |
+| stock_rolls | number R-0001 UNIQUE, itemId, sizeId (row of rollWidths), branchId, lengthM, restMp, status new/open/closed, openedAt, inTransit |
+| stock_docs | type receipt/writeoff/order/close/count/transfer, number (ПН-, СП-, ПО-, ПМ-, the order or the roll), branchId, toBranchId, state draft/counting/transit/posted/canceled, supplier, invoice, `data` JSON of the form |
+| stock_lines | the movements: docId, itemId, sizeId, branchId, roll, qty, cost of a unit on that day, at |
+| stock_aliases, stock_packs | what a supplier calls an item and how many are in a pack; remembered when a receipt is posted |
+
+A balance is changed only with documents, under one lock. `stock` and `reserved` in the JSON of nom_items are not read any more.
+
 ## Enums
 States of an order are strings, see `src/services/order_states.py`. No enum types in the database.
 
@@ -252,7 +269,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET · POST · PATCH | /nomenclature/tree, /nodes, /nodes/{id} | a group lives only in a folder |
 | GET · PUT | /nomenclature/groups/{id} | `priceFrom` in the future keeps today's prices until that day |
 | GET · POST · PUT | /nomenclature/items, /items/{id}, /items/{id}/duplicate, /items/bulk-assign | filters and `next_cursor`; the balance is set only on creation |
-| GET | /nomenclature/items/{id}/rolls, /movements, /nomenclature/mode-usage | empty until «Склад» and the constructor |
+| GET | /nomenclature/items/{id}/rolls, /movements, /nomenclature/mode-usage | rolls and movements come from «Склад»; POST …/rolls/{roll}/close writes off the rest |
 | GET | /nomenclature/sources | right `products`; the body `sources` of calculator-service |
 | GET · POST · PUT | /equipment, /equipment/items…, /folders…, /usage | of the branches the employee sees |
 | GET · POST | /equipment/items/{id}/events | breakdown and repair: everyone with the right `equipment` |
@@ -349,6 +366,18 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET · PUT | /delivery-settings; PUT · DELETE /delivery-settings/{company}; POST …/check | admin | the key never comes back |
 | GET | /references/np-cities?q=\|text=, np-warehouses?city=&kind=&q=, np-streets?city=&q= | staff | the server searches, answers are kept for 6 hours |
 
+### Stock (30.12.2026, camelCase, right `stock`; `branchId` as in GET /branches)
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | /stock/balances, /groups, /documents, /documents/{id} | staff | cost only with the right to see finance |
+| POST · DELETE | /stock/documents/{id}/cancel; DELETE /stock/documents/{id} | admin for receipts and counts | a canceled document returns everything; DELETE only for a draft |
+| GET · POST · PUT | /stock/receipts[/{id}], /receipts/duplicate | staff; posting — admin | a draft may be unfinished |
+| POST | /stock/receipts/scan, /receipts/{id}/merge | staff | files up to 20 MB, up to 10; only a draft is made |
+| POST | /stock/writeoffs | staff | never more than there is |
+| GET · POST · PUT | /stock/counts…, /counts/open, /counts/{id}/lines/{line}, /post, /cancel | staff; posting — admin | the difference is added to the balance; what was not counted stays |
+| GET · POST · PUT | /stock/transfers…, /accept, /cancel | staff | between two branches |
+| GET | /stock/orders/{ref}/materials | staff | what an order on the press may have used; goes back as `writeOff` of its cancelling |
+
 ### Schedule of the workshop (30.12.2026, camelCase)
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -418,7 +447,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 |---|---|---|---|
 | TurboSMS (api.turbosms.ua) | SMS OTP, check of the key | src/services/sms.py | with a key in «Модулі»; always answers 200, the result is `response_code` |
 | Google OAuth | Social login, check of the key | src/services/google_auth.py, src/routes/auth.py | with a key in «Модулі» |
-| vchasno.ua, api.anthropic.com | only the check of the key | src/services/connections.py | functions come with their sections |
+| vchasno.ua, api.anthropic.com | the check of the key; Claude also reads invoices for «Склад» | src/services/connections.py, invoice_reader.py | with a key in «Модулі»; never run with a real key |
 | api.novaposhta.ua, my.novaposhta.ua | ТТН, directories, tracking, marking | src/services/novaposhta.py | with a key in «Модулі»; never run with a real key |
 | bank.gov.ua | Rates of EUR and USD, hourly | src/services/office.py | Active; failure non-fatal |
 | Redis | OTP, OAuth state | src/services/otp.py | Active |
@@ -443,10 +472,11 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base |
 | b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base |
 | c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base |
-| b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee (head) |
+| b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee |
+| f1b6d3a80c94 | d5e9b3c27f48 | the stock_* tables; balances entered in nomenclature move to the first branch, metres are split into rolls; checked on a filled base both ways (head) |
 
 ## Requirements (pinned)
-fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · pypdf 7.4.2 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
+fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
 
 ## Known issues and TODOs
 | Location | Note |
@@ -465,5 +495,5 @@ fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-setti
 | Modules: chat channels, BAF | come with their sections |
 | Search in ЄДР, contracts of clients | no source of data yet |
 | Marks of start and end of an operation in the workshop | taken from the state of the order |
-| Rolls and stock movements | «Склад» (step 7) |
+| Stock: barcodes, reasons in «Довідники», the company that owns the stock | not decided |
 | Deleting positions, groups and folders of nomenclature | not in the panel either |
