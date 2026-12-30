@@ -1,25 +1,28 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 
 import { Segmented } from '@/components/shared/Segmented'
 import { formatInt, formatMoney } from '@/lib/format'
-import { notImplemented } from '@/lib/notImplemented'
 
 import { useCategoryProducts, useTopCategories } from '../api'
 import { WIDGETS } from '../widgetRegistry'
 import type { WidgetProps } from './types'
-import { WidgetCard, WidgetError, WidgetSkeleton } from './WidgetCard'
+import { NoSales, WidgetCard, WidgetError, WidgetSkeleton } from './WidgetCard'
 
-type Metric = 'revenue' | 'qty'
+type Metric = 'revenue' | 'orders'
 interface Row {
   id: string
   name: string
   revenue: number
+  /** orders */
   qty: number
 }
 
+const valueOf = (r: Row, m: Metric) => (m === 'revenue' ? r.revenue : r.qty)
+
 function Rows({ rows, metric, onPick }: { rows: Row[]; metric: Metric; onPick?: (r: Row) => void }) {
-  const max = Math.max(1, ...rows.map((r) => r[metric]))
+  const max = Math.max(1, ...rows.map((r) => valueOf(r, metric)))
   return (
     <div className="flex flex-col gap-1.5">
       {rows.map((r, i) => {
@@ -36,7 +39,7 @@ function Rows({ rows, metric, onPick }: { rows: Row[]; metric: Metric; onPick?: 
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-sm bg-muted">
-                <div className="h-full rounded-sm bg-chart-1" style={{ width: `${Math.round((r[metric] / max) * 100)}%` }} />
+                <div className="h-full rounded-sm bg-chart-1" style={{ width: `${Math.round((Math.max(0, valueOf(r, metric)) / max) * 100)}%` }} />
               </div>
             </div>
             {onPick && <ChevronRight className="size-4 flex-none text-muted-foreground" />}
@@ -63,10 +66,11 @@ function Rows({ rows, metric, onPick }: { rows: Row[]; metric: Metric; onPick?: 
 
 /** Widget-Top: top-5 categories; a row drills down to the category's top products (same height). */
 export function TopWidget({ w, edit, period }: WidgetProps) {
+  const navigate = useNavigate()
   const [metric, setMetric] = useState<Metric>('revenue')
   const [category, setCategory] = useState<Row | null>(null)
   const top = useTopCategories(period, metric)
-  const products = useCategoryProducts(period, category?.id ?? null)
+  const products = useCategoryProducts(period, category?.id ?? null, metric)
   const q = category ? products : top
 
   return (
@@ -76,7 +80,7 @@ export function TopWidget({ w, edit, period }: WidgetProps) {
       icon={WIDGETS.top.icon}
       title="Топ-5 категорій"
       titleId="w-top"
-      onAction={() => notImplemented(category ? `Звіт «Категорії й товари» · ${category.name}` : 'Звіт «Категорії й товари»')}
+      onAction={() => navigate(category ? `/analytics/categories?category=${category.id}` : '/analytics/categories')}
       controls={
         <Segmented
           ariaLabel="Показник"
@@ -84,7 +88,7 @@ export function TopWidget({ w, edit, period }: WidgetProps) {
           onChange={setMetric}
           options={[
             { value: 'revenue', label: 'Виручка' },
-            { value: 'qty', label: 'К-сть' },
+            { value: 'orders', label: 'К-сть' },
           ]}
         />
       }
@@ -102,6 +106,8 @@ export function TopWidget({ w, edit, period }: WidgetProps) {
         <WidgetError error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data ? (
         <WidgetSkeleton rows={5} height={30} />
+      ) : q.data.length === 0 ? (
+        <NoSales />
       ) : (
         <Rows rows={q.data} metric={metric} onPick={category ? undefined : setCategory} />
       )}

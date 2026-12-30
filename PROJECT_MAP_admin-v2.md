@@ -42,7 +42,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | components/layout/ | AppLayout (fit-маршрути без прокрутки сторінки), Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
 | components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
 | features/auth | Вхід email / SMS / Google, `SetPasswordPage` (/set-password#код, перший пароль за посиланням), `AuthCard`, sessionStore, useIdleTimer, guards (auth + ролі) |
-| features/dashboard | Віджети, режим налаштування, період |
+| features/dashboard | Віджети, режим налаштування, період і період для порівняння (`period.ts`), панель «План доходу» (`PlanSheet.tsx`, `plan.ts`) |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали) |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
 | features/employees | «Працівники»: люди, «Вхід у систему» (`AccessCard`), зміни, графіки роботи, норми — див. «Production module» |
@@ -155,7 +155,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | nomenclature.ts | GET /nomenclature/tree, /nomenclature/mode-usage, /nomenclature/groups/:id, /nomenclature/items, /nomenclature/items/:id, /:id/rolls, /:id/movements · POST /nomenclature/nodes, /nomenclature/items, /items/:id/duplicate, /items/bulk-assign, /rolls/:id/close · PATCH /nomenclature/nodes/:id · PUT /nomenclature/groups/:id, /items/:id · GET /settings/fx, /suppliers | catalog + calculator-service (нові таблиці) |
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
-| analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly | новий |
+| analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly; PUT /plan | order-service, вмикається з `orders` |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
 | office.ts | GET/PUT /print-settings (?branchId) · GET/PUT /message-settings · GET/PUT /discount-settings · GET/PUT /exchange-rates · POST /exchange-rates/preview · GET/PUT /dictionaries · PUT /users/me · GET /users/me/access · POST /users/me/password · DELETE /users/me/sessions/:id; GET /orders/:ref/message (в orderDoc.ts) | order-service, auth; погодити |

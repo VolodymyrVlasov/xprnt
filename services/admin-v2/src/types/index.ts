@@ -260,7 +260,7 @@ export interface FinanceTotals {
 
 export interface FinanceResponse {
   total: FinanceTotals
-  by_company: Array<FinanceTotals & { company_id: string; name: string }>
+  by_company: Array<FinanceTotals & { company_id: string; name: string; prev: FinanceTotals }>
   prev: FinanceTotals
 }
 
@@ -268,30 +268,33 @@ export interface RevenuePoint {
   date: string
   revenue: number
   orders: number
+  /** null — the month has no plan; 0 — a day off */
+  plan: number | null
 }
 
 export interface RevenuePlan {
   month: string
-  amount: number
+  /** null — not set */
+  amount: number | null
   distribution: 'even' | 'workdays'
+  /** the last change first */
+  history: Array<{ id: string; at: string; author: string; amount: number | null; distribution: 'even' | 'workdays' }>
 }
 
 export interface TopCategory {
   id: string
   name: string
   revenue: number
+  /** orders */
   qty: number
+  /** pieces in them */
+  pieces: number
 }
 
-export interface TopProduct {
-  id: string
-  name: string
-  revenue: number
-  qty: number
-}
+export type TopProduct = TopCategory
 
 export interface ChannelStat {
-  channel: Exclude<SalesChannel, 'offline'>
+  channel: SalesChannel
   orders: number
   revenue: number
 }

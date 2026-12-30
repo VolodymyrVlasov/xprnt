@@ -13,6 +13,7 @@ from src.models.production import WorkTasks
 from src.models.staff import Employees
 from src.models.user import Users
 from src.schemas.order import Facets, OrderPage, OrderTab, Participant, TableSettings, Transition
+from src.services import analytics
 from src.services.access import aware, full_name, role_of, utcnow
 from src.services.clients import matches
 from src.services.order_base import OFFICE, in_branches, orders_out, visible_ids
@@ -69,6 +70,11 @@ async def _filters(db: AsyncSession, request: Request) -> list[ColumnElement[boo
     for key, column in (("branch", Orders.branch_id), ("production", Orders.production_branch_id)):
         if branch := _id(q.get(key, "")):
             out.append(column == branch)
+    # from a report: the orders it has counted, by the day of the first payment, and the own company that sold them
+    if q.get("paid_from") or q.get("paid_to"):
+        out.append(analytics.sold_orders((_day(q.get("paid_from")), _day(q.get("paid_to"), end=True))))
+    if seller := _id(q.get("seller", "")):
+        out.append(Orders.company_id == seller)
     # OR inside one role, AND between the roles
     people: dict[str, list[uuid.UUID]] = {}
     for p in _list(q, "participants"):
