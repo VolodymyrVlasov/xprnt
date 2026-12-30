@@ -109,13 +109,16 @@ def messages_error(s: MessageSettings) -> str | None:
 
 
 async def message_settings(db: AsyncSession) -> MessageSettings:
-    return MessageSettings(**(await _saved(db, "messages") or DEFAULT["messages"]))
+    saved = await _saved(db, "messages") or DEFAULT["messages"]
+    # SMS chosen while nothing was sent yet: it costs money, so the admin has to choose it once more
+    old = {} if saved.get("sends") else {"first": "last" if saved["first"] == "sms" else saved["first"], "spare": "email"}
+    return MessageSettings(**{**saved, **old})
 
 
 async def save_messages(db: AsyncSession, b: MessageSettings) -> MessageSettings:
     if wrong := messages_error(b):
         raise bad(wrong)
-    await _save(db, "messages", b.model_dump(by_alias=True))
+    await _save(db, "messages", {**b.model_dump(by_alias=True), "sends": True})
     return b
 
 

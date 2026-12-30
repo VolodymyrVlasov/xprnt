@@ -26,6 +26,7 @@ from src.schemas.order import (
     OrderOut,
     OrderPage,
     OrderTab,
+    OutboxInput,
     Participant,
     Payment,
     PaymentInput,
@@ -35,17 +36,18 @@ from src.schemas.order import (
     RepeatInput,
     ReprintInput,
     RequisitesInput,
+    SendInput,
     StatusInput,
     TableSettings,
     Transition,
 )
 from src.schemas.money import LinkInput, ReceiptRow, ReturnInput, SaleInput
-from src.services import acquiring, cash, modules, order_docs, order_journal, order_messages, order_money, orders, receipts, returns
+from src.services import acquiring, cash, modules, order_docs, order_journal, order_messages, order_money, orders, outbox, receipts, returns
 from src.services.files import file_url, save_file
 from src.services.order_base import OFFICE, find_order, forbidden, order_to_write, orders_out, sees_prices
 from src.services.access import role_of
 from src.services.rights import require_right
-from src.services.staff import conflict, missing
+from src.services.staff import missing
 
 router = APIRouter(tags=["orders"])
 allowed = require_right("orders")
@@ -236,10 +238,27 @@ async def confirmation_copied(ref: str, db: AsyncSession = Depends(get_db), user
     await order_messages.copied(db, user, ref)
 
 
-@router.post("/orders/{ref}/confirmation")
+@router.post("/orders/{ref}/confirmation", status_code=status.HTTP_201_CREATED)
+async def send_confirmation(ref: str, body: SendInput, db: AsyncSession = Depends(get_db), user: Users = Depends(money_reader)):
+    await order_messages.confirm(db, user, ref, body)
+    return {"sent": True}
+
+
 @router.post("/orders/{ref}/notify")
-async def send_message(ref: str, _: Users = Depends(office)):
-    raise conflict(order_messages.NO_CHANNEL)
+async def notify_client(ref: str, body: SendInput, db: AsyncSession = Depends(get_db), user: Users = Depends(office)):
+    await order_messages.notify(db, user, ref, body)
+    return {"ok": True}
+
+
+@router.get("/outbox")
+async def get_outbox(db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
+    return await outbox.listed(db, user)
+
+
+@router.post("/outbox")
+async def act_outbox(body: OutboxInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
+    late = await outbox.act(db, user, body.ids, body.action)
+    return {"late": late, "items": await outbox.listed(db, user)}
 
 
 # ---------------------------------------------------------------- money
