@@ -118,6 +118,12 @@ async def listed(db: AsyncSession, only_open: bool) -> list[BafOrderView]:
     return await views(db, list((await db.execute(q)).scalars()))
 
 
+async def of_client(db: AsyncSession, kind: str, client_id: uuid.UUID) -> list[BafOrders]:
+    column = BafOrders.contact_id if kind == "contacts" else BafOrders.company_id
+    q = select(BafOrders).where(column == client_id).order_by(BafOrders.at.desc()).limit(OPEN_LIMIT)
+    return list((await db.execute(q)).scalars())
+
+
 async def find(db: AsyncSession, id_: uuid.UUID) -> BafOrders:
     o = await db.get(BafOrders, id_)
     if not o:

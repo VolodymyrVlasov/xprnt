@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CircleAlert, Download, LoaderCircle, Upload } from 'lucide-react'
+import { ArrowRight, Check, CircleAlert, Download, Eye, LoaderCircle, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -19,12 +19,14 @@ import { ImportSteps } from '@/features/import/ImportSteps'
 import { ApiError } from '@/lib/api'
 import { formatInt } from '@/lib/format'
 
-import { useBafImport, useBafIndex, useOpenBafOrders } from './api'
+import { useBafImport, useBafIndex, useBafPreview, useOpenBafOrders } from './api'
 import { ClientsCheck, ItemsCheck, OrdersCheck } from './checks'
+import { ImportsCard } from './ImportsCard'
 import { FIELDS, guessKind, KIND_LABEL, lacking } from './fields'
 import { bodyOf, checkAll, type Drafts, draftsOf, type Picks, SAMPLES, skippedRows, type Whom } from './model'
 import { OpenOrders } from './OpenOrders'
-import type { BafIndex, BafKind, ImportCount } from './types'
+import { PreviewDialog } from './PreviewDialog'
+import type { BafIndex, BafKind, ImportBody, ImportCount, ImportResult } from './types'
 
 const BACK = '/system/modules/baf'
 
@@ -84,6 +86,8 @@ function Wizard({ ix }: { ix: BafIndex }) {
   const [report, setReport] = useState<Report | null>(null)
   const openOrders = useOpenBafOrders().data ?? []
   const send = useBafImport()
+  const look = useBafPreview()
+  const [preview, setPreview] = useState<{ body: ImportBody; result: ImportResult } | null>(null)
   const leaving = useRef(false)
 
   const good = files.filter((f): f is BafFile => !isBad(f))
@@ -94,6 +98,8 @@ function Wizard({ ix }: { ix: BafIndex }) {
   const lonely = good.some((f) => f.kind === 'lines') && !good.some((f) => f.kind === 'orders') ? 'Додайте файл замовлень: вироби належать до них' : undefined
 
   const checked = useMemo(() => checkAll(drafts, ix, picks), [drafts, ix, picks])
+  // one key for one set of rows: a repeated request is written once
+  const key = useMemo(() => (checked ? crypto.randomUUID() : ''), [checked])
   const chosen = TABS.reduce((n, t) => n + checked[t].filter((x) => x.on).length, 0)
   const tabs = TABS.filter((t) => drafts[t].length)
 
@@ -117,22 +123,33 @@ function Wizard({ ix }: { ix: BafIndex }) {
       return () => setDrafts((all) => ({ ...all, [kind]: before }))
     }
 
-  const save = async () => {
+  const failed = (title: string, e: unknown) => toast.error(title, { description: e instanceof ApiError ? e.detail : undefined })
+  const show = async () => {
+    const body: ImportBody = { ...bodyOf(checked), key, files: good.map((f) => f.name) }
     try {
-      const r = await send.mutateAsync(bodyOf(checked))
+      setPreview({ body, result: await look.mutateAsync(body) })
+    } catch (e) {
+      failed('Не вдалося перевірити зміни', e)
+    }
+  }
+  const save = async (body: ImportBody) => {
+    try {
+      const r = await send.mutateAsync(body)
       const off = (t: Tab) => checked[t].filter((x) => !x.on).length
+      const row = (name: string, c: ImportCount, left: number, to?: string) => ({ name, ...c, skipped: c.skipped + left, to })
       setReport({
         rows: [
-          ...(checked.clients.length ? [{ name: 'Клієнти', ...r.clients, skipped: off('clients'), to: '/clients' }] : []),
-          ...(r.suppliers.created + r.suppliers.updated ? [{ name: 'Постачальники', ...r.suppliers, skipped: 0 }] : []),
-          ...(checked.items.length ? [{ name: 'Номенклатура', ...r.items, skipped: off('items'), to: '/catalog/nomenclature' }] : []),
-          ...(checked.orders.length ? [{ name: 'Замовлення', ...r.orders, skipped: off('orders') }] : []),
+          ...(checked.clients.length ? [row('Клієнти', r.clients, off('clients'), '/clients')] : []),
+          ...(r.suppliers.created + r.suppliers.updated ? [row('Постачальники', r.suppliers, 0)] : []),
+          ...(checked.items.length ? [row('Номенклатура', r.items, off('items'), '/catalog/nomenclature')] : []),
+          ...(checked.orders.length ? [row('Замовлення', r.orders, off('orders'))] : []),
         ],
-        skipped: skippedRows(checked),
+        skipped: [...skippedRows(checked), ...r.notes.filter((n) => n.kind === 'skipped').map((n) => [TAB_LABEL[n.list as Tab] ?? 'Постачальники', n.code, n.title, n.text])],
       })
+      setPreview(null)
       setStep(4)
     } catch (e) {
-      toast.error('Не вдалося імпортувати', { description: e instanceof ApiError ? e.detail : undefined })
+      failed('Не вдалося імпортувати', e)
     }
   }
   const restart = () => {
@@ -142,7 +159,7 @@ function Wizard({ ix }: { ix: BafIndex }) {
     setStep(0)
   }
 
-  const busy = send.isPending
+  const busy = send.isPending || look.isPending
   const common = { checked, ix, picks, onPick: pick }
   return (
     <>
@@ -160,9 +177,9 @@ function Wizard({ ix }: { ix: BafIndex }) {
           </Button>
         )}
         {step === 2 && (
-          <Button disabled={busy || !chosen} onClick={() => void save()}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
-            Імпортувати
+          <Button disabled={busy || !chosen} onClick={() => void show()}>
+            {busy ? <LoaderCircle className="animate-spin" /> : <Eye />}
+            Переглянути зміни
           </Button>
         )}
         {step === 4 && (
@@ -203,6 +220,7 @@ function Wizard({ ix }: { ix: BafIndex }) {
             onRemove={(id) => setFiles((all) => all.filter((f) => f.id !== id))}
           />
           {openOrders.length > 0 && <OpenOrders orders={openOrders} />}
+          <ImportsCard />
         </>
       )}
       {step === 1 && file && (
@@ -225,6 +243,8 @@ function Wizard({ ix }: { ix: BafIndex }) {
         </>
       )}
 
+      {preview && <PreviewDialog result={preview.result} action={{ label: 'Імпортувати', icon: <Check />, run: () => save(preview.body) }} onClose={() => setPreview(null)} />}
+
       <LeaveGuard dirty={files.length > 0 && step < 3} passing={leaving} name="Імпорт з BAF" />
     </>
   )
@@ -239,6 +259,7 @@ function ReportTable({ rows, onOpen }: { rows: Report['rows']; onOpen: (path: st
             <th>Дані</th>
             <th className="w-[140px]">Створено</th>
             <th className="w-[140px]">Оновлено</th>
+            <th className="w-[140px]">Без змін</th>
             <th className="w-[140px]">Пропущено</th>
             <th className="w-[200px]" />
           </tr>
@@ -249,6 +270,7 @@ function ReportTable({ rows, onOpen }: { rows: Report['rows']; onOpen: (path: st
               <td className="!text-left font-semibold">{r.name}</td>
               <td>{formatInt(r.created)}</td>
               <td>{formatInt(r.updated)}</td>
+              <td>{formatInt(r.same)}</td>
               <td>{formatInt(r.skipped)}</td>
               <td>
                 {r.to && (

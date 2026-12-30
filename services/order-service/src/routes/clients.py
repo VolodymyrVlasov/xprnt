@@ -29,7 +29,7 @@ from src.schemas.clients import (
     MergeInput,
     Tab,
 )
-from src.services import clients
+from src.services import baf, clients, search
 from src.services.access import aware
 from src.services.rights import require_right
 from src.services.staff import bad
@@ -187,10 +187,16 @@ async def client_history(
 @router.get("/clients/{kind}/{client_id}/orders", response_model=list[ClientOrder])
 async def client_orders(kind: Kind, client_id: uuid.UUID, db: AsyncSession = Depends(get_db), _: Users = Depends(allowed)):
     c = await clients.get_client(db, kind, client_id)
-    return [
+    ours = [
         ClientOrder(id=o.id, number=o.number, created_at=aware(o.created_at), status=o.status, total=o.total, summary=o.summary)
         for o in await clients.orders_of(db, kind, c.id)
     ]
+    # old orders of BAF stand among ours by date, with the state they had there
+    old = [
+        ClientOrder(id=o.id, number=o.number, created_at=aware(o.at), status=None, baf_state=o.state, total=o.total, summary=search.summary_of_old(o.lines) or "—")
+        for o in await baf.of_client(db, kind, c.id)
+    ]
+    return sorted([*ours, *old], key=lambda o: o.created_at, reverse=True)
 
 
 @router.get("/users/me/client-tabs", response_model=list[Tab])

@@ -1,7 +1,8 @@
 """Import from BAF: what it writes beside the records entered by hand, its cancelling, old orders made new and their money."""
 import uuid
 
-from sqlalchemy import select
+import pytest
+from sqlalchemy import select, text
 
 from src.database import Base
 from src.dependencies import get_db
@@ -13,6 +14,26 @@ from tests.test_orders import Shop, calculator, line, shop  # noqa: F401
 
 # what an import may leave behind after it is cancelled: its journal and the histories
 OWN = {"baf_imports", "baf_import_rows", "client_events", "number_counters"}
+
+
+@pytest.fixture(autouse=True)
+async def foreign_keys(api):
+    """SQLite checks them only when asked; PostgreSQL always does, and the import writes many tables at once."""
+    async with api.sessions() as db:
+        if db.get_bind().dialect.name == "sqlite":
+            await db.execute(text("PRAGMA foreign_keys=ON"))
+
+
+async def test_a_new_contact_with_its_company_and_a_new_supplier(shop, call, paper):  # noqa: F811
+    b = body(paper["id"], suppliers=[], orders=[])
+    b["clients"] = [{
+        "key": "c", "bafCode": "000009", "contact": {"first": "Марія", "last": "Зразкова", "phones": ["0500000012"]},
+        "company": {"name": "ФОП Зразкова", "code": "1234567890"},
+    }]
+    b["items"][0]["supplier"] = "Новий постачальник"
+    r = await shop("POST", "/baf/import", b)
+    assert [c[0] for c in counts(r)] == [1, 0, 1, 0]
+    await shop("POST", f"/baf/imports/{r['id']}/undo")
 
 
 async def snapshot() -> dict:
@@ -76,6 +97,9 @@ async def test_import_beside_records_entered_by_hand_and_its_cancelling(shop, ca
     assert sorted(x["name"] for x in ix["contacts"]) == ["Клієнт Перший", "Олена Зразкова"]
     assert sorted(ix["orders"]) == ["Ф-1|2026-12-01", "Ф-2|2026-05-05"]
     assert [x["number"] for x in await shop("GET", "/baf/orders?open=1")] == ["Ф-1"]
+    olena = next(x for x in ix["contacts"] if x["name"] == "Олена Зразкова")
+    [row] = await shop("GET", f"/clients/contacts/{olena['id']}/orders")
+    assert (row["number"], row["status"], row["bafState"], row["total"]) == ("Ф-1", None, "У роботі", 1500)
 
     first, last = sorted(await shop("GET", "/baf/imports"), key=lambda x: x["at"])
     assert (first["canUndo"], last["canUndo"], last["files"]) == (False, True, b["files"])

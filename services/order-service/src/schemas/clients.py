@@ -123,9 +123,9 @@ class ClientOrder(Camel):
     id: uuid.UUID
     number: str
     created_at: datetime
-    status: str
-    # old orders come with the import from BAF
-    baf_state: None = None
+    # None — an old order of BAF, `baf_state` is what it had there
+    status: Optional[str]
+    baf_state: Optional[str] = None
     total: float
     summary: str
 

@@ -153,6 +153,8 @@ class Importer:
 
     async def write_clients(self, rows: list[ClientRow]) -> None:
         await self._load_clients()
+        # links of new contacts and companies, written after them: no relationship tells the order of the inserts
+        self.joined: list[CompanyMembers] = []
         seen: set[str] = set()
         for r in rows:
             person = f"{r.contact.first} {r.contact.last}".strip() if r.contact else ""
@@ -167,6 +169,10 @@ class Importer:
                 self._client(r, person, title)
             except Skip as e:
                 self.skip("clients", r.baf_code, title, str(e))
+        await self.db.flush()
+        for m in self.joined:
+            self.db.add(m)
+            self.records.made("member", m)
 
     def _client(self, r: ClientRow, person: str, title: str) -> None:
         code = r.baf_code
@@ -320,8 +326,7 @@ class Importer:
         self.members[contact.id, company.id] = m
         self.has_main.add(contact.id)
         self.has_main_contact.add(company.id)
-        self.db.add(m)
-        self.records.made("member", m)
+        self.joined.append(m)
         self.history.setdefault(contact.id, [""]).append(f"Привʼязано до компанії «{company.name}»")
         self.history.setdefault(company.id, [""]).append(f"Привʼязано контакт «{contact.name}»")
 
@@ -363,7 +368,7 @@ class Importer:
         self.supplier_names = {s.id: s.name for s in rows}
         self.position = max((s.position for s in rows), default=-1)
 
-    def _supplier(self, name: str) -> tuple[Optional[str], bool]:
+    async def _supplier(self, name: str) -> tuple[Optional[str], bool]:
         """Id and whether it was made now."""
         name = name[:200].strip()
         if not name:
@@ -374,12 +379,14 @@ class Importer:
         s = DictionaryRows(id=f"sp-{uuid.uuid4().hex[:12]}", dictionary="suppliers", name=name, position=self.position)
         self.suppliers[name.casefold()], self.supplier_names[s.id] = s, name
         self.db.add(s)
+        # before the position that names it
+        await self.db.flush()
         self.records.made("supplier", s)
         return s.id, True
 
-    def write_suppliers(self, rows: list[SupplierRow]) -> None:
+    async def write_suppliers(self, rows: list[SupplierRow]) -> None:
         for r in rows:
-            id_, made = self._supplier(r.name)
+            id_, made = await self._supplier(r.name)
             if not id_:
                 self.skip("suppliers", r.key, r.name, "Немає назви")
             elif made:
@@ -433,7 +440,7 @@ class Importer:
                 new = item is None
                 if item:
                     by_name.pop(key, None)
-                    if self._fill_item(item, r, item.id in lines):
+                    if await self._fill_item(item, r, item.id in lines):
                         touched.append(item)
                         self.counts["items"].updated += 1
                     else:
@@ -464,7 +471,7 @@ class Importer:
         if r.carrier == "sheet" and g.unit == "sheet" and not (r.w and r.h):
             raise Skip("Вкажіть розмір аркуша")
         i = NomItems(
-            group_id=g.id, supplier_id=self._supplier(r.supplier)[0], article=r.article, name=r.name,
+            group_id=g.id, supplier_id=(await self._supplier(r.supplier))[0], article=r.article, name=r.name,
             short_name=re.sub(r" г/м².*$", "", r.name), carrier=r.carrier, cost=round(r.cost, 6), currency="UAH",
             # prices, machines and coatings come from the group
             sizes=[{"id": "s0", "w": r.w, "h": r.h}] if r.carrier == "sheet" else [],
@@ -479,7 +486,7 @@ class Importer:
     def _touch_item(self, i: NomItems) -> None:
         self.records.touch("item", i, self.shelf.get(i.id))
 
-    def _fill_item(self, i: NomItems, r: ItemRow, moved: bool) -> bool:
+    async def _fill_item(self, i: NomItems, r: ItemRow, moved: bool) -> bool:
         """Only the cost, the supplier and the article (the stock is in `_stock`); the name, group and sizes stay."""
         link = self.links.get(("item", r.baf_code))
         base = link.data if link else {}
@@ -510,7 +517,7 @@ class Importer:
             self._kept("items", r.baf_code, title, "Постачальник", mine, r.supplier)
         else:
             self.note("items", r.baf_code, title, "change", f"Постачальник: {_shown(mine)} → {value}")
-            i.supplier_id, changed = self._supplier(value)[0], True
+            i.supplier_id, changed = (await self._supplier(value))[0], True
         return changed or self._stock_goes(i, r, moved) is not None
 
     def _size_for(self, i: NomItems, r: ItemRow) -> Optional[str]:
@@ -672,7 +679,7 @@ class Importer:
         await self.write_clients(b.clients)
         await self.db.flush()
         await self._load_suppliers()
-        self.write_suppliers(b.suppliers)
+        await self.write_suppliers(b.suppliers)
         await self.db.flush()
         await self.write_items(b.items)
         await self.write_orders(b.orders)

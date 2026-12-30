@@ -29,6 +29,8 @@ const ORDERS = [
   '/production/(plan|ready|settings|tasks/:id)$', '/work-ops$',
   // an order reserves its material and writes it off at «Готово»
   '/stock/',
+  // old orders of BAF are made new, the search finds them and everything else
+  '/baf/', '/search$',
   // a contract decides whether an order may start unpaid and in which super-order it is collected
   '/contracts', '/contract-(files|settings|templates)', '/offer(/|$)', '/contacts/:id/offer-acceptances$', '/super-orders',
 ]

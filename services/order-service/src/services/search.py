@@ -94,7 +94,7 @@ async def _clients(db: AsyncSession, text: str, prices: bool, old: bool) -> list
     return out
 
 
-def _summary(lines: list[dict[str, Any]]) -> str:
+def summary_of_old(lines: list[dict[str, Any]]) -> str:
     if not lines:
         return ""
     first = lines[0]
@@ -138,7 +138,7 @@ async def _old_orders(db: AsyncSession, text: str) -> list[dict[str, Any]]:
     return [
         {
             "id": o.id, "number": o.number, "date": aware(o.at), "client": names.get(o.company_id) or names.get(o.contact_id) or "—",
-            "summary": _summary(o.lines), "total": float(o.total), "status": None, "payment": None, "state": o.state,
+            "summary": summary_of_old(o.lines), "total": float(o.total), "status": None, "payment": None, "state": o.state,
             "deadline": _deadline(o.deadline),
         }
         for o in rows
