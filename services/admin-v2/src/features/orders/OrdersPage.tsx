@@ -285,7 +285,7 @@ export function OrdersPage() {
           .map((c) => (
             <span key={c.key} className="num flex h-7 items-center gap-1 rounded-md bg-muted pr-1 pl-2.5 text-[13px]">
               {c.label}
-              <button type="button" aria-label={`Прибрати «${c.label}»`} className="grid size-5 cursor-pointer place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground" onClick={() => (c.key === 'paid' ? store.resetFilters(defaults) : store.setFilters(c.clear))}>
+              <button type="button" aria-label={`Прибрати «${c.label}»`} className="grid size-5 cursor-pointer place-items-center rounded-sm border-none bg-transparent p-0 text-muted-foreground hover:text-foreground" onClick={() => store.setFilters(c.clear)}>
                 <X className="size-3.5" />
               </button>
             </span>
