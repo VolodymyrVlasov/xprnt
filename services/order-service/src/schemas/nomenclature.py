@@ -158,6 +158,8 @@ class ItemInput(Camel):
     article: Text = ""
     name: Text
     short_name: Text = ""
+    # None — not sent, what is written stays
+    description: Optional[Description] = None
     group_id: uuid.UUID
     supplier_id: Optional[Id] = None
     carrier: Carrier

@@ -162,7 +162,7 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
   const toGroup = (v: string | null) => (d: ItemDraft) => (v === SKIP ? { ...d, skip: true } : { ...d, skip: false, groupId: v, guessed: false })
   const cols: Column<Row<CheckedItem>, string>[] = [
     { id: 'baf', label: 'У BAF', cell: ({ d }) => <Two title={d.title} sub={[d.code, d.unit].filter(Boolean).join(' · ')} /> },
-    { id: 'group', label: 'Група', width: 220, cell: (r) => <PlainSelect label={`${r.d.title}: група`} value={r.d.skip ? SKIP : r.d.groupId} options={options} none={r.known ? 'Як у системі' : 'Вибрати групу'} invalid={r.reason === 'Виберіть групу'} onChange={(v) => onChange([r.key], toGroup(v))} /> },
+    { id: 'group', label: 'Група', width: 220, cell: (r) => <PlainSelect label={`${r.d.title}: група`} value={r.d.skip ? SKIP : r.d.groupId} options={options} none={r.known ? 'Як у системі' : 'Вибрати групу'} invalid={Boolean(r.reason?.startsWith('Виберіть групу'))} onChange={(v) => onChange([r.key], toGroup(v))} /> },
     { id: 'supplier', label: 'Постачальник', width: 150, cell: ({ d }) => (d.skip ? null : d.supplier) || <Dash /> },
     { id: 'cost', label: 'Собівартість', width: 120, right: true, cell: ({ d }) => (d.skip || d.bafCost === null ? <Dash /> : formatMoney(d.bafCost)) },
     { id: 'stock', label: 'Залишок', width: 110, right: true, cell: ({ d }) => (d.skip ? <Dash /> : `${showNum(d.bafStock)} ${d.unit}`) },
@@ -198,6 +198,7 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
           {!d.skip && (
             <div className={FORM}>
               <Text label="Назва" className="col-span-2" value={d.name} invalid={!d.name} onChange={(name) => edit({ name })} />
+              <Text label="Коротка назва" value={d.shortName} onChange={(shortName) => edit({ shortName })} />
               <Text label="Артикул" value={d.article} onChange={(article) => edit({ article })} />
               <MenuField
                 label="Носій"
@@ -213,6 +214,7 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
               {d.pack && <Late label={roll ? 'Метрів у рулоні' : cur.unit === 'sheet' ? 'Аркушів у пачці' : 'Штук у пачці'} value={d.per ? showNum(d.per) : ''} invalid={!d.per} onChange={(v) => edit({ per: num(v) || null, cost: null, stock: null })} />}
               <Late label={`${COST_OF[cur.unit ?? 'pcs']}, ₴`} value={own.cost === null && d.cost === null ? '' : showNum(cur.cost)} onChange={(v) => edit({ cost: num(v) })} />
               <Late label={roll ? 'Залишок, м.п.' : cur.unit === 'sheet' ? 'Залишок, арк' : 'Залишок, шт'} value={showNum(cur.stock)} onChange={(v) => edit({ stock: num(v) })} />
+              <Text label="Опис" className="col-span-2" value={d.description} invalid={d.description.length > 500} onChange={(description) => edit({ description })} />
             </div>
           )}
         </DetailCard>

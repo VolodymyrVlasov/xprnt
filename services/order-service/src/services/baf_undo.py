@@ -77,6 +77,11 @@ async def _used(db: AsyncSession, kind: str, made: dict[str, Any], touched: dict
     return out
 
 
+def _then(now: dict, after: dict) -> dict:
+    """A column added after that import is not a change."""
+    return {k: v for k, v in now.items() if k in after}
+
+
 async def _items_in_json(db: AsyncSession, ids: set[int]) -> dict[str, str]:
     """Positions named inside orders, products and coatings of groups: there are no foreign keys."""
     out: dict[str, str] = {}
@@ -140,7 +145,7 @@ async def undo(db: AsyncSession, user: Users, import_id: uuid.UUID) -> BafImport
             x = found.get(ref)
             if not x:
                 reasons.setdefault("Запис", "уже видалено")
-            elif dump(kind, x, lie.get(x.id) if kind == "item" else None) != r.after:
+            elif _then(dump(kind, x, lie.get(x.id) if kind == "item" else None), r.after) != r.after:
                 reasons.setdefault(_title(x), "перетворено на нове замовлення" if kind == "order" and x.order_id else "змінено після імпорту")
     touched = {kind: set(found) for kind, found in rows.items()}
     made = {kind: {ref: x for ref, x in found.items() if rows[kind][ref].before is None} for kind, found in objects.items()}

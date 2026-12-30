@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BeforeValidator, Field, StringConstraints
 
+from src.schemas.nomenclature import Description
 from src.schemas.staff import Camel
 
 # PostgreSQL keeps no zero character
@@ -37,6 +38,7 @@ class IndexCompany(Camel):
 
 
 class IndexItem(Camel):
+    article: str = ""
     id: int
     name: str
     group_id: uuid.UUID
@@ -107,6 +109,8 @@ class ItemRow(Camel):
     baf_code: Text
     name: Text
     article: Text = ""
+    short_name: Text = ""
+    description: Description = ""
     supplier: Text = ""
     # empty when the position is already here
     group_id: str = ""

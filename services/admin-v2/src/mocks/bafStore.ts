@@ -29,7 +29,7 @@ const values = (c: Contact, kind: 'phone' | 'email') => c.points.filter((p) => p
 export const indexOf = (db: BafDb, nom: BafNom): BafIndex => ({
   contacts: db.contacts.map((c) => ({ id: c.id, name: c.name, phones: values(c, 'phone'), emails: values(c, 'email'), bafCodes: c.bafCodes ?? [], companyIds: db.members.filter((m) => m.contactId === c.id && !m.until).map((m) => m.companyId) })),
   companies: db.clientCompanies.map((c) => ({ id: c.id, name: c.name, code: c.code, bafCodes: c.bafCodes ?? [] })),
-  items: nom.state.items.map((i) => ({ id: i.id, name: i.name, groupId: i.groupId, bafCode: i.bafCode ?? null })),
+  items: nom.state.items.map((i) => ({ id: i.id, name: i.name, article: i.article, groupId: i.groupId, bafCode: i.bafCode ?? null })),
   groups: nom.state.groups.map((g) => ({ id: g.id, name: g.name, unit: g.unit })),
   suppliers: nom.suppliers,
   orders: db.bafOrders.map((o) => orderKey(o.number, o.date)),
@@ -99,9 +99,18 @@ function supplierId(nom: BafNom, name: string): string | null {
 
 function writeItem(nom: BafNom, r: ItemRowIn): boolean {
   const s = nom.state
-  const old = s.items.find((i) => i.bafCode === r.bafCode)
+  const fold = (x: string) => x.trim().toLowerCase()
+  // a row without a code: by the article, then by the name, else it gets the next code
+  const old = r.bafCode
+    ? s.items.find((i) => i.bafCode === r.bafCode)
+    : (s.items.find((i) => r.article !== '' && fold(i.article) === fold(r.article)) ?? s.items.find((i) => fold(i.name) === fold(r.name)))
+  const code = r.bafCode || old?.bafCode || `N-${String(1 + Math.max(0, ...s.items.map((i) => Number(/^N-(\d+)$/.exec(i.bafCode ?? '')?.[1] ?? 0)))).padStart(5, '0')}`
   const roll = (id: number, width: number) => ({ id: `r-${id}-baf`, branchId: MAIN_BRANCH, no: `R-${String(id).padStart(4, '0')}`, width, lengthM: Math.max(r.rollLengthM, r.stock ?? 0), restMp: r.stock ?? 0, openedAt: null, status: 'new' as const })
   if (old) {
+    old.bafCode = code
+    if (r.article) old.article = r.article
+    if (r.shortName) old.shortName = r.shortName
+    if (r.description) old.description = r.description
     old.cost = { value: r.cost, currency: 'UAH' }
     old.supplierId ??= supplierId(nom, r.supplier)
     if (r.stock === null) return false
@@ -116,9 +125,10 @@ function writeItem(nom: BafNom, r: ItemRowIn): boolean {
   const id = Math.max(0, ...s.items.map((i) => i.id)) + 1
   const item: Item = {
     id,
-    article: r.article,
+    article: r.article || code,
     name: r.name,
-    shortName: r.name.replace(/ г\/м².*$/, ''),
+    shortName: r.shortName || r.name.replace(/ г\/м².*$/, ''),
+    description: r.description,
     groupId: r.groupId,
     supplierId: supplierId(nom, r.supplier),
     carrier: r.carrier,
@@ -131,7 +141,7 @@ function writeItem(nom: BafNom, r: ItemRowIn): boolean {
     roll: null,
     dryHours: null,
     underOrder: false,
-    bafCode: r.bafCode,
+    bafCode: code,
   }
   if (r.carrier === 'roll' && (r.stock ?? 0) > 0) s.rolls[id] = [roll(id, r.rollWidth)]
   s.items.push(item)

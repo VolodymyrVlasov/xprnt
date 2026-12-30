@@ -48,6 +48,10 @@ export interface ItemDraft {
   unit: string
   raw: string
   name: string
+  shortName: string
+  description: string
+  /** the group as the file names it */
+  groupName: string
   article: string
   supplier: string
   /** «Не імпортувати» */
@@ -175,35 +179,49 @@ export function groupGuesser(groups: Pick<Group, 'id' | 'name'>[], items: Pick<I
   }
 }
 
-function itemDraft(r: Raw, key: string, guess: (name: string) => string | null, unitOf: (groupId: string | null) => Unit | undefined, defaultPer: number | null = null): ItemDraft {
+const fold = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+/** the group of the file by its name; two folders may hold groups of one name, then a person chooses */
+const groupNamed = (groups: Pick<Group, 'id' | 'name'>[], name: string) => {
+  const found = groups.filter((g) => fold(g.name) === fold(name))
+  return found.length === 1 ? found[0].id : null
+}
+
+function itemDraft(r: Raw, key: string, groups: Pick<Group, 'id' | 'name'>[], guess: (name: string) => string | null, unitOf: (groupId: string | null) => Unit | undefined, defaultPer: number | null = null): ItemDraft {
   const name = r.name.trim()
   const unit = (r.unit ?? '').trim()
   const service = isService(name, unit, r.type ?? '')
-  const groupId = service ? null : guess(name)
+  const groupName = (r.group ?? '').trim()
+  const groupId = service ? null : groupName ? groupNamed(groups, groupName) : guess(name)
+  // a size in its own column wins over the one in the name
+  const size = (text: string | undefined) => Math.max(0, amount(text ?? '') ?? 0) || null
+  const [w, h, length] = [size(r.width), size(r.height), size(r.rollLength)]
   const sheet = sheetOf(name)
-  const width = rollWidthOf(name)
+  const width = w ?? rollWidthOf(name)
   const target = unitOf(groupId)
-  const carrier = !sheet && (width !== null || isRollUnit(unit) || target === 'm2' || target === 'mp') ? 'roll' : 'sheet'
-  const pieces = target === 'pcs' || (!sheet && carrier === 'sheet')
+  const carrier = !h && (length || (!sheet && (width !== null || isRollUnit(unit) || target === 'm2' || target === 'mp'))) ? 'roll' : 'sheet'
+  const pieces = !(w && h) && (target === 'pcs' || (!sheet && !h && carrier === 'sheet'))
   const pack = isPack(unit)
   return {
     key,
-    code: r.code.trim(),
+    code: (r.code ?? '').trim(),
     title: name,
     unit,
     raw: join([r.cost?.trim() && `${r.cost.trim().replace(/\s*₴$/, '')} ₴${unit && ` за ${unit}`}`, r.stock?.trim() && `залишок ${r.stock.trim()} ${unit}`, r.supplier]),
     name,
+    shortName: (r.shortName ?? '').trim(),
+    description: (r.description ?? '').trim(),
+    groupName,
     article: (r.article ?? '').trim(),
     supplier: (r.supplier ?? '').trim(),
     skip: service,
     service,
     groupId,
-    guessed: groupId !== null,
+    guessed: !groupName && groupId !== null,
     carrier,
-    w: pieces ? 0 : (sheet?.[0] ?? 0),
-    h: pieces ? 0 : (sheet?.[1] ?? 0),
-    rollWidth: width ?? 0,
-    per: pack ? (packOf(name) ?? defaultPer) : null,
+    w: pieces || carrier === 'roll' ? 0 : (w ?? sheet?.[0] ?? 0),
+    h: pieces || carrier === 'roll' ? 0 : (h ?? sheet?.[1] ?? 0),
+    rollWidth: carrier === 'roll' ? (width ?? 0) : 0,
+    per: carrier === 'roll' && length ? length : pack ? (packOf(name) ?? defaultPer) : null,
     pack,
     bafCost: amount(r.cost ?? ''),
     bafStock: amount(r.stock ?? '') ?? 0,
@@ -247,7 +265,7 @@ export function draftsOf(sources: Source[], nom: NomIndex, whom: Whom): Drafts {
   const unitOf = (id: string | null) => nom.groups.find((g) => g.id === id)?.unit
   const items = rowsOf('items')
     .filter((r) => r.name?.trim())
-    .map((r) => itemDraft(r, itemKey(r.code.trim() || r.name.trim()), guess, unitOf))
+    .map((r) => itemDraft(r, itemKey((r.code ?? '').trim() || r.name.trim()), nom.groups, guess, unitOf))
 
   const lines = linesOf(sources)
   const raw = rowsOf('orders').filter((r) => r.number?.trim())
@@ -409,18 +427,22 @@ export function converted(d: ItemDraft, unit: Unit | null): { cost: number | nul
 
 export function checkItems(drafts: ItemDraft[], ix: BafIndex, picks: Picks): CheckedItem[] {
   const codes = new Set(ix.items.flatMap((x) => (x.bafCode ? [x.bafCode] : [])))
+  // a row without a code is found by the article, then by the name, as on the server
+  const articles = new Set(ix.items.flatMap((x) => (x.article ? [fold(x.article)] : [])))
+  const names = new Set(ix.items.map((x) => fold(x.name)))
   const units = new Map(ix.groups.map((g) => [g.id, g.unit]))
   const inFile = new Set<string>()
   return drafts.map((d): CheckedItem => {
-    const known = codes.has(d.code)
+    const same = d.code || `${fold(d.article)}|${fold(d.name)}`
+    const known = d.code ? codes.has(d.code) : (d.article !== '' && articles.has(fold(d.article))) || names.has(fold(d.name))
     const unit = (d.groupId && units.get(d.groupId)) || null
     const { cost, stock } = converted(d, unit)
     const sheets = unit === 'sheet' && d.carrier === 'sheet'
     // an imported item keeps its own group and sizes, only cost and stock come from the file
-    const error = !d.code ? 'Немає коду BAF' : inFile.has(d.code) ? 'Такий код уже є у файлі' : !d.name ? 'Немає назви' : !known && !unit ? 'Виберіть групу' : d.pack && !d.per ? (d.carrier === 'roll' ? 'Вкажіть метраж рулону' : 'Вкажіть кількість у пачці') : d.carrier === 'roll' && !d.rollWidth ? 'Вкажіть ширину рулону' : !known && sheets && !(d.w && d.h) ? 'Вкажіть розмір аркуша' : null
+    const error = inFile.has(same) ? (d.code ? 'Такий код уже є у файлі' : 'Такий самий рядок уже є у файлі') : !d.name ? 'Немає назви' : !known && !unit ? (d.groupName ? `Виберіть групу: «${d.groupName}» не знайдено` : 'Виберіть групу') : d.description.length > 500 ? 'Опис довший за 500 символів' : d.pack && !d.per ? (d.carrier === 'roll' ? 'Вкажіть метраж рулону' : 'Вкажіть кількість у пачці') : d.carrier === 'roll' && !d.rollWidth ? 'Вкажіть ширину рулону' : !known && sheets && !(d.w && d.h) ? 'Вкажіть розмір аркуша' : null
     const doubt = cost === null || cost <= 0 ? 'Немає собівартості' : d.bafStock < 0 ? 'Відʼємний залишок' : d.pack ? 'Перевірте перерахунок пачок' : !known && d.guessed && !sameWords(d, ix) ? 'Групу підібрано за назвою' : null
     const v: Verdict = d.skip ? { state: 'skip', reason: d.service ? 'Послуга' : 'Не імпортувати' } : error ? { state: 'error', reason: error } : doubt && !d.checked ? { state: 'check', reason: doubt } : { state: known ? 'update' : 'new' }
-    if (d.code) inFile.add(d.code)
+    inFile.add(same)
     return { d, unit, cost: cost ?? 0, stock: Math.max(0, stock), known, ...v, on: picked(picks, d.key, v.state) }
   })
 }
@@ -430,7 +452,7 @@ const sameWords = (d: ItemDraft, nom: NomIndex) => {
   return words(nom.groups.find((g) => g.id === d.groupId)?.name ?? '').every((w) => text.includes(w))
 }
 
-const itemRow = ({ d, cost, stock }: CheckedItem): ItemRowIn => ({ key: d.key, bafCode: d.code, name: d.name, article: d.article, supplier: d.supplier, groupId: d.groupId ?? '', carrier: d.carrier, w: d.w, h: d.h, rollWidth: d.rollWidth, cost, stock: d.hasStock || d.stock !== null ? stock : null, rollLengthM: d.carrier === 'roll' ? d.per || 50 : 0 })
+const itemRow = ({ d, cost, stock }: CheckedItem): ItemRowIn => ({ key: d.key, bafCode: d.code, shortName: d.shortName, description: d.description, name: d.name, article: d.article, supplier: d.supplier, groupId: d.groupId ?? '', carrier: d.carrier, w: d.w, h: d.h, rollWidth: d.rollWidth, cost, stock: d.hasStock || d.stock !== null ? stock : null, rollLengthM: d.carrier === 'roll' ? d.per || 50 : 0 })
 
 // ---------------------------------------------------------------- check: orders
 

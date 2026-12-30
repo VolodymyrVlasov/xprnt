@@ -305,6 +305,9 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
                     />
                   </Field>
                 </div>
+                <Field label="Опис">
+                  <textarea value={draft.description ?? ''} maxLength={500} rows={3} onChange={(e) => up({ description: e.target.value })} className={cn(inputClass, 'h-auto min-h-[84px] resize-y pt-3.5 leading-5')} />
+                </Field>
                 {(g?.attributes?.length ?? 0) > 0 && (
                   <>
                     <CardRule />

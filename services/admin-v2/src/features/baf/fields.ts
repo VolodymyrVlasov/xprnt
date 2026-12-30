@@ -25,14 +25,21 @@ export const FIELDS: Record<BafKind, ImportField[]> = {
     f('role', 'Покупець чи постачальник', ['група', 'входить до групи', 'група контрагентів', 'тип контрагента', 'вид контрагента', 'покупець постачальник']),
   ],
   items: [
-    f('code', 'Код BAF', ['код', 'код номенклатури', 'код baf'], true),
+    f('code', 'Код', ['код', 'код номенклатури', 'код baf']),
     f('name', 'Назва', ['найменування', 'назва', 'номенклатура', 'повне найменування'], true),
+    f('shortName', 'Коротка назва', ['коротка назва', 'коротке найменування']),
     f('article', 'Артикул', ['артикул']),
+    f('group', 'Група', ['група', 'група номенклатури', 'входить до групи']),
     f('unit', 'Одиниця', ['одиниця', 'од', 'од виміру', 'одиниця виміру', 'базова одиниця', 'одиниця зберігання']),
     f('cost', 'Собівартість', ['собівартість', 'ціна закупівлі', 'закупівельна ціна', 'облікова ціна', 'ціна надходження']),
     f('stock', 'Залишок', ['залишок', 'кількість', 'кінцевий залишок', 'вільний залишок', 'в наявності']),
     f('supplier', 'Постачальник', ['постачальник', 'основний постачальник']),
     f('type', 'Товар чи послуга', ['тип номенклатури', 'тип', 'вид номенклатури', 'вид']),
+    // «Ширина мм» is read without its «мм»
+    f('width', 'Ширина, мм', ['ширина']),
+    f('height', 'Висота, мм', ['висота']),
+    f('rollLength', 'Довжина рулону, м', ['довжина рулону м', 'довжина рулону', 'метраж', 'метраж рулону']),
+    f('description', 'Опис', ['опис']),
   ],
   orders: [
     f('number', 'Номер', ['номер', 'номер замовлення', 'замовлення', 'документ'], true),
@@ -66,7 +73,7 @@ export function guessKind(headers: string[]): BafKind {
   if (has('orders', 'number', 'date', 'total') && (has('orders', 'client') || has('orders', 'clientCode')) && !has('lines', 'qty')) return 'orders'
   if (has('lines', 'number', 'name', 'qty', 'sum') && !has('items', 'code')) return 'lines'
   if (has('orders', 'number', 'date', 'total')) return 'orders'
-  if (has('items', 'code', 'name') && ['unit', 'cost', 'stock', 'article', 'type'].some((k) => has('items', k)) && !has('clients', 'edrpou') && !has('clients', 'phone')) return 'items'
+  if (has('items', 'name') && (has('items', 'code') || has('items', 'group')) && ['unit', 'cost', 'stock', 'article', 'type'].some((k) => has('items', k)) && !has('clients', 'edrpou') && !has('clients', 'phone')) return 'items'
   return 'clients'
 }
 

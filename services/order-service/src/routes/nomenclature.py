@@ -353,7 +353,8 @@ async def _fill(db: AsyncSession, i: NomItems, b: ItemInput) -> None:
         raise bad("Вкажіть ширину й довжину рулону")
     keys = [x for x in ItemInput.model_fields if x not in ("cost", "tiers", "finishing", "roll", "cup", "sizes", "roll_widths")]
     for k in keys:
-        setattr(i, k, getattr(b, k))
+        if k != "description" or b.description is not None:
+            setattr(i, k, getattr(b, k))
     i.supplier_id = b.supplier_id or None
     i.attributes = {k: v for k, v in b.attributes.items() if v}
     # the material of the client costs nothing
