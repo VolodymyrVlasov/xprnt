@@ -8,7 +8,9 @@ import re
 import fakeredis.aioredis
 import httpx
 import pytest
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.pool import StaticPool
 
 from src import seeds
@@ -19,6 +21,12 @@ from src.main import app
 
 BOSS = "boss@test.example"
 PASSWORD = "correct horse"
+
+
+# SQLite reads a column of the type «UUID» as a number, so an id like «1111…1e111…» comes back as a float
+@compiles(PG_UUID, "sqlite")
+def _uuid_as_text(type_, compiler, **kw) -> str:
+    return "CHAR(32)"
 
 
 @pytest.fixture
