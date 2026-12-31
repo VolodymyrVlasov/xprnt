@@ -2,6 +2,11 @@
 
 Ведеться з 02.12.2026. Базова версія 02.12.2026 — з неї зібрано перший прототип. Нові записи зверху.
 
+## 31.12.2026 · Одна картка людини з ролями · Новий
+- **Борди:** Person-Card, Person-Work, Person-Company, Person-Suppliers, Person-Task, Mob-Person-Card, Mob-Person-Work, Mob-Person-Company, Mob-Person-Suppliers, Mob-Person-Task
+- **Що змінено:** Ролі «Клієнт», «Працівник», «Постачальник» в одній картці; кілька прав доступу; уміння в картці; вкладка «Постачальники»; «Передати» операцію може будь-який працівник
+- **Для коду:** Зроблено: `features/clients/`, `features/employees/`, `features/production/`, `order-service/src/services/people.py`
+
 ## 30.12.2026 · Лекала листової продукції й наліпок · Новий
 - **Борди:** Pd-Sticker-Rect, Pd-Sticker-Round, Pd-Sheet-Two, Pd-Sticker-Pack, Pd-Admin-Sticker, Calc-Sheet-Template, Tpl-Sheet-Pdf, Help-Calc
 - **Що змінено:** Редактор наліпок і листової продукції з вильотами, порізкою й безпечним полем; стікерпак; «Шаблон PDF»; телефонна версія (знімки Pd-Sheet-Phone-*)
