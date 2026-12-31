@@ -26,6 +26,9 @@ import { formatCompact, formatInt, formatMoney, formatPercent, formatRange } fro
 import { cn } from '@/lib/utils'
 import type { SalesChannel } from '@/types'
 
+import { categorySheets, channelSheets, financeSheets, revenueSheets } from './exportData'
+import { ExportRail } from './ExportRail'
+
 const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)']
 const range = (p: Period) => `${format(parseYmd(p.from), 'dd.MM.yyyy')} – ${format(parseYmd(p.to), 'dd.MM.yyyy')}`
 const average = (revenue: number, orders: number) => (orders ? formatMoney(revenue / orders, 0) : '—')
@@ -44,6 +47,8 @@ function useOpenOrders() {
 }
 
 type Query = { isError: boolean; error: unknown; refetch: () => unknown }
+/** the answers on the page belong to the chosen period and can go into a file */
+const ready = (...of: { isError: boolean; isPlaceholderData: boolean }[]) => of.every((x) => !x.isError && !x.isPlaceholderData)
 /** the first failed request of a report instead of its body */
 function Failed({ of }: { of: Query[] }) {
   const q = of.find((x) => x.isError)
@@ -164,6 +169,12 @@ export function ReportFinance() {
         </div>
       </div>
       <Failed of={[q, monthly]} />
+      <ExportRail
+        report="Фінанси"
+        period={period}
+        extra={[['Компанія', company === 'all' ? 'Усі компанії' : (shown[0]?.name ?? '—')]]}
+        sheets={f && monthly.data && ready(q, monthly) ? () => financeSheets(f, monthly.data, company, `${was.from.getFullYear()} р.`) : null}
+      />
       <div className="grid grid-cols-4 phone:grid-cols-2 gap-4">
         {f && total && prev ? (
           <>
@@ -278,6 +289,7 @@ export function ReportRevenue() {
         </div>
       </div>
       <Failed of={[series, plan, mtd]} />
+      <ExportRail report="Дохід по днях" period={period} sheets={series.data && ready(series) ? () => revenueSheets(series.data) : null} />
       <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] phone:grid-cols-1 items-start gap-4">
         <Card
           title="Дохід по днях"
@@ -412,6 +424,15 @@ export function ReportCategories() {
         </div>
       </div>
       <Failed of={[cats, products]} />
+      <ExportRail
+        report="Категорії й товари"
+        period={period}
+        sheets={
+          cats.data && ready(cats) && (!cat || cat.id === 'other' || (products.data && ready(products)))
+            ? () => categorySheets(cats.data, cat && cat.id !== 'other' && products.data ? { name: cat.name, products: products.data } : null)
+            : null
+        }
+      />
       <div className="grid grid-cols-2 phone:grid-cols-1 items-start gap-4">
         <Card
           title="Категорії"
@@ -513,6 +534,11 @@ export function ReportChannels() {
         </div>
       </div>
       <Failed of={[q, weekly]} />
+      <ExportRail
+        report="Канали продажу"
+        period={period}
+        sheets={q.data && weekly.data && ready(q, weekly) ? () => channelSheets(keys, (k) => CHANNEL[k].label, q.data, weekly.data, formatRange(prev.from, prev.to)) : null}
+      />
       <div className={cn('grid phone:grid-cols-2 gap-4', office ? 'grid-cols-5' : 'grid-cols-4')}>
         {keys.map((k, i) => {
           const r = rows.find((x) => x.channel === k)
