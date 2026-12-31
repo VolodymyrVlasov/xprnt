@@ -44,15 +44,15 @@ export function CompanyCard() {
         <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Компанію не знайдено" />
       </section>
     )
-  return <Form key={`${id}:${JSON.stringify(found)}`} company={found ?? null} income={q.data.income[id] ?? 0} />
+  return <Form key={`${id}:${JSON.stringify(found)}`} company={found ?? null} first={!q.data.companies.length} income={q.data.income[id] ?? 0} />
 }
 
-function Form({ company, income }: { company: OwnCompany | null; income: number }) {
+function Form({ company, first, income }: { company: OwnCompany | null; first: boolean; income: number }) {
   const navigate = useNavigate()
   const save = useSaveCompany()
   const money = useMoneySettings().data
   const { branches } = useBranchScope()
-  const [initial] = useState<OwnCompany>(company ?? BLANK)
+  const [initial] = useState<OwnCompany>(company ?? { ...BLANK, isDefault: first })
   const [c, setC] = useState(initial)
   // an error is shown when the field is left, not while it is typed
   const [left, setLeft] = useState<Set<string>>(new Set())
