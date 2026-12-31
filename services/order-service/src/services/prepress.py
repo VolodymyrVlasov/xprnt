@@ -200,6 +200,17 @@ def broken(row: Optional[ItemChecks]) -> bool:
     return bool(row and row.state == "error" and not row.approved)
 
 
+async def unsolved(db: AsyncSession, where: Any = None) -> list[tuple[Orders, OrderItems, ItemChecks]]:
+    """Lines of open orders whose layout has an error nobody has solved, the newest first."""
+    q = (
+        select(Orders, OrderItems, ItemChecks).join(OrderItems, OrderItems.order_id == Orders.id)
+        .join(ItemChecks, ItemChecks.item_id == OrderItems.id).where(ItemChecks.state == "error").order_by(ItemChecks.at.desc())
+    )
+    if where is not None:
+        q = q.where(where)
+    return [(o, it, row) for o, it, row in (await db.execute(q)).tuples() if broken(row) and is_open(o)]
+
+
 # ---------------------------------------------------------------- the check
 
 async def _check_files(db: AsyncSession, it: OrderItems, program: FilePrograms, tech: dict) -> tuple[list[dict], list[str]]:

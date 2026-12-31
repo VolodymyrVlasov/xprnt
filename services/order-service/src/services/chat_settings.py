@@ -32,7 +32,8 @@ DEFAULT: dict[str, Any] = {
     "defaultAssigneeId": "",
     "slaMinutes": 15,
     "events": {
-        **{e: _on("admin", "manager") for e in ("client_message", "waiting", "payment_error", "breakdown")},
+        **{e: _on("admin", "manager") for e in ("client_message", "waiting", "payment_error", "unknown_payment", "breakdown")},
+        "preflight": _on("admin", "manager", "prepress"),
         **{e: _on(*STAFF_ROLES) for e in ("mention", "colleague_message", "assigned", "status", "urgent")},
         "module": _on("admin"),
         "new_order": _on(),

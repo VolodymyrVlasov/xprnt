@@ -302,16 +302,20 @@ export interface ChannelStat {
   revenue: number
 }
 
-export type AttentionReasonKind = 'overdue' | 'preflight' | 'unpaid'
+export type AttentionReasonKind = 'overdue' | 'preflight' | 'unpaid' | 'payment'
 
 export interface AttentionItem {
+  /** of the bank operation in a row about money */
   order_id: string
+  /** empty in a row about money */
   order_number: string
   customer_name: string
-  status: OrderStatus
+  status: OrderStatus | null
   reason_kind: AttentionReasonKind
   severity: 'error' | 'warning'
   reason: string
+  /** where the reason is solved, when it is not the order itself */
+  link?: string
 }
 
 export interface ReadyOrder {

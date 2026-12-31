@@ -4,11 +4,13 @@ import { delay, http, HttpResponse } from 'msw'
 import { companyFor, takes } from '@/features/companies/model'
 import { kindOf } from '@/features/shipments/model'
 import { eventOf } from '@/features/settings/model'
-import { rolesOf } from '@/lib/permissions'
+import { operationState } from '@/features/money/model'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
+import { canAccessPath, rolesOf } from '@/lib/permissions'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
 import type {
+  AttentionItem,
   Order,
   OrderColumnId,
   OrderStatus,
@@ -29,6 +31,7 @@ import { nameLayouts } from '../layoutNames'
 import { startBlock } from '../contractStore'
 import { paidThroughMerged } from '../mergedStore'
 import { materialsToAsk } from '../stockStore'
+import { preflightRows } from '../prepressStore'
 import { payByStatus } from '../moneyStore'
 import { missingAt, planItemsOf, productionBranch } from '../production'
 import { pointsOf } from '../shipmentStore'
@@ -217,6 +220,29 @@ function inScope<T extends { order_number: string }>(ctx: Parameters<typeof scop
   return rows.filter((r) => numbers.has(r.order_number) || (!findOrder(r.order_number) && scopeOf(ctx).includes(db.branches[0].id)))
 }
 
+/** errors of layouts and money nobody knows the order of, as they are now */
+function attentionOf(ctx: Parameters<typeof scopeOf>[0]): AttentionItem[] {
+  const { role } = ctx.user.role
+  const ids = scopeOf(ctx)
+  const layouts: AttentionItem[] =
+    role === 'postpress'
+      ? []
+      : preflightRows((o) => ids.includes(o.production_branch_id))
+          .filter((r) => r.state === 'error' && r.open)
+          .map((r) => {
+            const o = db.orders.find((x) => x.number === r.order)!
+            return { order_id: o.id, order_number: o.number, customer_name: r.client, status: o.status, reason_kind: 'preflight', severity: 'error', reason: `Помилка макета · виріб ${r.id.slice(o.number.length + 1)}`, link: `/preflight/${r.id}` }
+          })
+  const money: AttentionItem[] =
+    (role === 'admin' || role === 'manager') && canAccessPath(role, '/bank')
+      ? db.money.operations
+          .filter((o) => operationState(o) === 'new')
+          .sort((a, b) => b.at.localeCompare(a.at))
+          .map((o) => ({ order_id: o.id, order_number: '', customer_name: o.party, status: null, reason_kind: 'payment', severity: 'warning', reason: `Нерозпізнана оплата ${formatMoney(o.amount)}`, link: `/bank/${o.id}` }))
+      : []
+  return [...layouts, ...money]
+}
+
 /** colleagues of the branches the person sees */
 const isColleague = (id: string, user: User) => {
   const e = db.employees.find((x) => x.id === id)
@@ -283,10 +309,12 @@ function startStopped(user: User, o: Order, to: OrderStatus) {
 const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(rolesOf(user), o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length) && !startStopped(user, o, to)
 
 export const orderHandlers = [
-  // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid
+  // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unknown payments + unpaid
   http.get(`${API}/dashboard/attention`, handle((ctx) => {
-    const items = inScope(ctx, ATTENTION)
-    return HttpResponse.json({ total: items.length, items })
+    // the preflight row of the artboard only gives its order an id: the real errors come from «Префлайт»
+    const items = [...inScope(ctx, ATTENTION.filter((a) => a.reason_kind !== 'preflight')), ...attentionOf(ctx)]
+    items.sort((a, b) => Number(a.severity !== 'error') - Number(b.severity !== 'error') || Number(a.reason_kind !== 'payment') - Number(b.reason_kind !== 'payment'))
+    return HttpResponse.json({ total: items.length, items: items.slice(0, 50) })
   })),
 
   // «Готові до видачі» (Orders widget)

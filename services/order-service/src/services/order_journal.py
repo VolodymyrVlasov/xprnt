@@ -7,6 +7,7 @@ from fastapi import Request
 from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.bank import BankOperations
 from src.models.client import ClientCompanies, Contacts
 from src.models.order import OrderViews, Orders
 from src.models.production import WorkTasks
@@ -16,9 +17,10 @@ from src.schemas.order import Facets, OrderPage, OrderTab, Participant, TableSet
 from src.services import analytics
 from src.services.access import aware, full_name, role_of, roles_of, utcnow
 from src.services.clients import matches
-from src.services.order_base import OFFICE, in_branches, orders_out, visible_ids, waits_merged
+from src.services.order_base import OFFICE, in_branches, money_text, orders_out, visible_ids, waits_merged
 from src.services.order_states import FINAL, QUOTES, STATUSES, journal_move
-from src.services.prepress import unprepared
+from src.services.prepress import ref_of, unprepared, unsolved
+from src.services.rights import has_right
 from src.services.staff import KYIV, bad, scope_of
 from src.services.terms import start_blocks
 
@@ -239,7 +241,8 @@ async def ready_for_pickup(db: AsyncSession, user: Users, request: Request) -> d
 
 
 async def attention(db: AsyncSession, user: Users, request: Request) -> dict[str, Any]:
-    """«Потребують уваги»: overdue ones, and those that wait for the money longer than a day."""
+    """«Потребують уваги»: overdue orders, errors of layouts, money nobody knows the order of, and orders that wait for
+    the money longer than a day."""
     now = utcnow()
     late = and_(Orders.finish_at < now, Orders.status.not_in((*FINAL, *QUOTES, "pending", "done", "waiting_delivery")))
     unpaid = and_(Orders.status == "pending", Orders.payment_status != "paid", Orders.super_order.is_(None), Orders.created_at < now - timedelta(days=1))
@@ -258,6 +261,24 @@ async def attention(db: AsyncSession, user: Users, request: Request) -> dict[str
             **_row(o), "status": o.status, "reason_kind": "unpaid" if waits else "overdue",
             "severity": "warning" if waits else "error", "reason": reason,
         })
-    items.sort(key=lambda x: x["severity"] != "error")
-    return {"total": await count(db, where), "items": items}
+    total = await count(db, where)
+    if role_of(user) != "postpress":
+        for o, it, _ in await unsolved(db, await _scope(db, user, request)):
+            total += 1
+            items.append({
+                **_row(o), "status": o.status, "reason_kind": "preflight", "severity": "error",
+                "reason": f"Помилка макета · виріб {it.position + 1}", "link": f"/preflight/{ref_of(o, it)}",
+            })
+    if role_of(user) in OFFICE and await has_right(db, user, "bank"):
+        # money belongs to a company, not to a branch
+        unknown = BankOperations.state == "new"
+        total += (await db.execute(select(func.count()).select_from(BankOperations).where(unknown))).scalar_one()
+        for x in (await db.execute(select(BankOperations).where(unknown).order_by(BankOperations.at.desc()).limit(50))).scalars():
+            items.append({
+                "order_id": x.id, "order_number": "", "customer_name": x.party, "status": None, "reason_kind": "payment",
+                "severity": "warning", "reason": f"Нерозпізнана оплата {money_text(x.amount)}", "link": f"/bank/{x.id}",
+            })
+    # errors first, among the warnings the unknown money before the unpaid orders
+    items.sort(key=lambda x: (x["severity"] != "error", x["reason_kind"] != "payment"))
+    return {"total": total, "items": items[:50]}
 

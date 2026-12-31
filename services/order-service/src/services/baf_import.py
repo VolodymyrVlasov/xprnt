@@ -4,11 +4,12 @@ What a person has entered is never replaced. For every record the program rememb
 that still equals it follows BAF, any other one was changed here and stays. A row that cannot be written is left out with
 a reason, the rest goes on. The preview is the same code without the commit.
 """
+import asyncio
 import re
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, AsyncIterator, Callable, Iterable, Optional
 
 from fastapi import HTTPException, Request
 from sqlalchemy import select, text
@@ -32,6 +33,8 @@ from src.services.stock_model import qty_text, round_qty
 
 LISTS = ("clients", "suppliers", "items", "orders")
 MAX_NOTES = 1000
+# rows between two breathers: the other requests are answered while a large file is worked on
+BREATH = 20
 MAX_MONEY = 10**10 - 1
 MAX_QTY = 10**8
 SOURCE = "Імпорт з BAF"
@@ -114,9 +117,17 @@ def _branch_of(lie: Shelf) -> Optional[uuid.UUID]:
     return None
 
 
+class Progress:
+    """Rows taken and rows of the lists, for the one who waits (services/baf_jobs.py)."""
+
+    done = 0
+    total = 0
+
+
 class Importer:
-    def __init__(self, db: AsyncSession, user: Users, branch_id: uuid.UUID) -> None:
+    def __init__(self, db: AsyncSession, user: Users, branch_id: uuid.UUID, progress: Optional[Progress] = None) -> None:
         self.db, self.user, self.branch_id = db, user, branch_id
+        self.progress = progress or Progress()
         self.records = Records()
         self.counts = {k: Count() for k in LISTS}
         self.notes: list[Note] = []
@@ -127,6 +138,13 @@ class Importer:
         self.history: dict[uuid.UUID, list[str]] = {}
         # a row: whether it is a new client and what it became
         self.written: list[tuple[bool, list[tuple[str, Any]]]] = []
+
+    async def each(self, rows: Iterable) -> AsyncIterator:
+        for r in rows:
+            yield r
+            self.progress.done += 1
+            if not self.progress.done % BREATH:
+                await asyncio.sleep(0)
 
     # ---------------------------------------------------------------- the report
 
@@ -190,7 +208,7 @@ class Importer:
         # links of new contacts and companies, written after them: no relationship tells the order of the inserts
         self.joined: list[CompanyMembers] = []
         seen: set[str] = set()
-        for r in rows:
+        async for r in self.each(rows):
             person = f"{r.contact.first} {r.contact.last}".strip() if r.contact else ""
             title = (r.company and r.company.name) or person or r.baf_code
             try:
@@ -429,7 +447,7 @@ class Importer:
         return s.id, True
 
     async def write_suppliers(self, rows: list[SupplierRow]) -> None:
-        for r in rows:
+        async for r in self.each(rows):
             id_, made = await self._supplier(r.name)
             if not id_:
                 self.skip("suppliers", r.key, r.name, "Немає назви")
@@ -464,7 +482,7 @@ class Importer:
         here = _Same(items)
         number = _last_number([*(i.baf_code for i in items), *(c for k, c in self.links if k == "item"), *(r.baf_code for r in rows)])
         taken: set[int] = set()
-        for r in rows:
+        async for r in self.each(rows):
             try:
                 if not r.baf_code:
                     found = here.find(r, taken)
@@ -667,7 +685,7 @@ class Importer:
             return
         known = {(o.number, o.day): o for o in (await self.db.execute(select(BafOrders))).scalars()}
         seen: set[tuple] = set()
-        for r in rows:
+        async for r in self.each(rows):
             try:
                 at, sums = self._order_values(r)
                 # the day of BAF is the local one
@@ -770,7 +788,9 @@ async def _branch(db: AsyncSession, user: Users, request: Request) -> tuple[uuid
     return id_, next(b.name for b in every if b.id == id_) if len(every) > 1 else None
 
 
-async def run(db: AsyncSession, user: Users, request: Request, b: ImportBody, write: bool) -> ImportResult:
+async def run(
+    db: AsyncSession, user: Users, request: Request, b: ImportBody, write: bool, progress: Optional[Progress] = None,
+) -> ImportResult:
     """`write` False — a preview: the same work, nothing stays."""
     await lock(db)
     if write and (same := (await db.execute(select(BafImports).where(BafImports.key == b.key))).scalar_one_or_none()):
@@ -778,7 +798,9 @@ async def run(db: AsyncSession, user: Users, request: Request, b: ImportBody, wr
             raise conflict("Цей імпорт скасовано. Почніть новий")
         return ImportResult(**same.result)
     branch_id, branch = await _branch(db, user, request)
-    work = Importer(db, user, branch_id)
+    if progress:
+        progress.total = len(b.clients) + len(b.suppliers) + len(b.items) + len(b.orders)
+    work = Importer(db, user, branch_id, progress)
     try:
         changed = await work.run(b)
         result = ImportResult(**work.counts, totals=work.totals, notes=work.notes, branch=branch if b.items else None)

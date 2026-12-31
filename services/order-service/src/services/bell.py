@@ -11,18 +11,25 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as lite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.models.bank import BankOperations
 from src.models.chat import Notifications
 from src.models.order import Orders
 from src.models.user import Users
 from src.schemas.chat import ChatRules, ReadInput
-from src.services.access import aware, full_name, roles_of, utcnow
+from src.services.access import aware, full_name, role_of, roles_of, utcnow
 from src.services.chat_settings import people, rules_of
+from src.services.order_base import OFFICE, money_text
 from src.services.order_states import LABEL
 from src.services.production import executors_of
+from src.services.rights import has_right
 
 URGENT = timedelta(hours=3)
 BEFORE_READY = ("pending", "paid", "execution", "printing", "printed", "postprint")
 KEPT = timedelta(days=90)
+# older operations of a loaded statement wait in «Банк» without ringing
+FRESH = timedelta(days=3)
+# the allocation by the number of the order follows the loading of a statement
+SETTLES = timedelta(minutes=1)
 
 
 def mentions(text: str, user: Users, colleagues: Iterable[Users] = ()) -> bool:
@@ -135,6 +142,49 @@ async def waiting(db: AsyncSession) -> None:
             key = f"wait:{c.id}:{aware(c.waiting_since):%Y%m%d%H%M%S}"
             title = f"{r['name']} чекає відповіді {minutes} хв"
             await ring(db, [u], "waiting", title, r["lastText"], r["name"], key, rules, chatId=c.id)
+    await db.commit()
+
+
+async def _solved(db: AsyncSession, type_: str, open_keys: set[str]) -> None:
+    """What is solved leaves the unread ones; if it breaks again, it is a new event."""
+    q = select(Notifications).where(Notifications.type == type_, Notifications.key.is_not(None))
+    for n in (await db.execute(q)).scalars().all():
+        if n.key not in open_keys:
+            n.key, n.read = None, True
+
+
+async def unknown_payments(db: AsyncSession) -> None:
+    """Money came and the system does not know what for: those who work with «Банк» are told."""
+    from src.services.receipts import rules_of as money_rules
+
+    op = BankOperations
+    found = list((await db.execute(select(op).where(op.state == "new").order_by(op.at))).scalars())
+    await _solved(db, "unknown_payment", {f"bank:{x.id}" for x in found})
+    now = utcnow()
+    fresh = [x for x in found if not x.manual and aware(x.at) > now - FRESH and aware(x.created_at) <= now - SETTLES]
+    if fresh and (await money_rules(db)).notify_unknown:
+        rules = await rules_of(db)
+        told = [u for u in await people(db) if role_of(u) in OFFICE and await has_right(db, u, "bank")]
+        for x in fresh:
+            text = " · ".join(t for t in (x.party, x.purpose) if t)
+            title = f"Нерозпізнана оплата — {money_text(x.amount)}"
+            await ring(db, told, "unknown_payment", title, text, x.party or "Банк", f"bank:{x.id}", rules, operationId=x.id)
+    await db.commit()
+
+
+async def preflight(db: AsyncSession) -> None:
+    """A layout has an error and the order is not printed yet."""
+    from src.services import prepress
+
+    found = await prepress.unsolved(db)
+    await _solved(db, "preflight", {f"preflight:{it.id}" for _, it, _ in found})
+    if found:
+        rules, staff = await rules_of(db), await people(db)
+        for o, it, row in found:
+            first = next((f"{c['name']}: {c['actual']}" for c in row.checks if c["status"] == "error"), "")
+            title = f"Помилка макета — {o.number}, виріб {it.position + 1}"
+            link = {"order": o.number, "check": prepress.ref_of(o, it)}
+            await ring(db, staff, "preflight", title, first, "Префлайт", f"preflight:{it.id}", rules, **link)
     await db.commit()
 
 

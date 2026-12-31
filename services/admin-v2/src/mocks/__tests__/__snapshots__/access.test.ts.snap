@@ -102,6 +102,7 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > mone
 
 exports[`sections of VITE_REAL_API give way to the server, the rest stays > orders 1`] = `
 [
+  "DELETE /baf/jobs/:id",
   "DELETE /contracts/:id",
   "DELETE /contracts/:id/addenda/:addendumId",
   "DELETE /stock/documents/:id",
@@ -120,6 +121,8 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > orde
   "GET /analytics/revenue/daily",
   "GET /baf/imports",
   "GET /baf/index",
+  "GET /baf/jobs/:id",
+  "GET /baf/jobs/current",
   "GET /baf/orders",
   "GET /baf/orders/:id",
   "GET /contacts/:id/offer-acceptances",
@@ -188,9 +191,8 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > orde
   "PATCH /contracts/:id",
   "PATCH /orders/:ref/items/:itemId",
   "PATCH /super-orders/:number",
-  "POST /baf/import",
   "POST /baf/imports/:id/undo",
-  "POST /baf/preview",
+  "POST /baf/jobs",
   "POST /contract-files",
   "POST /contract-templates",
   "POST /contract-templates/:id/preview",

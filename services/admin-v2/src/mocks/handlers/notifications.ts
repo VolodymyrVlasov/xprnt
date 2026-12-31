@@ -1,6 +1,9 @@
 import { http, HttpResponse } from 'msw'
 
 import type { RoomMessage } from '@/features/chats/types'
+import { operationState } from '@/features/money/model'
+import { canAccessPath, rolesOf } from '@/lib/permissions'
+import { formatMoney } from '@/lib/format'
 import { now } from '@/lib/clock'
 import type { Order, User } from '@/types'
 import type { AppNotification } from '@/types/notifications'
@@ -9,6 +12,7 @@ import { chatsFor, lateMinutes, rowOf } from '../chatModel'
 import { chatStore } from '../chatStore'
 import { db, saveDb } from '../db'
 import { silentModules } from '../moduleStore'
+import { preflightRows } from '../prepressStore'
 import { buildDoc } from './orderDoc'
 import { API, handle } from './utils'
 
@@ -59,21 +63,40 @@ function addSilent(u: User) {
   for (const m of silent)
     if (!list.some((n) => n.moduleId === m.id)) db.notifications[u.id].unshift({ id: crypto.randomUUID(), type: 'module', moduleId: m.id, actor: 'Система', title: `${m.name} не відповідає`, text: 'Перевірте підключення в «Модулях»', at: now().toISOString(), read: false })
 }
+/** money nobody knows the order of, and an error of a layout: one event each; a solved one is read */
+function addSolvable(u: User, type: 'unknown_payment' | 'preflight', open: AppNotification[]) {
+  const list = listFor(u)
+  const ids = new Set(open.map((n) => n.id))
+  for (const n of list) if (n.type === type && !ids.has(n.id)) n.read = true
+  for (const n of open) if (!list.some((x) => x.id === n.id)) list.unshift(n)
+}
+function addUnknownPayments(u: User) {
+  const office = (u.role.role === 'admin' || u.role.role === 'manager') && canAccessPath(u.role.role, '/bank')
+  if (!office || !db.money.settings.rules.notifyUnknown) return
+  const found = db.money.operations.filter((o) => operationState(o) === 'new' && !o.manual)
+  addSolvable(u, 'unknown_payment', found.map((o) => ({ id: `bank-${o.id}`, type: 'unknown_payment', operationId: o.id, actor: o.party || 'Банк', title: `Нерозпізнана оплата — ${formatMoney(o.amount)}`, text: [o.party, o.purpose].filter(Boolean).join(' · '), at: o.at, read: false })))
+}
+function addPreflight(u: User) {
+  const found = preflightRows().filter((r) => r.state === 'error' && r.open)
+  addSolvable(u, 'preflight', found.map((r) => ({ id: `preflight-${r.id}`, type: 'preflight', order: r.order, check: r.id, actor: 'Префлайт', title: `Помилка макета — ${r.order}, виріб ${r.id.slice(r.order.length + 1)}`, text: r.issues[0] ? `${r.issues[0].name}: ${r.issues[0].actual}` : '', at: r.checkedAt ?? now().toISOString(), read: false })))
+}
 /** what the role is told about: Налаштування → Чати → Сповіщення */
 function visibleFor(u: User) {
   const { events } = chatStore.get().settings
-  const role = u.role.role
-  if (events.waiting[role]) addWaiting(u)
-  if (events.module[role]) addSilent(u)
+  const told = (type: keyof typeof events) => rolesOf(u).some((r) => events[type][r])
+  if (told('waiting')) addWaiting(u)
+  if (told('module')) addSilent(u)
+  if (told('unknown_payment')) addUnknownPayments(u)
+  if (told('preflight')) addPreflight(u)
   return listFor(u)
-    .filter((n) => events[n.type][role])
+    .filter((n) => told(n.type))
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
 /** a new site order: nobody is told unless the settings say so (Володимир, 27.12.2026); the counter of «Замовлення» shows it */
 export function notifyNewOrder(number: string, customer: string) {
   const { new_order } = chatStore.get().settings.events
-  for (const u of db.users.filter((x) => new_order[x.role.role]))
+  for (const u of db.users.filter((x) => rolesOf(x).some((r) => new_order[r])))
     listFor(u).unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
 }
 

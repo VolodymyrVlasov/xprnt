@@ -74,8 +74,11 @@
 - `features/help/HelpPage.tsx` — розділ, `features/about/AboutPanel.tsx` — версія, `HELP_GROUPS` у `topic.ts` — порядок тем (нову тему додати й туди, це перевіряє тест).
 - Крапка: `uiStore.seenVersion[userId]` у localStorage.
 - «Запитати»: `features/help/` — `ask.ts` (питання цього відвідування), `AskParts.tsx` (поле й відповідь, спільні з панеллю «?»), `ProcessCard.tsx`, `QuestionsCard.tsx`. Видимість — `useAskOn()` (модуль «ШІ», функція `help`, здатність `ai.help`).
-- API (вигадане, погодити з бекендом): `POST /help/ask {question, page}` → `{kind: answer | none | data, steps, lines, sources[]}`; `GET|POST /help/processes`, `PUT|DELETE /help/processes/:id`; `GET /help/questions`, `DELETE /help/questions/:id`. Чернетки й питання сервер віддає лише адміністратору.
-- У прототипі відповідає не модель, а пошук за словами (`mocks/helpModel.ts`), тому годиться лише для прикладів.
+- API (order-service, `VITE_REAL_API=people,modules,help`): `POST /help/ask {question, page}` → `{kind: answer | none | data, steps, lines, sources[]}`; `GET|POST /help/processes`, `PUT|DELETE /help/processes/:id`; `GET /help/questions`, `DELETE /help/questions/:id`. Чернетки й питання сервер віддає лише адміністратору. Працівникам; писати процеси й бачити «Без відповіді» може лише адміністратор.
+- На сервері відповідає Claude Haiku (`services/help_bot.py`): бачить лише тексти довідки й опубліковані процеси, замовлень, клієнтів і цін не бачить. Відповідь без джерела з довідки не показується, питання йде в «Без відповіді».
+- Тексти довідки для сервера: `order-service/src/help_topics.json`. Після зміни текстів: `UPDATE_HELP=1 npx vitest run serverHelp` (інакше тест не пройде).
+- З локальною моделлю в «Модулях» поле «Запитати» сховане: така модель для довідки ще не підключена.
+- У прототипі без сервера відповідає пошук за словами (`mocks/helpModel.ts`), годиться лише для прикладів.
 - На сервері: уся довідка й опубліковані процеси йдуть у системну частину запиту з кешуванням, разом до 100 000 токенів (далі ціна Haiku 5.5 вища у 5 разів); відповідь за JSON-схемою; `sources` перевірити за наявними темами.
 
 ## Налаштування модулів (31.12.2026)

@@ -284,7 +284,7 @@ export const nomenclatureHandlers = [
   http.post(
     `${N}/nodes`,
     handle(async ({ request }) => {
-      const b = (await request.json()) as { kind: NomNode['kind']; name: string; parentId: string | null }
+      const b = (await request.json()) as { kind: NomNode['kind']; name: string; parentId: string | null; unit?: Group['unit'] }
       const name = b.name?.trim()
       if (!name) return error(422, 'Вкажіть назву')
       const parent = b.parentId ? nodeOf(b.parentId) : null
@@ -294,7 +294,7 @@ export const nomenclatureHandlers = [
       const node: NomNode = { id, parentId: b.parentId, kind: b.kind, name, description: '', order: 0 }
       s.nodes.push(node)
       reorder(id, b.parentId, undefined)
-      if (b.kind === 'group') s.groups.push(newGroup(id, name, b.parentId!))
+      if (b.kind === 'group') s.groups.push({ ...newGroup(id, name, b.parentId!), ...(b.unit && { unit: b.unit }) })
       return HttpResponse.json(node, { status: 201 })
     }),
   ),

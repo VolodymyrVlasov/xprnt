@@ -8,6 +8,7 @@
  *   «Зведені замовлення»; needs `people`, `clients` and `products`: the server counts every line itself, a contract lets an order start unpaid.
  * `money` — «Каса», «Банк», receipts, returns, online payment and their modules; needs `orders` and `modules`, without them it stays a sample.
  * `modules` — «Модулі» the server already has; `settings` — «Друк», «Повідомлення», «Знижки»; both need `people` (mocks/bridge.ts).
+ * `help` — «Довідка»: «Запитати», «Процеси», «Без відповіді»; needs `people` and `modules`: the key of the AI is entered there.
  * `delivery` — ТТН of Nova Poshta, its settings and directories; needs `orders` and `modules`.
  * `chats` — «Чати», the bell and the channels of «Модулі»; needs `orders`, `modules` and `settings`: automatic messages follow all three.
  * `layouts` — files, designs and settings of Product Designer, «Лекала», «Префлайт», «Імпозинг»; needs `orders` and `modules`: the shirts are those of
@@ -22,6 +23,7 @@ export const REAL_PRODUCTS = real('products')
 export const REAL_ORDERS = real('orders')
 export const REAL_MODULES = real('modules')
 export const REAL_SETTINGS = real('settings')
+export const REAL_HELP = REAL_PEOPLE && REAL_MODULES && real('help')
 export const REAL_MONEY = REAL_ORDERS && REAL_MODULES && real('money')
 export const REAL_DELIVERY = REAL_ORDERS && REAL_MODULES && real('delivery')
 export const REAL_LAYOUTS = REAL_ORDERS && REAL_MODULES && real('layouts')

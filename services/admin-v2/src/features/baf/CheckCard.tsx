@@ -48,6 +48,8 @@ export interface Bulk {
   options: { value: string; label: string }[]
   /** returns how to undo it */
   apply: (keys: string[], value: string) => () => void
+  /** an option that asks something first: it is not applied at once */
+  ask?: { value: string; run: (keys: string[]) => void }
 }
 
 const ROW_H = 52
@@ -63,6 +65,10 @@ export function CheckCard<R extends CheckRow>({ label, rows, cols, filters, bulk
   const can = shown.filter((r) => r.state !== 'skip')
   const chosen = can.filter(ticked)
   const apply = () => {
+    if (bulk.ask && value === bulk.ask.value) {
+      bulk.ask.run(chosen.map((r) => r.key))
+      return setValue(null)
+    }
     const undo = bulk.apply(chosen.map((r) => r.key), value!)
     toast.success(`${bulk.options.find((o) => o.value === value)?.label}: ${formatInt(chosen.length)}`, { action: { label: 'Скасувати', onClick: undo } })
     setValue(null)
@@ -81,7 +87,8 @@ export function CheckCard<R extends CheckRow>({ label, rows, cols, filters, bulk
         </div>
       </div>
       <div ref={setScroller} className="min-h-0 overflow-auto">
-        <table className="tbl num w-full table-fixed border-collapse text-sm">
+        {/* on a narrow screen the table is wider than the card: the column without a width must not vanish */}
+        <table className="tbl num w-full table-fixed border-collapse text-sm" style={{ minWidth: 44 + 120 + cols.reduce((n, c) => n + (Number(c.width) || 220), 0) }}>
           <colgroup>
             <col style={{ width: 44 }} />
             {cols.map((c) => (
