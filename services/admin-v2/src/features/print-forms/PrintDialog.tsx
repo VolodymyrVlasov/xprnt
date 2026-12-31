@@ -20,6 +20,7 @@ import { KIND_LABEL } from '@/features/money/model'
 import { NumberField } from '@/features/shipments/fields'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
+import { usePhone } from '@/lib/usePhone'
 
 import { closePrint, useCopies, usePrintMemory, usePrintPack, usePrintReceipt, usePrintTarget, useIssue, useReconciliation } from './api'
 import { basisOf, dayText, FORM_LABEL, LABEL_SIZE, labelPages, type LabelSize, lastIssued } from './model'
@@ -39,6 +40,12 @@ export function PrintForms() {
 }
 
 // ---------------------------------------------------------------- window
+
+/** the zoom of the preview: on a phone never wider than the screen; `mm` is the width of the sheet */
+function useFit() {
+  const phone = usePhone()
+  return (zoom: number, mm: number) => (phone ? Math.min(zoom, (window.innerWidth - 42) / ((mm * 96) / 25.4)) : zoom)
+}
 
 interface WindowProps {
   title: string
@@ -67,7 +74,7 @@ function Window({ title, nav, form, size, copies: own, onCopies, file, blocked: 
   }
   return (
     <Dialog open onOpenChange={(v) => !v && closePrint()}>
-      <DialogContent showCloseButton={false} aria-describedby={undefined} className="flex h-[844px] max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1200px,calc(100%-2rem))]">
+      <DialogContent showCloseButton={false} aria-describedby={undefined} className="flex h-[844px] max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1200px,calc(100%-2rem))] phone:h-dvh phone:max-h-dvh phone:w-full phone:max-w-full phone:rounded-none phone:border-0">
         <div className="flex h-14 flex-none items-center justify-between gap-3 border-b pr-3 pl-5">
           <DialogTitle className="truncate text-base">{title}</DialogTitle>
           <div className="flex flex-none items-center gap-3">
@@ -79,19 +86,19 @@ function Window({ title, nav, form, size, copies: own, onCopies, file, blocked: 
             </DialogClose>
           </div>
         </div>
-        <div className="flex min-h-0 flex-1">
-          <div className="relative flex min-w-0 flex-1 overflow-auto bg-muted p-5">
+        <div className="flex min-h-0 flex-1 phone:flex-col">
+          <div className="relative flex min-w-0 flex-1 overflow-auto bg-muted p-5 phone:flex-[0_0_42%] phone:p-3">
             <style>{sheetsCss}</style>
             <div ref={box} className="relative m-auto">
               {sheet}
             </div>
           </div>
-          <div className="flex w-[360px] flex-none flex-col border-l">
+          <div className="flex w-[360px] flex-none flex-col border-l phone:min-h-0 phone:w-full phone:flex-1 phone:border-t phone:border-l-0">
             <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-auto px-5 py-4 [--field-bg:var(--background)]">
               {panel}
               {panel && <NumberField label="Копій" unit="шт" value={copies} onChange={(n) => onCopies(Math.min(99, Math.floor(n)))} />}
             </div>
-            <div className="flex flex-none justify-end gap-2 border-t px-5 py-3">
+            <div className="flex flex-none justify-end gap-2 border-t px-5 py-3 phone:px-3 phone:*:flex-1">
               <Button variant="outline" disabled={blocked} onClick={() => print(true)}>
                 <Download />
                 Завантажити PDF
@@ -250,7 +257,8 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
     const pages = labelPages(x.d.lines, memory.labelSize, Boolean(x.d.ttn))
     return pages.map((lines, n) => <OrderLabel key={n} size={memory.labelSize} number={x.d.ref} ttn={x.d.ttn} lines={lines} page={pages.length > 1 ? `${n + 1}/${pages.length}` : ''} />)
   }
-  const zoom = form === 'label' ? (memory.labelSize === 's' ? 3 : 2.1) : form === 'receipt' ? 1.4 : form === 'ttn' ? 0.7 : 0.9
+  const fit = useFit()
+  const zoom = form === 'label' ? fit(memory.labelSize === 's' ? 3 : 2.1, memory.labelSize === 's' ? 60 : 80) : form === 'receipt' ? fit(1.4, 58) : form === 'ttn' ? fit(0.7, 297) : fit(0.9, 210)
   const noIban = form === 'invoice' && all.some((x) => !x.f.iban)
   const badNumber = all.some((x) => !x.f.number.trim())
 
@@ -341,6 +349,7 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
 // ---------------------------------------------------------------- act of reconciliation
 
 function ReconWindow({ target }: { target: Extract<PrintTarget, { type: 'client' }> }) {
+  const fit = useFit()
   const today = iso(now())
   const [companyId, setCompany] = useState<string | null>(null)
   const [from, setFrom] = useState(() => iso(startOfQuarter(now())))
@@ -363,7 +372,7 @@ function ReconWindow({ target }: { target: Extract<PrintTarget, { type: 'client'
       onPrinted={() => undefined}
       sheet={
         r && seller ? (
-          <div style={{ zoom: 0.9 }}>
+          <div style={{ zoom: fit(0.9, 210) }}>
             <ReconSheet r={r} seller={seller} date={date} />
           </div>
         ) : q.isError ? (

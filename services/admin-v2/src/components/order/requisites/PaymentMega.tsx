@@ -69,17 +69,20 @@ export function PaymentMega({
             {PAYMENT_METHODS.filter((m) => payOn(m) || m === method).map((m) => {
               const Icon = ICON[m]
               const on = method === m
+              // no company of ours has a cash register: the server would refuse this way of payment
+              const noOne = list.length > 0 && !list.some((o) => takes(o, m))
               return (
                 <button
                   key={m}
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  disabled={!editable}
+                  disabled={!editable || noOne}
                   onClick={() => pickMethod(m)}
                   className={cn(
                     'flex cursor-pointer items-center gap-2.5 rounded-md border bg-background p-3 text-left disabled:cursor-default',
                     on && 'border-primary shadow-[0_0_0_3px_color-mix(in_oklab,var(--primary)_15%,transparent)]',
+                    noOne && 'opacity-60',
                   )}
                 >
                   <IcoTile tone={on ? 'primary' : 'muted'}>
@@ -87,7 +90,7 @@ export function PaymentMega({
                   </IcoTile>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span>{PAYMENT_LABEL[m]}</span>
-                    <span className="text-xs leading-4 text-muted-foreground">{payOn(m) ? PAYMENT_SUB[m] : 'вимкнено'}</span>
+                    <span className="text-xs leading-4 text-muted-foreground">{!payOn(m) ? 'вимкнено' : noOne ? 'жодна компанія не приймає' : PAYMENT_SUB[m]}</span>
                   </span>
                   {methodAction ? methodAction(m) : on && <Check className="size-4 text-primary" />}
                 </button>

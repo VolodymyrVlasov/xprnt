@@ -55,7 +55,8 @@ function Seller({ s, iban }: { s: PrintSeller; iban?: string }) {
         </>
       )}
       <br />
-      Тел. {formatPhone(s.phone)}. {s.taxText}
+      {s.phone && `Тел. ${formatPhone(s.phone)}. `}
+      {s.taxText}
     </>
   )
 }
