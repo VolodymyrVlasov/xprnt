@@ -12,7 +12,7 @@ Channel = Literal["telegram", "whatsapp", "viber", "instagram", "email"]
 Tab = Literal["clients", "internal"]
 EventKey = Literal[
     "client_message", "waiting", "mention", "colleague_message", "assigned", "status", "urgent", "payment_error",
-    "breakdown", "module", "new_order",
+    "unknown_payment", "preflight", "breakdown", "module", "new_order",
 ]
 MessageText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10_000)]
 
