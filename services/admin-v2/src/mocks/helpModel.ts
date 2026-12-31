@@ -2,8 +2,8 @@
  * Stands in for the model of the server: finds the section of the help that shares most words with the question.
  * It does not understand the question, so it is only good for examples.
  */
-import { HELP } from '@/features/help/topics'
 import { processKey } from '@/features/help/topic'
+import { HELP } from '@/features/help/topics'
 import type { AskAnswer, AskSource, Process } from '@/features/help/types'
 
 /** words that say nothing about the subject */

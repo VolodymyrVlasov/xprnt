@@ -13,6 +13,7 @@ from src.config import settings
 from src.database import AsyncSessionLocal, engine
 from src.routes import acquiring, analytics, auth, bank, branches, cash, chats, clients, constructor, designs, employees, equipment, modules, nomenclature, office, orders, panel
 from src.routes import baf
+from src.routes import help as help_routes
 from src.routes import contracts, merged, prepress, print_forms, production, references, search, shipments, stock, system, users
 from src.seeds import seed_reference_data, seed_staff
 from src.services.chat_worker import follow_bell, follow_mail, follow_telegram
@@ -112,6 +113,7 @@ app.include_router(office.router, prefix=PREFIX)
 app.include_router(designs.router, prefix=PREFIX)
 app.include_router(prepress.router, prefix=PREFIX)
 app.include_router(modules.router, prefix=PREFIX)
+app.include_router(help_routes.router, prefix=PREFIX)
 app.include_router(panel.router, prefix=PREFIX)
 app.include_router(equipment.router, prefix=PREFIX)
 app.include_router(nomenclature.router, prefix=PREFIX)
