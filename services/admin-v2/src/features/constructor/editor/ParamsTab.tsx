@@ -41,7 +41,7 @@ export function ParamsTab({
   })
   const missing = ADDABLE_ORDER.filter((t) => !product.params.some((p) => p.type === t) && blank(t))
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
+    <section className="shrink-0 overflow-hidden rounded-lg border bg-card">
       {product.params.map((p) => {
         const s = paramSummary(p, product, ix)
         const Icon = PARAM_ICON[p.type]
@@ -52,7 +52,7 @@ export function ParamsTab({
             data-param={p.type}
             onClick={() => onOpen(p.type)}
             className={cn(
-              'group flex min-h-[58px] cursor-pointer items-center gap-3 border-b py-2.5 pr-4 pl-2 text-[13px] hover:bg-accent/50',
+              'group flex min-h-[58px] cursor-pointer items-center gap-3 border-b py-2.5 pr-4 pl-2 text-[13px] hover:bg-accent/50 phone:flex-wrap phone:gap-x-2 phone:pr-2',
               highlight === p.type && 'bg-primary/6 shadow-[inset_3px_0_0_var(--primary)]',
               errorTypes.includes(p.type) && 'bg-destructive/6 shadow-[inset_3px_0_0_var(--destructive)]',
               sortable.isDragging(p.type) && 'opacity-50',
@@ -66,11 +66,11 @@ export function ParamsTab({
             <span className="grid size-7 flex-none place-items-center rounded-md bg-muted text-muted-foreground">
               <Icon className="size-4" />
             </span>
-            <div className="flex w-[190px] flex-none flex-col">
+            <div className="flex w-[190px] flex-none flex-col phone:w-0 phone:flex-1">
               <span className="text-sm font-medium">{s.title}</span>
               <span className="text-xs leading-4 text-muted-foreground">{s.subtitle}</span>
             </div>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 phone:order-last phone:basis-full phone:pl-8 phone:empty:hidden">
               {s.chips.map((c, i) =>
                 c.text ? (
                   <span key={i} className="text-xs text-muted-foreground">
