@@ -3,7 +3,7 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal, Optional, Union, get_args
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -104,6 +104,12 @@ class EmployeeInput(EmployeeBase):
     branch_id: str = ""
     extra_branch_ids: list[uuid.UUID] = []
     access: AccessInput = AccessInput(enabled=True)
+
+    @field_validator("contact_id", mode="before")
+    @classmethod
+    def _no_card(cls, value: object) -> object:
+        # the form of a new person has no card yet
+        return value or None
 
     @model_validator(mode="after")
     def _rights(self) -> "EmployeeInput":

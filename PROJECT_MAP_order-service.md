@@ -26,6 +26,8 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/models/staff.py, src/schemas/staff.py | Branches, employees, schedules, shifts, sessions |
 | src/services/access.py | Sessions, lock, password link |
 | src/services/staff.py | Rules of employees and branches |
+| src/services/people.py | One card with several roles: links of employees and suppliers with contacts and companies, who may change what, roles on and off, `make_missing_cards` at the start |
+| tests/test_people.py | Several rights, cards of employees and suppliers, merging, skills, handing work over |
 | src/services/rights.py, src/services/own_companies.py, src/routes/system.py | «Права доступу», «Компанії» |
 | src/services/work_hours.py | Working time, even distribution of shifts |
 | src/routes/employees.py, src/routes/branches.py | «Працівники», «Філії» |
@@ -160,7 +162,8 @@ Table: `users`
 | phone2 | String | NULL |
 | email | String | UNIQUE · NOT NULL |
 | telegram | String | NULL |
-| roleId | UUID | FK → roles.id · NOT NULL |
+| roleId | UUID | FK → roles.id · NOT NULL; the highest right of an employee |
+| extraRoles | JSON | the other rights, [] by default |
 | teamId | UUID | FK → teams.id · NULL |
 | novaPostUserId | UUID | NULL |
 | hashed_password | Text | NULL |
@@ -177,7 +180,7 @@ Relationships: `role` → Roles
 |---|---|
 | branches | id · name, city, address, sign, map, phone, messengerPhone, shelf (String) · pickup, workshop (Boolean) · hours (JSON: days, start, end, lunchStart, lunchMinutes) · transferHours · createdAt, updatedAt |
 | work_schedules | id · name (UNIQUE) · rule (JSON: weekly / cycle) · createdAt, updatedAt |
-| employees | id PK = FK → users.id · title · plan (main, reserve, none) · scheduleId FK NULL · otherJob JSON NULL · absences JSON · branchId FK · extraBranchIds JSON · linkNonce, linkUntil NULL · accessChangedAt, accessChangedBy NULL · createdAt, updatedAt |
+| employees | id PK = FK → users.id · title · plan (main, reserve, none) · scheduleId FK NULL · otherJob JSON NULL · absences JSON · branchId FK · extraBranchIds JSON · linkNonce, linkUntil NULL · accessChangedAt, accessChangedBy NULL · contactId FK contacts UNIQUE NULL · createdAt, updatedAt |
 | shifts | (employeeId, day) PK · start, end NULL (NULL — day off) · branchId FK NULL |
 | own_companies | id · form · name · code UNIQUE NULL · vatCode, address, director · tax · vat, retail, isDefault · otherIncome JSON {year, amount} · accounts JSON [{id, iban, isMain}] · createdAt, updatedAt |
 | role_rights | (role, key) PK · allowed; only what differs from src/rights_default.json |
@@ -188,7 +191,7 @@ Relationships: `role` → Roles
 ### Clients (`src/models/client.py`)
 | Table | Columns |
 |---|---|
-| contacts | id · name · nameKey, search (for comparison and search) · addresses JSON [{id, label, type, isDefault}] · managerId FK users NULL · duplicateOfId, mergedIntoId FK self NULL · createdAt, updatedAt |
+| contacts | id · name · nameKey, search (for comparison and search) · addresses JSON [{id, label, type, isDefault}] · managerId FK users NULL · duplicateOfId, mergedIntoId FK self NULL · isClient (false — only an employee or a supplier) · createdAt, updatedAt |
 | contact_points | (contactId, kind, value) PK · position; kind: phone, email, telegram, viber, whatsapp, instagram |
 | client_companies | as contacts, and fullName · code NULL, not unique · address · email, phone, iban NULL · vat Boolean NULL · tax · edo · source |
 | company_members | (contactId, companyId) PK · role · isMain, isMainContact · since, until NULL · createdAt |
@@ -207,7 +210,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | equipment, equipment_folders, equipment_events | machines of a branch with options JSON; folders; breakdowns, repairs, moves |
 | stored_files | name, type, size of a file in FILES_DIR |
 | exchange_rates, rate_rules | history of rates; mode (daily, manual), reserve, the last answer of the National Bank |
-| dictionary_rows | suppliers and four lists of reasons |
+| dictionary_rows | suppliers and four lists of reasons; contactId, companyId FK UNIQUE NULL — the card of a supplier |
 
 ### Products of the constructor (`src/models/constructor.py`)
 - `constructor_products`: id UUID, name + nameKey (UNIQUE with categoryId), categoryId and templateKey (keys of product_templates.json), description, status draft/enabled/disabled, imageId → stored_files, icon, JSON params, calculation, tech, view, updatedBy, createdAt, updatedAt.
@@ -262,7 +265,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 |---|---|
 | work_norms | key PK (`eq:machine/option`, `nom:group`, `pack`) · setupMin, perHour · people JSON {employeeId: main / backup} · machineId (only for `nom:`) |
 | plan_settings | branchId PK · payment until, ready at, reserve, backup gain, work of the reserve |
-| work_pins | a move by hand: task id · employeeId, start |
+| work_pins | a move by hand: task id · employeeId, start · author, movedAt, was (whose it was) |
 | work_tasks | (id, branchId) PK: the last plan, so that begun operations stay in place |
 
 ### Analytics (`src/models/analytics.py`)
@@ -304,7 +307,9 @@ Auth column: No = public, Optional = token used if present, Yes = Bearer JWT req
 |---|---|---|---|
 | POST | /auth/link/check, /auth/link/accept | anyone with the link | 410 when it is used, expired, replaced or the sign-in is off |
 | GET | /employees | staff | {employees, branches, schedules, shifts} of the branch in `X-Branch-Id`; `access` only for the admin |
-| PUT | /employees/{id\|new} | right `employees` | profile; role, `access.enabled` and contacts of a person who signs in — only the admin |
+| GET · PUT | /employees/{id}/skills | right `employees` | {key: main, backup, none} |
+| DELETE | /employees/{id} | admin | takes the role away, the card stays; 409 when there is a history |
+| PUT | /employees/{id\|new} | right `employees` | profile, `contactId` of an existing card; roles, `access.enabled` and contacts of a person who signs in — only the admin |
 | POST | /employees/{id}/link, /reset | admin | {token, employee}; the panel builds `/set-password#token` |
 | PUT · DELETE | /work-schedules/{id\|new} | right `employees` | 409 while somebody works by it |
 | PUT | /shifts/{employeeId}/{day} | right `employees` | hours, null — day off, not sent — by the schedule |
@@ -362,7 +367,9 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 |---|---|---|
 | GET | /contacts, /companies, /clients/count | `tab`, `q`, `balance`, `companies`, `cursor`, `limit` → `{total, items, nextCursor}`; the newest first |
 | GET | /clients/search | 6 contacts and 6 companies for a picker |
-| POST | /clients | `{contact?, company?, linkContactId?, linkCompanyId?, role?}`; a company needs a contact |
+| POST | /clients | `{contact?, company?, linkContactId?, linkCompanyId?, role?, supplier?, client?}`; a company needs a contact, a supplier does not |
+| PUT | /contacts/{id}/roles, /companies/{id}/roles | `{client?, supplier?}`; 409 while the role has data |
+| GET | /clients/suppliers, /clients/{kind}/{id}/supplies | suppliers with the number of items and the last receipt; receipts of one |
 | GET · PUT | /contacts/{id}, /companies/{id} | PUT writes only what is sent; a merged id answers GET with the kept record, PUT with 409 |
 | GET | /contacts/duplicates, /companies/duplicates | `exact` — the same phone, e-mail, Telegram or code: saving gives 409 without `ignoreDuplicates` |
 | POST | /contacts/merge, /companies/merge | `{keepId, mergeId, fields}`; `fields` — values taken from the merged record |
@@ -478,7 +485,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 |---|---|---|---|
 | GET | /production/plan | right `schedule` | from, to; plans by branches, queue, what cannot be planned |
 | POST | /production/ready | staff | items with `work`, optional order and branches → readyAt, workEnd, standardAt, blocked |
-| PUT | /production/tasks/{id} | admin | employeeId, start; {} — back to the automatic plan; 409 when it has begun |
+| PUT | /production/tasks/{id} | staff | employeeId, start; {} — back to the automatic plan; 409 when it has begun |
 | GET · PUT | /production/settings | who may see the schedule · admin | rules and working day of a branch |
 | GET · PUT | /work-ops | right `employees` | norms, people and `machineId`; the list comes from nomenclature and equipment |
 
@@ -507,6 +514,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Link:** JWT type `link` with a nonce stored in employees; one use, 7 days.
 - **First admin (`seeds.py`):** while no admin has a password, the start prints a one-time link (ADMIN_EMAIL, ADMIN_URL); later `python -m src.admin_link EMAIL`. The old password of admin@xprnt.com is removed by the migration.
 - **Branches (`services/staff.py`):** `scope_of` — «Філії, які видно» (`branches_all`): admin and manager see all by default, others their own.
+- **Several rights:** `users.roleId` is the highest one, `users.extraRoles` — the rest; anything is allowed when one of them allows it (`services/access.py::roles_of`).
 - **Rights (`services/rights.py`):** `require_right("section")` on every endpoint of a new section; defaults in src/rights_default.json. 
 - **Prices (`services/pricing.py`):** material `ceil(cost × mult / round) × round`, option `ceil((cost × mult + amortisation) / round) × round`. Counted on the server on every change of a cost, tiers or rates (`reprice`), today's and planned rows.
 - **Products (`services/constructor.py`):** they know machine options by names: a renamed option is renamed in them, a removed one leaves them, author «Система».

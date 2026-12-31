@@ -30,8 +30,9 @@ import { ABSENCE_LABEL, newRule, PLAN_LABEL } from './view'
 
 /** the time of the last sign-in and the link change by themselves and must not reset the form */
 export const draftOf = (e: Employee): EmployeeDraft => ({ ...e, access: { enabled: e.access?.enabled ?? true } })
-export const blankEmployee = (data: EmployeesState, branchId: string | null): EmployeeDraft => ({
-  id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', roles: ['postpress'], contactId: '', plan: 'main',
+/** only the admin gives rights and picks them; from others a new person gets the least */
+export const blankEmployee = (data: EmployeesState, branchId: string | null, admin: boolean): EmployeeDraft => ({
+  id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', roles: admin ? [] : ['postpress'], contactId: '', plan: 'main',
   scheduleId: data.schedules[0]?.id ?? null, otherJob: null, absences: [], branchId: branchId ?? '', extraBranchIds: [], access: { enabled: true },
 })
 /** what is not filled in; null — may be saved */
@@ -128,7 +129,7 @@ export function WorkForm({ data, employee, value: e, onChange, person }: { data:
       <Absences value={e.absences} onChange={(absences) => onChange({ absences })} />
       <NomCard
         title="Інша робота"
-        actions={<Switch aria-label="Є інша робота" checked={e.otherJob !== null} onCheckedChange={(on) => onChange({ otherJob: on ? (employee?.otherJob ?? { rule: newRule(), travelMin: TRAVEL_MIN }) : null })} />}
+        actions={<Switch className="mr-2" aria-label="Є інша робота" checked={e.otherJob !== null} onCheckedChange={(on) => onChange({ otherJob: on ? (employee?.otherJob ?? { rule: newRule(), travelMin: TRAVEL_MIN }) : null })} />}
         bodyClassName={cn(!e.otherJob && 'hidden')}
       >
         {e.otherJob && (

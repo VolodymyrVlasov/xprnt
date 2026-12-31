@@ -47,6 +47,8 @@ async def test_several_rights_of_a_person(api, ask):  # noqa: F811
     e = await ask("PUT", f"/employees/{e['id']}", {**e, "roles": ["postpress"]})
     assert (e["role"], e["roles"]) == ("postpress", ["postpress"])
     assert (await api.put("/employees/new", json=person(roles=[], role=None), headers=api.boss)).status_code == 422
+    # the form of a new person sends an empty card
+    assert (await api.put("/employees/new", json=person(email="blank@test.example", contactId=""), headers=api.boss)).status_code == 200
 
 
 @pytest.fixture(autouse=True)

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useRole } from '@/features/auth/authStore'
 import { useBranchScope } from '@/features/branches/scope'
 import { ClientCard } from '@/features/clients/ClientScreen'
 import { ApiError } from '@/lib/api'
@@ -35,9 +36,10 @@ export function EmployeeCard() {
 
 function NewEmployee({ data }: { data: EmployeesState }) {
   const { multi, branchId } = useBranchScope()
+  const admin = useRole() === 'admin'
   const navigate = useNavigate()
   const save = useSaveEmployee()
-  const [initial] = useState(() => blankEmployee(data, branchId))
+  const [initial] = useState(() => blankEmployee(data, branchId, admin))
   const [e, setE] = useState(initial)
   const leaving = useRef(false)
   const up = (p: Partial<typeof e>) => setE((x) => ({ ...x, ...p }))

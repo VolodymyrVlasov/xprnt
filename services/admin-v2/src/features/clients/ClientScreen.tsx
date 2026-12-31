@@ -258,7 +258,7 @@ function Screen({
       return next.length ? setNewRoles(next) : void toast.error('Потрібна хоча б одна роль')
     }
     if (r === 'employee' && !employeeId) {
-      setWork(on && employeesQ.data ? blankEmployee(employeesQ.data, branchId) : null)
+      setWork(on && employeesQ.data ? blankEmployee(employeesQ.data, branchId, admin) : null)
       return setTab(on ? 'work' : 'data')
     }
     try {

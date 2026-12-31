@@ -70,7 +70,7 @@ export function AccessCard({ employee, enabled, onEnabled }: { employee: Employe
     )
   }
   return (
-    <NomCard title="Вхід у систему" actions={<Switch aria-label="Вхід у систему" checked={enabled} disabled={me} onCheckedChange={onEnabled} />}>
+    <NomCard title="Вхід у систему" actions={<Switch className="mr-2" aria-label="Вхід у систему" checked={enabled} disabled={me} onCheckedChange={onEnabled} />}>
       {state()}
       {ask && (
         <FormDialog
