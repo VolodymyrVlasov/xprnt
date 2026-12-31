@@ -83,6 +83,9 @@ export function NomenclaturePage() {
       },
     )
 
+  // a new base has no groups yet, and a position lives only in a group
+  const needs = !tree.data || nodes.some((x) => x.kind === 'group') ? null : folderForNew ? 'group' : 'folder'
+
   // ---- keyboard: Esc — clear; ↑/↓; Enter — open; ⌘A
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -190,7 +193,15 @@ export function NomenclaturePage() {
           onRowOpen={(r) => openItem(r.id)}
           onResetFilters={resetFilters}
           hasFilters={nFilters > 0 || tab !== 'all'}
-          emptyText={selNode?.kind === 'group' ? 'У групі ще немає позицій' : 'Позицій ще немає'}
+          emptyText={needs === 'folder' ? 'Спочатку створіть папку, а в ній групу' : needs === 'group' ? 'Створіть групу, щоб додати позиції' : selNode?.kind === 'group' ? 'У групі ще немає позицій' : 'Позицій ще немає'}
+          emptyAction={
+            canEdit && needs ? (
+              <Button variant="outline" disabled={createNode.isPending} onClick={() => (folderForNew ? setTarget({ kind: 'new-group', folderId: folderForNew }) : newFolder(null))}>
+                <Folder />
+                {needs === 'folder' ? 'Нова папка' : 'Нова група'}
+              </Button>
+            ) : undefined
+          }
         />
         <PhonePane label="Папки й групи" pick={selection ? `${selection.kind}:${selection.id}` : null}>
           <TreeCard

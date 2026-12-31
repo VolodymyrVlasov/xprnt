@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { ChevronDown, LoaderCircle, RefreshCw, SearchX } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -44,6 +46,7 @@ export function ItemsTable({
   onResetFilters,
   hasFilters,
   emptyText,
+  emptyAction,
 }: {
   rows: ItemRow[]
   columns: NomColumnId[]
@@ -58,6 +61,8 @@ export function ItemsTable({
   onResetFilters: () => void
   hasFilters: boolean
   emptyText: string
+  /** the next step while there is nothing to list */
+  emptyAction?: ReactNode
 }) {
   const phone = usePhone()
   const cols = columns.flatMap((id): Col[] =>
@@ -168,6 +173,7 @@ export function ItemsTable({
                 <SearchX className="size-7" />
               </div>
               <h2 className="m-0 text-base leading-6 font-semibold">{state === 'error' ? 'Не вдалося завантажити позиції' : hasFilters ? 'Немає позицій за вибраними критеріями' : emptyText}</h2>
+              {!hasFilters && state === 'empty' && emptyAction}
               {hasFilters && state === 'empty' && (
                 <Button variant="outline" onClick={onResetFilters}>
                   <RefreshCw />
