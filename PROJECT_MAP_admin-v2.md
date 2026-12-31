@@ -9,10 +9,10 @@ _Last updated: 2026-12-30 (ТТН Нової Пошти зі справжнім 
 | Stack | React 19 + TypeScript 7 (strict, erasableSyntaxOnly) + Vite 8, Tailwind CSS 4, shadcn/ui (new-york, zinc, Radix), TanStack Query 5, TanStack Table 9, react-router 8, react-hook-form 7 + zod 4, zustand 5, Recharts 3, date-fns 4, lucide-react, sonner, cmdk, @dnd-kit (core, sortable), CodeMirror 6 (@codemirror/*, @lezer/highlight), acorn 8, MSW 3 + @faker-js/faker, oxlint, vitest 3 |
 | Dev port | 3002 (container xprnt-admin-v2, `docker compose -f docker-compose.dev.yml up admin-v2`) |
 | Prod | Немає в docker-compose.prod.yml і не деплоїться; v1 (`services/admin/`) лишається в проді |
-| Design source | `docs/admin-design/` — пакет від 28.12.2026 (калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
+| Design source | `docs/admin-design/` — пакет від 30.12.2026 (лекала листової продукції й наліпок; калькулятори, опції груп; чашки, футболки, полотна, Product Designer, макети через редактор, лекала футболок і 3D, лекала в групі номенклатури), xprnt.css v57; статус екранів: `docs/admin-design/IMPLEMENTATION_STATUS.md` |
 | Coverage | 386 екранів: 380 ✅, 5 ⚠️ («Розрахунок» конструктора — дрібні відмінності), ⛔ 1 (Changelog) |
 | CI | job «Test admin-v2» (required on develop): `npm ci` → `npm run lint` → `npx tsc -b` → `npm run test --if-present` → `npm run build` |
-| Tests | vitest: 39 файлів, 537 тестів (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
+| Tests | vitest: 67 файлів, 672 тести (зокрема редактор дизайну: геометрія, історія, растр, моки `/designs`; лекала: контур, сітка 3D, привʼязка, моки `/garment-templates`) — рушій коду розрахунку (інтерпретатор, методи, ціни порогів, контрольні вектори 16-cnst-vectors.json), моки конструктора (шаблони рахують і проходять перевірку, контрольні приклади), калькулятори на демо-даних (стікерпак 833 ₴, прайс чашок, футболки, полотна), рядок замовлення, ціни номенклатури, розкладка рулону, відлежування, ціни опцій обладнання, моки обладнання, сповіщення про поломку |
 | Size | ≈629 файлів у git, ≈91 000 рядків TS/TSX у src/ |
 
 ## Run
@@ -69,7 +69,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/bank | «Банк»: виписки й рознесення; рахунки із залишками (admin) |
 | features/notifications | Дзвіночок і тости подій (`meta.ts` → `notifLink`: розмова, замовлення або машина) |
 | features/constructor | Конструктор виробів (розділ 16) — див. «Constructor module» |
-| features/designer | Product Designer: редактор дизайну футболки, чашки, полотна — див. «Product Designer module» |
+| features/designer | Product Designer: редактор дизайну футболки, чашки, полотна, листових виробів і наліпок — див. «Product Designer module» |
 | features/modules | «Модулі»: підключення, ключі, налаштування й вимикачі всіх сервісів і програм — див. «Modules» |
 | features/import | Спільна частина імпорту з файлів: читання CSV і XLSX, відповідність колонок, кроки — див. «Import» |
 | features/search | Сторінка результатів глобального пошуку `/search?q=`; поле — `components/layout/GlobalSearch.tsx` |
@@ -79,6 +79,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), GroupAttributes (характеристики й кольори, `attributes.ts`), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
 | features/equipment | Обладнання: журнал з папками, картка (опції, навчання, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (`orderMachines.ts`), іконки, `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
+| features/training | «Навчання»: кроки й маршрути ролей `steps.ts`, поповер `Tour`, кнопка `TrainingButton` (шапка; на телефоні меню), стан `store.ts`; вимикач — `uiStore.trainingHidden`, рядок у «Профілі» |
 | features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts`; налаштування модулів — `guides.ts` (тексти руками), усі теми разом — `topics.ts`; знімки `public/help/*.webp` перезнімає `scripts/help-shots.mjs`; «Запитати» — `ask.ts`, `AskParts`; «Процеси» — `ProcessCard`; «Без відповіді» — `QuestionsCard`; запити — `api.ts`, `types.ts`. Моки: `helpStore`, `helpModel` (пошук за словами замість моделі), `data/helpProcesses` (перші тексти), `handlers/help` |
 | lib/ | api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
@@ -181,7 +182,8 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - **Touch**: `rowPress(phone, select, open)` from `lib/rowPress.ts`, spread after the mouse handlers.
 - **Other tables** scroll sideways inside their frame; `[--tbl-min:860px]` sets the width, `mob-fit` turns it off.
 - **Chats, cash**: list and detail take turns (`chatFrame`, `sideFrame` in `chats/parts.tsx`; `?order=` in `pos/PosPage.tsx`).
-- No phone layout: constructor, garment, Product Designer and contract text editors.
+- **Product Designer (30.12)**: one column (stage, legend, add buttons, layers, panel, price); admin editor `h-[calc(100dvh-200px)]`. New screens are made for desktop and phone at once.
+- No phone layout: constructor, garment and contract text editors.
 
 ## Constructor module (27.12.2026)
 - Модель (`features/constructor/types.ts`): виріб = Основне (назва, категорія, шаблон, опис, стан Чернетка / Увімкнено / Вимкнено, іконка або фото) + `params[]` (18 типів, кожен раз на виріб, порядок = порядок полів калькулятора) + `calculation {code, isDefault, extras[], examples[]}` + `tech` (розкладка, вимоги до макета, `rules[]` за опцією). Шаблон дає лише початкові значення.
@@ -202,7 +204,8 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 
 ## Product Designer module (28.12.2026)
 - Власний редактор на SVG (координати в мм) + canvas для растру й превʼю; без Fabric.js. Шрифти — npm-пакети @fontsource + додані в налаштуваннях. Lazy-чанк.
-- Вироби — `DesignScene`: `shirt | cup | canvas`. Кожна сторона — `SideGeometry`: `field` (де можна друкувати: футболка — лекало мінус 1 см від шва, чашка — розгортка, полотно — лице із загином), `limit` (найбільше одне нанесення за обладнанням, у будь-якому повороті).
+- Листові вироби й наліпки (30.12): `DesignScene` `sheet` (форма й розмір із калькулятора, вильоти, безпечне поле, `itemGap`, `cutLayer` — з «Тех. вимог»), сторони `sheetFront` / `sheetBack`; геометрія — `model/blank.ts`; наліпка стікерпака — `ImageObject.cut {shape, radius}`; помилки `bleed`, `safe` (попередження), `gap`, `margin` (блокують). «Шаблон PDF» — `model/templatePdf.ts` (шари OCG, без бібліотек), `BlankParts.tsx`. Кілька комплектів — файлами, без редактора. Без макета з редактора готовий PDF вантажиться як раніше.
+- Вироби — `DesignScene`: `shirt | cup | canvas | sheet`. Кожна сторона — `SideGeometry`: `field` (де можна друкувати: футболка — лекало мінус 1 см від шва, чашка — розгортка, полотно — лице із загином), `limit` (найбільше одне нанесення за обладнанням, у будь-якому повороті).
 - Нанесення: обʼєкти ближче `joinMm` (50 мм) — одне, `placeId` / `placeName` («Перед 2»). `designPlaces` → `values.places[]` {key, width, height, top, dx}; `null` = файли без редактора (кілька комплектів полотна). `designOutdated` — розмір виробу змінено після дизайну.
 - `Designer.tsx` — вхід (site / admin); `SiteDesigner.tsx`, `CheckScreen.tsx`, `AdminDesigner.tsx`, `ZonePanel.tsx` (поле друку в конструкторі), `Stage.tsx` + `Art.tsx`, `GarmentLayer.tsx`, `DesignView3D.tsx`, `panels.tsx`, `FileDialog.tsx`, `useDesigner.ts`, `useSheet.ts`, `render.ts`, `finish.ts`, `SideLayouts.tsx`.
 - `SettingsPage.tsx` — `/system/settings/designer`: шрифти, кольори, якість, файли; вкладки розділу — `features/system/SettingsTabs.tsx`.
@@ -410,4 +413,4 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 | features/production | Норми часу умовні; початок і кінець операцій виводяться зі стану замовлення, у цеху їх не відмічають; людина вважається зайнятою весь час роботи машини |
 
 ## What is NOT implemented
-Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; файли для друку з редактора; вигляд калькулятора широкоформату; мобільна версія.
+Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; файли для друку з редактора; вигляд калькулятора широкоформату.

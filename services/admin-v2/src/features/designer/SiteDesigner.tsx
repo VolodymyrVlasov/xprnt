@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 
 import { removeBackground, runModule, uploadDesignFile } from './api'
 import { ObjectArt } from './Art'
+import { BlankLegend, TemplateButton } from './BlankParts'
+import { freeSpot, STICKER_RADIUS, stickerName } from './model/blank'
 import { Caption, IconButton } from './fields'
 import { CheckScreen } from './CheckScreen'
 import { DesignView3D } from './DesignView3D'
@@ -119,6 +121,13 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const addImage = (f: DesignFile) => {
     setFilesOpen(false)
     const o: ImageObject = { id: crypto.randomUUID(), type: 'image', name: f.name, fileId: f.id, size: f.size, url: f.url, pxW: f.pxW, pxH: f.pxH, keepRatio: true, cutUrl: null, halftone: null, ...placeImage(f.pxW && f.pxH ? { w: f.pxW, h: f.pxH } : null, g, settings.minDpi) }
+    // every picture of a sticker pack is a sticker of its own
+    if (g.blank?.cut === 'pack') {
+      const max = Math.min(40, (g.widthMm - 2 * g.blank.safeMm) / 2)
+      const k = f.pxW && f.pxH ? max / Math.max(f.pxW, f.pxH) : 0
+      const [w, h] = k ? [Math.round(f.pxW! * k), Math.round(f.pxH! * k)] : [max, max]
+      return add({ ...o, w, h, rot: 0, keepRatio: false, cut: { shape: 'rect', radius: STICKER_RADIUS }, ...freeSpot(g.blank, objects, w, h) })
+    }
     // the first picture of a canvas and a picture made for the whole cup take the field
     const near = g.sheet && Math.abs((o.w / o.h) * (g.zone.h / g.zone.w) - 1) < 0.02
     const first = !objects.some((x) => x.type === 'image')
@@ -147,7 +156,8 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
     add(o)
     setNewText(o.id)
   }
-  const copy = (o: DesignObject) => add({ ...o, id: crypto.randomUUID(), x: o.x + COPY_SHIFT, y: o.y + COPY_SHIFT })
+  // a copy of a sticker goes to a free place: a shifted one would cross its original
+  const copy = (o: DesignObject) => add({ ...o, id: crypto.randomUUID(), ...(g.blank && o.type === 'image' && o.cut ? freeSpot(g.blank, objects, o.w, o.h) : { x: o.x + COPY_SHIFT, y: o.y + COPY_SHIFT }) })
   const remove = (id: string) => {
     d.setSide(side, (all) => all.filter((o) => o.id !== id))
     setSelectedId(null)
@@ -235,7 +245,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const layers = [...objects].reverse()
   const sortable = useSortableList<string>({
     ids: layers.map((o) => o.id),
-    label: (id) => objectName(objects.find((o) => o.id === id)!),
+    label: (id) => stickerName(objects.find((o) => o.id === id)!, objects) ?? objectName(objects.find((o) => o.id === id)!),
     onMove: (id, to) => d.setSide(side, () => moveItem(layers, (o) => o.id === id, to).reverse()),
   })
 
@@ -263,17 +273,25 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
   const addButton = 'flex h-[84px] cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-input-soft bg-background font-medium hover:bg-accent [&_svg]:size-5'
 
   return (
-    <div className="grid h-full grid-rows-[64px_minmax(0,1fr)] bg-background" style={{ '--field-bg': 'var(--background)' } as React.CSSProperties}>
-      <header className="flex items-center gap-3 border-b pr-6 pl-4">
+    <div className="grid h-full grid-rows-[64px_minmax(0,1fr)] bg-background phone:flex phone:flex-col phone:overflow-y-auto" style={{ '--field-bg': 'var(--background)' } as React.CSSProperties}>
+      <header className="flex items-center gap-3 border-b pr-6 pl-4 phone:min-h-16 phone:flex-none phone:gap-2 phone:pr-3 phone:pl-2">
         <IconButton label="Назад до калькулятора" onClick={onClose}>
           <ArrowLeft />
         </IconButton>
-        <h1 className="m-0 truncate text-lg leading-6 font-semibold">{target.title}</h1>
+        <h1 className="m-0 truncate text-lg leading-6 font-semibold phone:min-w-0 phone:flex-1 phone:text-base">{target.title}</h1>
         {productMenu}
-        <SaveMark state={d.state} />
+        {g.blank && (
+          <Button variant="ghost" className="phone:hidden" onClick={onClose}>
+            Змінити параметри
+          </Button>
+        )}
+        <span className="contents phone:hidden">
+          <SaveMark state={d.state} />
+        </span>
+        {g.blank && <TemplateButton scene={g.blank} variant="outline" className="phone:hidden" />}
       </header>
-      <div className="grid min-h-0 grid-cols-[256px_minmax(0,1fr)_320px]">
-        <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r px-4 py-5">
+      <div className="grid min-h-0 grid-cols-[256px_minmax(0,1fr)_320px] phone:flex phone:flex-none phone:flex-col">
+        <aside className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r px-4 py-5 phone:order-2 phone:gap-4 phone:overflow-visible phone:border-r-0 phone:border-b phone:py-3">
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className={addButton} disabled={Boolean(effect)} onClick={() => setFilesOpen(true)}>
               <ImageIcon />
@@ -305,7 +323,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
                             </svg>
                           )}
                         </span>
-                        <span className="truncate">{objectName(o)}</span>
+                        <span className="truncate">{stickerName(o, objects) ?? objectName(o)}</span>
                       </button>
                       <button type="button" {...sortable.handleProps(o.id)} className="cursor-grab border-none bg-transparent p-0 text-muted-foreground">
                         <GripVertical className="size-4" />
@@ -321,7 +339,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
           )}
         </aside>
 
-        <main className="flex min-h-0 min-w-0 flex-col bg-muted">
+        <main className="flex min-h-0 min-w-0 flex-col bg-muted phone:order-1 phone:h-[68dvh] phone:flex-none">
           <div className="flex h-[52px] flex-none items-center gap-1 px-4">
             <IconButton label="Скасувати дію" disabled={!d.canUndo || Boolean(effect)} onClick={d.undo}>
               <Undo2 />
@@ -337,7 +355,7 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
                 setDims(on)
               }}
             />
-            {(g.sheet || has3d()) && <ToolButton icon={Box} label="3D" on={solid} disabled={Boolean(effect)} onChange={openSolid} />}
+            {!g.blank && (g.sheet || has3d()) && <ToolButton icon={Box} label="3D" on={solid} disabled={Boolean(effect)} onChange={openSolid} />}
             <span className="flex-1" />
             <IconButton label="Зменшити" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>
               <Minus />
@@ -365,24 +383,27 @@ export function SiteDesigner({ d, settings, target, productMenu, onClose, onDone
               onSelect={select}
               onChange={change}
               frozen={Boolean(effect)}
+              issues={d.issues}
               onDropFiles={effect ? undefined : (f) => void dropFiles(f)}
               overlay={cutObject && effect?.kind === 'cut' && <Compare o={cutObject} at={effect.at} u={g.ui / g.scale} onMove={(at) => setEffect({ ...effect, at })} />}
               empty={<EmptyHint dark={isDark(fill)} />}
             />
           )}
+          {g.blank && <BlankLegend scene={g.blank} />}
+          {g.blank && <TemplateButton scene={g.blank} className="hidden flex-none self-center phone:flex" />}
           <div role="group" aria-label={views.length ? 'Вид виробу' : 'Сторона виробу'} className="flex flex-none justify-center gap-2 px-4 pt-2 pb-4">
             {views.map((v) => (
               <ViewButton key={v.id} thumb={g.canvas && !v.solid ? <SideThumb g={g} objects={objects} edges={d.edges} settings={settings} /> : <SolidThumb g={g} sheet={sheet} yaw={v.yaw} />} title={v.title} note={v.note} on={v.id === view?.id && !(solid && g.cup && !turnTo)} onClick={() => openView(v)} />
             ))}
-            {!views.length && d.keys.map((k) => (
+            {!views.length && !(g.blank && d.keys.length === 1) && d.keys.map((k) => (
               <SideButton key={k} g={d.geometry.get(k)!} objects={d.sides[k] ?? []} settings={settings} on={solid ? k === side && Boolean(turnTo) : k === side} onClick={() => openSide(k)} />
             ))}
           </div>
         </main>
 
-        <aside className="flex min-h-0 min-w-0 flex-col border-l">
-          <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-5 pb-3">
-          {selected && <ObjectHead o={selected} onCopy={effect ? undefined : () => copy(selected)} onRemove={() => remove(selected.id)} />}
+        <aside className="flex min-h-0 min-w-0 flex-col border-l phone:order-3 phone:border-l-0">
+          <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pt-5 pb-3 phone:flex-none phone:overflow-visible">
+          {selected && <ObjectHead o={selected} title={stickerName(selected, objects)} onCopy={effect ? undefined : () => copy(selected)} onRemove={() => remove(selected.id)} />}
           {effect?.kind === 'cut' && <CutPanel onApply={applyEffect} onCancel={() => setEffect(null)} />}
           {effect?.kind === 'dots' && <HalftonePanel value={effect.value} settings={settings} onChange={(value) => setEffect({ ...effect, value })} onApply={applyEffect} onCancel={() => setEffect(null)} />}
           {effect?.kind === 'module' && <ModulePanel effect={effect.effect} values={effect.values} settings={settings} busy={work !== null} onChange={(values) => setEffect({ ...effect, values })} onApply={applyEffect} onCancel={() => setEffect(null)} />}

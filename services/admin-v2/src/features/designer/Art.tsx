@@ -3,9 +3,10 @@ import { useEffect, useId, useState } from 'react'
 
 import { FabricShade, ShirtView } from '@/features/garments/ShirtView'
 
+import { blankShape, isSticker, shapePath, STICKER_BLEED, stickerShape } from './model/blank'
 import { circumference, isDark, mmTransform, type Rect, type SideGeometry, SLEEVE_PATH, SLEEVE_STITCH } from './model/garment'
 import { mm } from './model/labels'
-import { offsets } from './model/objects'
+import { type DesignIssue, offsets } from './model/objects'
 import { fontOf, layoutText } from './model/text'
 import { halftoneUrl, pictureUrl } from './render'
 import type { CanvasEdges, DesignObject, DesignSettings, ImageObject } from './types'
@@ -13,6 +14,7 @@ import type { CanvasEdges, DesignObject, DesignSettings, ImageObject } from './t
 /** the product itself; `thumb` — a picture of 48 px: thick outlines, no fabric */
 export function Garment({ g, thumb }: { g: SideGeometry; thumb?: boolean }) {
   if (g.cup) return <CupWall g={g} />
+  if (g.blank) return <path d={shapePath(blankShape(g.blank, g.blank.bleedMm))} fill="#fff" stroke="#a1a1aa" strokeWidth={g.ui} />
   if (g.canvas) return <rect x={g.zone.x} y={g.zone.y} width={g.zone.w} height={g.zone.h} fill="#fff" stroke="#a1a1aa" strokeWidth={g.ui} />
   if (g.kind === 'body') return <ShirtView garment={g.garment!} side={g.key === 'back' ? 'back' : 'front'} hex={g.fill} thumb={thumb} plain={thumb} />
   const strokeWidth = thumb ? 10 : 1.6
@@ -64,8 +66,24 @@ function Picture({ o, minDotMm }: { o: ImageObject; minDotMm: number }) {
   return <image href={halftone ? (dots ?? undefined) : url} x={-w / 2} y={-h / 2} width={w} height={h} preserveAspectRatio="none" />
 }
 
+/** the picture fills the contour of its sticker and goes a little over it */
+function StickerArt({ o }: { o: Extract<DesignObject, { type: 'image' }> & { cut: NonNullable<ImageObject['cut']> } }) {
+  const id = useId()
+  const at = { ...o, x: 0, y: 0 }
+  const s = stickerShape(at, STICKER_BLEED)
+  return (
+    <>
+      <clipPath id={id}>
+        <path d={shapePath(s)} />
+      </clipPath>
+      <image href={pictureUrl(o)} x={s.x} y={s.y} width={s.w} height={s.h} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id})`} />
+    </>
+  )
+}
+
 /** one object around its own centre, mm */
 export function ObjectArt({ o, settings }: { o: DesignObject; settings: DesignSettings }) {
+  if (isSticker(o)) return <StickerArt o={o} />
   if (o.type === 'image') return <Picture o={o} minDotMm={settings.halftone.minDotMm} />
   if (o.type === 'text') {
     const font = fontOf(settings.fonts, o.fontId)
@@ -108,9 +126,7 @@ export function PrintedArt({ g, objects, settings, edges, ghost }: { g: SideGeom
   const made = Boolean(g.canvas?.wrapMm) && edges && edges.mode !== 'image'
   return (
     <>
-      <clipPath id={`${id}-zone`}>
-        <rect x={x} y={y} width={w} height={h} />
-      </clipPath>
+      <clipPath id={`${id}-zone`}>{g.blank ? <path d={shapePath(blankShape(g.blank, g.blank.bleedMm))} /> : <rect x={x} y={y} width={w} height={h} />}</clipPath>
       <clipPath id={`${id}-face`}>
         <rect x={-fw / 2} width={fw} height={fh} />
       </clipPath>
@@ -140,11 +156,35 @@ export function CanvasFrame({ g }: { g: SideGeometry }) {
   )
 }
 
+/** the lines of a flat product, the colours of the scheme of the calculator */
+export const LINE = { bleed: '#f87171', cut: '#18181b', backing: '#db2777', safe: '#15803d' }
+const BACKING_MM = 1
+
+/** bleed, cut line, backing of a die-cut, safe field and the contours of stickers over the picture */
+export function BlankFrame({ g, objects, issues = [] }: { g: SideGeometry; objects: DesignObject[]; issues?: DesignIssue[] }) {
+  const blank = g.blank!
+  const u = g.ui
+  const bad = new Set(issues.filter((i) => i.side === g.key && (i.kind === 'gap' || i.kind === 'margin')).map((i) => i.objectId))
+  const line = (d: string, color: string, more?: React.SVGProps<SVGPathElement>) => <path d={d} stroke={color} strokeWidth={1.5 * u} {...more} />
+  return (
+    <g pointerEvents="none" fill="none">
+      {blank.bleedMm > 0 && <path d={`${shapePath(blankShape(blank, blank.bleedMm))}${shapePath(blankShape(blank))}`} fill={LINE.bleed} fillOpacity={0.18} fillRule="evenodd" />}
+      {blank.cut === 'die' && line(shapePath(blankShape(blank, BACKING_MM)), LINE.backing)}
+      {line(shapePath(blankShape(blank)), LINE.cut)}
+      {blank.safeMm > 0 && line(shapePath(blankShape(blank, -blank.safeMm)), LINE.safe, { strokeDasharray: `${6 * u} ${5 * u}` })}
+      {objects.filter(isSticker).map((o) => (
+        <path key={o.id} d={shapePath(stickerShape(o))} stroke={bad.has(o.id) ? 'var(--destructive)' : LINE.backing} strokeWidth={(bad.has(o.id) ? 2.4 : 1.5) * u} />
+      ))}
+    </g>
+  )
+}
+
 /** «Розміри» of a cup and a canvas: they belong to the product, the place of an object is in its fields */
 export function FieldDimensions({ g, font = 14.5 }: { g: SideGeometry; font?: number }) {
   const u = g.ui
   const z = g.zone
   const cup = g.cup
+  if (g.blank) return <BlankDimensions g={g} font={font} />
   const half = cup ? circumference(cup) / 2 : g.widthMm / 2
   const bottom = cup ? cup.heightMm : z.y + z.h
   const right = cup ? half : z.x + z.w
@@ -175,6 +215,27 @@ export function FieldDimensions({ g, font = 14.5 }: { g: SideGeometry; font?: nu
           </text>
         </g>
       ))}
+    </g>
+  )
+}
+
+/** the size after cutting: under the product and beside it */
+function BlankDimensions({ g, font }: { g: SideGeometry; font: number }) {
+  const u = g.ui
+  const z = g.zone
+  const half = g.widthMm / 2
+  const hy = z.y + z.h + 18 * u
+  const vx = z.x + z.w + 18 * u
+  const name = (n: number) => (g.blank!.round ? `Ø ${mm(n)}` : mm(n))
+  return (
+    <g className="num" pointerEvents="none" fontSize={font * u} fontWeight={500} fill="none" stroke="var(--muted-foreground)" strokeWidth={1.2 * u}>
+      <path d={`M${-half} ${hy}H${half}M${-half} ${hy - 6 * u}v${12 * u}M${half} ${hy - 6 * u}v${12 * u}M${vx} 0V${g.bottomMm}M${vx - 6 * u} 0h${12 * u}M${vx - 6 * u} ${g.bottomMm}h${12 * u}`} />
+      <text x={0} y={hy + 20 * u} textAnchor="middle" stroke="none" fill="var(--foreground)">
+        {name(g.widthMm)}
+      </text>
+      <text x={vx + 10 * u} y={g.bottomMm / 2 + font * 0.35 * u} stroke="none" fill="var(--foreground)">
+        {name(g.bottomMm)}
+      </text>
     </g>
   )
 }

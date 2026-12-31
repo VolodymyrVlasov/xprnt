@@ -64,7 +64,7 @@ export function PrintDesigner({ product, ix, values, scene, audience, open, onOp
     </Suspense>
   )
   if (!open) return null
-  if (!site) return <div className="h-[clamp(440px,calc(100vh-452px),600px)]">{editor}</div>
+  if (!site) return <div className="h-[clamp(440px,calc(100vh-452px),600px)] phone:h-[calc(100dvh-200px)]">{editor}</div>
   return (
     <DialogPrimitive.Root open onOpenChange={(o) => !o && close()}>
       <DialogPrimitive.Portal>
@@ -87,7 +87,12 @@ function factsOf(product: Pick<Product, 'params'>, v: CalcValues, ix: SourceInde
   if (getParam(product, 'stretch')) {
     out.push(['Розмір', `${v.size?.width} × ${v.size?.height} мм`], ['Матеріал', ix.items.get(v.materialId ?? -1)?.name ?? ''], ['Натяжка', v.stretch ? 'З натяжкою' : 'Без натяжки'])
     if (v.stretch && v.frameId != null) out.push(['Підрамник', nameInGroup(ix, v.frameId)])
-  } else if (v.printKey) out.push(['Друк', v.printKey])
+  } else {
+    if (getParam(product, 'size') && !param && v.size) {
+      out.push(['Розмір', v.size.diameter ? `Ø ${v.size.diameter} мм` : `${v.size.width} × ${v.size.height} мм`], ['Матеріал', ix.items.get(v.materialId ?? -1)?.name ?? ''])
+    }
+    if (v.printKey) out.push(['Друк', v.printKey])
+  }
   return out.filter(([, value]) => value)
 }
 const groupNames = (ix: SourceIndex, param: VariantsParam) => {

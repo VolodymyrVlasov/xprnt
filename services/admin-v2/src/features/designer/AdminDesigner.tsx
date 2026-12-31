@@ -9,6 +9,7 @@ import { fitsLimit, limitText } from '@/features/constructor/model/places'
 import { cn } from '@/lib/utils'
 
 import { preflightFile, uploadDesignFile } from './api'
+import { BlankLegend, TemplateButton } from './BlankParts'
 import { FileCard } from './FileCard'
 import { IconButton, NumField, QuickButtons, SizeFields } from './fields'
 import type { SideGeometry } from './model/garment'
@@ -125,8 +126,8 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
   const canAdd = !g.sheet || !objects.some((x) => x.type === 'frame')
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[236px_minmax(0,1fr)_292px] bg-card">
-      <div role="group" aria-label={views.length ? 'Вид виробу' : 'Сторона виробу'} className="flex flex-col gap-1.5 overflow-y-auto py-4 pr-2 pl-3">
+    <div className="grid h-full min-h-0 grid-cols-[236px_minmax(0,1fr)_292px] bg-card phone:flex phone:flex-col phone:overflow-y-auto">
+      <div role="group" aria-label={views.length ? 'Вид виробу' : 'Сторона виробу'} className="flex flex-col gap-1.5 overflow-y-auto py-4 pr-2 pl-3 phone:flex-none phone:overflow-visible phone:px-3 phone:py-2">
         {views.map((v) => (
           <ViewButton key={v.id} className={cn('w-auto flex-none', v.id === view?.id && 'bg-primary/6 hover:bg-primary/6')} thumb={g.canvas && !v.solid ? <SideThumb g={g} objects={objects} edges={d.edges} settings={settings} /> : <SolidThumb g={g} sheet={sheet} yaw={v.yaw} />} title={v.title} note={v.note} on={v.id === view?.id} onClick={() => openView(v)} />
         ))}
@@ -165,10 +166,11 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
         })}
       </div>
 
-      <div className="flex min-h-0 min-w-0 flex-col bg-muted pb-3">
+      <div className="flex min-h-0 min-w-0 flex-col bg-muted pb-3 phone:h-[60dvh] phone:flex-none">
         <div className="flex h-[52px] flex-none items-center gap-1 px-4">
           {sizes.length > 0 && <Segmented ariaLabel="Розмір футболки" className="bg-background [&>[aria-checked=true]]:bg-muted" value={size} onChange={onSize} options={sizes.map((value) => ({ value, label: crowdedSizes.has(value) ? `${value} !` : value }))} />}
           <span className="flex-1" />
+          {g.blank && <TemplateButton scene={g.blank} />}
           <DimsButton on={dims} onChange={setDims} />
         </div>
         {view?.solid || (g.cup && view && view.x !== 0) ? (
@@ -186,13 +188,15 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
             selectedId={o?.id ?? null}
             onSelect={(id) => id && setPickedId(id)}
             onChange={change}
+            issues={d.issues}
             onDropFiles={uploading ? undefined : (l) => void upload(l)}
           />
         )}
+        {g.blank && <BlankLegend scene={g.blank} />}
       </div>
 
-      <div className="flex min-h-0 min-w-0 flex-col">
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-2">
+      <div className="flex min-h-0 min-w-0 flex-col phone:flex-none">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 pb-2 phone:flex-none phone:overflow-visible">
           {o && b && off ? (
             <>
               <SizeFields w={o.w} h={o.h} locked={!free} onChange={(p) => change(resizeObject(o, p), 'size')} />

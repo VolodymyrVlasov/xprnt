@@ -14,7 +14,7 @@ PARAM = {
     "insert": "Вставка", "binding": "Скріплення", "shirt": "Футболка", "places": "Положення друку", "stretch": "Натяжка",
     "fixing": "Кріплення", "cup": "Чашка",
 }
-PLACE = {"front": "Перед", "back": "Спина", "sleeveLeft": "Рукав лівий", "sleeveRight": "Рукав правий", "wrap": "Чашка", "face": "Полотно"}
+PLACE = {"front": "Перед", "back": "Спина", "sleeveLeft": "Рукав лівий", "sleeveRight": "Рукав правий", "wrap": "Чашка", "face": "Полотно", "sheetFront": "Лице", "sheetBack": "Зворот"}
 FONTS = {"outlinedOrEmbedded": "Криві або вбудовані", "outlined": "Криві", "embedded": "Вбудовані"}
 ORIENTATION = {"any": "Будь-яка", "portrait": "Книжкова", "landscape": "Альбомна"}
 COLOR = {"cmyk": "CMYK", "rgbToCmyk": "RGB → CMYK", "spot": "Spot"}

@@ -272,6 +272,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/help/HelpPage.tsx`, `services/admin-v2/src/features/about/`.
 
+### 48. Лекала листової продукції й наліпок
+Логіка: [specs/48-sheet-patterns.md](specs/48-sheet-patterns.md)  
+[Pd-Sticker-Rect](screens/Pd-Sticker-Rect.html) · [Pd-Sticker-Round](screens/Pd-Sticker-Round.html) · [Pd-Sheet-Two](screens/Pd-Sheet-Two.html) · [Pd-Sticker-Pack](screens/Pd-Sticker-Pack.html) · [Pd-Admin-Sticker](screens/Pd-Admin-Sticker.html) · [Calc-Sheet-Template](screens/Calc-Sheet-Template.html) · [Tpl-Sheet-Pdf](screens/Tpl-Sheet-Pdf.html)
+
+Реалізація: `services/admin-v2/src/features/designer/`, «Шаблон PDF» — `model/templatePdf.ts`.
+
 ## Глобальні правила каркаса
 
 ```

@@ -8,6 +8,7 @@ import { logout } from '@/features/auth/api'
 import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
 import { bottomNavFor, HELP_ITEM, type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
+import { TrainingButton } from '@/features/training/TrainingButton'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
@@ -107,6 +108,7 @@ function MenuSheet({ open, onOpenChange, activeKey }: { open: boolean; onOpenCha
           <Button variant="ghost" size="icon-lg" aria-label={theme === 'dark' ? 'Світла тема' : 'Темна тема'} onClick={toggleTheme}>
             {theme === 'dark' ? <Sun /> : <Moon />}
           </Button>
+          <TrainingButton size="icon-lg" onStart={close} />
           <Button
             variant="ghost"
             size="icon-lg"

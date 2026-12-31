@@ -252,7 +252,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | contract_templates | «sale», «addendum» from the seeds, copies of the admin |
 | offer_versions | published texts, never change; the draft and the settings are in panel_settings |
 | design_files | originalId, previewId → stored_files; sourceId, `madeBy` {module, version, values} for the result of a module; format, size, `facts` |
-| designs | id of the editor, sides, edges, `sold` |
+| designs | id of the editor, sides (`front`, `back`, `sleeveLeft`, `sleeveRight`, `wrap`, `face`, `sheetFront`, `sheetBack`), edges, `sold` |
 | garment_templates | name, groupId → nom_groups, attributes, neck, fit, sizes, photos, points |
 | order_item_checks | one per line with a stored file: `key` of what was checked, state, checks, log, approval; a line sold before has none |
 | order_item_layouts | one per line printed on sheets: hand-set params, layout, files of a program, state |
