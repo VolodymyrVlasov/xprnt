@@ -12,7 +12,7 @@ import { WidgetCard, WidgetError, WidgetSkeleton } from './WidgetCard'
 /** the badge has the whole number */
 const SHOWN = 8
 
-/** «Потребують уваги»: overdue in paid/execution/printing, preflight errors, unpaid. */
+/** «Потребують уваги»: overdue in paid/execution/printing, preflight errors, unknown payments, unpaid. */
 export function AttentionWidget({ w, edit }: WidgetProps) {
   const q = useAttention()
   const navigate = useNavigate()
@@ -47,20 +47,26 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
               {q.data.items.slice(0, SHOWN).map((a) => {
                 const Icon = a.severity === 'error' ? CircleAlert : TriangleAlert
                 return (
-                  <tr key={a.order_id}>
+                  <tr key={a.link ?? a.order_id}>
                     <td className="m-l1">
-                      <Link to={`/orders/${a.order_number}`} className="mono no-underline hover:underline">
-                        {a.order_number}
+                      <Link to={a.order_number ? `/orders/${a.order_number}` : a.link!} className="mono no-underline hover:underline">
+                        {a.order_number || 'Банк'}
                       </Link>
                     </td>
                     <td className="m-w2">{a.customer_name}</td>
                     <td className="m-r1">
-                      <StatusBadge status={a.status} />
+                      {a.status && <StatusBadge status={a.status} />}
                     </td>
                     <td className="m-w3">
                       <span className={cn('inline-flex items-center gap-1', a.severity === 'error' ? 'text-destructive' : 'text-warning')}>
-                        <Icon className="size-4" />
-                        {a.reason}
+                        <Icon className="size-4 flex-none" />
+                        {a.link ? (
+                          <Link to={a.link} className="text-inherit underline-offset-2 hover:underline">
+                            {a.reason}
+                          </Link>
+                        ) : (
+                          a.reason
+                        )}
                       </span>
                     </td>
                   </tr>

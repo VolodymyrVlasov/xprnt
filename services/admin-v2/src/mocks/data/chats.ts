@@ -41,6 +41,8 @@ export const seedEvents = (): EventMatrix => ({
   status: { ...ON },
   urgent: { ...ON },
   payment_error: { ...OFFICE },
+  unknown_payment: { ...OFFICE },
+  preflight: { ...OFFICE, prepress: true },
   breakdown: { ...OFFICE },
   // the keys are of the admin
   module: { ...OFF, admin: true },
