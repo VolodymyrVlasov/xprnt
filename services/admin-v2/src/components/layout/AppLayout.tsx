@@ -12,6 +12,7 @@ import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import { useSessionStore } from '@/features/auth/sessionStore'
 import { ChatToasts } from '@/features/chats/ChatToasts'
+import { Tour } from '@/features/training/Tour'
 import { useIdleTimer } from '@/features/auth/useIdleTimer'
 
 import { AppHeader } from './AppHeader'
@@ -86,6 +87,7 @@ export function AppLayout() {
       <PrintForms />
       <OrderSend />
       <BusyStack />
+      <Tour />
       <SessionOverlays />
     </div>
   )

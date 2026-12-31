@@ -11,6 +11,9 @@ interface UiState {
   pageTitle: string | null
   /** user id → the version whose «Про програму» this user has opened */
   seenVersion: Record<string, string>
+  /** user id → «Навчання» is taken off the top bar (switch of «Профіль») */
+  trainingHidden: Record<string, boolean>
+  setTrainingHidden: (userId: string, hidden: boolean) => void
   setTheme: (t: Theme) => void
   toggleTheme: () => void
   toggleSidebar: () => void
@@ -27,6 +30,8 @@ export const useUiStore = create<UiState>()(
       helpOpen: false,
       pageTitle: null,
       seenVersion: {},
+      trainingHidden: {},
+      setTrainingHidden: (userId, hidden) => set((s) => ({ trainingHidden: { ...s.trainingHidden, [userId]: hidden } })),
       setTheme: (theme) => set({ theme }),
       toggleTheme: () => set({ theme: get().theme === 'dark' ? 'light' : 'dark' }),
       toggleSidebar: () => set({ sidebarCollapsed: !get().sidebarCollapsed }),
@@ -36,7 +41,7 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: 'xprnt-ui',
-      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed, seenVersion: s.seenVersion }),
+      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed, seenVersion: s.seenVersion, trainingHidden: s.trainingHidden }),
     },
   ),
 )
