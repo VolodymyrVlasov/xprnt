@@ -269,7 +269,7 @@ async def follow_mail(sessions) -> None:
     await _loop("email", lambda: read_mail(sessions), MAIL_EVERY, MAIL_EVERY)
 
 
-STEPS = (chats.forget_sending, bell.waiting, bell.urgent, bell.silent)
+STEPS = (chats.forget_sending, bell.waiting, bell.urgent, bell.silent, bell.unknown_payments, bell.preflight)
 
 
 async def ring_once(sessions) -> None:

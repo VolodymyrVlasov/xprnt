@@ -1,5 +1,5 @@
 /** Notifications (specs/10-notif). Mock contract — to be confirmed with the backend. */
-export type NotifType = 'mention' | 'new_order' | 'urgent' | 'assigned' | 'status' | 'payment_error' | 'breakdown' | 'waiting' | 'module'
+export type NotifType = 'mention' | 'new_order' | 'urgent' | 'assigned' | 'status' | 'payment_error' | 'unknown_payment' | 'preflight' | 'breakdown' | 'waiting' | 'module'
 
 export interface AppNotification {
   id: string
@@ -12,6 +12,10 @@ export interface AppNotification {
   chatId?: string
   /** module that does not answer */
   moduleId?: string
+  /** bank operation nobody knows the order of */
+  operationId?: string
+  /** line with an error of its layout, «O-0001-1»: opens the report of «Префлайт» */
+  check?: string
   /** internal conversation of a mention outside orders */
   room?: string
   actor: string
