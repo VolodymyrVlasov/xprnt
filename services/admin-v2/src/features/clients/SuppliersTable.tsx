@@ -60,8 +60,8 @@ export function SuppliersTable({ rows, failed, onOpen }: { rows: SupplierRow[] |
                     {s.isClient && <span className="inline-flex h-[22px] flex-none items-center rounded-md border px-2 text-xs">також клієнт</span>}
                   </span>
                 </td>
-                <td className="m-l2">{s.phone ? formatPhone(s.phone) : <span className="text-muted-foreground">немає</span>}</td>
-                <td className="m-r2 truncate">{s.mainContact ?? <span className="text-muted-foreground">немає</span>}</td>
+                <td className="m-l2">{s.phone ? formatPhone(s.phone) : <span className="text-muted-foreground">{phone ? 'без телефону' : 'немає'}</span>}</td>
+                <td className="m-r2 truncate">{s.mainContact ?? <span className="text-muted-foreground">{phone ? 'без контакту' : 'немає'}</span>}</td>
                 <td className="m-l3 m-one text-right">
                   <span className="hidden phone:inline">позицій: </span>
                   {formatInt(s.items)}

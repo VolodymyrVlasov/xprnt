@@ -41,7 +41,7 @@ export function SkillsCard({ skills, changed, onChange }: { skills: Skill[] | un
               {own.map((s) => (
                 <div key={s.key} className="flex min-h-8 items-center gap-3 phone:gap-2">
                   <span className="min-w-0 flex-1 text-[13px] leading-[18px]">
-                    {s.name} {s.machineName && <span className="text-muted-foreground">{s.machineName}</span>}
+                    {s.name} {s.machineName && s.machineName !== s.name && <span className="text-muted-foreground">{s.machineName}</span>}
                   </span>
                   <Segmented<Level> ariaLabel={[s.name, s.machineName].filter(Boolean).join(', ')} value={level(s)} onChange={(v) => onChange({ ...changed, [s.key]: v })} options={LEVELS} className="phone:[&>button]:px-2" />
                 </div>

@@ -97,7 +97,7 @@ export const useCompany = (id: string | null, base = '') => useQuery({ queryKey:
 export const useClientOrders = (kind: ClientKind, id: string | null) => useQuery({ queryKey: ['clients', 'orders', kind, id], queryFn: () => api.get<ClientOrderRow[]>(`/clients${path(kind, id!)}/orders`), enabled: Boolean(id) })
 export const useClientHistory = (kind: ClientKind, id: string | null) => useQuery({ queryKey: ['clients', 'history', kind, id], queryFn: () => api.get<HistoryEvent[]>(`/clients${path(kind, id!)}/history`), enabled: Boolean(id) })
 /** «Поставки» of a supplier */
-export const useSupplies = (kind: ClientKind, id: string) => useQuery({ queryKey: ['clients', 'supplies', kind, id], queryFn: ({ signal }) => api.get<Supply[]>(`/clients${path(kind, id)}/supplies`, undefined, signal) })
+export const useSupplies = (kind: ClientKind, id: string | null) => useQuery({ enabled: Boolean(id), queryKey: ['clients', 'supplies', kind, id], queryFn: ({ signal }) => api.get<Supply[]>(`/clients${path(kind, id!)}/supplies`, undefined, signal) })
 /** «Постачальники»: all of them, the dictionary is short */
 export const useSuppliers = (q: string, enabled = true) =>
   useQuery({ queryKey: ['clients', 'suppliers', q], queryFn: ({ signal }) => api.get<SupplierRow[]>('/clients/suppliers', { q: q || undefined }, signal), placeholderData: keepPreviousData, enabled })

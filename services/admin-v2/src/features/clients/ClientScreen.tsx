@@ -40,7 +40,7 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 import type { CardRole, ClientKind, Company, CompanyView, Contact, ContactPoint, ContactView, DeliveryAddress, LockedField } from '@/types/clients'
 
-import { createClient, edrLookup, findDuplicates, saveCompany, saveContact, saveRoles, setMember, useClientHistory, useClientOrders, useClientSearch, useCompany, useContact } from './api'
+import { createClient, edrLookup, findDuplicates, saveCompany, saveContact, saveRoles, setMember, useClientHistory, useClientOrders, useClientSearch, useCompany, useContact, useSupplies } from './api'
 import { RoleChips, SuppliesTab, SupplyCard } from './cardParts'
 import { MergeDialog } from './MergeDialog'
 import { ClientAvatar, Messengers } from './parts'
@@ -198,7 +198,6 @@ function Screen({
   const [c, setC] = useState<ContactDraft>(() => contactDraft(contact, leftIsCompany ? '' : newName))
   const [co, setCo] = useState<CompanyDraft>(() => companyDraft(company))
   const [dirty, setDirty] = useState(false)
-  const [leftOpen, setLeftOpen] = useState(true)
   const [rightOpen, setRightOpen] = useState<string | null>(mode === 'new' ? (leftIsCompany ? 'new-contact' : null) : null)
   const [newCompany, setNewCompany] = useState<CompanyDraft | null>(null)
   const [newContact, setNewContact] = useState<ContactDraft | null>(mode === 'new' && leftIsCompany ? contactDraft(null) : null)
@@ -235,6 +234,8 @@ function Screen({
   const cardRoles: CardRole[] = mode === 'new' ? newRoles : [...(contact?.roles ?? company?.roles ?? []), ...(hiring ? (['employee'] as const) : [])]
   const supplier = contact?.supplier ?? company?.supplier ?? null
   const locked = contact?.locked ?? []
+  /** only those who buy have a contract or the offer */
+  const contracts = sells && cardRoles.includes('client')
   const workDirty = work !== null || Object.keys(skills).length > 0
 
   const title = leftIsCompany ? co.name || 'Нова компанія' : `${c.first} ${c.last}`.trim() || 'Новий клієнт'
@@ -245,6 +246,7 @@ function Screen({
   const related = leftIsCompany ? (company?.members ?? []).map((m) => ({ id: m.contact.id, name: m.contact.name, phone: m.contact.points.find((p) => p.kind === 'phone')?.value ?? null, kinds: (['viber', 'telegram', 'whatsapp'] as const).filter((k) => m.contact.points.some((p) => p.kind === k)), role: m.role, isMain: m.isMain, entity: m.contact as Contact | Company })) : (contact?.companies ?? []).map((x) => ({ id: x.company.id, name: x.company.name, phone: x.company.phone ?? null, kinds: [] as Array<'viber' | 'telegram' | 'whatsapp'>, role: x.role, isMain: x.isMain, entity: x.company as Contact | Company }))
   const kind: ClientKind = leftIsCompany ? 'companies' : 'contacts'
   const recordId = contact?.id ?? company?.id ?? null
+  const suppliesQ = useSupplies(kind, supplier && recordId && sells ? recordId : null)
   const likeThis = contact?.duplicateOf ?? company?.duplicateOf ?? null
   const ordersQ = useClientOrders(kind, sells ? recordId : null)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -274,7 +276,7 @@ function Screen({
       toast.error('Роль не змінено', { description: e instanceof ApiError ? e.detail : undefined })
     }
   }
-  const frozen = (r: CardRole) => (r !== 'employee' ? !sells : mode === 'new' || !staffs || !employeesQ.data || (employeeId !== null && !admin))
+  const frozen = (r: CardRole) => busy || (r !== 'employee' ? !sells : mode === 'new' || !staffs || !employeesQ.data || (employeeId !== null && !admin))
 
   /** «Робота» after the data of the card: the name, the phone and the e-mail come from there */
   const saveWork = async (view: ContactView) => {
@@ -452,7 +454,7 @@ function Screen({
                 ['data', 'Дані', null],
                 ...(staffs && cardRoles.includes('employee') ? ([['work', 'Робота', null]] as const) : []),
                 ...(sells ? ([['orders', 'Замовлення', ordersQ.data?.length ?? (leftIsCompany ? company?.ordersCount : contact?.ordersCount) ?? 0]] as const) : []),
-                ...(supplier && sells ? ([['supplies', 'Поставки', supplier.receipts]] as const) : []),
+                ...(supplier && sells ? ([['supplies', 'Поставки', suppliesQ.data?.length ?? supplier.receipts]] as const) : []),
                 ...(sells ? ([['related', leftIsCompany ? 'Контакти' : 'Компанії', related.length]] as const) : []),
               ] as const
             ).map(([k, l, n]) => (
@@ -491,7 +493,7 @@ function Screen({
       {tab === 'supplies' && recordId ? (
         <SuppliesTab kind={kind} id={recordId} />
       ) : tab === 'work' ? (
-        <div className="min-h-0 flex-1 overflow-auto phone:flex-none">
+        <div inert={busy} className="min-h-0 flex-1 overflow-auto phone:flex-none">
           {employeesQ.data && (work || employee) ? (
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-start gap-[14px] phone:grid-cols-1">
               <WorkForm data={employeesQ.data} employee={employee} value={work ?? draftOf(employee!)} onChange={(p) => setWork((x) => ({ ...(x ?? draftOf(employee!)), ...p }))} />
@@ -539,20 +541,16 @@ function Screen({
           </table>
         </section>
       ) : (
-        <div className={cn('grid min-h-0 flex-1 items-start gap-4', tab === 'related' ? 'grid-cols-1 phone:grid-cols-1 phone:flex-none' : 'phone:grid-cols-1 phone:flex-none grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]')}>
+        <div inert={busy} className={cn('grid min-h-0 flex-1 items-start gap-4', tab === 'related' ? 'grid-cols-1 phone:grid-cols-1 phone:flex-none' : 'phone:grid-cols-1 phone:flex-none grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]')}>
           {tab === 'data' && (
             <Column title={leftIsCompany ? 'Компанія' : 'Контакт'}>
-              <Block
-                open={leftOpen}
-                onToggle={() => setLeftOpen((v) => !v)}
-                collapsed={leftIsCompany ? <Collapsed name={co.name || 'Нова компанія'} phone={co.phone} company /> : <Collapsed name={`${c.first} ${c.last}`.trim() || 'Новий контакт'} phone={c.phones[0] ?? null} kinds={(['viber', 'telegram', 'whatsapp'] as const).filter((k) => contact?.points.some((p) => p.kind === k))} telegram={c.telegram} duplicate={Boolean(contact?.duplicateOf)} />}
-              >
+              <div className="p-4 pt-3">
                 {leftIsCompany ? (
-                  <CompanyForm d={co} onChange={editCo} onEdr={edr} onCheck={(code) => checkDuplicates({ code })} clientId={company?.id ?? null} />
+                  <CompanyForm d={co} onChange={editCo} onEdr={edr} onCheck={(code) => checkDuplicates({ code })} clientId={company?.id ?? null} contracts={contracts} />
                 ) : (
-                  <ContactForm d={c} onChange={editC} onCheck={checkDuplicates} clientId={contact?.id ?? null} isNew={mode === 'new'} locked={locked} contracts={sells} />
+                  <ContactForm d={c} onChange={editC} onCheck={checkDuplicates} clientId={contact?.id ?? null} isNew={mode === 'new'} locked={locked} contracts={contracts} />
                 )}
-              </Block>
+              </div>
             </Column>
           )}
           <div className="flex max-h-full min-h-0 min-w-0 flex-col gap-[14px]">
@@ -702,12 +700,13 @@ function Collapsed({ name, phone, kinds = [], telegram, company, duplicate }: { 
   )
 }
 
-/** Row: a theme field + the action column on the right (✕ / search). */
+/** Row: a theme field with its action (✕ / search) inside, on the right. */
 function Row({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  if (!action) return children
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_40px] items-end gap-2">
+    <div className="relative [&_[data-slot=field]_button]:pr-11 [&_input]:pr-11">
       {children}
-      <div className="flex h-10 items-center justify-center">{action}</div>
+      <div className="absolute right-1 bottom-1">{action}</div>
     </div>
   )
 }
@@ -793,7 +792,7 @@ function ContactForm({ d, onChange, onCheck, clientId, isNew, locked = [], contr
   )
 }
 
-function CompanyForm({ d, onChange, onEdr, onCheck, clientId }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; onCheck?: (code: string) => void; clientId: string | null }) {
+function CompanyForm({ d, onChange, onEdr, onCheck, clientId, contracts = true }: { d: CompanyDraft; onChange: (p: Partial<CompanyDraft>) => void; onEdr: (code: string) => Promise<void>; onCheck?: (code: string) => void; clientId: string | null; contracts?: boolean }) {
   const [busy, setBusy] = useState(false)
   const lookup = async (code: string) => {
     setBusy(true)
@@ -810,7 +809,7 @@ function CompanyForm({ d, onChange, onEdr, onCheck, clientId }: { d: CompanyDraf
         action={
           // the server has no register to look into yet
           !REAL_CLIENTS && (
-            <Button variant="outline" size="icon" aria-label="Пошук у ЄДР" title="Пошук у ЄДР" disabled={busy || d.code.length < 8} onClick={() => void lookup(d.code)}>
+            <Button variant="ghost" size="icon-sm" aria-label="Пошук у ЄДР" title="Пошук у ЄДР" disabled={busy || d.code.length < 8} onClick={() => void lookup(d.code)}>
               {busy ? <LoaderCircle className="animate-spin" /> : <Search />}
             </Button>
           )
@@ -856,7 +855,7 @@ function CompanyForm({ d, onChange, onEdr, onCheck, clientId }: { d: CompanyDraf
         </Field>
       </Row>
       <Row action={d.email ? <RemoveBtn onClick={() => onChange({ email: '' })} /> : undefined}>
-        <Field label="Email">
+        <Field label="E-mail">
           <Input type="email" value={d.email} onChange={(e) => onChange({ email: e.target.value })} aria-label="Email" />
         </Field>
       </Row>
@@ -901,7 +900,7 @@ function CompanyForm({ d, onChange, onEdr, onCheck, clientId }: { d: CompanyDraf
           </div>
         </Field>
       </Row>
-      <ContractLink clientId={clientId} name={d.name} company />
+      {contracts && <ContractLink clientId={clientId} name={d.name} company />}
       <Addresses list={d.addresses} onChange={(addresses) => onChange({ addresses })} />
     </div>
   )
