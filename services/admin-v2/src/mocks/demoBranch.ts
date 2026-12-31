@@ -67,6 +67,8 @@ export function removeDemoBranch() {
   if (!demo) return
   db.branches = db.branches.filter((b) => b !== demo)
   const main = db.branches[0]
+  const cards = db.employees.filter((e) => PEOPLE.includes(e.id)).map((e) => e.contactId)
+  db.contacts = db.contacts.filter((c) => !cards.includes(c.id))
   db.employees = db.employees.filter((e) => !PEOPLE.includes(e.id))
   db.users = db.users.filter((u) => !PEOPLE.includes(u.id))
   equipmentState.items = equipmentState.items.filter((m) => m.branchId !== DEMO_BRANCH_ID)

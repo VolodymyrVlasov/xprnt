@@ -108,7 +108,10 @@ async def buyer_to_write(db: AsyncSession, buyer_id: uuid.UUID | str, unknown: s
     for model in (ClientCompanies, Contacts):
         q = select(model).where(model.id == buyer_id, model.merged_into_id.is_(None)).with_for_update(key_share=True)
         if buyer_id and (await db.execute(q)).scalar_one_or_none():
-            return (await buyers_by(db, [buyer_id]))[buyer_id]  # type: ignore[list-item,index]
+            buyer = (await buyers_by(db, [buyer_id]))[buyer_id]  # type: ignore[list-item,index]
+            # an employee or a supplier who buys is a client too
+            buyer.row.is_client = True
+            return buyer
     raise bad(unknown)
 
 

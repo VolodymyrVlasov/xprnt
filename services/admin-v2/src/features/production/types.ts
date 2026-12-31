@@ -50,7 +50,12 @@ export interface Employee {
   title: string
   phone: string
   email: string
+  /** the highest of `roles` */
   role: Role
+  /** «Права доступу», the highest first */
+  roles: Role[]
+  /** the card of the person, the same one a client has */
+  contactId: string
   plan: PlanRole
   /** null — no fixed schedule, only the shifts of the «Зміни» tab */
   scheduleId: string | null
@@ -189,6 +194,15 @@ export interface PlanTask {
   minutes: number
   /** the person or the time was set by hand */
   pinned: boolean
+  /** «Передав …»: who gave it to another person, when and whose it was */
+  moved?: TaskMove | null
+}
+
+export interface TaskMove {
+  by: string
+  /** local ISO minute */
+  at: string
+  was: string | null
 }
 
 /** a change by hand: who does the operation and not earlier than when */

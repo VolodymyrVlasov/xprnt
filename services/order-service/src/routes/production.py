@@ -23,8 +23,8 @@ from src.schemas.production import (
     SettingsForm,
     WorkOp,
 )
-from src.services import production, staff
-from src.services.access import STAFF_ROLES
+from src.services import bell, order_base, production, staff
+from src.services.access import STAFF_ROLES, full_name, utcnow
 from src.services.plan import iso, start_of
 from src.services.rights import has_right, require_right
 from src.services.work_hours import to_hhmm
@@ -115,11 +115,24 @@ async def nearest_ready(
     return await run_in_threadpool(_nearest, shop, branch, made and str(made), items, body.order)
 
 
+async def _tell(db: AsyncSession, me: Users, number: str, work: str, was: str, to: Users) -> None:
+    """The history of the order and the bell of the one who gets the work."""
+    o = await order_base.find_order(db, number)
+    order_base.log(db, o, me, "production", f"Роботу передано: {work}", old=was, new=full_name(to))
+    if to.id != me.id:
+        await bell.ring(db, [to], "assigned", f"Вам передали роботу: {work}", f"{number} · {o.payer_name or o.contact_name}", full_name(me), order=number)
+
+
 @router.put("/production/tasks/{task_id:path}", status_code=status.HTTP_204_NO_CONTENT)
-async def pin_task(task_id: str, body: PinInput, db: AsyncSession = Depends(get_db), _: Users = Depends(admin_only)):
-    """A change by hand: another person or a later start; empty — back to the automatic plan."""
+async def pin_task(task_id: str, body: PinInput, db: AsyncSession = Depends(get_db), me: Users = Depends(anybody)):
+    """A change by hand: another person or a later start; empty — back to the automatic plan.
+
+    Anybody of the workshop may hand a work over; who did it, when and whose it was stays in the plan and in the order.
+    """
     shop = await production.load_shop(db)
-    order = next((o for o in shop.orders if o["number"] == task_id.split(":")[0]), None)
+    mine = {str(b.id) for b in (await staff.my_branches(db, me))[0]}
+    number = task_id.split(":")[0]
+    order = next((o for o in shop.orders if o["number"] == number and o["made"] in mine), None)
     plan = await run_in_threadpool(shop.plan, order["made"]) if order else {"tasks": []}
     task = next((t for t in plan["tasks"] if t["id"] == task_id), None)
     if not task:
@@ -134,6 +147,12 @@ async def pin_task(task_id: str, body: PinInput, db: AsyncSession = Depends(get_
         if not row:
             row = WorkPins(task_id=task_id)
             db.add(row)
+        if person and str(person.id) != task["employeeId"]:
+            was = next((f"{e['name']} {e['lastname']}".strip() for e in shop.people if e["id"] == task["employeeId"]), "")
+            row.author, row.moved_at, row.was = full_name(me), utcnow(), was
+            await _tell(db, me, number, f"{task['opName']} · {task['item']}", was, person.user)
+        elif row.employee_id and not person:
+            row.author = row.moved_at = row.was = None
         row.employee_id, row.start = body.employee_id, body.start
     elif row:
         await db.delete(row)

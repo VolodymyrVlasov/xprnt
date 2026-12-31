@@ -1,11 +1,11 @@
 {
   "sections": {
-    "manager": ["dashboard", "chats", "orders", "super_orders", "cash", "bank", "products", "clients", "equipment", "stock", "profile"],
+    "manager": ["dashboard", "chats", "orders", "super_orders", "cash", "bank", "products", "clients", "schedule", "equipment", "stock", "profile"],
     "prepress": ["dashboard", "chats", "orders", "preflight", "imposition", "schedule", "equipment", "stock", "profile"],
     "postpress": ["dashboard", "chats", "orders", "schedule", "equipment", "stock", "profile"]
   },
   "others": {
-    "manager": ["branches_all", "fin:prices", "w:attention", "w:orders"],
+    "manager": ["branches_all", "fin:prices", "w:attention", "w:schedule", "w:orders"],
     "prepress": ["w:attention", "w:schedule"],
     "postpress": ["w:attention", "w:schedule"]
   },

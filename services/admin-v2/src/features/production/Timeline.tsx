@@ -1,8 +1,10 @@
 import { Pin } from 'lucide-react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { now } from '@/lib/clock'
 import { formatMinutes } from '@/lib/format'
+import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 
 import { lunchOf, toHHMM, toMin, ymd } from './model/calendar'
@@ -66,9 +68,12 @@ const LABEL_MIN = 50
 function TaskBar({ task, segment, compact, style, children }: { task: PlanTask; segment: Segment; compact?: boolean; style: React.CSSProperties; children: React.ReactNode }) {
   const title = `${segment.start.slice(11)}–${segment.end.slice(11)} · ${task.order} · ${KIND_LABEL[task.kind]}: ${task.opName}`
   const color = KIND_COLOR[task.kind]
+  // a phone has no room for a card beside the bar: it comes from below (Mob-Person-Task)
+  const phone = usePhone()
+  const [Root, Trigger] = phone ? [Sheet, SheetTrigger] : [Popover, PopoverTrigger]
   return (
-    <Popover>
-      <PopoverTrigger asChild>
+    <Root>
+      <Trigger asChild>
         <button
           type="button"
           title={title}
@@ -86,11 +91,18 @@ function TaskBar({ task, segment, compact, style, children }: { task: PlanTask; 
             </>
           )}
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[340px] p-0">
-        {children}
-      </PopoverContent>
-    </Popover>
+      </Trigger>
+      {phone ? (
+        <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl bg-popover pb-[env(safe-area-inset-bottom)]">
+          <SheetTitle className="sr-only">{title}</SheetTitle>
+          {children}
+        </SheetContent>
+      ) : (
+        <PopoverContent align="start" className="w-[340px] p-0">
+          {children}
+        </PopoverContent>
+      )}
+    </Root>
   )
 }
 

@@ -32,6 +32,8 @@ class ContactInput(Camel):
     name: Name = ""
     points: list[Point] = Field(default=[], max_length=50)
     addresses: list[Address] = Field(default=[], max_length=50)
+    # the surname inside `name`: an employee has it apart
+    lastname: Optional[Text] = None
     # «Це інша людина»: a record with the same phone may be saved and gets no mark
     ignore_duplicates: bool = False
 
@@ -52,13 +54,17 @@ class CompanyInput(Camel):
 
 
 class ClientInput(Camel):
-    """A new contact, a new company or both; a company always comes with a contact."""
+    """A new contact, a new company or both; a company comes with a contact, only a supplier may have none.
+
+    `supplier` — which of the two supplies; `client` — whether it also buys."""
 
     contact: Optional[ContactInput] = None
     company: Optional[CompanyInput] = None
     link_contact_id: Optional[uuid.UUID] = None
     link_company_id: Optional[uuid.UUID] = None
     role: Role = "контактна особа"
+    supplier: Optional[Literal["contacts", "companies"]] = None
+    client: bool = True
 
 
 class ClientIds(Camel):
@@ -111,12 +117,62 @@ class ContactOfCompany(Camel):
     is_main: bool
 
 
-class ContactView(ContactOut):
+class SupplierCard(Camel):
+    # the row of the dictionary
+    id: str
+    items: int
+    receipts: int
+    last_at: Optional[datetime]
+    # ₴ this year; None — the person does not see the money of the shop
+    year_sum: Optional[float]
+
+
+class CardView(Camel):
+    """One card, several roles."""
+
+    roles: list[Literal["client", "employee", "supplier"]] = []
+    supplier: Optional[SupplierCard] = None
+
+
+class ContactView(ContactOut, CardView):
     companies: list[CompanyOfContact]
+    employee_id: Optional[uuid.UUID] = None
+    # of an employee: the surname apart, and what this user may not change
+    lastname: Optional[str] = None
+    locked: list[Literal["name", "phone", "email"]] = []
 
 
-class CompanyView(CompanyOut):
+class CompanyView(CompanyOut, CardView):
     members: list[ContactOfCompany]
+
+
+class CardRoles(Camel):
+    """Not sent — as it was."""
+
+    client: Optional[bool] = None
+    supplier: Optional[bool] = None
+
+
+class SupplierRow(Camel):
+    id: str
+    kind: Kind
+    client_id: uuid.UUID
+    name: str
+    is_client: bool
+    phone: Optional[str]
+    main_contact: Optional[str]
+    items: int
+    last_at: Optional[datetime]
+
+
+class Supply(Camel):
+    id: uuid.UUID
+    number: str
+    at: datetime
+    state: str
+    invoice_no: str
+    summary: str
+    amount: Optional[float]
 
 
 class ClientOrder(Camel):

@@ -23,7 +23,7 @@ from src.schemas.staff import (
     ShiftHours,
     WorkSchedule,
 )
-from src.services.access import access_of, email_valid, role_of
+from src.services.access import access_of, email_valid, role_of, roles_of
 from src.services.work_hours import to_min
 from src.services.rights import has_right
 from src.utils.phone import normalize_phone, validate_phone
@@ -143,6 +143,8 @@ def employee_out(e: Employees, admin: bool) -> EmployeeResponse:
         phone=u.phone1 or "",
         email=u.email or "",
         role=role_of(u),
+        roles=roles_of(u),
+        contact_id=e.contact_id,
         plan=e.plan,
         schedule_id=e.schedule_id,
         other_job=e.other_job,

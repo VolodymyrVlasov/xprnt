@@ -15,11 +15,11 @@ import { formatMinutes } from '@/lib/format'
 import { usePinTask } from './api'
 import { ymd } from './model/calendar'
 import { isoMinute } from './model/plan'
-import type { PlanPerson, PlanTask, TaskPin } from './types'
+import type { PlanPerson, PlanTask, TaskMove, TaskPin } from './types'
 import { dayLabel, dayOf, KIND_COLOR, KIND_LABEL, whenLabel } from './view'
 
 /** Details of an operation; who does it and when can be changed until it starts (Report-Schedule-Task). */
-export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people: PlanPerson[]; canEdit: boolean }) {
+export function TaskCard({ task: t, people }: { task: PlanTask; people: PlanPerson[] }) {
   const navigate = useNavigate()
   const pin = usePinTask()
   const first = t.segments[0]
@@ -28,7 +28,8 @@ export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people:
   const [day, setDay] = useState<string | null>(dayOf(first.start))
   const [time, setTime] = useState(first.start.slice(11, 16))
   const started = first.start <= isoMinute(now().getTime())
-  const editable = canEdit && !started
+  // any employee may hand the work over (his decision of 31.12.2026)
+  const editable = !started
   const start = `${day}T${time}`
   const moved = start !== first.start
   const dirty = who !== t.employeeId || moved
@@ -63,11 +64,16 @@ export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people:
           </div>
         ))}
       </dl>
+      {!editable && t.moved && (
+        <div className="px-4 pb-3">
+          <MovedLine moved={t.moved} />
+        </div>
+      )}
       {editable && (
         <div className="flex flex-col gap-3 border-t px-4 pt-2 pb-4">
-          <Field label="Виконавець">
+          <Field label="Передати">
             <Select value={who} onValueChange={setWho}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full" aria-label="Передати">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -78,6 +84,7 @@ export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people:
                 ))}
               </SelectContent>
             </Select>
+            {t.moved && <MovedLine moved={t.moved} />}
           </Field>
           <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-2.5">
             <Field label="Не раніше">
@@ -88,7 +95,7 @@ export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people:
             </Field>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" disabled={!dirty || !day || pin.isPending} onClick={() => save({ employeeId: who, ...(moved ? { start } : {}) }, 'Графік перераховано')}>
+            <Button size="sm" disabled={!dirty || !day || pin.isPending} onClick={() => save({ employeeId: who, ...(moved ? { start } : {}) }, who === t.employeeId ? 'Графік перераховано' : `Роботу передано: ${people.find((p) => p.id === who)?.name ?? ''}`)}>
               Зберегти
             </Button>
             {t.pinned && (
@@ -103,3 +110,11 @@ export function TaskCard({ task: t, people, canEdit }: { task: PlanTask; people:
     </div>
   )
 }
+
+/** «Передано: …»: who gave the work to this person and whose it was. */
+const MovedLine = ({ moved }: { moved: TaskMove }) => (
+  <span className="num text-xs leading-4 text-muted-foreground">
+    Передано: {moved.by} · {whenLabel(moved.at, ymd(now()))}
+    {moved.was && `, раніше ${moved.was}`}
+  </span>
+)

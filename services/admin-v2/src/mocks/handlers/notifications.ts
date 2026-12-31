@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw'
 
 import type { RoomMessage } from '@/features/chats/types'
 import { operationState } from '@/features/money/model'
-import { canAccessPath } from '@/lib/permissions'
+import { canAccessPath, rolesOf } from '@/lib/permissions'
 import { formatMoney } from '@/lib/format'
 import { now } from '@/lib/clock'
 import type { Order, User } from '@/types'
@@ -83,20 +83,20 @@ function addPreflight(u: User) {
 /** what the role is told about: Налаштування → Чати → Сповіщення */
 function visibleFor(u: User) {
   const { events } = chatStore.get().settings
-  const role = u.role.role
-  if (events.waiting[role]) addWaiting(u)
-  if (events.module[role]) addSilent(u)
-  if (events.unknown_payment[role]) addUnknownPayments(u)
-  if (events.preflight[role]) addPreflight(u)
+  const told = (type: keyof typeof events) => rolesOf(u).some((r) => events[type][r])
+  if (told('waiting')) addWaiting(u)
+  if (told('module')) addSilent(u)
+  if (told('unknown_payment')) addUnknownPayments(u)
+  if (told('preflight')) addPreflight(u)
   return listFor(u)
-    .filter((n) => events[n.type][role])
+    .filter((n) => told(n.type))
     .sort((a, b) => b.at.localeCompare(a.at))
 }
 
 /** a new site order: nobody is told unless the settings say so (Володимир, 27.12.2026); the counter of «Замовлення» shows it */
 export function notifyNewOrder(number: string, customer: string) {
   const { new_order } = chatStore.get().settings.events
-  for (const u of db.users.filter((x) => new_order[x.role.role]))
+  for (const u of db.users.filter((x) => rolesOf(x).some((r) => new_order[r])))
     listFor(u).unshift({ id: crypto.randomUUID(), type: 'new_order', order: number, actor: 'Сайт', title: `Нове замовлення з сайту — ${customer}`, text: 'Нове замовлення з сайту — очікує прийняття', at: now().toISOString(), read: false })
 }
 

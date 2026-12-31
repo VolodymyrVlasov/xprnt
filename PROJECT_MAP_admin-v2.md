@@ -45,7 +45,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/dashboard | Віджети, режим налаштування, період і період для порівняння (`period.ts`), панель «План доходу» (`PlanSheet.tsx`, `plan.ts`) |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали); `ExportRail` (права панель, «Завантажити для Excel»), `exportData.ts` (аркуші кожного звіту) |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
-| features/employees | «Працівники»: люди, «Вхід у систему» (`AccessCard`), зміни, графіки роботи, норми — див. «Production module» |
+| features/employees | «Працівники»: люди, вкладка «Робота» картки (`WorkForm`, `AccessCard` — «Вхід у систему», `SkillsCard` — «Уміння»), зміни, графіки роботи, норми — див. «Production module». `EmployeeCard`: наявна людина відкриває `ClientCard` на «Роботі», «new» — `NewEmployee` |
 | features/companies | «Компанії» — від кого продаємо: реквізити, податок, ПДВ, рахунки — див. «Companies and branches module» |
 | features/branches | «Філії»: адреса, контакти, робочі години, видача |
 | features/orders | Журнал: вкладки користувача, права панель, вибір, групові дії, обʼєднання, гарячі клавіші; `ActionMenus.tsx` — «Створити на підставі» (F9) з «Поломка обладнання ▸» |
@@ -55,7 +55,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/order-doc | Документ замовлення (`:id` = номер W-/O-), стани за роллю, мегаменю, ТТН, коментарі, повтор, передрук, історія, повʼязані, preflight, спуск |
 | features/order-send | Плашка автоматичних повідомлень `AutoMessages`; «Надіслати клієнту»: вікно в `AppLayout`, `openOrderSend({order, offer, channel})` — див. «Settings module» |
 | features/shipments | ТТН Нової Пошти: вікно створення й редагування, видалення, маркування — див. «Shipments module» |
-| features/clients | Контакти й компанії, картка, учасники, дублікати й обʼєднання (`MergeDialog`, контакти й компанії), хронологія |
+| features/clients | Контакти, компанії й постачальники (`SuppliersTable`), одна картка з ролями `ClientScreen` → `ClientCard` (чипи ролей і «Поставки» — `cardParts.tsx`; вкладки Дані, Робота, Замовлення, Поставки, Компанії/Контакти), учасники, дублікати й обʼєднання (`MergeDialog`, контакти й компанії), хронологія |
 | features/chats | «Чати» — розмови з клієнтами й колегами, налаштування каналів — див. «Chats module» |
 | features/money | Гроші: оплати, чеки, операції банку, правила; спільні діалоги «Провести оплату», «Фіскалізувати чек», «Чек повернення», друк чека — див. «Cash and bank module» |
 | features/contracts | Договори з клієнтами й публічна оферта: журнал, документ, додаткові угоди, редактор тексту, налаштування — див. «Contracts module» |
@@ -84,7 +84,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | lib/ | xlsx.ts (`buildXlsx(sheets)`: запис .xlsx без залежностей), api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | features/stock | «Склад»: залишки, документи, надходження, списання, переоблік, переміщення між філіями; `model.ts` — чисті правила, `parts.tsx` — спільні частини, `scan.tsx` — «Розпізнати документ» і перегляд файлу |
-| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 46; `contractBook` — договори, шаблони, версії оферти; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
+| mocks/ | browser.ts, db.ts (in-memory БД + localStorage `xprnt-mock-db`, VERSION 49; `contractBook` — договори, шаблони, версії оферти; `printForms` — друковані форми з номерами; `bafOrders` — старі замовлення з BAF; `prepress` — базовий профіль, результати перевірок і параметри розкладки; `shipments`, `delivery` — ТТН і підключення Нової Пошти; `money` — оплати, чеки, зміни, операції банку, підключення; `ownCompanies`, `branches`, `workshop()` — філія з цехом; `employees`, `shifts`, `workNorms` — цех; `superOrders` — зведені, `cnstProducts` — вироби конструктора, `garmentTemplates` — лекала), nomenclatureStore.ts і equipmentStore.ts (стан у памʼяті сторінки), products.ts (знімок джерел для конструктора, використання опцій), handlers/, data/ (рядки з бордів, каталог, номенклатура, обладнання, шаблони й демо-вироби конструктора), simulation.ts (нове W- кожні ~45 с), `__tests__/` |
 | styles/globals.css | Токени, перенесені з xprnt.css, + @theme Tailwind |
 | types/ | Типи відповідей у формі order-service (snake_case); нові розділи (конструктор, номенклатура, обладнання) — camelCase у своїх `features/*/types.ts` |
 
@@ -100,7 +100,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
 | /clients/contracts, /clients/contracts/:id, /clients/contracts/:id/text | Договори: журнал (вкладка «Клієнтів»), документ, власний текст |
 | /system/settings/contracts, …/contracts/offer, …/contracts/templates/:id | Налаштування договорів, текст оферти, текст шаблону (admin) |
-| /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти |
+| /clients, /clients/new, /clients/contacts/:id, /clients/companies/:id | Клієнти; `/clients/new?kind=company&role=supplier` — новий постачальник |
 | /chats (?tab, ?chat, ?room), /system/settings/chats (admin) | Чати й налаштування; /notifications → /chats |
 | /production/preflight, /production/imposition | Журнали префлайту й імпозингу (admin, prepress) |
 | /cash (?order=) | Каса → Оплата (admin, manager); /pos перенаправляє сюди |
@@ -167,7 +167,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | money.ts | GET /fiscal/receipts, /fiscal/receipts/errors/count, /fiscal/receipts/:id, /fiscal/lookup, /fiscal/orders, /fiscal/shifts, /fiscal/shifts/closed, /orders/:ref/money, /orders/:ref/returnable, /bank/operations, /bank/operations/new/count, /bank/accounts (sums — лише admin), /bank/operations/:id, /bank/targets, /payment-settings · POST /fiscal/receipts, /fiscal/receipts/outside, /fiscal/receipts/:id/{retry, send}, /fiscal/shifts/:companyId/{cash, close}, /orders/:ref/payments, /orders/:ref/payments/check, /orders/:ref/return, /payments/:id/cancel, /bank/operations, /bank/operations/:id/{allocate, unallocate, refund}, /bank/sync, /payment-settings/:companyId/:service/check · PUT /payment-settings, /payment-settings/:companyId/:service · DELETE /payment-settings/:companyId/:service | новий |
 | print.ts | GET /print-forms/documents, /print-forms/receipts/:id, /print-forms/reconciliation · POST /print-forms/issued | новий |
 | companies.ts | GET /own-companies, /branches, /branches/mine, /references/organizations, /references/branches · PUT /own-companies/:id, /branches/:id (`new` — створити) | новий |
-| employees.ts | GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
+| employees.ts | GET·PUT /employees/:id/skills · DELETE /employees/:id · GET /employees, /work-ops · PUT /employees/:id, /work-schedules/:id, /shifts/:employeeId/:day, /work-ops · DELETE /work-schedules/:id · POST /shifts/distribute | новий |
 | purge.ts | GET /admin/purge/{objects, check, trash, log} · POST /admin/purge/{delete, restore, destroy} (вироби конструктора — з `db.cnstProducts`; увімкнений виріб видалити не можна) | order-service |
 | system.ts | GET /nav/counters · POST /__demo/{role, new-order, reset} (лише прототип) | — |
 
@@ -414,3 +414,12 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 
 ## What is NOT implemented
 Справжній бекенд для будь-якого екрана; WebSocket-сповіщення; кошик «Виробів» на сервері; режим «Мобільний» і редактор блоків калькулятора; файли для друку з редактора; вигляд калькулятора широкоформату.
+
+## Ролі картки й права доступу (31.12.2026)
+- Ролі картки (`CardRole`: client, employee, supplier) — у `types/clients.ts`; права доступу працівника (`Role[]`) — окреме: `User.roles`, `Employee.roles`.
+- `lib/permissions.ts`: `rolesOf(user)`, `sortRoles`, `roleNames` («Допечатка, післядрук»), `applyRights` — обʼєднання прав записується під найвищою роллю, тому `NAV_ACCESS[role]` і `CAPABILITIES[role]` уже враховують усі права. Стани замовлення: `canTransition(roles[])`, `stateOptions(roles[])`.
+- «Навчання» показує маршрути всіх прав людини.
+- Збереження картки: спершу контакт, потім `saveWork` (працівник, уміння). Поки триває збереження, форма `inert`. Поля з `locked` сервер змінити не дасть.
+- «Передати» операцію може будь-який працівник: `TaskCard` (на телефоні в `Sheet`), `PlanTask.moved` — хто, коли, від кого.
+- Моки: `mocks/people.ts` (картки працівників і постачальників), `mocks/__tests__/people.test.ts`.
+- Дизайн: docs/admin-design/specs/49-people-profile.md.

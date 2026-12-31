@@ -4,7 +4,7 @@ import { useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { canAccessPath, CAPABILITIES } from '@/lib/permissions'
+import { canAccessPath, CAPABILITIES, rolesOf, sortRoles } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import type { Role } from '@/types'
 
@@ -20,8 +20,8 @@ export function TrainingButton({ size = 'icon', className, onStart }: { size?: '
   const { pathname } = useLocation()
   if (hidden) return null
   const here = sectionFor(pathname)
-  // the administrator may walk through anybody's route, to teach
-  const routes: Role[] = role === 'admin' ? ['admin', 'manager', 'prepress', 'postpress'] : [role]
+  // a route for every right of the person; the administrator may walk through anybody's, to teach
+  const routes: Role[] = role === 'admin' ? ['admin', 'manager', 'prepress', 'postpress'] : sortRoles(rolesOf(user))
   const run = (steps: Step[]) => {
     onStart?.()
     start(steps.filter((s) => (!s.path || canAccessPath(role, s.path)) && (!s.needs || CAPABILITIES[role][s.needs])))

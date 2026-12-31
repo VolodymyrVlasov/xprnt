@@ -23,7 +23,7 @@ from src.models.office import DictionaryRows
 from src.models.stock import StockLines
 from src.models.user import Users
 from src.schemas.baf import ClientRow, Count, ImportBody, ImportResult, ItemRow, Note, OrderRow, SupplierRow
-from src.services import clients, nomenclature as nom, stock
+from src.services import clients, nomenclature as nom, people, stock
 from src.services.access import full_name
 from src.services.baf_records import Records, Shelf, clear_shelf, dump, shelves
 from src.services.office import current_fx, suppliers
@@ -269,10 +269,12 @@ class Importer:
         if new_contact:
             contact = self._new_contact(r, person, points, title)
         elif contact and r.contact:
+            self._now_client("contact", contact)
             self._fill_contact(contact, code, points, title)
         if new_company:
             company = self._new_company(r, title)
         elif company and r.company:
+            self._now_client("company", company)
             self._fill_company(company, r, title)
 
         if contact and company:
@@ -286,6 +288,12 @@ class Importer:
             if c:
                 self._note_from_baf(c, "contact" if c is contact else "company", r)
         self.written.append((made and not r.merge, [("contact", contact), ("company", company)]))
+
+    def _now_client(self, kind: str, c: Any) -> None:
+        """An employee or a supplier that BAF has among its clients."""
+        if not c.is_client:
+            self.records.touch(kind, c)
+            c.is_client = True
 
     def _new_contact(self, r: ClientRow, name: str, points: list[tuple[str, str]], title: str) -> Contacts:
         c = Contacts(id=uuid.uuid4(), name=name, points=[], addresses=[])
@@ -433,6 +441,8 @@ class Importer:
         self.db.add(s)
         # before the position that names it
         await self.db.flush()
+        # every supplier has a card, see services/people.py
+        self.records.made("company", await people.supplier_card(self.db, s))
         self.records.made("supplier", s)
         return s.id, True
 

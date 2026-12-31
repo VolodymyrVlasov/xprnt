@@ -278,6 +278,12 @@ _Експорт з полотна «xprnt admin — адмін-панель» (C
 
 Реалізація: `services/admin-v2/src/features/designer/`, «Шаблон PDF» — `model/templatePdf.ts`.
 
+### 49. Одна картка людини з ролями
+Логіка: [specs/49-people-profile.md](specs/49-people-profile.md)  
+[Person-Card](screens/Person-Card.png) · [Person-Work](screens/Person-Work.png) · [Person-Company](screens/Person-Company.png) · [Person-Suppliers](screens/Person-Suppliers.png) · [Person-Task](screens/Person-Task.png) · [Mob-Person-Card](screens/Mob-Person-Card.png) · [Mob-Person-Work](screens/Mob-Person-Work.png) · [Mob-Person-Company](screens/Mob-Person-Company.png) · [Mob-Person-Suppliers](screens/Mob-Person-Suppliers.png) · [Mob-Person-Task](screens/Mob-Person-Task.png)
+
+Реалізація: `services/admin-v2/src/features/clients/ClientScreen.tsx`, `features/employees/`, `features/production/TaskCard.tsx`.
+
 ## Глобальні правила каркаса
 
 ```

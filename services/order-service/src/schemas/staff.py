@@ -1,9 +1,9 @@
 """Contract of «Працівники» and «Філії» of admin-v2 (features/production/types.ts, features/branches/types.ts): camelCase."""
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union, get_args
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 HHMM = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -88,7 +88,6 @@ class EmployeeBase(Camel):
     title: Text
     phone: Text = ""
     email: Text = ""
-    role: StaffRole
     plan: Literal["main", "reserve", "none"]
     schedule_id: Optional[uuid.UUID] = None
     other_job: Optional[OtherJob] = None
@@ -96,14 +95,38 @@ class EmployeeBase(Camel):
 
 
 class EmployeeInput(EmployeeBase):
+    # several access rights; `role` alone is one of them
+    roles: list[StaffRole] = []
+    role: Optional[StaffRole] = None
+    # an existing card (a client, a supplier) becomes an employee; only for a new one
+    contact_id: Optional[uuid.UUID] = None
     # empty — the branch chosen in the header
     branch_id: str = ""
     extra_branch_ids: list[uuid.UUID] = []
     access: AccessInput = AccessInput(enabled=True)
 
+    @field_validator("contact_id", mode="before")
+    @classmethod
+    def _no_card(cls, value: object) -> object:
+        # the form of a new person has no card yet
+        return value or None
+
+    @model_validator(mode="after")
+    def _rights(self) -> "EmployeeInput":
+        asked = {*(self.roles or [self.role])} - {None}
+        if not asked:
+            raise ValueError("no access rights")
+        self.roles = [r for r in get_args(StaffRole) if r in asked]
+        self.role = self.roles[0]
+        return self
+
 
 class EmployeeResponse(EmployeeBase):
     id: uuid.UUID
+    contact_id: Optional[uuid.UUID]
+    # the highest one and all of them
+    role: StaffRole
+    roles: list[StaffRole]
     branch_id: uuid.UUID
     extra_branch_ids: list[uuid.UUID]
     access: Optional[Access] = None
@@ -246,3 +269,13 @@ class OwnCompanyResponse(OwnCompanyInput):
 class CompaniesState(Camel):
     companies: list[OwnCompanyResponse]
     income: dict[str, float]
+
+
+class Skill(Camel):
+    """An operation of the workshop and what this person does with it."""
+
+    key: str
+    kind: str
+    name: str
+    machine_name: Optional[str]
+    level: Literal["main", "backup", "none"]

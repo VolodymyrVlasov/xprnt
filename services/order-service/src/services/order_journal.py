@@ -15,7 +15,7 @@ from src.models.staff import Employees
 from src.models.user import Users
 from src.schemas.order import Facets, OrderPage, OrderTab, Participant, TableSettings, Transition
 from src.services import analytics
-from src.services.access import aware, full_name, role_of, utcnow
+from src.services.access import aware, full_name, role_of, roles_of, utcnow
 from src.services.clients import matches
 from src.services.order_base import OFFICE, in_branches, money_text, orders_out, visible_ids, waits_merged
 from src.services.order_states import FINAL, QUOTES, STATUSES, journal_move
@@ -160,9 +160,9 @@ async def transitions(db: AsyncSession, user: Users, ids: Iterable[str]) -> list
     known = [x for i in ids if (x := _id(i))]
     mine = in_branches(await visible_ids(db, user))
     rows = (await db.execute(select(Orders).where(Orders.id.in_(known), mine))).scalars().all()
-    role, blocks, unready = role_of(user), await start_blocks(db, rows), await unprepared(db, rows)
+    roles, blocks, unready = roles_of(user), await start_blocks(db, rows), await unprepared(db, rows)
     return [
-        Transition(status=s, allowed=[o.id for o in rows if journal_move(role, o.status, s, blocks.get(o.id), waits_merged(o), unready.get(o.id))])
+        Transition(status=s, allowed=[o.id for o in rows if journal_move(roles, o.status, s, blocks.get(o.id), waits_merged(o), unready.get(o.id))])
         for s in STATUSES
     ]
 
@@ -179,10 +179,10 @@ async def participants(db: AsyncSession, user: Users, q: str, scope: str) -> lis
     if scope in ("all", "manager", "exec"):
         mine = {str(i) for i in await visible_ids(db, user)}
         for e in (await db.execute(select(Employees).order_by(Employees.created_at))).scalars():
-            office = role_of(e.user) in OFFICE
+            has = {*roles_of(e.user)}
             if q.lower() not in full_name(e.user).lower() or not {str(e.branch_id), *e.extra_branch_ids} & mine:
                 continue
-            for role, fits in (("manager", office), ("exec", not office)):
+            for role, fits in (("manager", has & {*OFFICE}), ("exec", has - {*OFFICE})):
                 if fits and scope in ("all", role):
                     out.append(Participant(id=e.id, role=role, name=full_name(e.user), sub=e.title))
     return out

@@ -16,8 +16,8 @@ from src.services.access import aware
 
 # in the order they may be deleted in: each one may refer to the next ones
 MODEL: dict[str, Any] = {
-    "order": BafOrders, "link": BafLinks, "member": CompanyMembers, "item": NomItems, "contact": Contacts, "company": ClientCompanies,
-    "supplier": DictionaryRows,
+    "order": BafOrders, "link": BafLinks, "member": CompanyMembers, "item": NomItems, "supplier": DictionaryRows, "contact": Contacts,
+    "company": ClientCompanies,
 }
 # follows from the rest or is not a change made by a person
 SKIP = {"created_at", "updated_at", "name_key", "search", "duplicate_of_id"}

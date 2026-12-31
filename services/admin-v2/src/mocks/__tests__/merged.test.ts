@@ -132,8 +132,8 @@ describe('money', () => {
 describe('order states', () => {
   it('an order of a super-order is not marked paid by hand; under a contract it goes into production', () => {
     const base = { status: 'pending', payment_status: 'pending', in_merged: true, imposed: true } as const
-    expect(stateOptions('manager', { ...base, on_contract: true }).forward[0]).toEqual({ status: 'execution', disabled: null })
-    expect(stateOptions('manager', { ...base, on_contract: false }).forward[0]).toEqual({ status: 'paid', disabled: 'Оплата через зведене замовлення' })
+    expect(stateOptions(['manager'], { ...base, on_contract: true }).forward[0]).toEqual({ status: 'execution', disabled: null })
+    expect(stateOptions(['manager'], { ...base, on_contract: false }).forward[0]).toEqual({ status: 'paid', disabled: 'Оплата через зведене замовлення' })
   })
 })
 

@@ -40,3 +40,5 @@ class UserResponse(BaseModel):
 class MeResponse(UserResponse):
     # «Права доступу» of the role, only what differs from the defaults
     rights: dict[str, bool] = {}
+    # every access right of the person, the highest first; `role` is the first of them
+    roles: list[str] = []

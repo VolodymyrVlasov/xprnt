@@ -13,7 +13,7 @@ const CATALOG = ['/nomenclature', '/equipment', '/suppliers$', '/settings/fx$', 
 /** the check of a layout (/products/:id/preflight) stays a sample until the step «files» */
 const PRODUCTS = ['/product-templates$', '/catalog/categories$', '/products$', '/products/(facets|sources|files|:id)$', '/products/:id/(history|status|duplicate|validate|calculate|calculation/preview)$']
 
-const CLIENTS = /\/api\/v1(\/(contacts|companies|members|clients)$|\/(contacts|companies)\/(:id|duplicates|merge)$|\/clients\/(count|search)$|\/clients\/:kind\/|\/users\/me\/client-tabs$)/
+const CLIENTS = /\/api\/v1(\/(contacts|companies|members|clients)$|\/(contacts|companies)\/(:id|:id\/roles|duplicates|merge)$|\/clients\/(count|search|suppliers)$|\/clients\/:kind\/|\/users\/me\/client-tabs$)/
 
 /** documents to the chat come with their step: /documents/:kind/send stays */
 const ORDERS = [

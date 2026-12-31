@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.dialects.postgresql import JSON, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.database import Base
@@ -25,6 +25,8 @@ class Users(TimestampMixin, Base):
     role_id: Mapped[uuid.UUID] = mapped_column(
         "roleId", PG_UUID(as_uuid=True), ForeignKey("roles.id"), nullable=False
     )
+    # other access rights of the same person, below the main one: ["prepress"]; read them with services/access.py::roles_of
+    extra_roles: Mapped[list] = mapped_column("extraRoles", JSON, default=list, server_default="[]", nullable=False)
     team_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         "teamId", PG_UUID(as_uuid=True), ForeignKey("teams.id"), nullable=True
     )

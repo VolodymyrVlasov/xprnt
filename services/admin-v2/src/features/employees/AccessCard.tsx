@@ -6,7 +6,6 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useAuthStore } from '@/features/auth/authStore'
 import { attempt } from '@/features/money/form'
@@ -16,14 +15,12 @@ import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { copyLater } from '@/lib/copy'
 import { formatDate, formatDateTime } from '@/lib/format'
-import { ROLE_LABEL, ROLES } from '@/lib/permissions'
-import type { Role } from '@/types'
 
 import { useAccessLink } from './api'
 import { fullName } from './view'
 
-/** «Вхід у систему» (Emp-Access): rights, the link for the first password, the reset, the switch. */
-export function AccessCard({ employee, role, enabled, onRole, onEnabled }: { employee: Employee | null; role: Role; enabled: boolean; onRole: (r: Role) => void; onEnabled: (on: boolean) => void }) {
+/** «Вхід у систему» (Emp-Access): the link for the first password, the reset, the switch. */
+export function AccessCard({ employee, enabled, onEnabled }: { employee: Employee | null; enabled: boolean; onEnabled: (on: boolean) => void }) {
   const me = useAuthStore((s) => s.user?.id) === employee?.id
   const link = useAccessLink()
   const [ask, setAsk] = useState(false)
@@ -73,23 +70,7 @@ export function AccessCard({ employee, role, enabled, onRole, onEnabled }: { emp
     )
   }
   return (
-    <NomCard title="Вхід у систему" actions={<Switch aria-label="Вхід у систему" checked={enabled} disabled={me} onCheckedChange={onEnabled} />}>
-      {enabled && (
-        <Field label="Права">
-          <Select value={role} disabled={me} onValueChange={(r) => onRole(r as Role)}>
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {ROLE_LABEL[r]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      )}
+    <NomCard title="Вхід у систему" actions={<Switch className="mr-2" aria-label="Вхід у систему" checked={enabled} disabled={me} onCheckedChange={onEnabled} />}>
       {state()}
       {ask && (
         <FormDialog

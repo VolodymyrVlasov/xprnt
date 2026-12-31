@@ -56,7 +56,7 @@ export function ScheduleWidget({ w, edit, initialScope }: WidgetProps & { initia
             <section key={plan.branchId} className="flex flex-col gap-1.5">
               {q.data.plans.length > 1 && <h3 className="m-0 text-xs leading-4 font-semibold">{plan.name}</h3>}
               {scope === 'day' ? (
-                <Timeline compact rows={peopleRows(plan, today)} branch={plan.branch} day={today} renderTask={(t) => <TaskCard task={t} people={plan.people} canEdit={false} />} />
+                <Timeline compact rows={peopleRows(plan, today)} branch={plan.branch} day={today} renderTask={(t) => <TaskCard task={t} people={plan.people} />} />
               ) : (
                 <WeekLoad compact plan={plan} days={daysBetween(monday, sunday).filter((d) => plan.branch.days.includes(isoDay(d)))} />
               )}

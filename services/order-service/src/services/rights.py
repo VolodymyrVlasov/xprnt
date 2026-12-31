@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.dependencies import get_current_user, get_db
 from src.models.staff import RoleRights
 from src.models.user import Users
-from src.services.access import role_of
+from src.services.access import role_of, roles_of
 
 _DEFAULT = json.loads((Path(__file__).parent.parent / "rights_default.json").read_text())
 KEYS = frozenset(_DEFAULT["keys"])
@@ -25,20 +25,30 @@ def default_right(role: str, key: str) -> bool:
     return key in _DEFAULT["sections"].get(role, ()) or key in _DEFAULT["others"].get(role, ())
 
 
-async def changed_rights(db: AsyncSession, role: str) -> dict[str, bool]:
-    """What differs from the defaults for a role; the panel applies it to its menu."""
-    rows = await db.execute(select(RoleRights.key, RoleRights.allowed).where(RoleRights.role == role))
-    return {key: allowed for key, allowed in rows.all()}
+async def changed_rights(db: AsyncSession, user: Users) -> dict[str, bool]:
+    """What differs from the defaults of the roles of a person taken together; the panel applies it to its menu."""
+    roles = [r for r in roles_of(user) if r in ROLES]
+    rows = await db.execute(select(RoleRights).where(RoleRights.role.in_(roles)))
+    changed = {(r.role, r.key): r.allowed for r in rows.scalars()}
+    out = {}
+    for key in {k for _, k in changed}:
+        now = any(changed.get((r, key), default_right(r, key)) for r in roles)
+        if now != any(default_right(r, key) for r in roles):
+            out[key] = now
+    return out
 
 
 async def has_right(db: AsyncSession, user: Users, key: str) -> bool:
-    role = role_of(user)
-    if role == "admin":
+    if role_of(user) == "admin":
         return True
-    if role not in ROLES or key in ADMIN_ONLY:
+    if key in ADMIN_ONLY:
         return False
-    row = await db.get(RoleRights, (role, key))
-    return row.allowed if row else default_right(role, key)
+    for role in roles_of(user):
+        if role in ROLES:
+            row = await db.get(RoleRights, (role, key))
+            if row.allowed if row else default_right(role, key):
+                return True
+    return False
 
 
 def require_right(key: str):

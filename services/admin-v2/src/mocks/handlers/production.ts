@@ -10,7 +10,7 @@ import type { User } from '@/types'
 import { homeBranch, oneBranch, scopeOf } from '../branchScope'
 import { db, planSettingsOf, saveDb } from '../db'
 import { equipmentState } from '../equipmentStore'
-import { branchesReady, calendar, currentPlan, productionBranch } from '../production'
+import { branchesReady, calendar, currentPlan, productionBranch, workshops } from '../production'
 import { API, error, handle } from './utils'
 
 const denied = (u: User) => (u.role.role === 'admin' ? null : error(403, 'Доступно лише адміністратору'))
@@ -91,10 +91,12 @@ export const productionHandlers = [
     handle(async ({ params, request, user }) => {
       const id = decodeURIComponent(String(params.id))
       const pin = (await request.json()) as TaskPin
-      if (user.role.role === 'manager') return error(403, 'Недоступно для вашої ролі')
       if (db.workLog?.some((t) => t.id === id)) return error(409, 'Операція вже почалася')
       if (pin.employeeId && !db.employees.some((e) => e.id === pin.employeeId && e.plan !== 'none')) return error(422, 'Виберіть виконавця')
-      if (pin.employeeId || pin.start) db.workPins[id] = pin
+      const task = workshops().flatMap((b) => currentPlan(b).tasks).find((t) => t.id === id)
+      const nameOf = (who?: string) => db.employees.filter((e) => e.id === who).map((e) => `${e.name} ${e.lastname}`)[0] ?? null
+      const moved = pin.employeeId && pin.employeeId !== task?.employeeId ? { by: `${user.name} ${user.lastname ?? ''}`.trim(), at: isoMinute(now().getTime()), was: nameOf(task?.employeeId) } : pin.employeeId ? db.workPins[id]?.moved : undefined
+      if (pin.employeeId || pin.start) db.workPins[id] = { ...pin, ...(moved && { moved }) }
       else delete db.workPins[id]
       saveDb()
       return new HttpResponse(null, { status: 204 })

@@ -96,7 +96,7 @@ async def test_import_beside_records_entered_by_hand_and_its_cancelling(shop, ca
     again = await shop("POST", "/baf/import", {**b, "key": uuid.uuid4().hex})
     assert counts(again) == [(0, 0, 2, 0), (0, 0, 1, 0), (0, 0, 1, 0), (0, 0, 2, 0)]
     ix = await shop("GET", "/baf/index")
-    assert sorted(x["name"] for x in ix["contacts"]) == ["Клієнт Перший", "Олена Зразкова"]
+    assert sorted(x["name"] for x in ix["contacts"]) == ["Адміністратор", "Клієнт Перший", "Олена Зразкова"]
     assert sorted(ix["orders"]) == ["Ф-1|2026-12-01", "Ф-2|2026-05-05"]
     assert [x["number"] for x in await shop("GET", "/baf/orders?open=1")] == ["Ф-1"]
     olena = next(x for x in ix["contacts"] if x["name"] == "Олена Зразкова")

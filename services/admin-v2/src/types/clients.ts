@@ -4,6 +4,7 @@
  * order-service (schemas/clients.py).
  */
 import type { PayTerms } from '@/features/contracts/types'
+import type { DocState } from '@/features/stock/types'
 import type { MergedRule } from '@/features/merged/types'
 
 import type { OrderStatus } from './index'
@@ -104,12 +105,61 @@ export interface CompanyMember {
   until: string | null
 }
 
-export interface ContactView extends Contact {
+export type CardRole = 'client' | 'employee' | 'supplier'
+/** «Постачання» of the card */
+export interface Supplier {
+  id: string
+  /** positions of the nomenclature it brings */
+  items: number
+  receipts: number
+  lastAt: string | null
+  /** ₴ of this year; null — only for those who see the finance */
+  yearSum: number | null
+}
+export type LockedField = 'name' | 'phone' | 'email'
+/** what a card of a contact or a company has besides the data of a client */
+export interface CardExtras {
+  roles: CardRole[]
+  supplier: Supplier | null
+}
+/** PUT /contacts|companies/:id/roles; «Працівник» is given in «Робота» */
+export interface CardRoles {
+  client?: boolean
+  supplier?: boolean
+}
+/** a row of «Постачальники» */
+export interface SupplierRow {
+  id: string
+  kind: ClientKind
+  clientId: string
+  name: string
+  isClient: boolean
+  phone: string | null
+  mainContact: string | null
+  items: number
+  lastAt: string | null
+}
+/** a receipt of the stock on the card of its supplier */
+export interface Supply {
+  id: string
+  number: string
+  at: string
+  state: DocState
+  invoiceNo: string | null
+  summary: string
+  amount: number | null
+}
+
+export interface ContactView extends Contact, CardExtras {
+  /** of an employee: the id in «Працівники», the surname inside the name and what this user may not change */
+  employeeId?: string | null
+  lastname?: string | null
+  locked?: LockedField[]
   /** `isMain` — the main company of this contact */
   companies: Array<{ company: Company; role: string; isMain: boolean }>
 }
 
-export interface CompanyView extends Company {
+export interface CompanyView extends Company, CardExtras {
   /** `isMain` — the main contact of this company */
   members: Array<{ contact: Contact; role: string; isMain: boolean }>
 }

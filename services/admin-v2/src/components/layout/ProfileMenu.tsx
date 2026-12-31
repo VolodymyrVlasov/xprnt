@@ -24,7 +24,7 @@ import { refreshChats } from '@/features/chats/api'
 import { api } from '@/lib/api'
 import { useDemoStore } from '@/lib/demo'
 import { REAL_CHATS, REAL_ORDERS, REAL_PEOPLE } from '@/lib/env'
-import { ROLE_LABEL, ROLES } from '@/lib/permissions'
+import { ROLE_LABEL, roleNames, ROLES, rolesOf } from '@/lib/permissions'
 import type { Role } from '@/types'
 
 export function Avatar({ initials }: { initials: string }) {
@@ -76,7 +76,7 @@ export function ProfileMenu() {
         <Avatar initials={userInitials(user)} />
         <span className="flex flex-col">
           <span className="text-sm leading-[18px] font-medium">{userFullName(user)}</span>
-          <span className="text-xs leading-4 text-muted-foreground">{ROLE_LABEL[role]}</span>
+          <span className="text-xs leading-4 text-muted-foreground">{roleNames(rolesOf(user))}</span>
         </span>
         <ChevronDown className="size-4 text-muted-foreground" />
       </DropdownMenuTrigger>
@@ -84,7 +84,7 @@ export function ProfileMenu() {
         <DropdownMenuLabel className="flex flex-col">
           <span>{userFullName(user)}</span>
           <span className="text-xs font-normal text-muted-foreground">
-            {ROLE_LABEL[role]} · {user.email}
+            {roleNames(rolesOf(user))} · {user.email}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

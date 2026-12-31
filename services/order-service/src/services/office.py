@@ -15,6 +15,7 @@ from src.models.equipment import Equipment
 from src.models.nomenclature import NomItems
 from src.models.office import DictionaryRows, ExchangeRates, RateRules
 from src.models.stock import StockDocs
+from src.models.user import Users
 from src.schemas.office import Dictionaries, DictionaryRow, NbuRates, Rates, RatesChange, RatesInput, RatesPreview, RatesState
 from src.services.nomenclature import load_groups, reprice, tiers_of
 from src.services.pricing import Fx, amort_per_unit, cost_uah, option_prices, tier_prices
@@ -180,7 +181,10 @@ async def dictionaries(db: AsyncSession) -> Dictionaries:
     return Dictionaries(**out)
 
 
-async def save_dictionaries(db: AsyncSession, b: Dictionaries) -> None:
+async def save_dictionaries(db: AsyncSession, user: Users, b: Dictionaries) -> None:
+    """Every supplier has a card in «Клієнти»: a new one gets it, another name is written there too."""
+    from src.services import people
+
     sent = {key: getattr(b, key) for key in LISTS}
     for key, rows in sent.items():
         names = [r.name.lower() for r in rows]
@@ -197,6 +201,7 @@ async def save_dictionaries(db: AsyncSession, b: Dictionaries) -> None:
     was = {r.id: r for r in (await db.execute(select(DictionaryRows).with_for_update())).scalars()}
     used = set((await db.execute(select(NomItems.supplier_id).distinct())).scalars())
     received = set((await db.execute(select(StockDocs.supplier_id).distinct())).scalars())
+    gone: list[tuple[str, Optional[uuid.UUID]]] = []
     for r in was.values():
         if r.id not in ids or (r.id in used | received and all(x.id != r.id for x in b.suppliers)):
             if r.id in used:
@@ -204,13 +209,25 @@ async def save_dictionaries(db: AsyncSession, b: Dictionaries) -> None:
             if r.id in received:
                 raise conflict(f"«{r.name}» стоїть у надходженнях складу")
             await db.delete(r)
+            if r.dictionary == "suppliers":
+                gone.append(("contacts", r.contact_id) if r.contact_id else ("companies", r.company_id))
     for key, rows in sent.items():
         for position, r in enumerate(rows):
             row = was.get(r.id)
             if row:
                 row.dictionary, row.name, row.position = key, r.name, position
             else:
-                db.add(DictionaryRows(id=r.id, dictionary=key, name=r.name, position=position))
+                row = DictionaryRows(id=r.id, dictionary=key, name=r.name, position=position)
+                db.add(row)
+            if key == "suppliers":
+                await db.flush()
+                if row.contact_id or row.company_id:
+                    await people.rename_card(db, row, user)
+                else:
+                    await people.supplier_card(db, row, user)
+    for kind, client_id in gone:
+        if client_id:
+            await people.forget_supplier(db, kind, client_id)
     await db.commit()
 
 

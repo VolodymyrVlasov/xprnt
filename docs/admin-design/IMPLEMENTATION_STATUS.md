@@ -666,3 +666,19 @@ _Аудит 07.12.2026 · дизайн-пакет 07.12.2026 (розділ 25 �
 | Calc-Sheet-Template | калькулятор → редактор | ✅ | 30.12.2026 |
 | Tpl-Sheet-Pdf | калькулятор → редактор | ✅ | 30.12.2026 |
 
+## 49. Одна картка людини з ролями (31.12)
+
+| Борд | Маршрут | Статус | Примітка |
+|---|---|---|---|
+| Person-Card | /clients/contacts/:id | ✅ | 31.12.2026 |
+| Person-Work | /clients/contacts/:id, вкладка «Робота»; /system/employees/:id | ✅ | 31.12.2026 |
+| Person-Company | /clients/companies/:id | ✅ | 31.12.2026 |
+| Person-Suppliers | /clients, вкладка «Постачальники» | ✅ | 31.12.2026 |
+| Person-Task | /production/schedule | ✅ | 31.12.2026 |
+| Mob-Person-Card | /clients/contacts/:id | ✅ | 31.12.2026 |
+| Mob-Person-Work | /clients/contacts/:id, вкладка «Робота»; /system/employees/:id | ✅ | 31.12.2026 |
+| Mob-Person-Company | /clients/companies/:id | ✅ | 31.12.2026 |
+| Mob-Person-Suppliers | /clients, вкладка «Постачальники» | ✅ | 31.12.2026 |
+| Mob-Person-Task | /production/schedule | ✅ | 31.12.2026 |
+
+Відхилення від макета — у кінці [specs/49-people-profile.md](specs/49-people-profile.md).

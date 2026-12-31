@@ -7,5 +7,5 @@ export const IMPOSITION_STATES: ImpositionState[] = ['ready', 'error', 'waiting'
 export const TURN_LABEL: Record<Turn, string> = { auto: 'Авто', straight: 'Без повороту', turned: 'З поворотом' }
 /** the reason of an approval is read later in the history of the order */
 export const REASON_MIN = 5
-export const canPrepress = (role: string) => role === 'prepress' || role === 'admin'
+export const canPrepress = (roles: string[]) => roles.includes('prepress') || roles.includes('admin')
 export const percent = (v: number) => `${String(v).replace('.', ',')} %`

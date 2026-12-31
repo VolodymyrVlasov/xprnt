@@ -45,6 +45,12 @@ export const ROLE_LABEL: Record<Role, string> = {
   postpress: 'Післядрук',
 }
 
+/** all the rights of a person, the highest first */
+export const rolesOf = (u: { role: { role: Role }; roles?: Role[] }): Role[] => (u.roles?.length ? u.roles : [u.role.role])
+export const sortRoles = (roles: Role[]): Role[] => ROLES.filter((r) => roles.includes(r))
+/** «Допечатка, післядрук» */
+export const roleNames = (roles: Role[]) => roles.map((r, i) => (i ? ROLE_LABEL[r].toLowerCase() : ROLE_LABEL[r])).join(', ')
+
 export type NavKey =
   | 'dashboard'
   | 'chats'
@@ -155,12 +161,12 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 /** Menu access per role — exactly the Sidebars artboard; the server has the same (order-service, rights_default.json). */
 export const DEFAULT_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
-  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'bank', 'products', 'clients', 'equipment', 'stock', 'profile', 'help'],
+  manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'bank', 'products', 'clients', 'schedule', 'equipment', 'stock', 'profile', 'help'],
   prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile', 'help'],
   postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'stock', 'profile', 'help'],
 }
 
-/** what the signed-in person may do: the defaults with «Права доступу» of the role, see `applyRights` */
+/** what the signed-in person may do: the defaults with «Права доступу» of all the roles, see `applyRights` */
 export const NAV_ACCESS: Record<Role, NavKey[]> = { ...DEFAULT_ACCESS }
 
 export function navGroupsFor(role: Role): NavGroup[] {
@@ -256,16 +262,28 @@ export type Rights = Record<string, boolean>
 /** dashboard widgets switched on or off for the role */
 export const WIDGET_RIGHTS: Partial<Record<Role, Rights>> = {}
 
-/** Applies the rights of the signed-in person. The other roles stay with the defaults: nobody works as them here. */
-export function applyRights(user: { role: { role: Role }; rights?: Rights } | null) {
+/** what several roles may do together: whatever one of them may */
+function together(roles: Role[]): Capabilities {
+  const all = roles.map((r) => DEFAULT_CAPABILITIES[r])
+  const any = Object.fromEntries(Object.keys(all[0]).map((k) => [k, all.some((c) => c[k as keyof Capabilities])])) as unknown as Capabilities
+  return { ...any, isWorker: all.every((c) => c.isWorker) }
+}
+
+/**
+ * Applies the rights of the signed-in person. They stand under the highest role of the person, the one `useRole` gives;
+ * the other roles stay with the defaults: nobody works as them here.
+ */
+export function applyRights(user: { role: { role: Role }; roles?: Role[]; rights?: Rights } | null) {
   Object.assign(NAV_ACCESS, DEFAULT_ACCESS)
   Object.assign(CAPABILITIES, DEFAULT_CAPABILITIES)
   for (const r of ROLES) delete WIDGET_RIGHTS[r]
   const role = user?.role.role
-  const rights = user?.rights
-  if (!role || role === 'admin' || !rights || !DEFAULT_ACCESS[role]) return
+  if (!role || role === 'admin' || !DEFAULT_ACCESS[role]) return
+  const roles = rolesOf(user).filter((r) => DEFAULT_ACCESS[r])
+  const rights = user.rights ?? {}
   // «constructor» is also a property of every object, so only own keys count
-  NAV_ACCESS[role] = ALL.filter((k) => Object.hasOwn(rights, k) ? rights[k] : DEFAULT_ACCESS[role].includes(k))
-  CAPABILITIES[role] = { ...DEFAULT_CAPABILITIES[role], canSeePrices: rights['fin:prices'] ?? DEFAULT_CAPABILITIES[role].canSeePrices }
+  NAV_ACCESS[role] = ALL.filter((k) => (Object.hasOwn(rights, k) ? rights[k] : roles.some((r) => DEFAULT_ACCESS[r].includes(k))))
+  const caps = together(roles)
+  CAPABILITIES[role] = { ...caps, canSeePrices: rights['fin:prices'] ?? caps.canSeePrices }
   WIDGET_RIGHTS[role] = rights
 }

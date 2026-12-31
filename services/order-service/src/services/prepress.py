@@ -28,7 +28,7 @@ from src.models.order import OrderItems, Orders
 from src.models.prepress import ItemChecks, ItemLayouts
 from src.models.user import Users
 from src.services import imposition, modules, preflight, programs
-from src.services.access import aware, full_name, role_of, utcnow
+from src.services.access import aware, full_name, roles_of, utcnow
 from src.services.files import file_url, keep_bytes, path_of, save_file
 from src.services.order_base import find_order, forbidden, log, order_to_write, service_log
 from src.services.order_states import stage
@@ -684,7 +684,7 @@ async def preview(db: AsyncSession, ref: str, params: dict) -> dict:
 # ---------------------------------------------------------------- what a person does
 
 async def _writable(db: AsyncSession, user: Users, ref: str) -> tuple[Orders, OrderItems]:
-    if role_of(user) not in ("prepress", "admin"):
+    if not {"prepress", "admin"} & {*roles_of(user)}:
         raise forbidden("Недостатньо прав")
     number, position = _split(ref)
     o = await order_to_write(db, user, number)

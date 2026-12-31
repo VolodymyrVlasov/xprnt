@@ -36,7 +36,7 @@ from src.schemas.order import (
     StatusInput,
 )
 from src.services import baf, bell, clients, designs, imposition, merged, prepress, queue, stock, terms
-from src.services.access import aware, full_name, role_of, utcnow
+from src.services.access import aware, full_name, role_of, roles_of, utcnow
 from src.services.calculation import calculate_line
 from src.services.files import file_url, files_by_id
 from src.services.order_base import (
@@ -296,6 +296,10 @@ async def _set_client(db: AsyncSession, o: Orders, contact_id: uuid.UUID, payer_
     payer = await clients.get_client(db, "companies", payer_id) if payer_id else None
     o.contact_id, o.contact_name = contact.id, contact.name
     o.payer_id, o.payer_name = (payer.id, payer.name) if payer else (None, None)
+    # an employee or a supplier who orders is a client too
+    contact.is_client = True
+    if payer:
+        payer.is_client = True
 
 
 async def change_requisites(db: AsyncSession, user: Users, ref: str, b: RequisitesInput) -> OrderDoc:
@@ -571,9 +575,9 @@ def carried(db: AsyncSession, o: Orders, to: str, service: str, text: str) -> No
 
 async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput) -> OrderDoc:
     o = await order_to_write(db, user, ref)
-    before, role = o.status, role_of(user)
+    before, roles = o.status, roles_of(user)
     if b.status == "canceled":
-        if role not in OFFICE:
+        if role_of(user) not in OFFICE:
             raise forbidden("Недостатньо прав")
         if stage(before) < 0:
             raise conflict("Перехід недоступний")
@@ -587,7 +591,7 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
 
     block = (await terms.start_blocks(db, [o])).get(o.id)
     unready = (await prepress.unprepared(db, [o])).get(o.id)
-    if refusal := document_refusal(role, before, b.status, block, waits_merged(o), unready):
+    if refusal := document_refusal(roles, before, b.status, block, waits_merged(o), unready):
         raise conflict(refusal)
     back = stage(b.status) < stage(before)
     if back and (not b.reason or len(b.comment) < 5):
@@ -605,14 +609,14 @@ async def change_status(db: AsyncSession, user: Users, ref: str, b: StatusInput)
 
 async def bulk_status(db: AsyncSession, user: Users, b: BulkStatusInput) -> BulkStatusResult:
     """Each order by itself: what cannot move stays and is named."""
-    mine, role = await visible_ids(db, user), role_of(user)
+    mine, roles = await visible_ids(db, user), roles_of(user)
     q = select(Orders).where(Orders.id.in_(b.ids)).order_by(Orders.number).with_for_update()
     changed, skipped = [], []
     for o in (await db.execute(q)).scalars().all():
         # asked again for every order: the ones before have changed the debt
         block = (await terms.start_blocks(db, [o])).get(o.id)
         unready = (await prepress.unprepared(db, [o])).get(o.id)
-        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(role, o.status, b.status, block, waits_merged(o), unready):
+        if not {o.branch_id, o.production_branch_id} & mine or not journal_move(roles, o.status, b.status, block, waits_merged(o), unready):
             skipped.append(o.number)
             continue
         before = o.status

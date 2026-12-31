@@ -1,7 +1,7 @@
 /** Sign-in of the employees in the prototype. The real rules are in order-service (services/access.py). */
 import type { Employee, EmployeeAccess } from '@/features/production/types'
 import { now } from '@/lib/clock'
-import { DEFAULT_ACCESS, type NavKey } from '@/lib/permissions'
+import { DEFAULT_ACCESS, type NavKey, rolesOf } from '@/lib/permissions'
 import type { Role, User } from '@/types'
 
 import { db, findUser, saveDb } from './db'
@@ -22,9 +22,28 @@ export function nextAccess(was: Employee | undefined, enabled: boolean, by: User
 }
 
 /** «Права доступу» */
-export const mayOpen = ({ role: { role } }: User, key: NavKey) => role === 'admin' || (db.permissions?.[`${key}:${role}`] ?? DEFAULT_ACCESS[role].includes(key))
-/** the person as GET /users/me gives them: with the changed rights of the role */
-export const withRights = (user: User): User => ({ ...user, rights: Object.fromEntries(Object.entries(db.permissions ?? {}).flatMap(([k, v]) => (k.endsWith(`:${user.role.role}`) ? [[k.slice(0, k.lastIndexOf(':')), v]] : []))) })
+export const mayOpen = (user: User, key: NavKey) => rolesOf(user).some((r) => r === 'admin' || (db.permissions?.[`${key}:${r}`] ?? DEFAULT_ACCESS[r].includes(key)))
+/** the person as GET /users/me gives them: with the changed rights of all their roles together */
+export function withRights(user: User): User {
+  const roles = rolesOf(user)
+  const changed = new Set(Object.keys(db.permissions ?? {}).map((k) => k.slice(0, k.lastIndexOf(':'))))
+  const rights: Record<string, boolean> = {}
+  for (const key of changed) {
+    const own = roles.map((r) => db.permissions?.[`${key}:${r}`] ?? (key in ACCESS_KEYS ? DEFAULT_ACCESS[r].includes(key as NavKey) : undefined))
+    if (own.includes(true)) rights[key] = true
+    else if (own.every((x) => x === false)) rights[key] = false
+  }
+  return { ...user, roles, rights }
+}
+const ACCESS_KEYS = Object.fromEntries(DEFAULT_ACCESS.admin.map((k) => [k, true]))
+
+/** the login of the prototype gets the same rights as the card of the employee */
+export function syncUser(e: Employee) {
+  const user = findUser(e.id)
+  if (!user) return
+  Object.assign(user, { name: e.name, lastname: e.lastname, email: e.email, phone1: e.phone || null, role: roleRow(e.roles[0], user), roles: e.roles })
+}
+const roleRow = (r: Role, but?: User) => db.users.find((u) => u !== but && u.role.role === r)?.role ?? { id: r, role: r }
 
 export function makeLink(e: Employee): string {
   const a = accessOf(e)
@@ -52,8 +71,7 @@ export function acceptLink(e: Employee): User {
     user = { ...db.users[0], id: e.id, middlename: null, phone2: null, telegram: null }
     db.users.push(user)
   }
-  const role = (r: Role) => db.users.find((u) => u !== user && u.role.role === r)?.role ?? { id: r, role: r }
-  Object.assign(user, { name: e.name, lastname: e.lastname, email: e.email, phone1: e.phone || null, role: role(e.role) })
+  syncUser(e)
   saveDb()
   return user
 }
