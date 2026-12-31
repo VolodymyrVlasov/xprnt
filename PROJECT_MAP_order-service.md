@@ -335,6 +335,9 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 ### Modules and settings (30.12.2026, camelCase, admin only except where said)
 | Method | Path | Notes |
 |---|---|---|
+| POST | /help/ask | staff: `{question, page}` → `{kind: answer/none/data, steps, lines, sources}`; 409 without the AI key, 502 when the model fails |
+| GET/POST/PUT/DELETE | /help/processes[/{id}] | staff read published, only the admin writes and sees drafts |
+| GET/DELETE | /help/questions[/{id}] | admin: questions without an answer |
 | GET | /modules/active | no sign-in: ids of what is on and connected, `ai.invoices`, `ai.help` |
 | GET · PUT | /modules, /modules/{id} | list with states; `{enabled}`; 409 when it is not connected |
 | GET · POST | /modules/{id}/impact, /check | what goes away; asks the service and keeps the answer (`checkedAt`, `error`) |
@@ -513,6 +516,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 - **Order line:** `calculate_line(db, product_id, values)` → price, qty, materials, consumption, work, `calc`; `orders.sell` calls it and the order keeps all of it as a snapshot; the price and the quantity of the form are not used. A line is calculated again only when its parameters or its price differ from the saved ones; «Повторити» copies the prices. 404, 409 switched off, 422 no price, 503.
 - **References (`services/nomenclature.py`):** finishing keeps ids of machines, options and films; a removed option or a wrong id is dropped on save.
 - **Rates (`services/office.py`):** `follow_nbu` asks the National Bank every hour; in the mode «daily» the rate is the bank's plus the reserve.
+- **Help (`services/help.py`, `help_bot.py`):** Claude Haiku answers from src/help_topics.json (copy of admin-v2 help, kept equal by serverHelp.test.ts) and the published processes; processes and open questions are rows `help.processes` / `help.questions` of panel_settings, no tables of their own.
 - **Modules (`services/modules.py`):** descriptions are in src/panel_default.json (compared with admin-v2 by bridge.test.ts). A section asks `is_on` and takes a key with `secret_of`; a new service adds its description, a branch in `_has_connection` and `_ask`, its request in `services/connections.py`, and its id in SERVER_MODULES of admin-v2 mocks/bridge.ts. «Не відповідає» does not switch a module off.
 - **Chats (`routes/chats.py`, `services/{chats,channels,telegram,mail,chat_worker,rooms,bell,chat_settings}.py`, `models/chat.py`):** one conversation per client over all channels. Telegram (bot, also a bot connected to a business number) and one mailbox (IMAP + SMTP over TLS) are read by `chat_worker`; the place in the queue is in panel_settings `channel:<name>`. Letters that came before the connection are not read. `channels.deliver` sends: `NotSent` — surely not gone, state `unknown` — nobody knows, never sent again. Internal rooms: «Загальний», «Цех», direct, and the comments of an order. `bell.ring` puts a notification without commit.
 - **Messages about orders (`services/{order_messages,queue,outbox}.py`):** `queue.message` puts an automatic message into `outbox` in the same commit as its cause; `follow_outbox` holds it 30 s, waits for the allowed hours, sends. Nothing is queued while no channel is on; SMS only when chosen in «Повідомлення» and saved with the mark `sends`. Documents to print are offered from the same table. `order_sends` keeps what was sent for confirmation, to warn when the order has changed.

@@ -150,7 +150,9 @@ async def test_ai(call, outside):
     await call("DELETE", "/modules/ai/key")
     assert await call("GET", "/modules/active") == ["terminal"]
     await call("PUT", "/modules/ai/settings", {**s, "model": "local", "server": "http://10.0.0.5:8000"})
-    assert "ai.help" in await call("GET", "/modules/active") and await state_of(call, "ai") == "silent"
+    # connected, but «Довідка» is answered by Claude only
+    on = await call("GET", "/modules/active")
+    assert "ai.help" not in on and "ai" in on and await state_of(call, "ai") == "silent"
 
 
 async def test_programs(call, outside):

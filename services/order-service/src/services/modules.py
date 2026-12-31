@@ -203,8 +203,9 @@ async def active(db: AsyncSession) -> list[str]:
     states = await _states(db)
     on = [i for i, (has, enabled, _) in states.items() if has and enabled]
     if "ai" in on:
-        features = _ai(states["ai"][2])["features"]
-        on += [f"ai.{f}" for f in ("invoices", "help") if features[f]]
+        ai = _ai(states["ai"][2])
+        # «Довідка» is answered by Claude only: a model on the own server is not connected there yet
+        on += [f"ai.{f}" for f in ("invoices", "help") if ai["features"][f] and (f != "help" or ai["model"] == "haiku")]
     return on
 
 
