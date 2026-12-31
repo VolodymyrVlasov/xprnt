@@ -7,6 +7,11 @@
 - **Що змінено:** У дзвіночку дві нові події, у «Потребують уваги» рядки «Помилка макета» й «Нерозпізнана оплата»; обидві події в «Налаштуваннях чатів» → «Сповіщення»
 - **Для коду:** Зроблено: `features/notifications/`, `features/dashboard/widgets/AttentionWidget.tsx`, `order-service/src/services/{bell,order_journal}.py`
 
+## 31.12.2026 · Звіти у файл для Excel · Змінено
+- **Борди:** Report-Finance, Report-Revenue, Report-Categories, Report-Channels (полотно не змінено: вкладка панелі вже намальована)
+- **Що змінено:** У панелі «Фільтри й налаштування» розділ «Експорт» з назвою файлу й кнопкою «Завантажити для Excel»; на телефоні панель відкривається значком у шапці
+- **Для коду:** Зроблено: `features/analytics/`, `lib/xlsx.ts`
+
 ## 30.12.2026 · Лекала листової продукції й наліпок · Новий
 - **Борди:** Pd-Sticker-Rect, Pd-Sticker-Round, Pd-Sheet-Two, Pd-Sticker-Pack, Pd-Admin-Sticker, Calc-Sheet-Template, Tpl-Sheet-Pdf, Help-Calc
 - **Що змінено:** Редактор наліпок і листової продукції з вильотами, порізкою й безпечним полем; стікерпак; «Шаблон PDF»; телефонна версія (знімки Pd-Sheet-Phone-*)
