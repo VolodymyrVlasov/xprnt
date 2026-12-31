@@ -157,3 +157,17 @@ export interface BafOrderView extends BafOrder {
   companyName: string | null
   orderNumber: string | null
 }
+
+/** a preview or an import that goes on in the background */
+export interface BafJob {
+  id: string
+  /** false — a preview */
+  write: boolean
+  files: string[]
+  state: 'running' | 'done' | 'failed'
+  /** rows of the lists taken; all of them — the changes are being saved */
+  done: number
+  total: number
+  result: ImportResult | null
+  error: string | null
+}

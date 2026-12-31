@@ -64,6 +64,8 @@ class NodeInput(Camel):
     kind: Literal["folder", "group"]
     name: Text
     parent_id: Optional[uuid.UUID] = None
+    # of a new group; the rest of its rules is set in its card
+    unit: Optional[Literal["sheet", "m2", "mp", "pcs"]] = None
 
 
 class NodePatch(Camel):

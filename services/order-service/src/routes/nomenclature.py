@@ -81,7 +81,7 @@ async def create_node(body: NodeInput, db: AsyncSession = Depends(get_db), _: Us
     if n.kind == "group":
         versions = [{"from": today().isoformat(), "tiers": nom.first_tiers()}]
         empty = {"print": [], "cut": [], "coatings": []}
-        db.add(NomGroups(id=n.id, unit="sheet", tier_versions=versions, finishing=empty))
+        db.add(NomGroups(id=n.id, unit=body.unit or "sheet", tier_versions=versions, finishing=empty))
     await db.commit()
     return _node(n)
 

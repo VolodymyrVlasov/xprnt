@@ -7,6 +7,8 @@ from sqlalchemy import select, text
 from src.database import Base
 from src.dependencies import get_db
 from src.main import app
+from src.schemas.baf import ImportBody
+from src.services import baf_jobs
 from tests.conftest import staff_of
 from tests.test_cash import THREE, kasa, stored, till  # noqa: F401
 from tests.test_catalog import call, paper  # noqa: F401
@@ -272,3 +274,34 @@ async def test_who_may(api, boss, shop, call, paper):  # noqa: F811
     assert (await api.get(f"/baf/orders/{old['id']}")).status_code in (401, 403)
     hits = await Shop(api, printer)("GET", "/search?q=Зразкова")
     assert (hits["clients"]["total"], hits["orders"]["total"]) == (0, 0)
+
+
+async def test_a_job_in_the_background(shop, call, paper):  # noqa: F811
+    b = body(paper["id"], orders=[])
+    job = await shop("POST", "/baf/jobs", {"write": False, "body": b}, code=202)
+    assert (job["state"], job["write"]) == ("running", False)
+    await next(iter(baf_jobs.JOBS.values())).task
+    seen = await shop("GET", f"/baf/jobs/{job['id']}")
+    assert seen["state"] == "done" and seen["done"] == seen["total"] == 4 and seen["result"]["id"] is None
+    assert await shop("GET", "/baf/imports") == []
+
+    job = await shop("POST", "/baf/jobs", {"write": True, "body": b}, code=202)
+    await next(iter(baf_jobs.JOBS.values())).task
+    done = await shop("GET", "/baf/jobs/current")
+    assert done["id"] == job["id"] and done["state"] == "done" and done["result"]["id"]
+    assert len(await shop("GET", "/baf/imports")) == 1
+    await shop("DELETE", f"/baf/jobs/{job['id']}", code=204)
+    assert await shop("GET", "/baf/jobs/current") is None
+    await shop("GET", f"/baf/jobs/{job['id']}", code=404)
+
+
+async def test_one_job_at_a_time(shop, call, paper):  # noqa: F811
+    b = body(paper["id"], orders=[])
+    me = (await shop("GET", "/users/me"))["id"]
+    # still working: a task would share the only connection of the SQLite of the tests
+    running = baf_jobs.JOBS[uuid.UUID(me)] = baf_jobs.Job(uuid.UUID(me), ImportBody.model_validate(b), True)
+    assert (await shop("POST", "/baf/jobs", {"write": True, "body": b}, code=202))["id"] == str(running.id)
+    await shop("POST", "/baf/jobs", {"write": True, "body": body(paper["id"])}, code=409)
+    await shop("DELETE", f"/baf/jobs/{running.id}", code=204)
+    assert (await shop("GET", "/baf/jobs/current"))["state"] == "running"
+    baf_jobs.JOBS.clear()

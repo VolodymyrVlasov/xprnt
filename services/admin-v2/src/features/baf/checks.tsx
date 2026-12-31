@@ -1,5 +1,8 @@
 /** Step 3 for each list: columns, filters and the card of the chosen row. */
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
+
+import { Button } from '@/components/ui/button'
 
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Field } from '@/components/ui/field'
@@ -14,7 +17,8 @@ import { formatInt, formatMoney, plural } from '@/lib/format'
 import { formatPhone } from '@/lib/phone'
 
 import { CheckCard, type CheckRow, DetailCard, Two } from './CheckCard'
-import { type Checked, type CheckedClient, type CheckedItem, type CheckedOrder, type ClientDraft, converted, type How, HOW_LABEL, type ItemDraft, type Make, MAKE_LABEL, type OrderDraft, partsOf, phonesFrom, phoneText, type Picks } from './model'
+import { type Checked, type CheckedClient, type CheckedItem, type CheckedOrder, type ClientDraft, converted, type How, HOW_LABEL, type ItemDraft, type Make, MAKE_LABEL, type OrderDraft, partsOf, phonesFrom, phoneText, type Picks, unitFor } from './model'
+import { NewGroupDialog } from './NewGroupDialog'
 import type { BafIndex } from './types'
 import { sheetOf } from './values'
 
@@ -147,6 +151,7 @@ export function ClientsCheck({ checked, picks, onPick, onChange }: Props<ClientD
 // ---------------------------------------------------------------- nomenclature
 
 const SKIP = 'skip'
+const NEW_GROUP = 'new-group'
 const COST_OF: Record<Unit, string> = { sheet: 'Собівартість аркуша', m2: 'Собівартість м²', mp: 'Собівартість м.п.', pcs: 'Собівартість штуки', op: 'Собівартість операції' }
 /** the number of «Вкажіть…» and of the changed field */
 const num = (v: string) => {
@@ -154,15 +159,18 @@ const num = (v: string) => {
   return n === null || n < 0 ? null : n
 }
 
-export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemDraft>) {
+export function ItemsCheck({ checked, ix, picks, onPick, onChange, onNewGroup }: Props<ItemDraft> & { onNewGroup: (keys: string[], groupName: string, groupId: string) => Promise<void> }) {
+  // the rows a new group is being made for
+  const [asked, setAsked] = useState<string[] | null>(null)
   const rows = rowsOf(checked.items)
   const { open, setOpen, next } = useOpen(rows)
   const cur = rows.find((r) => r.key === open)
-  const options = [...ix.groups.map((g) => ({ value: g.id, label: g.name })).sort((a, b) => a.label.localeCompare(b.label, 'uk')), { value: SKIP, label: 'Не імпортувати' }]
+  const options = [{ value: NEW_GROUP, label: '+ Нова група' }, ...ix.groups.map((g) => ({ value: g.id, label: g.name })).sort((a, b) => a.label.localeCompare(b.label, 'uk')), { value: SKIP, label: 'Не імпортувати' }]
+  const first = asked && rows.find((r) => r.key === asked[0])?.d
   const toGroup = (v: string | null) => (d: ItemDraft) => (v === SKIP ? { ...d, skip: true } : { ...d, skip: false, groupId: v, guessed: false })
   const cols: Column<Row<CheckedItem>, string>[] = [
     { id: 'baf', label: 'У BAF', cell: ({ d }) => <Two title={d.title} sub={[d.code, d.unit].filter(Boolean).join(' · ')} /> },
-    { id: 'group', label: 'Група', width: 220, cell: (r) => <PlainSelect label={`${r.d.title}: група`} value={r.d.skip ? SKIP : r.d.groupId} options={options} none={r.known ? 'Як у системі' : 'Вибрати групу'} invalid={Boolean(r.reason?.startsWith('Виберіть групу'))} onChange={(v) => onChange([r.key], toGroup(v))} /> },
+    { id: 'group', label: 'Група', width: 220, cell: (r) => <PlainSelect label={`${r.d.title}: група`} value={r.d.skip ? SKIP : r.d.groupId} options={options} none={r.known ? 'Як у системі' : 'Вибрати групу'} invalid={Boolean(r.reason?.startsWith('Виберіть групу'))} onChange={(v) => (v === NEW_GROUP ? setAsked([r.key]) : onChange([r.key], toGroup(v)))} /> },
     { id: 'supplier', label: 'Постачальник', width: 150, cell: ({ d }) => (d.skip ? null : d.supplier) || <Dash /> },
     { id: 'cost', label: 'Собівартість', width: 120, right: true, cell: ({ d }) => (d.skip || d.bafCost === null ? <Dash /> : formatMoney(d.bafCost)) },
     { id: 'stock', label: 'Залишок', width: 110, right: true, cell: ({ d }) => (d.skip ? <Dash /> : `${showNum(d.bafStock)} ${d.unit}`) },
@@ -179,7 +187,7 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
         cols={cols}
         picks={picks}
         filters={[ALL, doubtful, { id: 'nogroup', label: 'Без групи', test: (r) => !r.d.skip && !r.d.groupId && !r.known }, { id: 'services', label: 'Послуги', test: (r) => r.d.service }, wrong]}
-        bulk={{ label: 'Група для вибраних', options, apply: (keys, v) => onChange(keys, toGroup(v)) }}
+        bulk={{ label: 'Група для вибраних', options, apply: (keys, v) => onChange(keys, toGroup(v)), ask: { value: NEW_GROUP, run: setAsked } }}
         selected={open}
         foot={written(rows, ['позиція', 'позиції', 'позицій'])}
         onSelect={setOpen}
@@ -195,6 +203,14 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
             next()
           }}
         >
+          {!d.skip && !d.groupId && !cur.known && (
+            <div className="px-4 pt-4">
+              <Button variant="outline" onClick={() => setAsked([cur.key])}>
+                <Plus />
+                <span className="truncate">{d.groupName ? `Створити групу «${d.groupName}»` : 'Нова група'}</span>
+              </Button>
+            </div>
+          )}
           {!d.skip && (
             <div className={FORM}>
               <Text label="Назва" className="col-span-2" value={d.name} invalid={!d.name} onChange={(name) => edit({ name })} />
@@ -219,6 +235,7 @@ export function ItemsCheck({ checked, ix, picks, onPick, onChange }: Props<ItemD
           )}
         </DetailCard>
       )}
+      {asked && first && <NewGroupDialog name={first.groupName} unit={unitFor(first)} onCreated={(id) => onNewGroup(asked, first.groupName, id)} onClose={() => setAsked(null)} />}
     </>
   )
 }

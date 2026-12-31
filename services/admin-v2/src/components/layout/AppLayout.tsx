@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { BusyStack } from '@/components/shared/BusyStack'
 import { Skeleton } from '@/components/ui/skeleton'
+import { BafJobToasts } from '@/features/baf/JobToasts'
 import { PrintOffer } from '@/features/money/PrintOffer'
 import { AutoMessages } from '@/features/order-send/AutoMessages'
 import { OrderSend } from '@/features/order-send/OrderSendDialog'
@@ -83,6 +84,7 @@ export function AppLayout() {
       <HelpSheet pageTitle={title} />
       <ChatToasts />
       <AutoMessages />
+      <BafJobToasts />
       <PrintOffer />
       <PrintForms />
       <OrderSend />
