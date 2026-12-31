@@ -1,5 +1,5 @@
 import { ArrowRight, Check, CircleAlert, Download, Eye, LoaderCircle, Upload } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
@@ -17,13 +17,16 @@ import { dataOf, headersOf, type SheetFile, withCsv, withSheet } from '@/feature
 import { type BadFile, download, FilesCard, isBad } from '@/features/import/FilesCard'
 import { ImportSteps } from '@/features/import/ImportSteps'
 import { ApiError } from '@/lib/api'
+import { useQueryClient } from '@tanstack/react-query'
 import { formatInt } from '@/lib/format'
 
-import { useBafImport, useBafIndex, useBafPreview, useOpenBafOrders } from './api'
+import { bafKeys, useBafIndex, useOpenBafOrders } from './api'
 import { ClientsCheck, ItemsCheck, OrdersCheck } from './checks'
 import { ImportsCard } from './ImportsCard'
 import { FIELDS, guessKind, KIND_LABEL, lacking } from './fields'
-import { bodyOf, checkAll, type Drafts, draftsOf, type Picks, SAMPLES, skippedRows, type Whom } from './model'
+import { dismissBafJob, resumeBafJob, type Sent, startBafJob, useBafJob } from './job'
+import { JobCard } from './JobCard'
+import { bodyOf, checkAll, type Drafts, draftsOf, type Picks, SAMPLES, skippedRows, type Whom, withNewGroup } from './model'
 import { OpenOrders } from './OpenOrders'
 import { PreviewDialog } from './PreviewDialog'
 import type { BafIndex, BafKind, ImportBody, ImportCount, ImportResult } from './types'
@@ -51,6 +54,20 @@ interface Report {
   rows: ({ name: string; skipped: number; to?: string } & ImportCount)[]
   /** left out, with the reason */
   skipped: string[][]
+}
+/** `sent` is unknown after a reload of the page: then the report has only what the server says */
+function reportOf(r: ImportResult, sent: Sent | null): Report {
+  const has = (list: Tab, c: ImportCount) => (sent ? sent.body[list].length + sent.off[list] > 0 : c.created + c.updated + c.same + c.skipped > 0)
+  const row = (name: string, c: ImportCount, left: number, to?: string) => ({ name, ...c, skipped: c.skipped + left, to })
+  return {
+    rows: [
+      ...(has('clients', r.clients) ? [row('Клієнти', r.clients, sent?.off.clients ?? 0, '/clients')] : []),
+      ...(r.suppliers.created + r.suppliers.updated ? [row('Постачальники', r.suppliers, 0)] : []),
+      ...(has('items', r.items) ? [row('Номенклатура', r.items, sent?.off.items ?? 0, '/catalog/nomenclature')] : []),
+      ...(has('orders', r.orders) ? [row('Замовлення', r.orders, sent?.off.orders ?? 0)] : []),
+    ],
+    skipped: [...(sent?.skipped ?? []), ...r.notes.filter((n) => n.kind === 'skipped').map((n) => [TAB_LABEL[n.list as Tab] ?? 'Постачальники', n.code, n.title, n.text])],
+  }
 }
 
 /** /system/settings/import-baf: Baf-Import-1…4, Baf-Check-* */
@@ -83,12 +100,17 @@ function Wizard({ ix }: { ix: BafIndex }) {
   const [drafts, setDrafts] = useState<Drafts>(NONE)
   const [picks, setPicks] = useState<Picks>(new Map())
   const [tab, setTab] = useState<Tab>('clients')
-  const [report, setReport] = useState<Report | null>(null)
   const openOrders = useOpenBafOrders().data ?? []
-  const send = useBafImport()
-  const look = useBafPreview()
-  const [preview, setPreview] = useState<{ body: ImportBody; result: ImportResult } | null>(null)
+  const { job, sent } = useBafJob()
+  const [starting, setStarting] = useState(false)
   const leaving = useRef(false)
+  const qc = useQueryClient()
+  useEffect(() => void resumeBafJob(), [])
+  const importing = job?.write && job.state === 'running'
+  const finished = job?.write && job.state === 'done' ? job : null
+  const report = finished?.result ? reportOf(finished.result, sent) : null
+  // what the wizard shows: its own step, or what the background work has come to
+  const stage = report ? 4 : importing ? 3 : step
 
   const good = files.filter((f): f is BafFile => !isBad(f))
   const broken = files.length - good.length
@@ -124,67 +146,71 @@ function Wizard({ ix }: { ix: BafIndex }) {
     }
 
   const failed = (title: string, e: unknown) => toast.error(title, { description: e instanceof ApiError ? e.detail : undefined })
-  const show = async () => {
+  const run = async (write: boolean, what: Sent) => {
+    setStarting(true)
+    try {
+      await startBafJob(write, what)
+    } catch (e) {
+      failed(write ? 'Не вдалося імпортувати' : 'Не вдалося перевірити зміни', e)
+    } finally {
+      setStarting(false)
+    }
+  }
+  const show = () => {
+    const off = (t: Tab) => checked[t].filter((x) => !x.on).length
     const body: ImportBody = { ...bodyOf(checked), key, files: good.map((f) => f.name) }
-    try {
-      setPreview({ body, result: await look.mutateAsync(body) })
-    } catch (e) {
-      failed('Не вдалося перевірити зміни', e)
-    }
+    return run(false, { body, off: { clients: off('clients'), items: off('items'), orders: off('orders') }, skipped: skippedRows(checked) })
   }
-  const save = async (body: ImportBody) => {
-    try {
-      const r = await send.mutateAsync(body)
-      const off = (t: Tab) => checked[t].filter((x) => !x.on).length
-      const row = (name: string, c: ImportCount, left: number, to?: string) => ({ name, ...c, skipped: c.skipped + left, to })
-      setReport({
-        rows: [
-          ...(checked.clients.length ? [row('Клієнти', r.clients, off('clients'), '/clients')] : []),
-          ...(r.suppliers.created + r.suppliers.updated ? [row('Постачальники', r.suppliers, 0)] : []),
-          ...(checked.items.length ? [row('Номенклатура', r.items, off('items'), '/catalog/nomenclature')] : []),
-          ...(checked.orders.length ? [row('Замовлення', r.orders, off('orders'))] : []),
-        ],
-        skipped: [...skippedRows(checked), ...r.notes.filter((n) => n.kind === 'skipped').map((n) => [TAB_LABEL[n.list as Tab] ?? 'Постачальники', n.code, n.title, n.text])],
-      })
-      setPreview(null)
-      setStep(4)
-    } catch (e) {
-      failed('Не вдалося імпортувати', e)
-    }
-  }
+  useEffect(() => {
+    if (job?.state !== 'failed') return
+    toast.error(job.write ? 'Не вдалося імпортувати' : 'Не вдалося перевірити зміни', { description: job.error })
+    dismissBafJob()
+  }, [job])
   const restart = () => {
+    dismissBafJob()
     setFiles([])
     setDrafts(NONE)
-    setReport(null)
     setStep(0)
   }
+  const createdGroup = async (keys: string[], groupName: string, groupId: string) => {
+    // the check needs to know the unit of the new group
+    await qc.refetchQueries({ queryKey: bafKeys.index })
+    setDrafts((all) => ({ ...all, items: withNewGroup(all.items, keys, groupName, groupId) }))
+  }
 
-  const busy = send.isPending || look.isPending
+  const busy = starting || job?.state === 'running'
   const common = { checked, ix, picks, onPick: pick }
   return (
     <>
       <div className="flex min-h-9 flex-none items-center gap-2">
-        {step === 0 && (
+        {stage === 0 && (
           <Button disabled={!good.length || broken > 0} title={broken ? 'Приберіть файл, який не вдалося прочитати' : undefined} onClick={() => setStep(1)}>
             <ArrowRight />
             Далі
           </Button>
         )}
-        {step === 1 && (
+        {stage === 1 && (
           <Button disabled={missing.length > 0 || Boolean(lonely)} title={missing[0] ?? lonely} onClick={toCheck}>
             <ArrowRight />
             Далі
           </Button>
         )}
-        {step === 2 && (
+        {stage === 2 && (
           <Button disabled={busy || !chosen} onClick={() => void show()}>
             {busy ? <LoaderCircle className="animate-spin" /> : <Eye />}
             Переглянути зміни
           </Button>
         )}
-        {step === 4 && (
+        {stage === 4 && (
           <>
-            <Button onClick={() => navigate(BACK)}>Готово</Button>
+            <Button
+              onClick={() => {
+                dismissBafJob()
+                navigate(BACK)
+              }}
+            >
+              Готово
+            </Button>
             <Button variant="outline" onClick={restart}>
               <Upload />
               Новий імпорт
@@ -195,22 +221,23 @@ function Wizard({ ix }: { ix: BafIndex }) {
             </Button>
           </>
         )}
-        {(step === 1 || step === 2) && (
+        {(stage === 1 || stage === 2) && (
           <Button variant="outline" disabled={busy} onClick={() => setStep(step - 1)}>
             Назад
           </Button>
         )}
-        {step < 2 && (
+        {stage < 2 && (
           <Button variant="ghost" onClick={() => navigate(BACK)}>
             Скасувати
           </Button>
         )}
-        {step === 1 && good.length > 1 && file && <Segmented ariaLabel="Файл" value={file.id} onChange={setFileId} options={good.map((f) => ({ value: f.id, label: good.some((x) => x !== f && x.kind === f.kind) ? f.name : KIND_LABEL[f.kind] }))} />}
-        {step === 2 && tabs.length > 1 && <Segmented ariaLabel="Дані" value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />}
-        <ImportSteps step={step} />
+        {stage === 1 && good.length > 1 && file && <Segmented ariaLabel="Файл" value={file.id} onChange={setFileId} options={good.map((f) => ({ value: f.id, label: good.some((x) => x !== f && x.kind === f.kind) ? f.name : KIND_LABEL[f.kind] }))} />}
+        {stage === 2 && tabs.length > 1 && <Segmented ariaLabel="Дані" value={tab} onChange={setTab} options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))} />}
+        <ImportSteps step={stage} />
       </div>
 
-      {step === 0 && (
+      {job?.state === 'running' && <JobCard job={job} />}
+      {stage === 0 && (
         <>
           <FilesCard<BafFile>
             files={files}
@@ -223,29 +250,29 @@ function Wizard({ ix }: { ix: BafIndex }) {
           <ImportsCard />
         </>
       )}
-      {step === 1 && file && (
+      {stage === 1 && file && (
         <ColumnsStep file={file} fields={FIELDS[file.kind]} mapping={file.mapping} fieldTitle="Поле в системі" onMapping={(mapping) => change(file.id, (f) => ({ ...f, mapping }))} onCsv={(csv) => change(file.id, (f) => recognise(withCsv(f, csv)))} onSheet={(i) => change(file.id, (f) => recognise(withSheet(f, i)))} onHeader={(header) => change(file.id, (f) => recognise({ ...f, header }))}>
           <MenuField label="Дані" value={file.kind} groups={[{ items: (Object.keys(KIND_LABEL) as BafKind[]).map((value) => ({ value, label: KIND_LABEL[value] })) }]} onChange={(v) => v && change(file.id, (f) => mapped(f, v as BafKind))} />
           {file.kind === 'clients' && file.mapping.includes('role') && <MenuField label="Кого імпортувати" value={whom} groups={[{ items: (Object.keys(WHOM) as Whom[]).map((value) => ({ value, label: WHOM[value] })) }]} onChange={(v) => v && setWhom(v as Whom)} />}
         </ColumnsStep>
       )}
-      {step === 2 && (
+      {stage === 2 && (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           {tab === 'clients' && <ClientsCheck {...common} onChange={edit('clients')} />}
-          {tab === 'items' && <ItemsCheck {...common} onChange={edit('items')} />}
+          {tab === 'items' && <ItemsCheck {...common} onChange={edit('items')} onNewGroup={createdGroup} />}
           {tab === 'orders' && <OrdersCheck {...common} onChange={edit('orders')} />}
         </div>
       )}
-      {step === 4 && report && (
+      {stage === 4 && report && (
         <>
           <ReportTable rows={report.rows} onOpen={navigate} />
           {openOrders.length > 0 && <OpenOrders orders={openOrders} />}
         </>
       )}
 
-      {preview && <PreviewDialog result={preview.result} action={{ label: 'Імпортувати', icon: <Check />, run: () => save(preview.body) }} onClose={() => setPreview(null)} />}
+      {job && !job.write && job.state === 'done' && job.result && sent && <PreviewDialog result={job.result} action={{ label: 'Імпортувати', icon: <Check />, run: () => run(true, sent) }} onClose={dismissBafJob} />}
 
-      <LeaveGuard dirty={files.length > 0 && step < 3} passing={leaving} name="Імпорт з BAF" />
+      <LeaveGuard dirty={files.length > 0 && stage < 3} passing={leaving} name="Імпорт з BAF" />
     </>
   )
 }

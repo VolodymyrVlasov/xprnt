@@ -454,6 +454,14 @@ const sameWords = (d: ItemDraft, nom: NomIndex) => {
 
 const itemRow = ({ d, cost, stock }: CheckedItem): ItemRowIn => ({ key: d.key, bafCode: d.code, shortName: d.shortName, description: d.description, name: d.name, article: d.article, supplier: d.supplier, groupId: d.groupId ?? '', carrier: d.carrier, w: d.w, h: d.h, rollWidth: d.rollWidth, cost, stock: d.hasStock || d.stock !== null ? stock : null, rollLengthM: d.carrier === 'roll' ? d.per || 50 : 0 })
 
+/** the unit a new group made for this row would have */
+export const unitFor = (d: ItemDraft): Unit => (d.carrier === 'roll' ? (/м\.?\s*п|пог/i.test(d.unit) ? 'mp' : 'm2') : d.w && d.h ? 'sheet' : 'pcs')
+/** the new group goes to these rows and to the others the file puts into the group of the same name */
+export function withNewGroup(drafts: ItemDraft[], keys: string[], groupName: string, groupId: string): ItemDraft[] {
+  const these = new Set(keys)
+  return drafts.map((d) => (these.has(d.key) || (!d.skip && !d.groupId && groupName && fold(d.groupName) === fold(groupName)) ? { ...d, skip: false, groupId, guessed: false } : d))
+}
+
 // ---------------------------------------------------------------- check: orders
 
 export interface CheckedOrder extends Verdict {

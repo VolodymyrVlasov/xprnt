@@ -3,7 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClie
 import { api } from '@/lib/api'
 
 import type { NomFilters, NomTab, TreeSelection } from './filters'
-import type { BulkAssign, Cost, Equipment, FxRates, Group, GroupSave, Item, ItemsPage, ModeUsage, Movement, NomNode, PriceVersion, Roll, Supplier } from './types'
+import type { BulkAssign, Cost, Equipment, FxRates, Group, GroupSave, Item, ItemsPage, ModeUsage, Movement, NomNode, PriceVersion, Roll, Supplier, Unit } from './types'
 
 /** cost and tiers are null without «Фінансові дані» */
 export interface GroupDetail extends Omit<Group, 'tiers'> {
@@ -108,7 +108,7 @@ function useInvalidate() {
 export function useCreateNode() {
   const inv = useInvalidate()
   return useMutation({
-    mutationFn: (b: { kind: NomNode['kind']; name: string; parentId: string | null }) => api.post<NomNode>('/nomenclature/nodes', b),
+    mutationFn: (b: { kind: NomNode['kind']; name: string; parentId: string | null; unit?: Unit }) => api.post<NomNode>('/nomenclature/nodes', b),
     onSuccess: inv,
   })
 }

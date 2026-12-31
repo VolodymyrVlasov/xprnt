@@ -216,6 +216,26 @@ class ImportInfo(Camel):
     can_undo: bool
 
 
+# ---------------------------------------------------------------- in the background
+
+class JobBody(Camel):
+    # false — a preview: nothing is written
+    write: bool
+    body: ImportBody
+
+
+class JobView(Camel):
+    id: uuid.UUID
+    write: bool
+    files: list[str]
+    state: Literal["running", "done", "failed"]
+    # rows of the lists; when all are taken, the changes are being saved
+    done: int
+    total: int
+    result: Optional[ImportResult] = None
+    error: Optional[str] = None
+
+
 # ---------------------------------------------------------------- an old order
 
 class BafOrderView(Camel):

@@ -75,6 +75,7 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/models/baf.py, src/schemas/baf.py | `baf_imports`, `baf_import_rows`, `baf_links`, `baf_orders`, `baf_refunds`; JSON of the import wizard |
 | src/routes/baf.py | Import from BAF and old orders: `/baf/*` |
 | src/services/baf_import.py, src/services/baf_undo.py | Writing the lists of the wizard (preview is the same code without commit); cancelling the last import |
+| src/services/baf_jobs.py | Preview or import in the background: one at a time, in memory of the process, progress by rows |
 | src/services/baf.py | Old orders: lists, views, turning one into a usual order |
 | src/services/search.py, src/routes/search.py | Global search: clients, orders (old ones too), ТТН, products |
 | tests/test_baf.py | Import and cancelling beside hand-entered records, money of old orders, search, rights |
@@ -494,6 +495,8 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | /baf/preview, /baf/import | admin, right `orders` | the lists of the wizard; preview writes nothing; the same key is written once |
+| POST | /baf/jobs `{write, body}` | admin | the same in the background, 202; 409 while another one runs |
+| GET, DELETE | /baf/jobs/current, /baf/jobs/{id} | admin, own job | state, rows done and total, result; DELETE dismisses an ended one |
 | GET | /baf/index, /baf/imports | admin | codes, phones and groups for the check; past imports |
 | POST | /baf/imports/{id}/undo | admin | only the last one and only while its records are untouched (409) |
 | GET | /baf/orders?open=1, /baf/orders/{id} | admin, manager with prices | old orders |
