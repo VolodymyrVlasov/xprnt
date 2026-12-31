@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { companyFor, takes } from '@/features/companies/model'
 import { kindOf } from '@/features/shipments/model'
 import { eventOf } from '@/features/settings/model'
+import { rolesOf } from '@/lib/permissions'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { canTransition, ORDER_STATUSES } from '@/lib/status'
@@ -279,7 +280,7 @@ function startStopped(user: User, o: Order, to: OrderStatus) {
 }
 /** orders of a super-order become paid only through its invoice */
 /** an order on the press is cancelled one by one: the stock asks how much material is gone */
-const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(user.role.role, o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length) && !startStopped(user, o, to)
+const canMove = (user: User, o: Order, to: OrderStatus) => canTransition(rolesOf(user), o.status, to) && !(to === 'paid' && paidThroughMerged(db, o)) && !(to === 'canceled' && materialsToAsk(o).length) && !startStopped(user, o, to)
 
 export const orderHandlers = [
   // «Потребують уваги»: overdue in paid/execution/printing + preflight errors + unpaid

@@ -22,10 +22,11 @@ import { usePhone } from '@/lib/usePhone'
 import { cn } from '@/lib/utils'
 import type { ClientKind, CompanyRow, ContactRow } from '@/types/clients'
 
-import { type CompanyCol, type ContactCol, useClientHistory, useClientList, useClientsStore, useClientTabs } from './api'
-import { ClientTabs } from './ClientTabs'
+import { type CompanyCol, type ContactCol, useClientHistory, useClientList, useClientsStore, useClientTabs, useSuppliers } from './api'
+import { ClientTabs, SUPPLIERS_TAB } from './ClientTabs'
 import { MergeDialog } from './MergeDialog'
 import { ClientAvatar, Messengers } from './parts'
+import { SuppliersTable } from './SuppliersTable'
 
 const ROW_H = 52
 const THEAD = 40
@@ -59,6 +60,42 @@ const COMPANY_COLS: Array<{ id: CompanyCol; label: string; width?: number; align
  * journal with tabs, filters only in the right panel, portions with «Завантажити ще».
  */
 export function ClientsPage() {
+  return useClientsStore((s) => s.tab) === SUPPLIERS_TAB ? <Suppliers /> : <Journal />
+}
+
+/** «Постачальники» (Person-Suppliers): the same section, another list */
+function Suppliers() {
+  const navigate = useNavigate()
+  const { filters, setFilters, reset } = useClientsStore()
+  const q = useSuppliers(filters.q ?? '')
+  const [panel, setPanel] = useState(false)
+  return (
+    <>
+      <div className="flex min-h-9 flex-wrap items-center gap-2 phone:[&>button]:flex-1">
+        <Button onClick={() => navigate('/clients/new?kind=contact&role=supplier')}>
+          <Plus />
+          Новий контакт
+        </Button>
+        <Button variant="outline" onClick={() => navigate('/clients/new?kind=company&role=supplier')}>
+          <Building2 />
+          Нова компанія
+        </Button>
+        <ClientTabs value={SUPPLIERS_TAB} />
+      </div>
+      <SuppliersTable rows={q.data} failed={q.isError} onOpen={(s) => navigate(`/clients/${s.kind}/${s.clientId}`)} />
+      <RailStack tabs={[{ label: 'Фільтри й налаштування', badge: filters.q ? 1 : undefined, onClick: () => setPanel(true) }]} />
+      <FilterPanel context="Постачальники" open={panel} onOpenChange={setPanel} defaultSection="search" onReset={reset} showLabel={`Показати ${formatInt(q.data?.length ?? 0)}`}>
+        <FilterSection value="search" title="Пошук" summary={filters.q || 'Усі'} changed={Boolean(filters.q)}>
+          <Field label="Назва, телефон, ЄДРПОУ, email">
+            <Input value={filters.q ?? ''} onChange={(e) => setFilters({ q: e.target.value })} aria-label="Пошук постачальників" />
+          </Field>
+        </FilterSection>
+      </FilterPanel>
+    </>
+  )
+}
+
+function Journal() {
   const navigate = useNavigate()
   const qc = useQueryClient()
   const store = useClientsStore()

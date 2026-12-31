@@ -177,7 +177,7 @@ export function currentPlan(branchId: string) {
   if (begun.length) db.workLog.push(...begun)
   saveDb()
   const planned = new Set(plan.tasks.map((t) => t.id))
-  return { ...plan, tasks: [...log.filter((t) => !planned.has(t.id)), ...plan.tasks], ops: own.ops }
+  return { ...plan, tasks: [...log.filter((t) => !planned.has(t.id)), ...plan.tasks.map((t) => (db.workPins[t.id]?.moved ? { ...t, moved: db.workPins[t.id].moved } : t))], ops: own.ops }
 }
 
 /** when each branch with a workshop would have the items ready for the branch that hands them over; the queues do not move */

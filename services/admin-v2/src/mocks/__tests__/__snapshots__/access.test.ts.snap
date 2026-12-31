@@ -278,12 +278,14 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > prod
 
 exports[`sections of VITE_REAL_API give way to the server, the rest stays 1`] = `
 [
+  "DELETE /employees/:id",
   "DELETE /users/me/sessions/:id",
   "DELETE /work-schedules/:id",
   "GET /auth/google",
   "GET /branches",
   "GET /branches/mine",
   "GET /employees",
+  "GET /employees/:id/skills",
   "GET /own-companies",
   "GET /system/permissions",
   "GET /users/me",
@@ -301,6 +303,7 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays 1`] = 
   "POST /users/me/password",
   "PUT /branches/:id",
   "PUT /employees/:id",
+  "PUT /employees/:id/skills",
   "PUT /own-companies/:id",
   "PUT /shifts/:employeeId/:day",
   "PUT /system/permissions",

@@ -6,6 +6,7 @@ import type { CalcValues } from '@/features/constructor/types'
 import { takes } from '@/features/companies/model'
 import { EVENTS, eventOf, MESSAGE_CHANNEL } from '@/features/settings/model'
 import type { MessageChannel, MessageEvent } from '@/features/settings/types'
+import { rolesOf } from '@/lib/permissions'
 import { now } from '@/lib/clock'
 import { sendBlock } from '@/features/order-send/model'
 import type { OutboxAction } from '@/features/order-send/outbox'
@@ -252,7 +253,7 @@ export const orderDocHandlers = [
         return HttpResponse.json(buildDoc(o, user))
       }
       const doc = buildDoc(o)
-      const opts = stateOptions(user.role.role, { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
+      const opts = stateOptions(rolesOf(user), { status: from, payment_status: o.payment_status, on_contract: doc.on_contract, start_block: doc.start_block, in_merged: Boolean(doc.merged), imposed: doc.items.every((i) => i.imposeOk) })
       const opt = [...opts.back, ...opts.forward].find((x) => x.status === b.status)
       if (!opt) return error(409, 'Перехід недоступний')
       if (opt.disabled) return error(409, opt.disabled)

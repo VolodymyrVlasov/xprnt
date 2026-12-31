@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-import { applyRights } from '@/lib/permissions'
+import { applyRights, rolesOf } from '@/lib/permissions'
 import type { Role, User } from '@/types'
 
 interface AuthState {
@@ -37,8 +37,13 @@ export function useCurrentUser(): User {
   return user
 }
 
+/** the highest right of the person; what all of them allow together is in NAV_ACCESS and CAPABILITIES under it */
 export function useRole(): Role {
   return useCurrentUser().role.role
+}
+
+export function useRoles(): Role[] {
+  return rolesOf(useCurrentUser())
 }
 
 export function userFullName(u: Pick<User, 'name' | 'lastname'>): string {

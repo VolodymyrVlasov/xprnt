@@ -13,27 +13,30 @@ import { formatInt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type { ClientKind, ClientTab } from '@/types/clients'
 
-import { defaultClientFilters, useClientCounts, useClientsStore, useClientTabs, useSaveClientTabs } from './api'
+import { defaultClientFilters, useClientCounts, useClientsStore, useClientTabs, useSaveClientTabs, useSuppliers } from './api'
 
 export const CONTRACTS_TAB = 'contracts'
+export const SUPPLIERS_TAB = 'suppliers'
 
-/** tabs of «Клієнти»: contacts, companies, saved filters and the contracts, which have a page of their own */
+/** tabs of «Клієнти»: contacts, companies, saved filters, suppliers and the contracts, which have a page of their own */
 export function ClientTabs({ value }: { value: string }) {
   const go = useNavigate()
   const store = useClientsStore()
   const saveTabs = useSaveClientTabs()
   const custom = useClientTabs().data ?? []
   const counts = useClientCounts(['contacts', 'companies', ...custom.map((t) => t.id)], store.filters)
+  const suppliers = useSuppliers(store.filters.q ?? '').data?.length
   const contracts = useContractCount()
   const open = (id: string) => {
     store.setTab(id)
     if (value === CONTRACTS_TAB) void go('/clients')
   }
   return (
-    <div role="tablist" aria-label="Вкладки клієнтів" className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
+    <div role="tablist" aria-label="Вкладки клієнтів" className="inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px] [&>button]:flex-none">
       {[{ id: 'contacts', name: 'Контакти' }, { id: 'companies', name: 'Компанії' }, ...custom].map((t) => (
         <TabButton key={t.id} label={t.name} count={counts[t.id]} on={value === t.id} onClick={() => open(t.id)} onDelete={'kind' in t ? () => saveTabs.mutate(custom.filter((x) => x.id !== t.id)) : undefined} />
       ))}
+      <TabButton label="Постачальники" count={suppliers} on={value === SUPPLIERS_TAB} onClick={() => open(SUPPLIERS_TAB)} />
       <TabButton label="Договори" count={contracts} on={value === CONTRACTS_TAB} onClick={() => void go('/clients/contracts')} />
       <NewTabButton onCreate={(t) => (saveTabs.mutate([...custom, t]), open(t.id))} />
     </div>

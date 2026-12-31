@@ -25,8 +25,11 @@ export interface User {
   company_id: string
   role_id: string
   team_id: string | null
+  /** the highest of the rights of the person */
   role: RoleResponse
-  /** «Права доступу» of the role, only what differs from the defaults */
+  /** «Права доступу» of the person, the highest first; a person may work in several places */
+  roles?: Role[]
+  /** «Права доступу» of these roles together, only what differs from the defaults */
   rights?: Record<string, boolean>
 }
 

@@ -293,7 +293,7 @@ function summary(d: StockDoc): string {
   return [linesText(d.lines), d.reason].filter(Boolean).join(' · ')
 }
 const amountOf = (d: StockDoc) => (d.state === 'posted' || d.state === 'canceled' ? cents(d.lines.reduce((s, l) => s + l.qty * l.cost, 0)) : null)
-const row = (d: StockDoc, money: boolean): DocRow => ({
+export const docRow = (d: StockDoc, money: boolean): DocRow => ({
   id: d.id,
   type: d.type,
   number: d.number,
@@ -311,13 +311,13 @@ const seenBy = (d: StockDoc, branches: string[]) => branches.includes(branchOf(d
 
 export function documents(branches: string[], money: boolean): DocRow[] {
   settle()
-  return stockState.docs.filter((d) => seenBy(d, branches)).sort((a, b) => b.at.localeCompare(a.at)).map((d) => row(d, money))
+  return stockState.docs.filter((d) => seenBy(d, branches)).sort((a, b) => b.at.localeCompare(a.at)).map((d) => docRow(d, money))
 }
 export function documentView(id: string, branches: string[], money: boolean): DocView | null {
   const d = docOf(id)
   if (!d || !seenBy(d, branches)) return null
   return {
-    ...row(d, money),
+    ...docRow(d, money),
     toBranchId: d.transfer?.toBranchId ?? null,
     comment: d.comment,
     reason: d.reason,
@@ -372,7 +372,7 @@ export function receiptView(id: string, branches: string[], money: boolean): Rec
   const r = d.receipt!
   const keys = new Set(r.lines.map((l) => keyOf(l.itemId, l.sizeId)))
   return {
-    ...row(d, money),
+    ...docRow(d, money),
     ...r,
     lines: r.lines.map((l) => ({ ...l, price: money ? l.price : null })),
     scan: r.scan ? (money ? r.scan : withoutMoney(r.scan)) : null,
@@ -688,7 +688,7 @@ export function transferView(id: string, branches: string[], mine: string[], mon
   const d = docOf(id, 'transfer')
   if (!d || !seenBy(d, branches)) return null
   const keys = new Set(d.transfer!.lines.map((l) => keyOf(l.itemId, l.sizeId)))
-  return { ...row(d, money), ...d.transfer!, comment: d.comment, items: balances([branchOf(d.branchId)], money).filter((b) => keys.has(b.id)), canAccept: d.state === 'transit' && mine.includes(d.transfer!.toBranchId) }
+  return { ...docRow(d, money), ...d.transfer!, comment: d.comment, items: balances([branchOf(d.branchId)], money).filter((b) => keys.has(b.id)), canAccept: d.state === 'transit' && mine.includes(d.transfer!.toBranchId) }
 }
 
 export function saveTransfer(id: string | null, b: TransferSave, by: string): Result<StockDoc> {

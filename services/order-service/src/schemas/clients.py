@@ -54,13 +54,17 @@ class CompanyInput(Camel):
 
 
 class ClientInput(Camel):
-    """A new contact, a new company or both; a company always comes with a contact."""
+    """A new contact, a new company or both; a company comes with a contact, only a supplier may have none.
+
+    `supplier` — which of the two supplies; `client` — whether it also buys."""
 
     contact: Optional[ContactInput] = None
     company: Optional[CompanyInput] = None
     link_contact_id: Optional[uuid.UUID] = None
     link_company_id: Optional[uuid.UUID] = None
     role: Role = "контактна особа"
+    supplier: Optional[Literal["contacts", "companies"]] = None
+    client: bool = True
 
 
 class ClientIds(Camel):

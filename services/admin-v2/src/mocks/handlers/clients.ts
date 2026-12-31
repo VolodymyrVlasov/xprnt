@@ -1,7 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 
 import type { User } from '@/types'
-import type { ClientDuplicate, ClientFilter, ClientKind, ClientMerge, ClientOrderRow, ClientPage, ClientSearchResult, ClientTab, Company, CompanyMember, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
+import type { CardRoles, ClientDuplicate, ClientFilter, ClientKind, ClientMerge, ClientOrderRow, ClientPage, ClientSearchResult, ClientTab, Company, CompanyMember, CompanyRow, CompanyView, Contact, ContactRow, ContactView, EdrResult } from '@/types/clients'
 
 import { now } from '@/lib/clock'
 import { formatInt } from '@/lib/format'
@@ -10,6 +10,7 @@ import { bafOrdersOf } from '../bafStore'
 import { mergeChats } from '../chatModel'
 import { debtOf, validOf } from '../contractStore'
 import { db, saveDb } from '../db'
+import { cardExtras, isClient, makeMissingCards, mergeRoles, renameSupplier, setRoles, supplierRows, suppliesOf, writeEmployee } from '../people'
 import { API, cursorPage, error, handle } from './utils'
 
 // Clients (specs/15-clients, specs/17-mclient). Mock contract — to be confirmed with the backend.
@@ -20,30 +21,30 @@ const digits = (s: string) => s.replace(/\D/g, '')
 /** under a contract the debt is counted from the orders — the same number as in the contract */
 const balanceOf = (c: { id: string; balance: number }) => (validOf(db, c.id, now()) ? -debtOf(db, c.id, now()) : c.balance)
 
-export function contactView(c: Contact): ContactView {
+export function contactView(c: Contact, user: User): ContactView {
   const companies = db.members
     .filter((m) => m.contactId === c.id && !m.until)
     .map((m) => ({ company: db.clientCompanies.find((co) => co.id === m.companyId)!, role: m.role, isMain: m.isMain }))
     .filter((x) => x.company)
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
-  return { ...c, balance: balanceOf(c), companies }
+  return { ...c, balance: balanceOf(c), companies, ...cardExtras(user, 'contacts', c.id) }
 }
 
-export function companyView(co: Company): CompanyView {
+export function companyView(co: Company, user: User): CompanyView {
   const members = db.members
     .filter((m) => m.companyId === co.id && !m.until)
     .map((m) => ({ contact: db.contacts.find((c) => c.id === m.contactId)!, role: m.role, isMain: Boolean(m.isMainContact) }))
     .filter((x) => x.contact)
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
   if (members[0] && !members.some((m) => m.isMain)) members[0].isMain = true
-  return { ...co, balance: balanceOf(co), members }
+  return { ...co, balance: balanceOf(co), members, ...cardExtras(user, 'companies', co.id) }
 }
 
 const contactHit = (c: Contact) => ({
   id: c.id,
   name: c.name,
   phone: phoneOf(c),
-  companies: contactView(c).companies.map((x) => x.company.name),
+  companies: membersOf(c.id).sort((a, b) => Number(b.isMain) - Number(a.isMain)).flatMap((m) => db.clientCompanies.find((co) => co.id === m.companyId)?.name ?? []),
   duplicate: Boolean(c.duplicateOf),
 })
 const companyHit = (co: Company) => ({ id: co.id, name: co.name, code: co.code, contactsCount: db.members.filter((m) => m.companyId === co.id && !m.until).length })
@@ -131,12 +132,13 @@ function listClients(url: URL, uid: string) {
   const { kind, f } = parseClientFilter(url, uid)
   if (kind === 'contacts') {
     const rows = db.contacts
+      .filter((c) => isClient(c.id))
       .map(contactRow)
       .filter((r) => match(r, f, `${r.phone ?? ''} ${r.mainCompany ?? ''} ${db.contacts.find((c) => c.id === r.id)?.points.map((p) => p.value).join(' ')}`))
       .filter((r) => f.companies === 'with' ? Boolean(r.mainCompany) : f.companies === 'personal' ? !r.mainCompany : true)
     return { kind, rows: rows.sort((a, b) => b.ordersSum - a.ordersSum) }
   }
-  const rows = db.clientCompanies.map(companyRow).filter((r) => match(r, f, `${r.code ?? ''} ${r.mainContact ?? ''}`))
+  const rows = db.clientCompanies.filter((c) => isClient(c.id)).map(companyRow).filter((r) => match(r, f, `${r.code ?? ''} ${r.mainContact ?? ''}`))
   return { kind, rows: rows.sort((a, b) => b.ordersSum - a.ordersSum) }
 }
 
@@ -169,6 +171,8 @@ interface NewClient {
   linkContactId?: string
   linkCompanyId?: string
   role?: string
+  supplier?: ClientKind
+  client?: boolean
 }
 interface MemberInput {
   contactId: string
@@ -235,6 +239,7 @@ export const clientsHandlers = (base = API) =>
           .map((id) => db.contacts.find((c) => c.id === id) ?? db.contacts.find((c) => db.members.some((m) => m.companyId === id && m.contactId === c.id && m.isMain)))
           .filter((c): c is Contact => Boolean(c))
       } else {
+        makeMissingCards()
         contacts = db.contacts.filter((c) => c.name.toLowerCase().includes(q) || (d.length >= 3 && c.points.some((p) => digits(p.value).includes(d))))
         companies = db.clientCompanies.filter((c) => c.name.toLowerCase().includes(q) || (d.length >= 3 && (c.code ?? '').includes(d)))
       }
@@ -244,16 +249,18 @@ export const clientsHandlers = (base = API) =>
   ),
   http.get(
     `${base}/contacts/:id`,
-    handle(({ params }) => {
+    handle(({ params, user }) => {
+      makeMissingCards()
       const c = db.contacts.find((x) => x.id === params.id)
-      return c ? HttpResponse.json(contactView(c)) : error(404, 'Контакт не знайдено')
+      return c ? HttpResponse.json(contactView(c, user)) : error(404, 'Контакт не знайдено')
     }),
   ),
   http.get(
     `${base}/companies/:id`,
-    handle(({ params }) => {
+    handle(({ params, user }) => {
+      makeMissingCards()
       const co = db.clientCompanies.find((x) => x.id === params.id)
-      return co ? HttpResponse.json(companyView(co)) : error(404, 'Компанію не знайдено')
+      return co ? HttpResponse.json(companyView(co, user)) : error(404, 'Компанію не знайдено')
     }),
   ),
   http.get(
@@ -314,7 +321,7 @@ export const clientsHandlers = (base = API) =>
     handle(async ({ request, user }) => {
       const b = (await request.json()) as NewClient
       if (!b.contact && !b.company) return error(422, 'Вкажіть контакт або компанію')
-      if (b.company && !b.contact && !b.linkContactId) return error(422, 'Додайте контакт компанії')
+      if (b.company && !b.contact && !b.linkContactId && b.supplier !== 'companies') return error(422, 'Додайте контакт компанії')
       const since = monthOf(new Date())
       const contact: Contact | null = b.contact
         ? { id: crypto.randomUUID(), name: b.contact.name.trim(), points: b.contact.points ?? [], addresses: b.contact.addresses ?? [], balance: 0, ordersCount: 0, ordersSum: 0, lastOrderAt: null, managerName: nameOf(user), since, duplicateOf: null, contract: { id: crypto.randomUUID(), type: 'offer', number: 'Публічна оферта', date: since, terms: 'передоплата 100 %', limit: 0 } }
@@ -329,6 +336,9 @@ export const clientsHandlers = (base = API) =>
         db.clientCompanies.unshift(company)
         log(company.id, user, 'Компанію створено')
       }
+      const own = b.supplier === 'contacts' ? contact : b.supplier === 'companies' ? company : null
+      const no = own && setRoles(b.supplier!, own, { supplier: true, client: b.client ?? true }, false)
+      if (no) return error(409, no)
       const contactId = contact?.id ?? b.linkContactId ?? null
       const companyId = company?.id ?? b.linkCompanyId ?? null
       if (contactId && companyId) link(user, { contactId, companyId, role: b.role })
@@ -341,11 +351,15 @@ export const clientsHandlers = (base = API) =>
     handle(async ({ params, request, user }) => {
       const c = db.contacts.find((x) => x.id === params.id)
       if (!c) return error(404, 'Контакт не знайдено')
-      const b = (await request.json()) as Partial<Contact>
-      Object.assign(c, { name: b.name ?? c.name, points: b.points ?? c.points, addresses: b.addresses ?? c.addresses })
+      const { lastname, ...b } = (await request.json()) as Partial<Contact> & { lastname?: string }
+      const next = { ...c, name: b.name ?? c.name, points: b.points ?? c.points, addresses: b.addresses ?? c.addresses }
+      const no = writeEmployee(user, c, next, lastname)
+      if (no) return error(no.startsWith('Вкажіть') || no.startsWith('Для') ? 422 : 403, no)
+      Object.assign(c, next)
+      renameSupplier('contacts', c)
       log(c.id, user, 'Змінено дані')
       saveDb()
-      return HttpResponse.json(contactView(c))
+      return HttpResponse.json(contactView(c, user))
     }),
   ),
   http.put(
@@ -355,11 +369,29 @@ export const clientsHandlers = (base = API) =>
       if (!co) return error(404, 'Компанію не знайдено')
       const b = (await request.json()) as Partial<Company>
       for (const k of ['name', 'fullName', 'code', 'iban', 'address', 'email', 'phone', 'vat', 'tax', 'edo', 'addresses'] as const) if (b[k] !== undefined) (co as unknown as Record<string, unknown>)[k] = b[k]
+      renameSupplier('companies', co)
       log(co.id, user, 'Змінено дані')
       saveDb()
-      return HttpResponse.json(companyView(co))
+      return HttpResponse.json(companyView(co, user))
     }),
   ),
+  // «Клієнт» and «Постачальник» of a card
+  ...(['contacts', 'companies'] as const).map((kind) =>
+    http.put(
+      `${base}/${kind}/:id/roles`,
+      handle(async ({ params, request, user }) => {
+        const c = (kind === 'contacts' ? db.contacts : db.clientCompanies).find((x) => x.id === params.id)
+        if (!c) return error(404, 'Картку не знайдено')
+        const no = setRoles(kind, c, (await request.json()) as CardRoles, c.ordersCount > 0 || Boolean(c.contract))
+        if (no) return error(409, no)
+        log(c.id, user, 'Змінено ролі')
+        saveDb()
+        return HttpResponse.json(kind === 'contacts' ? contactView(c as Contact, user) : companyView(c as Company, user))
+      }),
+    ),
+  ),
+  http.get(`${base}/clients/suppliers`, handle(({ url }) => HttpResponse.json(supplierRows(url.searchParams.get('q') ?? '')))),
+  http.get(`${base}/clients/:kind/:id/supplies`, handle(({ params, user }) => HttpResponse.json(suppliesOf(user, params.kind as ClientKind, String(params.id))))),
   // link / unlink / role of a membership
   http.put(
     `${base}/members`,
@@ -390,6 +422,8 @@ export const clientsHandlers = (base = API) =>
       const keep = db.contacts.find((c) => c.id === b.keepId)
       const drop = db.contacts.find((c) => c.id === b.mergeId)
       if (!keep || !drop) return error(404, 'Контакт не знайдено')
+      const no = mergeRoles('contacts', keep.id, drop.id)
+      if (no) return error(409, no)
       await delay(800)
       const first = (['phone', 'email'] as const).map((kind) => (b.fields.includes(kind) ? drop : keep).points.find((p) => p.kind === kind)).filter((p) => p !== undefined)
       keep.points = [...first, ...keep.points, ...drop.points].filter((p, i, a) => a.findIndex((q) => q.kind === p.kind && q.value === p.value) === i)
@@ -401,7 +435,7 @@ export const clientsHandlers = (base = API) =>
       for (const c of db.contacts) if (c.duplicateOf === drop.id || c.duplicateOf === keep.id) c.duplicateOf = null
       log(keep.id, user, `Обʼєднано з «${drop.name}»`)
       saveDb()
-      return HttpResponse.json(contactView(keep))
+      return HttpResponse.json(contactView(keep, user))
     }),
   ),
   http.post(
@@ -411,6 +445,7 @@ export const clientsHandlers = (base = API) =>
       const keep = db.clientCompanies.find((c) => c.id === b.keepId)
       const drop = db.clientCompanies.find((c) => c.id === b.mergeId)
       if (!keep || !drop) return error(404, 'Компанію не знайдено')
+      mergeRoles('companies', keep.id, drop.id)
       await delay(800)
       for (const k of ['code', 'email', 'phone', 'iban'] as const) if (b.fields.includes(k)) keep[k] = drop[k] ?? null
       keep.fullName ||= drop.fullName
@@ -426,7 +461,7 @@ export const clientsHandlers = (base = API) =>
       for (const c of db.clientCompanies) if (c.duplicateOf === drop.id || c.duplicateOf === keep.id) c.duplicateOf = null
       log(keep.id, user, `Обʼєднано з «${drop.name}»`)
       saveDb()
-      return HttpResponse.json(companyView(keep))
+      return HttpResponse.json(companyView(keep, user))
     }),
   ),
   ]

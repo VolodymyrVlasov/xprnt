@@ -8,7 +8,7 @@ import { addMinutes, subDays } from 'date-fns'
 
 import { DEMO_NOW } from '@/lib/clock'
 import type { HistoryEvent } from '@/components/shared/HistorySheet'
-import type { ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
+import type { ClientKind, ClientTab, Company as ClientCo, CompanyMember, Contact } from '@/types/clients'
 import type { AppNotification } from '@/types/notifications'
 import type { ProductPricing } from '@/types/pricing'
 import type { PurgeLogEntry, TrashItem } from '@/types/purge'
@@ -19,7 +19,7 @@ import { ATTENTION, CATEGORY_PRODUCTS, READY_ORDERS, SELLER_COMPANIES, TOP_CATEG
 import type { BafOrder } from '@/features/baf/types'
 import type { Product as ConstructorProduct, ProductEvent } from '@/features/constructor/types'
 import type { GarmentTemplate } from '@/features/garments/types'
-import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskPin, WorkSchedule } from '@/features/production/types'
+import type { Employee, PlanSettings, PlanTask, ShiftMap, TaskMove, TaskPin, WorkSchedule } from '@/features/production/types'
 import type { SuperOrder } from '@/features/merged/types'
 import type { MoneyData } from '@/features/money/types'
 import type { IssuedForm } from '@/features/print-forms/types'
@@ -44,7 +44,7 @@ import type { PrepressData } from './prepressStore'
 import { seedDelivery, type StoredShipment } from './shipmentStore'
 
 const STORAGE_KEY = 'xprnt-mock-db'
-const VERSION = 48
+const VERSION = 49
 const SEED = 20261125
 
 export interface MockCategory {
@@ -89,6 +89,10 @@ export interface MockDb {
   contacts: Contact[]
   clientCompanies: ClientCo[]
   members: CompanyMember[]
+  /** cards of employees and suppliers that are not clients */
+  notClients: string[]
+  /** the card of a supplier of the dictionary */
+  supplierCards: Record<string, { kind: ClientKind; clientId: string }>
   /** saved filter tabs of the clients journal, per user */
   clientTabs?: Record<string, ClientTab[]>
   /** «Хронологія змін» by the id of a contact or a company, the newest first */
@@ -116,7 +120,7 @@ export interface MockDb {
   workNorms: Record<string, OpNorm>
   /** by branches */
   planSettings: Record<string, PlanSettings>
-  workPins: Record<string, TaskPin>
+  workPins: Record<string, TaskPin & { moved?: TaskMove }>
   /** started and finished operations; seeded on first read */
   workLog?: PlanTask[]
   /** orders of one payer collected for one invoice (specs/29-merged-orders.md) — /super-orders */
@@ -527,6 +531,8 @@ function seed(): MockDb {
     tableSettings: {},
     orderTabs: {},
     ...model,
+    notClients: [],
+    supplierCards: {},
     ...merged,
     // after the super-orders: they take their orders and change how those are paid
     money: seedMoney({ orders, ...merged }),
@@ -596,5 +602,5 @@ export function findUser(id: string): User | undefined {
 }
 
 export function userByRole(role: Role): User {
-  return db.users.find((u) => u.role.role === role) ?? db.users[0]
+  return db.users.find((u) => u.role.role === role) ?? db.users.find((u) => u.roles?.includes(role)) ?? db.users[0]
 }

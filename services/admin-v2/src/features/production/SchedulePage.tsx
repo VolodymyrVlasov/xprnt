@@ -112,7 +112,7 @@ export function SchedulePage() {
                         <Load plan={plan} days={scope === 'day' ? [day] : daysOf(plan)} />
                       </header>
                     )}
-                    {scope === 'week' ? <WeekLoad plan={plan} days={daysOf(plan)} onDay={open} /> : <Day plan={plan} day={day} by={by} canEdit={admin} />}
+                    {scope === 'week' ? <WeekLoad plan={plan} days={daysOf(plan)} onDay={open} /> : <Day plan={plan} day={day} by={by} />}
                   </section>
                 ))}
               </div>
@@ -129,10 +129,10 @@ export function SchedulePage() {
   )
 }
 
-function Day({ plan, day, by, canEdit }: { plan: BranchPlan; day: Ymd; by: 'people' | 'machines'; canEdit: boolean }) {
+function Day({ plan, day, by }: { plan: BranchPlan; day: Ymd; by: 'people' | 'machines' }) {
   const rows = by === 'people' ? peopleRows(plan, day) : machineRows(plan, day)
   if (!rows.length) return <StateBlock icon={<Settings2 />} title="На цей день роботи немає" />
-  return <Timeline rows={rows} branch={plan.branch} day={day} renderTask={(t) => <TaskCard task={t} people={plan.people} canEdit={canEdit} />} />
+  return <Timeline rows={rows} branch={plan.branch} day={day} renderTask={(t) => <TaskCard task={t} people={plan.people} />} />
 }
 
 function Load({ plan, days }: { plan: BranchPlan; days: Ymd[] }) {

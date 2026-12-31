@@ -1,298 +1,96 @@
-import { CircleAlert, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useNavigate, useParams } from 'react-router'
+import { CircleAlert } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
-import { DateInput } from '@/components/shared/DateInput'
-import { Segmented } from '@/components/shared/Segmented'
+import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { Field, InputWithUnit } from '@/components/ui/field'
+import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
-import { useRole } from '@/features/auth/authStore'
-import { BranchField } from '@/features/branches/BranchField'
 import { useBranchScope } from '@/features/branches/scope'
-import { NomCard } from '@/features/nomenclature/parts'
-import { ymd } from '@/features/production/model/calendar'
-import type { Absence, AbsenceType, Employee, PlanRole } from '@/features/production/types'
-import { KIND_COLOR, KIND_LABEL, KINDS } from '@/features/production/view'
+import { ClientCard } from '@/features/clients/ClientScreen'
 import { ApiError } from '@/lib/api'
-import { now } from '@/lib/clock'
-import { formatMinutes } from '@/lib/format'
-import { usePageTitle } from '@/lib/usePageTitle'
 
-import { AccessCard } from './AccessCard'
-import { type EmployeeDraft, type EmployeesState, useEmployees, useSaveEmployee, useWorkOps } from './api'
-import { hoursOf, weekDays } from './hours'
-import { Preview, RuleEditor } from './RuleEditor'
-import { ScheduleDialog } from './ScheduleDialog'
-import { ABSENCE_LABEL, fullName, newRule, PLAN_LABEL, ruleText } from './view'
+import { type EmployeesState, useEmployees, useSaveEmployee } from './api'
+import { fullName } from './view'
+import { blankEmployee, missingIn, WorkForm } from './WorkForm'
 
-const BLANK: EmployeeDraft = { id: '', name: '', lastname: '', title: '', phone: '', email: '', role: 'postpress', plan: 'main', scheduleId: null, otherJob: null, absences: [], branchId: '', extraBranchIds: [], access: { enabled: true } }
-/** the time of the last sign-in and the link change by themselves and must not reset the form */
-const draftOf = (e: Employee): EmployeeDraft => ({ ...e, access: { enabled: e.access?.enabled ?? true } })
-const TRAVEL_MIN = 60
-const NO_SCHEDULE = 'none'
-
-/** /system/employees/:id — Emp-Card. */
+/** /system/employees/:id — the card of the person with «Робота» open; «new» — a new person. */
 export function EmployeeCard() {
   const { id = '' } = useParams()
   const q = useEmployees()
   const found = q.data?.employees.find((e) => e.id === id)
   if (!q.data && !q.isError) return <Skeleton className="h-[480px] rounded-lg" />
-  if (!q.data || (id !== 'new' && !found))
+  if (q.data && id === 'new') return <NewEmployee data={q.data} />
+  if (!found)
     return (
       <section className="flex flex-1 rounded-lg border bg-card">
         <StateBlock className="flex-1" tone="error" icon={<CircleAlert />} title="Працівника не знайдено" />
       </section>
     )
-  return <Form key={`${id}:${JSON.stringify(found && draftOf(found))}`} data={q.data} employee={found ?? null} />
+  return <ClientCard mode="contacts" id={found.contactId} start="work" />
 }
 
-function Form({ data, employee }: { data: EmployeesState; employee: Employee | null }) {
+function NewEmployee({ data }: { data: EmployeesState }) {
   const { multi, branchId } = useBranchScope()
   const navigate = useNavigate()
-  const admin = useRole() === 'admin'
   const save = useSaveEmployee()
-  const [initial] = useState<EmployeeDraft>(() => (employee ? draftOf(employee) : { ...BLANK, scheduleId: data.schedules[0]?.id ?? null, branchId: branchId ?? '' }))
+  const [initial] = useState(() => blankEmployee(data, branchId))
   const [e, setE] = useState(initial)
-  const [schedule, setSchedule] = useState<'new' | 'edit' | null>(null)
   const leaving = useRef(false)
-  const up = (p: Partial<EmployeeDraft>) => setE((x) => ({ ...x, ...p }))
-  usePageTitle(employee ? fullName(e) || null : null)
-
-  const dirty = JSON.stringify(e) !== JSON.stringify(initial)
-  const ready = e.name.trim() !== '' && e.lastname.trim() !== '' && e.title.trim() !== '' && (!multi || e.branchId !== '')
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
-  useEffect(() => {
-    if (!dirty) return
-    const h = (x: BeforeUnloadEvent) => x.preventDefault()
-    window.addEventListener('beforeunload', h)
-    return () => window.removeEventListener('beforeunload', h)
-  }, [dirty])
-
-  const own = data.schedules.find((s) => s.id === e.scheduleId)
+  const up = (p: Partial<typeof e>) => setE((x) => ({ ...x, ...p }))
   const submit = () =>
     save.mutate(
-      { id: employee?.id ?? 'new', body: e },
+      { id: 'new', body: e },
       {
         onSuccess: (saved) => {
           toast.success(`${fullName(saved)}: збережено`)
-          if (employee) return
           leaving.current = true
           navigate(`/system/employees/${saved.id}`, { replace: true })
         },
         onError: (x) => toast.error('Не вдалося зберегти', { description: x instanceof ApiError ? x.detail : undefined }),
       },
     )
-  const text = (key: 'name' | 'lastname' | 'title' | 'phone' | 'email', label: string, more?: React.ComponentProps<'input'>) => (
+  const text = (key: 'name' | 'lastname' | 'phone' | 'email', label: string, more?: React.ComponentProps<'input'>) => (
     <Field label={label}>
-      <Input value={e[key]} onChange={(x) => up({ [key]: x.target.value })} {...more} />
+      <Input value={e[key]} aria-label={label} onChange={(x) => up({ [key]: x.target.value })} {...more} />
     </Field>
   )
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button disabled={!dirty || !ready || save.isPending} onClick={submit}>
-          {employee ? 'Зберегти' : 'Додати'}
+        <Button disabled={e === initial || missingIn(e, multi) !== null || save.isPending} onClick={submit}>
+          Додати
         </Button>
-        <Button variant="outline" disabled={!dirty && Boolean(employee)} onClick={() => (employee ? setE(initial) : navigate('/system/employees'))}>
+        <Button variant="outline" onClick={() => navigate('/system/employees')}>
           Скасувати
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-        <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">
-          <div className="flex min-w-0 flex-col gap-[14px]">
-            <NomCard title="Працівник">
-              <div className="grid grid-cols-2 gap-2.5">
-                {text('name', 'Імʼя', { autoFocus: !employee })}
-                {text('lastname', 'Прізвище')}
-              </div>
-              {text('title', 'Посада', { placeholder: 'Друкар' })}
-              <div className="grid grid-cols-2 gap-2.5">
-                {text('phone', 'Телефон', { type: 'tel', className: 'num' })}
-                {text('email', 'E-mail', { type: 'email' })}
-              </div>
-            </NomCard>
-            {admin && <AccessCard employee={employee} role={e.role} enabled={e.access.enabled} onRole={(role) => up({ role })} onEnabled={(enabled) => up({ access: { enabled } })} />}
-            {multi && (
-              <NomCard title="Філії">
-                <BranchField label="Основна філія" value={e.branchId} branches={data.branches} onChange={(id) => up({ branchId: id, extraBranchIds: e.extraBranchIds.filter((x) => x !== id) })} />
-                <Field label="Також працює" plain>
-                  <div className="flex flex-col gap-2">
-                    {data.branches
-                      .filter((b) => b.id !== e.branchId)
-                      .map((b) => (
-                        <label key={b.id} className="flex cursor-pointer items-center gap-2 text-sm">
-                          <Checkbox checked={e.extraBranchIds.includes(b.id)} onCheckedChange={(on) => up({ extraBranchIds: on === true ? [...e.extraBranchIds, b.id] : e.extraBranchIds.filter((x) => x !== b.id) })} />
-                          {b.name}
-                        </label>
-                      ))}
-                  </div>
-                </Field>
-              </NomCard>
-            )}
-            <Absences value={e.absences} onChange={(absences) => up({ absences })} />
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-[14px]">
-            <NomCard title="Робочий час" actions={<span className="num text-[13px] font-normal text-muted-foreground">цей тиждень {formatMinutes(weekDays(ymd(now())).reduce((s, d) => s + hoursOf({ ...e, access: null }, d, data), 0))}</span>}>
-              <Field label="У плані цеху" plain>
-                <Segmented<PlanRole> ariaLabel="У плані цеху" value={e.plan} onChange={(plan) => up({ plan })} className="self-start" options={(['main', 'reserve', 'none'] as const).map((p) => ({ value: p, label: PLAN_LABEL[p] }))} />
-              </Field>
-              <div className="flex items-end gap-2">
-                <Field label="Графік роботи" className="flex-1">
-                  <Select value={e.scheduleId ?? NO_SCHEDULE} onValueChange={(v) => up({ scheduleId: v === NO_SCHEDULE ? null : v })}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {data.schedules.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                      <SelectItem value={NO_SCHEDULE}>Без графіка, лише зміни</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Button variant="outline" size="icon-lg" aria-label="Змінити графік" title="Змінити графік" disabled={!own} onClick={() => setSchedule('edit')}>
-                  <Pencil />
-                </Button>
-                <Button variant="outline" size="icon-lg" aria-label="Створити графік" title="Створити графік" onClick={() => setSchedule('new')}>
-                  <Plus />
-                </Button>
-              </div>
-              {own && (
-                <>
-                  <span className="num text-[13px] text-muted-foreground">{ruleText(own.rule)}</span>
-                  <Preview rule={own.rule} />
-                </>
-              )}
-            </NomCard>
-            <NomCard
-              title="Інша робота"
-              actions={<Switch aria-label="Є інша робота" checked={e.otherJob !== null} onCheckedChange={(on) => up({ otherJob: on ? (initial.otherJob ?? { rule: newRule(), travelMin: TRAVEL_MIN }) : null })} />}
-              bodyClassName={e.otherJob ? undefined : 'hidden'}
-            >
-              {e.otherJob && (
-                <>
-                  <RuleEditor value={e.otherJob.rule} onChange={(rule) => up({ otherJob: { ...e.otherJob!, rule } })} />
-                  <Field label="Дорога між роботами" className="w-[190px]">
-                    <InputWithUnit unit="хв" inputMode="numeric" value={e.otherJob.travelMin} onChange={(x) => up({ otherJob: { ...e.otherJob!, travelMin: Number(x.target.value.replace(/\D/g, '')) } })} />
-                  </Field>
-                </>
-              )}
-            </NomCard>
-            {employee && e.plan !== 'none' && <Skills id={employee.id} />}
-          </div>
+      <div className="min-h-0 flex-1 overflow-auto phone:flex-none">
+        <div className="max-w-[560px]">
+          <WorkForm
+            data={data}
+            employee={null}
+            value={e}
+            onChange={up}
+            person={
+              <>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {text('lastname', 'Прізвище', { autoFocus: true })}
+                  {text('name', 'Імʼя')}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {text('phone', 'Телефон', { type: 'tel', className: 'num' })}
+                  {text('email', 'E-mail', { type: 'email' })}
+                </div>
+              </>
+            }
+          />
         </div>
       </div>
-      {schedule && <ScheduleDialog schedule={schedule === 'edit' ? (own ?? null) : null} onClose={() => setSchedule(null)} onSaved={(s) => up({ scheduleId: s.id })} />}
-      <Dialog open={blocker.state === 'blocked'} onOpenChange={(v) => !v && blocker.reset?.()}>
-        <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
-          <DialogTitle className="text-xl leading-7">Вийти без збереження?</DialogTitle>
-          <DialogDescription>Зміни в картці «{fullName(e) || 'Новий працівник'}» буде втрачено.</DialogDescription>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => blocker.reset?.()} autoFocus>
-              Залишитись
-            </Button>
-            <Button variant="destructive" onClick={() => blocker.proceed?.()}>
-              Вийти без збереження
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LeaveGuard dirty={e !== initial} name={fullName(e) || 'Новий працівник'} passing={leaving} />
     </>
-  )
-}
-
-function Absences({ value, onChange }: { value: Absence[]; onChange: (a: Absence[]) => void }) {
-  const today = ymd(now())
-  const up = (id: string, p: Partial<Absence>) => onChange(value.map((a) => (a.id === id ? { ...a, ...p } : a)))
-  return (
-    <NomCard
-      title="Відсутності"
-      actions={
-        <Button variant="ghost" size="sm" onClick={() => onChange([...value, { id: crypto.randomUUID(), type: 'vacation', from: today, to: today }])}>
-          <Plus />
-          Додати
-        </Button>
-      }
-    >
-      {!value.length && <span className="text-[13px] text-muted-foreground">Немає</span>}
-      {value.map((a) => (
-        <div key={a.id} className="grid grid-cols-[minmax(0,1fr)_132px_132px_32px] items-end gap-2">
-          <Field label="Причина">
-            <Select value={a.type} onValueChange={(t) => up(a.id, { type: t as AbsenceType })}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(ABSENCE_LABEL) as AbsenceType[]).map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {ABSENCE_LABEL[t]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="З">
-            <DateInput className="h-10 pr-1" ariaLabel="З" value={a.from} onChange={(v) => v && up(a.id, { from: v, to: v > a.to ? v : a.to })} />
-          </Field>
-          <Field label="По">
-            <DateInput className="h-10 pr-1" ariaLabel="По" value={a.to} invalid={a.to < a.from} onChange={(v) => v && up(a.id, { to: v })} />
-          </Field>
-          <Button variant="ghost" size="icon-sm" className="mb-1" aria-label="Видалити відсутність" onClick={() => onChange(value.filter((x) => x.id !== a.id))}>
-            <Trash2 />
-          </Button>
-        </div>
-      ))}
-    </NomCard>
-  )
-}
-
-/** What the person does in the workshop: read-only, edited in «Операції й норми». */
-function Skills({ id }: { id: string }) {
-  const q = useWorkOps()
-  return (
-    <NomCard
-      title="Що робить"
-      actions={
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/system/employees?tab=ops">
-            <Pencil />
-            Операції й норми
-          </Link>
-        </Button>
-      }
-    >
-      {!q.data && <Skeleton className="h-24" />}
-      {q.data &&
-        KINDS.map((k) => {
-          const ops = q.data.filter((o) => o.kind === k)
-          const names = (level: 'main' | 'backup') => [...new Set(ops.filter((o) => o.people[id] === level).map((o) => (o.kind === 'print' || o.kind === 'cut' ? (o.machineName ?? o.name) : o.name)))]
-          const main = names('main')
-          const backup = names('backup').filter((n) => !main.includes(n))
-          if (!main.length && !backup.length) return null
-          return (
-            <div key={k} className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 text-[13px] leading-[18px]">
-              <span className="flex h-[18px] items-center gap-2 font-medium">
-                <i className="size-2.5 rounded-[2px]" style={{ background: KIND_COLOR[k] }} />
-                {KIND_LABEL[k]}
-              </span>
-              <span>
-                {main.join(', ')}
-                {backup.length > 0 && <span className="text-muted-foreground">{`${main.length ? ' · ' : ''}підміна: ${backup.join(', ')}`}</span>}
-              </span>
-            </div>
-          )
-        })}
-    </NomCard>
   )
 }

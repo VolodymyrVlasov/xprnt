@@ -118,17 +118,25 @@ async def search_clients(
     return await clients.search(db, q)
 
 
+async def _create(db: AsyncSession, user: Users, kind: str, record: ContactInput | CompanyInput, body: ClientInput) -> Any:
+    c = await clients.create(db, user, kind, record)
+    if body.supplier == kind:
+        c.is_client = body.client
+        await people.make_supplier(db, kind, c)
+    return c
+
+
 @router.post("/clients", response_model=ClientIds, status_code=status.HTTP_201_CREATED)
 async def create_client(body: ClientInput, db: AsyncSession = Depends(get_db), user: Users = Depends(allowed)):
     if not body.contact and not body.company:
         raise bad("Вкажіть контакт або компанію")
-    if body.company and not body.contact and not body.link_contact_id:
+    if body.company and not body.contact and not body.link_contact_id and body.supplier != "companies":
         raise bad("Додайте контакт компанії")
     contact_id, company_id = body.link_contact_id, body.link_company_id
     if body.contact:
-        contact_id = (await clients.create(db, user, "contacts", body.contact)).id
+        contact_id = (await _create(db, user, "contacts", body.contact, body)).id
     if body.company:
-        company_id = (await clients.create(db, user, "companies", body.company)).id
+        company_id = (await _create(db, user, "companies", body.company, body)).id
     if contact_id and company_id:
         await clients.set_member(db, user, MemberInput(contact_id=contact_id, company_id=company_id, role=body.role))
     await db.commit()

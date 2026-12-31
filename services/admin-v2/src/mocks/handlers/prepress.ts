@@ -4,6 +4,7 @@ import type { Tech } from '@/features/constructor/types'
 import type { ImpositionPage, ImpositionParams, PreflightPage, PrepressItem } from '@/features/prepress/types'
 import type { Order, User } from '@/types'
 
+import { rolesOf } from '@/lib/permissions'
 import { findingOfFile, SHEETS } from '../data/prepress'
 import { scopeOf, visibleOrder } from '../branchScope'
 import { db, saveDb } from '../db'
@@ -25,7 +26,7 @@ function inDays(url: URL, iso: string | null) {
   const day = new Date(iso).toLocaleDateString('sv-SE')
   return (!from || day >= from) && (!to || day <= to)
 }
-const staff = (resolver: Parameters<typeof handle>[0]) => handle((ctx) => (['prepress', 'admin'].includes(ctx.user.role.role) ? resolver(ctx) : error(403, 'Недостатньо прав')))
+const staff = (resolver: Parameters<typeof handle>[0]) => handle((ctx) => (rolesOf(ctx.user).some((r) => r === 'prepress' || r === 'admin') ? resolver(ctx) : error(403, 'Недостатньо прав')))
 /** files and sheets are prepared where the order is made */
 const madeHere = (ctx: Parameters<typeof scopeOf>[0]) => {
   const ids = scopeOf(ctx)

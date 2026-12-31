@@ -33,7 +33,7 @@ export const EMPLOYEE_ID = {
 
 export function seedEmployees(): Employee[] {
   const base = { scheduleId: 'ws-52', otherJob: null, absences: [], branchId: SEED_BRANCHES[0].id, extraBranchIds: [] as string[] }
-  return [
+  const people: Array<Omit<Employee, 'roles' | 'contactId'>> = [
     { ...base, id: EMPLOYEE_ID.iryna, name: 'Ірина', lastname: 'Кардаш', title: 'Менеджер', phone: '+380503318842', email: 'i.kardash@xprnt.ua', role: 'manager', plan: 'none' },
     { ...base, id: EMPLOYEE_ID.sasha, name: 'Олександр', lastname: 'Самек', title: 'Друкар-постобробник', phone: '+380937720415', email: 'o.samek@xprnt.ua', role: 'prepress', plan: 'main' },
     { ...base, id: EMPLOYEE_ID.diana, name: 'Діана', lastname: 'Кутова', title: 'Постобробник', phone: '+380661094377', email: 'd.kutova@xprnt.ua', role: 'postpress', plan: 'main' },
@@ -66,6 +66,7 @@ export function seedEmployees(): Employee[] {
       otherJob: { rule: { type: 'cycle', from: '2027-01-05', on: 3, off: 3, start: '08:00', end: '20:00' }, travelMin: 60 },
     },
   ]
+  return people.map((e) => ({ ...e, roles: [e.role], contactId: '' }))
 }
 
 export type OpNorm = Pick<WorkOp, 'setupMin' | 'perHour' | 'people'> & { kind?: OpKind; machineId?: string | null; name?: string }

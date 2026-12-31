@@ -90,10 +90,11 @@ const ROLE_RANGE: Record<Role, { from: OrderStatus[]; to: OrderStatus[] } | 'all
   postpress: { from: ['printed', 'postprint'], to: ['postprint', 'done'] },
 }
 
-export function canTransition(role: Role, from: OrderStatus, to: OrderStatus): boolean {
+/** a person with several rights may do what any of them allows */
+export function canTransition(roles: Role[], from: OrderStatus, to: OrderStatus): boolean {
   if (from === to) return false
-  const range = ROLE_RANGE[role]
-  if (range !== 'all' && !(range.from.includes(from) && range.to.includes(to))) return false
+  const may = (range: (typeof ROLE_RANGE)[Role]) => range === 'all' || (range.from.includes(from) && range.to.includes(to))
+  if (!roles.some((r) => may(ROLE_RANGE[r]))) return false
   if (to === 'canceled') return !isFinal(from)
   return NEXT[from].includes(to)
 }
@@ -134,20 +135,21 @@ export interface StateOption {
  * «‹ назад» / «вперед ›» menus of the document: one step by click, any earlier / later stage from the menu
  * (skipped stages are logged). Blocked moves carry the reason.
  */
-export function stateOptions(role: Role, o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; start_block?: { text: string; adminMay: boolean } | null; in_merged?: boolean; imposed?: boolean; print_block?: { text: string; adminMay: boolean } | null }) {
+export function stateOptions(roles: Role[], o: { status: OrderStatus; payment_status: PaymentStatus; on_contract?: boolean; start_block?: { text: string; adminMay: boolean } | null; in_merged?: boolean; imposed?: boolean; print_block?: { text: string; adminMay: boolean } | null }) {
   const cur = stageIndex(o.status)
-  const range = DOC_ROLE_RANGE[role]
-  const roleOk = (to: OrderStatus) => range === 'all' || (range.includes(o.status) && range.includes(to))
+  const admin = roles.includes('admin')
+  const ranges = roles.map((r) => DOC_ROLE_RANGE[r])
+  const roleOk = (to: OrderStatus) => ranges.some((range) => range === 'all' || (range.includes(o.status) && range.includes(to)))
   const reason = (to: OrderStatus): string | null => {
     if (!roleOk(to)) return 'Недоступно для вашої ролі'
     if (to === 'paid' && o.in_merged && o.payment_status !== 'paid') return 'Оплата через зведене замовлення'
     const i = stageIndex(to)
     if (i >= stageIndex('execution') && cur < stageIndex('execution') && o.payment_status !== 'paid') {
       if (!o.on_contract) return o.start_block?.text ?? 'Немає оплати (публічна оферта)'
-      if (o.start_block && !(o.start_block.adminMay && role === 'admin')) return o.start_block.text
+      if (o.start_block && !(o.start_block.adminMay && admin)) return o.start_block.text
     }
     if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.imposed === false) return 'Немає спуску для всіх виробів'
-    if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.print_block && !(o.print_block.adminMay && role === 'admin')) return o.print_block.text
+    if (i >= stageIndex('printing') && cur < stageIndex('printing') && o.print_block && !(o.print_block.adminMay && admin)) return o.print_block.text
     return null
   }
   if (cur < 0) return { back: [] as StateOption[], forward: [] as StateOption[] }

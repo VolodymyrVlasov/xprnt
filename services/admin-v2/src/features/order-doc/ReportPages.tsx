@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCurrentUser } from '@/features/auth/authStore'
+import { useRoles } from '@/features/auth/authStore'
 import { attempt } from '@/features/money/form'
 import { downloadFiles, usePrepressWrites } from '@/features/prepress/api'
 import { checkedToast } from '@/features/prepress/checkedToast'
@@ -63,7 +63,7 @@ function Missing({ text }: { text: string }) {
 export function PreflightPage() {
   const { id = '' } = useParams()
   const q = usePreflight(decodeURIComponent(id))
-  const role = useCurrentUser().role.role
+  const roles = useRoles()
   const { check } = usePrepressWrites()
   const [action, setAction] = useState<'approve' | 'replace' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -81,7 +81,7 @@ export function PreflightPage() {
   return (
     <>
       <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')}>
-        {canPrepress(role) && r?.open && (
+        {canPrepress(roles) && r?.open && (
           <>
             <Button variant="outline" onClick={() => setAction('replace')}>
               <Upload />
@@ -188,7 +188,7 @@ function Log({ lines }: { lines: string[] }) {
 export function ImpositionPage() {
   const { id = '' } = useParams()
   const q = useImposition(decodeURIComponent(id))
-  const role = useCurrentUser().role.role
+  const roles = useRoles()
   const r = q.data
   const { run } = usePrepressWrites()
   const [params, setParams] = useState(false)
@@ -202,7 +202,7 @@ export function ImpositionPage() {
   return (
     <>
       <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')}>
-        {canPrepress(role) && r && (
+        {canPrepress(roles) && r && (
           <>
             {r.open && (
               <Button variant="outline" onClick={() => setParams(true)}>

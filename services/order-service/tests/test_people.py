@@ -199,6 +199,12 @@ async def test_suppliers_are_cards(ask):  # noqa: F811
     assert (await ask("GET", url))["name"] == "Папір Третій"
     assert [s["name"] for s in await ask("GET", "/clients/suppliers?q=третій")] == ["Папір Третій"]
 
+    # entered as a supplier at once, without a contact
+    new = await ask("POST", "/clients", {"company": {"name": "Папір В"}, "supplier": "companies", "client": False}, 201)
+    assert (await ask("GET", f"/companies/{new['companyId']}"))["roles"] == ["supplier"]
+    await ask("POST", "/clients", {"company": {"name": "Папір В"}, "supplier": "companies", "client": False}, 409)
+    d = await ask("GET", "/dictionaries")
+    await ask("PUT", "/dictionaries", {**d, "suppliers": [s for s in d["suppliers"] if s["name"] != "Папір В"]})
     # a supplier who buys is a client too, a client may supply
     assert (await ask("PUT", f"{url}/roles", {"supplier": False}, 409))["detail"] == people.ONE_ROLE
     assert (await ask("PUT", f"{url}/roles", {"client": True}))["roles"] == ["client", "supplier"]
