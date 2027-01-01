@@ -2,6 +2,9 @@
 import type { RequestHandler } from 'msw'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+// every case loads all the mocks anew: 3–5 s on the CI machine, close to the usual limit of 5 s
+vi.setConfig({ testTimeout: 20_000 })
+
 const ALL = 'people,clients,catalog,products,orders,modules'
 
 beforeEach(() => {

@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from src.config import settings
 from src.database import AsyncSessionLocal, engine
-from src.routes import acquiring, analytics, auth, bank, branches, cash, chats, clients, constructor, designs, employees, equipment, modules, nomenclature, office, orders, panel
+from src.routes import acquiring, analytics, auth, bank, branches, cash, chats, clients, constructor, designs, employees, equipment, finance, modules, nomenclature, office, orders, panel
 from src.routes import baf
 from src.routes import help as help_routes
 from src.routes import contracts, merged, prepress, print_forms, production, references, search, shipments, stock, system, users
@@ -100,6 +100,7 @@ app.include_router(contracts.router, prefix=PREFIX)
 app.include_router(merged.router, prefix=PREFIX)
 app.include_router(stock.router, prefix=PREFIX)
 app.include_router(analytics.router, prefix=PREFIX)
+app.include_router(finance.router, prefix=PREFIX)
 app.include_router(cash.router, prefix=PREFIX)
 app.include_router(bank.router, prefix=PREFIX)
 app.include_router(acquiring.router, prefix=PREFIX)

@@ -23,6 +23,8 @@ const ORDERS = [
   '/references/(organizations|branches|delivery-types|payment-types)$',
   // counted from the orders and their money
   '/analytics/', '/users/me/dashboard$',
+  // «Розподіл коштів»
+  '/finance/',
   // the queue is made of the orders, and the deadline of an order comes from the queue
   // messages to clients that wait 30 seconds, and documents to print
   '/outbox$',

@@ -44,6 +44,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/auth | Вхід email / SMS / Google, `SetPasswordPage` (/set-password#код, перший пароль за посиланням), `AuthCard`, sessionStore, useIdleTimer, guards (auth + ролі) |
 | features/dashboard | Віджети, режим налаштування, період і період для порівняння (`period.ts`), панель «План доходу» (`PlanSheet.tsx`, `plan.ts`) |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали); `ExportRail` (права панель, «Завантажити для Excel»), `exportData.ts` (аркуші кожного звіту) |
+| features/distribution | «Фінанси» → «Розподіл коштів», «Зобовʼязання», «Партнери й рахунки», лише адміністратор; див. «Fund distribution module» |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
 | features/employees | «Працівники»: люди, вкладка «Робота» картки (`WorkForm`, `AccessCard` — «Вхід у систему», `SkillsCard` — «Уміння»), зміни, графіки роботи, норми — див. «Production module». `EmployeeCard`: наявна людина відкриває `ClientCard` на «Роботі», «new» — `NewEmployee` |
 | features/companies | «Компанії» — від кого продаємо: реквізити, податок, ПДВ, рахунки — див. «Companies and branches module» |
@@ -120,6 +121,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/products/:id `?line=` | Розрахунок виробу; `line` — рядок кошика, який змінюють |
 | /catalog/products/:sku/price | Ціни виробу |
 | /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels | Звіти |
+| /analytics/finance/distribution(/:id \| /new?from=), /obligations, /partners | Розподіл коштів, зобовʼязання, партнери й рахунки |
 | /stock · /stock/receipts/:id · /stock/counts/:id · /stock/transfers/:id | Склад: журнал із вкладками, документи (:id — номер або `new`); усі ролі, вартість — лише admin |
 | /production/schedule | Графік робіт (admin, prepress, postpress) |
 | /system/companies, /system/companies/:id (`new`) | Компанії (admin) |
@@ -158,6 +160,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly; PUT /plan | order-service, вмикається з `orders` |
+| fund.ts (дані `mocks/fundStore.ts`) | /finance/setup, /chats, /obligations, /distributions (latest, /:id, /:id/send) | order-service, вмикається з `orders` |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
 | office.ts | GET/PUT /print-settings (?branchId) · GET/PUT /message-settings · GET/PUT /discount-settings · GET/PUT /exchange-rates · POST /exchange-rates/preview · GET/PUT /dictionaries · PUT /users/me · GET /users/me/access · POST /users/me/password · DELETE /users/me/sessions/:id; GET /orders/:ref/message (в orderDoc.ts) | order-service, auth; погодити |
@@ -406,6 +409,13 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - `pricing.ts`: ціна опції = ceil((собівартість × множник + амортизація) / крок) × крок; маржа = (ціна − собівартість − амортизація) / ціна. Кандидат на перенесення в calculator-service.
 - Стан = тип останньої події (Поломка → Ремонт, Повернення в роботу → Працює); 409 на повтор. Поломку можна створити із замовлення: подія в хронології машини й замовлення, сповіщення адміну й менеджерам.
 - `mocks/equipmentStore.ts` — єдине джерело машин; видалена опція чиститься з привʼязок груп і позицій (`removeOptionEverywhere`) і з виробів конструктора (`productsRemoveOption`).
+
+## Fund distribution module (02.01.2027)
+- `calc.ts`: pure `calculate(input)`, whole kopecks, no UI. The same function is `services/distribution.py` in order-service; both are tested on `order-service/tests/data/distribution_vectors.json`. Change both and the file together. The server counts again on save.
+- `model.ts`: the new draft (`makeDraft`: copy of the last one, empty balances, loans +1, obligations due within 7 days), progress of an obligation (`standing`), ways out of a deficit (`waysOut`), text for the chat (`chatText`).
+- A distribution keeps its own copy of partners, shares and accounts: changes in «Партнери й рахунки» do not touch the saved ones.
+- `parts.tsx`: `FinanceTabs` (admin only, also on the report), `SumInput`, `PickOrNone`, `PayFields`.
+- Until the first balance is typed the page shows no deficit, only «Введіть баланси рахунків».
 
 ## Known issues
 | Location | Note |

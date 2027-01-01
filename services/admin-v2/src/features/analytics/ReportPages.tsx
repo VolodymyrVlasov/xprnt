@@ -19,6 +19,7 @@ import { DISTRIBUTION, monthProgress, planColor, planLine as lineOf, planPct } f
 import { PlanSheet } from '@/features/dashboard/PlanSheet'
 import { PeriodControl } from '@/features/dashboard/widgets/PeriodControl'
 import { NoSales } from '@/features/dashboard/widgets/WidgetCard'
+import { FinanceTabs } from '@/features/distribution/parts'
 import { type JournalFilters, openReported } from '@/features/orders/filters'
 import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
@@ -149,7 +150,8 @@ export function ReportFinance() {
 
   return (
     <div className="flex flex-col gap-6 pb-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <FinanceTabs value="report" />
         <span className="text-[13px] text-muted-foreground">{range(period)} · порівняння з тим самим періодом {was.from.getFullYear()} р.</span>
         <div className="ml-auto flex items-center gap-2">
           <PeriodControl value={period} onChange={setPeriod} />
