@@ -12,6 +12,7 @@ const TABS = [
   { value: 'rates', label: 'Курси валют', path: '/system/settings/rates' },
   { value: 'dictionaries', label: 'Довідники', path: '/system/settings/dictionaries' },
   { value: 'contracts', label: 'Договори', path: '/system/settings/contracts' },
+  { value: 'config', label: 'Імпорт конфігурації', path: '/system/settings/import-config' },
 ] as const
 export type SettingsTab = (typeof TABS)[number]['value']
 export function SettingsTabs({ value }: { value: SettingsTab }) {
