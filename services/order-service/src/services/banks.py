@@ -113,9 +113,21 @@ async def _privat_ready(key: str) -> None:
     await asyncio.sleep(PAUSE)
 
 
+def _day(text: Any) -> datetime:
+    try:
+        return datetime.strptime(str(text)[:10], "%d.%m.%Y")
+    except ValueError:
+        return datetime.min
+
+
 async def _privat_accounts(key: str, iban: str = "") -> list[Account]:
+    """The hryvnia accounts, each once: `interim` covers the last closed day and today, an account has a row for each."""
     rows = await _privat_pages(key, "balance/interim", "balances", {"acc": iban} if iban else {})
-    return [Account(str(x["acc"]), str(x["acc"]), cents(x.get("balanceOut") or 0)) for x in rows if x.get("currency") == "UAH" and x.get("acc")]
+    latest: dict[str, dict[str, Any]] = {}
+    # `dpd` is the day of the last movement: the row with the later one has the newer balance, whatever their order
+    for x in sorted((x for x in rows if x.get("currency") == "UAH" and x.get("acc")), key=lambda x: _day(x.get("dpd"))):
+        latest[str(x["acc"])] = x
+    return [Account(acc, acc, cents(x.get("balanceOut") or 0)) for acc, x in latest.items()]
 
 
 def _privat_item(x: dict[str, Any]) -> Optional[Item]:
