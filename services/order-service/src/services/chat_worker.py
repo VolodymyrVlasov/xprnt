@@ -142,6 +142,17 @@ def _incoming(m: dict, bot: str) -> Optional[chats.Incoming]:
     )
 
 
+def _groups(known: dict, m: dict, bot: str) -> Optional[dict]:
+    """Groups where the bot is, id → title: «Розподіл коштів» is sent to one of them. None — nothing new."""
+    chat = m["chat"]
+    if chat.get("type") not in ("group", "supergroup"):
+        return None
+    key = str(chat["id"])
+    gone = str(m.get("left_chat_member", {}).get("id")) == bot or "migrate_to_chat_id" in m
+    now = {k: v for k, v in known.items() if k != key} if gone else {**known, key: chat.get("title", "")}
+    return now if now != known else None
+
+
 def _plus(phone: str) -> str:
     return phone if phone.startswith("+") else f"+{phone}"
 
@@ -166,6 +177,8 @@ async def _telegram_update(sessions, token: str, cursor: dict, u: dict) -> bool:
             x.text = "\n".join(t for t in (x.text, instead) if t)
             x.file = await keep_bytes(db, *got) if got else None
             return await chats.receive(db, x)
+        elif m and (groups := _groups(now.get("groups", {}), m, bot)) is not None:
+            moved["groups"] = groups
 
     return await _step(sessions, "telegram", cursor, f"telegram:{u['update_id']}", do, moved)
 

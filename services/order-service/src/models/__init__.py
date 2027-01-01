@@ -50,3 +50,4 @@ from src.models.merged import SuperOrderEvents, SuperOrderPayments, SuperOrders 
 from src.models.baf import BafImportRows, BafImports, BafLinks, BafOrders, BafRefunds  # noqa: F401
 from src.models.design import DesignFiles, Designs, GarmentTemplates  # noqa: F401
 from src.models.prepress import ItemChecks, ItemLayouts  # noqa: F401
+from src.models.distribution import FundDistributions, FundObligations  # noqa: F401
