@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { Segmented } from '@/components/shared/Segmented'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -64,15 +65,16 @@ function Form({ company, first, income }: { company: OwnCompany | null; first: b
   const errors = companyErrors(c)
   const dirty = JSON.stringify(c) !== JSON.stringify(initial)
   const ready = !errors.name && !errors.code && !errors.vatCode && !Object.keys(errors.accounts).length
-  const submit = () =>
+  const close = () => void navigate('/system/companies')
+  const submit = (stop: boolean) =>
     save.mutate(
       { id: company?.id ?? 'new', body: c },
       {
         onSuccess: (saved) => {
           toast.success(`${shortName(saved)}: збережено`)
-          if (company) return
+          if (company && !stop) return
           passing.current = true
-          navigate(`/system/companies/${saved.id}`, { replace: true })
+          navigate(stop ? '/system/companies' : `/system/companies/${saved.id}`, { replace: !stop })
         },
         onError: (x) => toast.error('Не вдалося зберегти', { description: x instanceof ApiError ? x.detail : undefined }),
       },
@@ -96,12 +98,7 @@ function Form({ company, first, income }: { company: OwnCompany | null; first: b
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button disabled={!dirty || !ready || save.isPending} onClick={submit}>
-          {company ? 'Зберегти' : 'Додати'}
-        </Button>
-        <Button variant="outline" disabled={!dirty && Boolean(company)} onClick={() => (company ? (setC(initial), setLeft(new Set())) : navigate('/system/companies'))}>
-          Скасувати
-        </Button>
+        <DocActions dirty={dirty} create={!company} canSave={ready} busy={save.isPending} onSave={submit} onClose={close} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">

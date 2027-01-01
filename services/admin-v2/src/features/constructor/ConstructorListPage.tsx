@@ -184,7 +184,7 @@ export function ConstructorListPage() {
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={create}>
+        <Button size="main" onClick={create}>
           <Plus />
           Новий виріб
         </Button>

@@ -1,8 +1,10 @@
 import { Check, ChevronDown, Copy, History, Plus, SearchX, Undo2, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
+import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -139,14 +141,13 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
   const setFin = (fn: (f: Finishing) => Finishing) => up({ finishing: fn(structuredClone(fin)) })
   const groups = (tree.data ?? []).filter((n) => n.kind === 'group').sort((a, b) => a.name.localeCompare(b.name, 'uk'))
 
-  const resetToServer = () => {
-    if (isNew) return navigate('/catalog/nomenclature')
-    setDraft(structuredClone(initial))
-    setCostText(initial.cost.value ? nDec(initial.cost.value, initial.cost.value < 1 ? 3 : 2) : '')
-    setTiersText(tierText(initial.tiers ?? g?.tiers ?? []))
-    setThickText(initial.thickness ? nNum(initial.thickness, 3) : '')
-    setErrors({})
-  }
+  const typed = [draft, costText, tiersText, thickText]
+  // the form as it was opened: the same expressions as the first values of the state
+  const [opened] = useState(() => JSON.stringify(typed))
+  const dirty = JSON.stringify(typed) !== opened
+  const passing = useRef(false)
+  const closing = useRef(false)
+  const close = () => void navigate('/catalog/nomenclature')
 
   // ---- save: validation → warning about disabled default modes used by constructor products → PUT / POST
   const disabledDefaults = () => {
@@ -176,13 +177,15 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
       cup,
       isNew,
     }
-    save.mutate(body, {
-      onSuccess: (res) => {
+    save.mutateAsync(body).then(
+      (res) => {
         toast.success(isNew ? `Позицію «${res.name}» створено` : `Позицію «${res.name}» збережено`)
-        if (isNew) navigate(`/catalog/nomenclature/${res.id}`, { replace: true })
+        passing.current = closing.current || isNew
+        if (closing.current) close()
+        else if (isNew) navigate(`/catalog/nomenclature/${res.id}`, { replace: true })
       },
-      onError: (e) => toast.error('Не вдалося зберегти позицію', { description: e.message }),
-    })
+      (e) => toast.error('Не вдалося зберегти позицію', { description: e.message }),
+    )
   }
 
   const submit = () => {
@@ -207,18 +210,21 @@ function ItemForm({ detail, initial, tab, setTab }: { detail: ItemDetail | null;
 
   return (
     <>
+      <LeaveGuard dirty={canEdit && dirty} passing={passing} name={draft.name.trim() || 'Нова позиція'} />
       {/* ---- action row ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {canEdit && (
-          <>
-            <Button onClick={submit} disabled={save.isPending || !usage.data}>
-              <Check />
-              Зберегти
-            </Button>
-            <Button variant="ghost" onClick={resetToServer}>
-              Скасувати
-            </Button>
-          </>
+          <DocActions
+            dirty={dirty}
+            create={isNew}
+            canSave={Boolean(usage.data)}
+            busy={save.isPending}
+            onClose={close}
+            onSave={(stop) => {
+              closing.current = stop
+              submit()
+            }}
+          />
         )}
         <PageTabs
           value={tab}

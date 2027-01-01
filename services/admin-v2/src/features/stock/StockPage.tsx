@@ -43,7 +43,7 @@ export function StockPage() {
   const [picked, setPicked] = useState<Balance | null>(null)
   const head = (icons?: React.ReactNode) => (
     <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-      <Button onClick={() => void navigate('/stock/receipts/new')}>
+      <Button size="main" onClick={() => void navigate('/stock/receipts/new')}>
         <Plus />
         Надходження
       </Button>

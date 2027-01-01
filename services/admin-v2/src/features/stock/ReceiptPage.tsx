@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
+import { DocActions } from '@/components/shared/DocActions'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
@@ -107,7 +108,7 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
   const suppliers = useSuppliers().data ?? []
   const { saveReceipt, mergeReceipt, cancelDocument, deleteDraft } = useStockWrites()
   const edit = !doc || doc.state === 'draft'
-  const [init] = useState(() => ({
+  const [init, setInit] = useState(() => ({
     branchId: doc?.branchId ?? scope.branchId,
     supplierId: doc?.supplierId ?? null,
     invoiceNo: doc?.invoiceNo ?? '',
@@ -182,10 +183,17 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
     const paid = s && admin ? (l.price ? lineSum(l, r.b) : scanSum(s, factor)) : null
     setRow(r.id, s ? { perPack, check: false, ...(paid !== null && { sum: r.sum ?? sum(paid) }) } : { perPack })
   }
-  const save = (post: boolean) => {
+  /** `stay` — «Зберегти»: the draft is written and stays open */
+  const save = (post: boolean, stay = false) => {
     const body = bodyOf(post)
     let number = ''
-    void act(post ? 'Надходження не проведено' : 'Чернетку не збережено', () => saveReceipt(doc?.id ?? null, body).then((r) => (number = r.number)), () => leave(post ? `${number} проведено` : `Чернетку ${number} збережено`))
+    let id = ''
+    void act(post ? 'Надходження не проведено' : 'Чернетку не збережено', () => saveReceipt(doc?.id ?? null, body).then((r) => ((number = r.number), (id = r.id))), () => {
+      if (!stay) return leave(post ? `${number} проведено` : `Чернетку ${number} збережено`)
+      toast.success(`Чернетку ${number} збережено`)
+      setInit(form)
+      if (!doc) go(`/stock/receipts/${encodeURIComponent(id)}`)
+    })
   }
   const last = scan ? 76 : 48
   const widths = admin ? [null, scan ? 76 : 84, 108, scan ? 96 : 104, 92, 116, last] : [null, 100, 140, 140, last + 4]
@@ -198,18 +206,13 @@ function ReceiptForm({ doc, first }: { doc: ReceiptView | null; first: Balance |
       <div className="flex min-h-9 flex-none items-center gap-2">
         {edit ? (
           <>
+            <DocActions dirty={form !== init} create={!doc} canSave={Boolean(branchId) && lines.length > 0} busy={busy} onSave={(stop) => save(false, !stop)} onClose={() => void navigate('/stock')} />
             {admin && (
-              <Button disabled={busy || !complete || !form.supplierId || !branchId} onClick={() => save(true)}>
+              <Button variant="outline" disabled={busy || !complete || !form.supplierId || !branchId} onClick={() => save(true)}>
                 <Check />
                 Провести
               </Button>
             )}
-            <Button variant={admin ? 'outline' : 'default'} disabled={busy || !branchId || !lines.length} onClick={() => save(false)}>
-              Зберегти чернетку
-            </Button>
-            <Button variant="ghost" onClick={() => void navigate('/stock')}>
-              Скасувати
-            </Button>
           </>
         ) : (
           <Button variant="outline" onClick={() => void navigate('/stock')}>

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { HistorySheet } from '@/components/shared/HistorySheet'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -334,7 +335,7 @@ function Screen({
     }
   }
 
-  const save = async (andReturn: boolean) => {
+  const save = async (close: boolean) => {
     if (dupBlock) return void toast.error('Спершу виберіть дію щодо дубля', { description: `«Порівняти» або «${leftIsCompany ? 'Це інша компанія' : 'Це інша людина'}»` })
     if (!leftIsCompany && !c.first.trim()) return void toast.error('Вкажіть імʼя контакту')
     if (work) {
@@ -380,10 +381,11 @@ function Screen({
       await qc.invalidateQueries({ queryKey: ['clients'] })
       if (cardRoles.includes('supplier')) for (const queryKey of [['suppliers'], ['dictionaries']]) void qc.invalidateQueries({ queryKey })
       setDirty(false)
-      leaving.current = mode === 'new' || andReturn
+      leaving.current = mode === 'new' || close
       toast.success(mode === 'new' ? (leftIsCompany ? 'Компанію створено' : 'Контакт створено') : 'Зміни збережено')
-      if (andReturn && returnTo) navigate(returnTo, { state: { pick: { contactId: contactId!, payerCompanyId: leftIsCompany ? companyId : (companyId ?? undefined) } } })
-      else if (mode === 'new') navigate(leftIsCompany ? `/clients/companies/${companyId}` : `/clients/contacts/${contactId}`, { replace: true })
+      if (close && returnTo) navigate(returnTo, { state: { pick: { contactId: contactId!, payerCompanyId: leftIsCompany ? companyId : (companyId ?? undefined) } } })
+      else if (close) navigate(journal)
+      else if (mode === 'new') navigate(leftIsCompany ? `/clients/companies/${companyId}` : `/clients/contacts/${contactId}`, { replace: true, state: returnTo ? { returnTo } : null })
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         dupShown.current = null
@@ -416,37 +418,21 @@ function Screen({
     await refresh()
   }
 
-  const returnLabel = returnTo ? (returnTo.match(/^\/orders\/([^/]+)$/)?.[1] && returnTo !== '/orders/new' ? returnTo.split('/')[2] : 'замовлення') : null
+  /** «Закрити»: back to where the card was opened from */
+  const journal = location.pathname.startsWith('/system/') ? '/system/employees' : '/clients'
 
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <div className="flex flex-none gap-2 phone:order-3 phone:w-full phone:[&>button]:flex-1">
-        {returnTo ? (
-          <Button onClick={() => void save(true)} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
-            Зберегти й повернутися в {returnLabel}
-          </Button>
-        ) : mode === 'new' ? (
-          <Button onClick={() => void save(false)} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
-            Зберегти
-          </Button>
-        ) : (
-          CAPABILITIES[user.role.role].canCreateOrder && sells && <Button onClick={() => navigate('/orders/new')}>Нове замовлення</Button>
-        )}
-        {returnTo ? (
-          <Button variant="ghost" onClick={() => navigate(returnTo)}>
-            Скасувати
-          </Button>
-        ) : (
-          mode !== 'new' && (
-            <Button variant="outline" disabled={!(dirty || workDirty) || busy} onClick={() => void save(false)}>
-              Зберегти
-            </Button>
-          )
-        )}
+        <div className="flex flex-none gap-2 phone:order-3 phone:w-full">
+          {/* opened from an order: closing puts the client into it, changed or not */}
+          <DocActions dirty={Boolean(returnTo) || dirty || workDirty} create={mode === 'new'} canSave busy={busy} onSave={(close) => void save(close)} onClose={() => void navigate(returnTo ?? journal)} />
         </div>
+        {mode !== 'new' && !returnTo && CAPABILITIES[user.role.role].canCreateOrder && sells && (
+          <Button variant="outline" onClick={() => navigate('/orders/new')}>
+            Нове замовлення
+          </Button>
+        )}
         {mode !== 'new' && (
           <div role="tablist" className="phone:order-2 phone:w-full phone:overflow-x-auto [&>button]:flex-none inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
             {(

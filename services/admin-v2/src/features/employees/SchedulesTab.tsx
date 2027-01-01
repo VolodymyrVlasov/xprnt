@@ -21,7 +21,7 @@ export function SchedulesTab({ data, tabs }: { data: EmployeesState; tabs: React
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button onClick={() => setEdit('new')}>
+        <Button size="main" onClick={() => setEdit('new')}>
           <Plus />
           Створити графік
         </Button>
