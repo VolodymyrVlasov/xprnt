@@ -24,7 +24,7 @@ from src.schemas.bank import (
     AllocateItem, Allocation, AllocationView, BankAccount, Hint, IncomeInput, OperationPage, OperationRow, OperationView, Payout, PayoutPayment,
     PreparedRefund, RefundInput, Target,
 )
-from src.services import merged, terms
+from src.services import banks, merged, terms
 from src.services.access import aware, utcnow
 from src.services.bank_rules import PAID_BY, PARTY, fee_in, numbers_in, party_key, payout_day
 from src.services.cash import RECEIVED, count, like, page_of
@@ -124,7 +124,8 @@ class Debts:
 
     def hint(self, op: BankOperations) -> Optional[Hint]:
         """What the operation probably pays for: a person confirms it."""
-        if op.state != "new":
+        # money in a currency is put to an order by a person, without a guess
+        if op.state != "new" or (op.currency or "UAH") != "UAH":
             return None
         left = cents(op.left)
         hint = lambda o, why: Hint(target=o.target, id=o.id, number=o.number, due=o.due, why=why)  # noqa: E731
@@ -218,7 +219,7 @@ async def paid_out(db: AsyncSession, p: OrderPayments) -> Optional[dict[str, Any
 # ---------------------------------------------------------------- what the section shows
 
 async def _values(db: AsyncSession, op: BankOperations, companies: dict, debts: Optional[Debts], accounts: dict) -> dict[str, Any]:
-    keys = ("id", "external_id", "company_id", "bank", "account", "document_no", "party", "party_code", "purpose", "amount", "kind", "manual", "state", "left")
+    keys = ("id", "external_id", "company_id", "bank", "account", "document_no", "party", "party_code", "purpose", "amount", "currency", "foreign_amount", "kind", "manual", "state", "left")
     payout = await payout_of(db, op, accounts)
     return {
         **{k: getattr(op, k) for k in keys}, "at": aware(op.at), "company_name": short_name(companies[op.company_id]),
@@ -321,7 +322,13 @@ async def accounts(db: AsyncSession, admin: bool) -> list[BankAccount]:
             row = BankAccount(id=f"{company.id}:{bank}", company_id=company.id, company=short_name(company), bank=bank, account=c.name)
             if admin:
                 i, o = moved.get((company.id, bank), (0, 0))
-                row.sums = {"in": float(i), "out": float(o), "balance": float(c.info.get("balance") or 0)}
+                left: dict[str, float] = {}
+                for a in banks.accounts_of(c.info):
+                    left[a["currency"]] = round(left.get(a["currency"], 0) + float(a.get("balance") or 0), 2)
+                # in and out are hryvnia, the money of a currency by its equivalent
+                row.sums = {"in": float(i), "out": float(o), "balance": left.pop("UAH", 0)}
+                if left:
+                    row.sums["foreign"] = [{"currency": k, "balance": v} for k, v in left.items()]
             out.append(row)
     return out
 
@@ -443,6 +450,8 @@ async def by_number(db: AsyncSession, who: Users, op: BankOperations) -> bool:
     """Only an exact number of an order or of an invoice of the same company; the rest of the money waits as an
     overpayment. Without commit."""
     done = False
+    if (op.currency or "UAH") != "UAH":
+        return done
     for n in numbers_in(op.purpose):
         x, left = (await _goals(db, [n])).get(n), left_of(op)
         if not x or left <= 0 or any(a.number == x.number for a in op.allocations):

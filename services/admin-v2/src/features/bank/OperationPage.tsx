@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { KeyValue } from '@/features/merged/parts'
 import { useOperation } from '@/features/money/api'
+import { formatCurrency } from '@/features/companies/model'
 import { BANK_LABEL, byText, WAY_LABEL } from '@/features/money/model'
 import { Card, OperationBadge, Requisites } from '@/features/money/parts'
 import type { OperationView, Payout } from '@/features/money/types'
@@ -88,6 +89,7 @@ function Document({ o }: { o: OperationView }) {
                   {o.payout.gap !== 0 && <KeyValue label="Розбіжність">{formatMoney(o.payout.gap)}</KeyValue>}
                 </>
               )}
+              {o.currency && o.currency !== 'UAH' && o.foreignAmount != null && <KeyValue label="У валюті">{formatCurrency(o.foreignAmount, o.currency)}</KeyValue>}
               <KeyValue label="Сума" strong>
                 {formatMoney(o.amount)}
               </KeyValue>

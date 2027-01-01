@@ -86,7 +86,10 @@ class OperationBase(Camel):
     party: str
     party_code: Optional[str]
     purpose: str
+    # hryvnia; for an account in a currency `foreign_amount` is what has come
     amount: float
+    currency: str = "UAH"
+    foreign_amount: Optional[float] = None
     kind: Literal["income", "payout", "expense", "refund"]
     manual: Optional[Posting]
     allocations: list[Allocation]

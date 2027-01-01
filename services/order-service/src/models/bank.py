@@ -32,6 +32,9 @@ class BankOperations(TimestampMixin, Base):
     purpose: Mapped[str] = mapped_column(Text, default="", nullable=False)
     # negative: the money went out
     amount: Mapped[Decimal] = mapped_column(Money, nullable=False)
+    # the account of a currency: `amount` is the hryvnia equivalent the bank gives, here is what has come
+    currency: Mapped[str] = mapped_column(String(3), default="UAH", server_default="UAH", nullable=False)
+    foreign_amount: Mapped[Optional[Decimal]] = mapped_column("foreignAmount", Money, nullable=True)
     # income, payout, expense, refund
     kind: Mapped[str] = mapped_column(String(8), nullable=False)
     # {author, manual, at} — entered by hand

@@ -159,6 +159,11 @@ async def check(company_id: str, service: str, body: ConnectionInput, branchId: 
     return await money_settings.check(db, company_id, service, branchId, body)
 
 
+@router.post("/payment-settings/{company_id}/{service}/accounts", dependencies=admin)
+async def bank_accounts(company_id: str, service: str, body: ConnectionInput, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    return await money_settings.bank_accounts(db, company_id, service, body)
+
+
 @router.put("/payment-settings/{company_id}/{service}", dependencies=admin)
 async def connect(
     company_id: str, service: str, body: ConnectionInput, branchId: Optional[str] = None, db: AsyncSession = Depends(get_db)

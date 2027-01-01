@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
-import { formatIban } from '@/features/companies/model'
+import { CURRENCY_SIGN, formatIban } from '@/features/companies/model'
 import { showError } from '@/features/merged/showError'
 import { KIND_LABEL } from '@/features/money/model'
 import { NumberField } from '@/features/shipments/fields'
@@ -321,7 +321,7 @@ function Docs({ target, pack }: { target: Extract<PrintTarget, { type: 'orders' 
           )}
           {form === 'invoice' && (
             <>
-              <Pick label="Рахунок продавця" value={f.iban} options={seller.accounts.map((a) => [a, formatIban(a)])} disabled={!seller.accounts.length} onPick={(iban) => set({ iban })} />
+              <Pick label="Рахунок продавця" value={f.iban} options={seller.accounts.map((a) => [a, `${formatIban(a)} · ${(seller.currencies?.[a] ?? ['UAH' as const]).map((c) => CURRENCY_SIGN[c]).join(' ')}`])} disabled={!seller.accounts.length} onPick={(iban) => set({ iban })} />
               <Day label="Оплатити до" value={f.dueDate} disabled={locked} onChange={(dueDate) => set({ dueDate })} />
             </>
           )}

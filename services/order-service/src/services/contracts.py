@@ -19,6 +19,7 @@ from src.models.contract import ContractAddenda, ContractEvents, Contracts, Cont
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
 from src.schemas.contract import AddendumInput, ContractDraft, ContractPatch, ContractSettings, EndInput, SendContract, SignContract
+from src.services.own_companies import by_preference
 from src.services import channels, clients, contract_text as t, mail, terms
 from src.services.access import aware, email_valid, full_name, utcnow
 from src.services.contract_text import TEXTS, build_sheet, pay_text, state_on, terms_error, terms_on, text_problems
@@ -157,7 +158,7 @@ def phone_text(p: str) -> str:
 
 
 def details(c: OwnCompanies) -> str:
-    iban = next((a["iban"] for a in sorted(c.accounts, key=lambda a: not a["isMain"])), None)
+    iban = next((a["iban"] for a in by_preference(c.accounts)), None)
     code = "РНОКПП" if c.form == "fop" else "ЄДРПОУ"
     parts = (
         short_name(c), f"{code} {c.code or '[код]'}", f"ІПН {c.vat_code or '[ІПН]'}" if c.vat else "", c.address or "[адреса]",
