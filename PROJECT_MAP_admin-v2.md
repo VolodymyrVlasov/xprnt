@@ -126,6 +126,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /system/branches, /system/branches/:id (`new`) | Філії (admin) |
 | /system/employees `?tab=shifts\|schedules\|ops`, /system/employees/:id | Працівники (admin) |
 | /system/settings/{print, messages, discounts, rates, dictionaries} | Налаштування (admin) |
+| /system/settings/import-config | Імпорт базової конфігурації (admin) |
 | /profile | Профіль (усі ролі) |
 | /help, /help/:topic | Довідка: версія, історія змін, довідка всіх розділів (усі ролі); /about → /help |
 | /help/ask, /help/p-:id | Відповіді ШІ (модуль «ШІ», `ai.help`); процес |
@@ -240,6 +241,10 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 ## Import (28.12.2026)
 - `features/import/`: `file.ts` — `openFile` (CSV: кодування й роздільник визначаються самі; XLSX: усі аркуші, без бібліотек; до 20 МБ), `withCsv`, `withSheet`, `toCsv`; `columns.ts` — `guessMapping`, `missingFields`, `records`, памʼять відповідності (localStorage `xprnt.import.columns`); `ImportSteps`, `FilesCard`, `ColumnsStep`, `PlainSelect` — екрани кроків.
 - Розділ дає перелік полів (`ImportField`: назва, псевдоніми, обовʼязковість) і власні кроки «Перевірка» та «Звіт». Зразок — `features/garments/import/`.
+
+## Base configuration import (01.01.2027)
+
+`/system/settings/import-config` (admin), spec 50. `features/base-config/`: `format.ts` — txt з CSV-розділами; `run.ts` — перевірка (`dry`) й імпорт тими самими запитами, що й форми, лише додає нове; калькулятори — через `constructor/transfer`. Нових адрес на сервері немає.
 
 ## BAF import (28.12.2026)
 - `features/baf/`: `fields.ts` (поля й псевдоніми колонок, `guessKind`), `values.ts` (розбір сум, дат, телефонів, розмірів, пачок), `model.ts` (`draftsOf` → `checkAll` → `bodyOf`), `checks.tsx` і `CheckCard.tsx` (віртуалізована таблиця), `job.ts` (фонове завдання, стор поза сторінкою), `JobCard`, `JobToasts` (тост, коли імпорт завершився в іншому розділі), `NewGroupDialog` (група номенклатури під час перевірки), `BafImportPage`, `BafOrderPage`, `OpenOrders`. Той самий імпорт приймає власну таблицю номенклатури: колонки `shortName`, `group`, `width`, `height`, `rollLength`, `description`; рядок без коду впізнається за артикулом, далі за назвою (spec 39).

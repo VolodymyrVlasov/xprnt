@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { PlaceholderPage } from '@/components/shared/PlaceholderPage'
+import { ConfigImportPage } from '@/features/base-config/ConfigImportPage'
 import { RequireAccess, RequireAuth } from '@/features/auth/guards'
 import { GooglePage } from '@/features/auth/GooglePage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -141,6 +142,7 @@ export const router = createBrowserRouter([
               { path: '/system/settings/contracts/offer', element: <OfferTextPage /> },
               { path: '/system/settings/contracts/templates/:id', element: <TemplateTextPage /> },
               { path: '/system/settings/dictionaries', element: <DictionariesPage /> },
+              { path: '/system/settings/import-config', element: <ConfigImportPage /> },
               { path: '/profile', element: <ProfilePage /> },
               // :topic is a key of HELP; without it — the version and its changes
               { path: '/help', element: <HelpPage /> },
