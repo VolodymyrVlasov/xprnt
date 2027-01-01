@@ -101,6 +101,7 @@ _Last updated: 2027-01-02 («Розподіл коштів»; «Склад»; Т
 | src/services/programs.py | The bridge to the programs connected by an address: `process`, `Refused`, `Silent` |
 | src/models/prepress.py, src/schemas/prepress.py, src/routes/prepress.py | «Префлайт» and «Імпозинг»: two tables, the journals, reports and actions |
 | src/services/prepress.py | Which lines are checked and laid out (`touch`), the worker `follow_prepress`, `unprepared` (what stops printing), journals and reports |
+| GET /files/{id}/pages/{n} (src/routes/office.py) | A page of an uploaded PDF or picture as WebP for the preflight report; by the address alone, like the file |
 | src/services/preflight.py, src/services/imposition.py | The built-in checks of a file and the bridge to a preflight program; the layout on a sheet without a database |
 | src/services/garments.py | «Лекала»: the rules of admin-v2 `model/template.ts` |
 | src/services/stock_scan.py, src/services/invoice_reader.py | Draft of a receipt from a photo or PDF; the model is Claude Haiku through the official SDK. Never run with a real key |

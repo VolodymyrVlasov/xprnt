@@ -27,7 +27,7 @@ from src.models.module import FilePrograms, PanelSettings
 from src.models.order import OrderItems, Orders
 from src.models.prepress import ItemChecks, ItemLayouts
 from src.models.user import Users
-from src.services import imposition, modules, preflight, programs
+from src.services import imposition, modules, pictures, preflight, programs
 from src.services.access import aware, full_name, roles_of, utcnow
 from src.services.files import file_url, keep_bytes, path_of, save_file
 from src.services.order_base import find_order, forbidden, log, order_to_write, service_log
@@ -52,6 +52,8 @@ RETRY = timedelta(minutes=5)
 RANK = {"error": 0, "warn": 1, "ok": 2}
 UPLOAD_MB = 200
 ANSWER_FILES = 10
+# pages of one line the report shows
+PAGES = 40
 
 
 # ---------------------------------------------------------------- what an item is made of
@@ -630,14 +632,64 @@ async def _find(db: AsyncSession, ref: str) -> tuple[Orders, OrderItems]:
     return o, _item_at(o, position)
 
 
+def _problems(checks: list[dict], side: Optional[str]) -> list[dict]:
+    """The checks of one file that did not pass. `side` — how its checks are named when the line has several files."""
+    prefix = f"{side} · " if side else ""
+    return [{**c, "name": c["name"][len(prefix):]} for c in checks if c["status"] != "ok" and c["name"].startswith(prefix)]
+
+
+def _page_sizes(path: Path, ext: str, most: int) -> list[Optional[tuple[float, float]]]:
+    """A page for each picture; none for a PDF that does not open. A picture has no size of its own."""
+    if ext != "pdf":
+        return [None]
+    try:
+        return list(pictures.pdf_sizes(path, most))
+    except pictures.Unreadable:
+        return [None]
+
+
+async def _pages(db: AsyncSession, it: OrderItems, checks: list[dict]) -> tuple[list[dict], list[dict]]:
+    """The uploaded files of a line and their pages for the preview. The checks are about the first page of a file."""
+    found = sources(it)
+    files, pages = [], []
+    for f in found:
+        row = await _stored(db, f["id"])
+        name = f["name"] or (row.name if row else "")
+        files.append({"name": name, "url": file_url(row.id) if row else None})
+        if not row or len(pages) >= PAGES:
+            continue
+        ext = row.name.rpartition(".")[2].lower()
+        shown = ext in pictures.FORMATS
+        sizes = await run_in_threadpool(_page_sizes, path_of(row.id), ext, PAGES - len(pages)) if shown else [None]
+        problems = _problems(checks, (f["label"] or name) if len(found) > 1 else None)
+        for n, mm in enumerate(sizes, 1):
+            title = f["label"] or name
+            pages.append({
+                "label": f"{title}, с. {n}" if len(sizes) > 1 else title,
+                "preview": f"{file_url(row.id)}/pages/{n}" if shown else None,
+                "mm": {"w": round(mm[0], 1), "h": round(mm[1], 1)} if mm else None,
+                "problems": problems if n == 1 else [],
+            })
+    return files, pages
+
+
+def _frame(it: OrderItems, tech: dict) -> Optional[dict]:
+    """Where the cut and the safe zone go. None — the size of the print is not that of the file."""
+    size = None if _design(it) else item_size(it)
+    return {"w": size[0], "h": size[1], "bleed": tech.get("bleedMm", 0), "safe": tech.get("safeMm", 0)} if size else None
+
+
 async def preflight_report(db: AsyncSession, ref: str) -> dict:
     o, it = await _find(db, ref)
     r = await db.get(ItemChecks, it.id)
     if not r or r.state is None:
         raise missing("Звіт не знайдено")
     row = preflight_row(o, it, r)
+    files, pages = await _pages(db, it, r.checks)
+    _, tech = await _profile(db, it)
     return {
         **{k: row[k] for k in ("id", "order", "client", "item", "qty", "unit", "file", "profile", "approved", "open")},
+        "files": files, "pages": pages, "frame": _frame(it, tech),
         "started_by": r.started_by, "started_at": aware(r.at), "duration_ms": r.duration_ms, "result": row["state"],
         "checks": r.checks, "log": r.log,
     }

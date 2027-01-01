@@ -119,6 +119,34 @@ def _pdf(path: Path) -> Picture:
     return Picture(_webp(im), mm=(w / 72 * MM, h / 72 * MM), pages=pages, empty=_empty(im), warnings=warnings)
 
 
+def pdf_sizes(path: Path, most: int) -> list[tuple[float, float]]:
+    """The size of each of the first `most` pages, in millimetres."""
+    try:
+        with PDFIUM:
+            doc = pypdfium2.PdfDocument(path)
+            try:
+                return [tuple(x / 72 * MM for x in doc[i].get_size()) for i in range(min(len(doc), most))]
+            finally:
+                doc.close()
+    except (pypdfium2.PdfiumError, IndexError):
+        raise Unreadable("Не вдалося прочитати PDF. Можливо, він захищений паролем.")
+
+
+def pdf_page(path: Path, n: int) -> bytes:
+    """Page `n`, the first is 1, as a picture."""
+    try:
+        with PDFIUM:
+            doc = pypdfium2.PdfDocument(path)
+            try:
+                page = doc[n - 1]
+                w, h = page.get_size()
+                return _webp(page.render(scale=PREVIEW_PX / max(w, h, 1), rev_byteorder=True).to_pil())
+            finally:
+                doc.close()
+    except (pypdfium2.PdfiumError, IndexError):
+        raise Unreadable("Не вдалося прочитати сторінку PDF")
+
+
 UNITS = {"": 1, "px": 1, "mm": CSS_DPI / MM, "cm": CSS_DPI / 2.54, "in": CSS_DPI, "pt": CSS_DPI / 72, "pc": CSS_DPI / 6}
 
 
