@@ -8,10 +8,14 @@ export type CompanyForm = 'fop' | 'tov'
 /** single tax of the 2nd or the 3rd group, or the general system */
 export type TaxSystem = 'single2' | 'single3' | 'general'
 
+export type Currency = 'UAH' | 'EUR' | 'USD'
+
 export interface CompanyAccount {
   id: string
   iban: string
-  /** goes to invoices */
+  /** empty — hryvnia: accounts saved before the currencies */
+  currency?: Currency
+  /** the main one of its currency; the hryvnia one goes to invoices */
   isMain: boolean
 }
 

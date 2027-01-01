@@ -5,12 +5,15 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useBranchList } from '@/features/branches/api'
 import { useChannelAct, useChatSettings } from '@/features/chats/api'
 import { CHANNEL_FACTS } from '@/features/chats/rules'
 import type { Channel, ChannelSettings } from '@/features/chats/types'
 import { CHANNEL_LABEL } from '@/features/chats/view'
 import { Card } from '@/features/money/parts'
+import { formatPhone } from '@/lib/phone'
 
 import { useRefreshModules } from './api'
 
@@ -25,6 +28,43 @@ const facts = (c: Channel): [string, string][] => {
     ['Вартість', f.cost],
     ['Потрібно', f.needs],
   ]
+}
+
+const OTHER = 'other'
+/** the number of a messenger is picked from the phones of the branches; another one may be typed */
+function PhoneAccount({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const phones = new Map<string, string[]>()
+  for (const b of useBranchList().data ?? []) for (const p of [b.messengerPhone, b.phone]) if (p) phones.set(p, [...new Set([...(phones.get(p) ?? []), b.name])])
+  const same = (a: string, b: string) => a.replace(/\D/g, '') === b.replace(/\D/g, '')
+  const known = [...phones.keys()].find((p) => same(p, value))
+  const [typing, setTyping] = useState(false)
+  const own = typing || !phones.size || Boolean(value && !known)
+  return (
+    <div className="flex flex-col gap-4">
+      {phones.size > 0 && (
+        <Field label="Номер">
+          <Select value={own ? OTHER : (known ?? '')} onValueChange={(v) => (setTyping(v === OTHER), onChange(v === OTHER ? '' : v))}>
+            <SelectTrigger className="w-full" aria-label="Номер">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[...phones].map(([p, names]) => (
+                <SelectItem key={p} value={p}>
+                  {formatPhone(p)} · {names.join(', ')}
+                </SelectItem>
+              ))}
+              <SelectItem value={OTHER}>Інший номер</SelectItem>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+      {own && (
+        <Field label={phones.size ? 'Інший номер' : 'Номер'}>
+          <Input className="num" aria-label={phones.size ? 'Інший номер' : 'Номер'} value={value} onChange={(e) => onChange(e.target.value)} />
+        </Field>
+      )}
+    </div>
+  )
 }
 
 /** a messenger or the mail: account, key and the rules of the channel */
@@ -58,9 +98,13 @@ function Connection({ c }: { c: ChannelSettings }) {
           }}
         >
           <div className="grid grid-cols-2 gap-4 phone:grid-cols-1">
-            <Field label={ACCOUNT[c.channel]}>
-              <Input aria-label={ACCOUNT[c.channel]} value={account} onChange={(e) => setAccount(e.target.value)} />
-            </Field>
+            {ACCOUNT[c.channel] === 'Номер' ? (
+              <PhoneAccount value={account} onChange={setAccount} />
+            ) : (
+              <Field label={ACCOUNT[c.channel]}>
+                <Input aria-label={ACCOUNT[c.channel]} value={account} onChange={(e) => setAccount(e.target.value)} />
+              </Field>
+            )}
             <Field label={keyLabel}>
               <Input type="password" autoComplete="off" aria-label={keyLabel} placeholder={c.connected ? '••••••••••••' : undefined} value={key} onChange={(e) => setKey(e.target.value)} />
             </Field>

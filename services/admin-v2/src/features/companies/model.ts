@@ -5,9 +5,10 @@
  * - the 2nd group cannot be a payer of VAT; legal entities may be only in the 3rd group.
  */
 import { cents } from '@/features/merged/model'
+import { formatMoney } from '@/lib/format'
 import type { PaymentMethod } from '@/types'
 
-import type { CompanyForm, OwnCompany, TaxSystem } from './types'
+import type { CompanyAccount, CompanyForm, Currency, OwnCompany, TaxSystem } from './types'
 
 export const TAX_LABEL: Record<TaxSystem, string> = { single2: 'Єдиний податок, 2 група', single3: 'Єдиний податок, 3 група', general: 'Загальна система' }
 export const TAX_SHORT: Record<TaxSystem, string> = { single2: '2 група ЄП', single3: '3 група ЄП', general: 'Загальна система' }
@@ -70,6 +71,23 @@ export function companyFor<T extends Pick<OwnCompany, 'retail' | 'isDefault'>>(l
   return !m || !c || takes(c, m) ? c : defaultCompany(list.filter((x) => takes(x, m)))
 }
 
+// ---------------------------------------------------------------- accounts
+
+export const CURRENCIES: Currency[] = ['UAH', 'EUR', 'USD']
+export const CURRENCY_SIGN: Record<Currency, string> = { UAH: '₴', EUR: '€', USD: '$' }
+export const currencyOf = (a: Pick<CompanyAccount, 'currency'>): Currency => a.currency ?? 'UAH'
+/** every currency that has accounts has exactly one main one */
+export function withMains(list: CompanyAccount[]): CompanyAccount[] {
+  const main = new Map<Currency, string>()
+  for (const a of list) if (a.isMain && !main.has(currencyOf(a))) main.set(currencyOf(a), a.id)
+  for (const a of list) if (!main.has(currencyOf(a))) main.set(currencyOf(a), a.id)
+  return list.map((a) => ({ ...a, isMain: main.get(currencyOf(a)) === a.id }))
+}
+/** as the documents offer them: the hryvnia ones first, in a currency the main one first */
+export const byPreference = (list: CompanyAccount[]) => [...list].sort((a, b) => CURRENCIES.indexOf(currencyOf(a)) - CURRENCIES.indexOf(currencyOf(b)) || Number(b.isMain) - Number(a.isMain))
+/** «120 €» */
+export const formatCurrency = (amount: number, currency: Currency) => formatMoney(amount).replace('₴', CURRENCY_SIGN[currency])
+
 // ---------------------------------------------------------------- requisites
 
 export const cleanIban = (v: string) => v.replace(/\s/g, '').toUpperCase()
@@ -118,7 +136,7 @@ export function companyErrors(c: OwnCompany): CompanyErrors {
   if (c.vat && c.vatCode && !(c.form === 'fop' ? /^(\d{10}|\d{12})$/ : /^\d{12}$/).test(c.vatCode)) e.vatCode = c.form === 'fop' ? '10 або 12 цифр' : '12 цифр'
   for (const a of c.accounts) {
     if (!ibanValid(a.iban)) e.accounts[a.id] = 'Перевірте IBAN'
-    else if (c.accounts.some((x) => x.id !== a.id && cleanIban(x.iban) === cleanIban(a.iban))) e.accounts[a.id] = 'Такий рахунок уже є'
+    else if (c.accounts.some((x) => x.id !== a.id && cleanIban(x.iban) === cleanIban(a.iban) && currencyOf(x) === currencyOf(a))) e.accounts[a.id] = 'Такий рахунок уже є'
   }
   return e
 }

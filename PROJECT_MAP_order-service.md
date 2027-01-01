@@ -186,7 +186,7 @@ Relationships: `role` → Roles
 | work_schedules | id · name (UNIQUE) · rule (JSON: weekly / cycle) · createdAt, updatedAt |
 | employees | id PK = FK → users.id · title · plan (main, reserve, none) · scheduleId FK NULL · otherJob JSON NULL · absences JSON · branchId FK · extraBranchIds JSON · linkNonce, linkUntil NULL · accessChangedAt, accessChangedBy NULL · contactId FK contacts UNIQUE NULL · createdAt, updatedAt |
 | shifts | (employeeId, day) PK · start, end NULL (NULL — day off) · branchId FK NULL |
-| own_companies | id · form · name · code UNIQUE NULL · vatCode, address, director · tax · vat, retail, isDefault · otherIncome JSON {year, amount} · accounts JSON [{id, iban, isMain}] · createdAt, updatedAt |
+| own_companies | id · form · name · code UNIQUE NULL · vatCode, address, director · tax · vat, retail, isDefault · otherIncome JSON {year, amount} · accounts JSON [{id, iban, currency UAH/EUR/USD, isMain — main of its currency}] · createdAt, updatedAt |
 | role_rights | (role, key) PK · allowed; only what differs from src/rights_default.json |
 | user_sessions | id · userId FK, index · device · createdAt · seenAt |
 
@@ -240,7 +240,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | payment_refunds | number (ПП-…), paymentId, amount, at, posting: money given back |
 | payment_links | id is the number of the order for the service, externalId (invoiceId of monopay), url, amount, state open/paid/closed, nextAt, paymentId, details of the card |
 | gateway_refunds | saved before the request; state asked/done/failed, recorded, form of the return |
-| bank_operations | externalId (unique in a company; `manual-…` until the statement has it), kind income/payout/expense/refund, state and left follow from the allocations, refunds JSON |
+| bank_operations | externalId (unique in a company; `manual-…` until the statement has it), currency + foreignAmount (an account in a currency: `amount` is the hryvnia equivalent; put to orders by hand only), kind income/payout/expense/refund, state and left follow from the allocations, refunds JSON |
 | bank_allocations | operation → order and its payment, or a super-order and its payment |
 | money_connections | (companyId, service, branch): name, test, account, since, error, info, drawer; the key is in module_keys with the scope `company` or `company:branch` |
 | cash_shifts | number of the register, openedAt, closedAt, closed JSON, drawer; one open shift per company and branch |
@@ -424,7 +424,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | POST | /bank/operations, /bank/sync, /bank/operations/{id}/allocate, /unallocate, /refund | a refund is only prepared, a person signs it in the bank |
 | POST | /orders/{ref}/pay-link | {method} → url for the client, lives 3 days; the same one is given again |
 | POST | /payments/notify/liqpay, /payments/notify/monopay | without sign-in |
-| GET · PUT | /payment-settings; /payment-settings/{company}/{service}[/check]?branchId= | admin; a key is checked with the service before it is saved and never comes back |
+| GET · PUT | /payment-settings; /payment-settings/{company}/{service}[/check]?branchId=; POST …/{bank}/accounts — what the token opens; `accounts` of the connection body chooses them (`money_connections.info.accounts`, each with its own till/part) | admin; a key is checked with the service before it is saved and never comes back |
 | GET | /print-forms/receipts/{id} | 58 mm copy |
 | GET · POST | /print-forms/documents, /print-forms/issued | |
 | GET | /dashboard/attention, /references/organizations, /references/delivery-types, /references/payment-types | |
@@ -616,6 +616,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | e7f0a2c95b18 | f27c4a9d6b10 | constructor_products, constructor_events |
 | a9d3e5f71c26 | e7f0a2c95b18 | work_norms, plan_settings, work_pins, work_tasks; only new tables, checked on a filled database |
 | a3d81f6c2e47 | a9d3e5f71c26 | cash_shifts, money_connections, receipts, payment_refunds; only new tables, checked on a filled base |
+| b5f1d27a94c3 | a7d4c9e15b32 | bank_operations: currency (UAH), foreignAmount; checked on PostgreSQL up, down, up |
 | b7c2e9f04d15 | a3d81f6c2e47 | bank_operations, bank_allocations, two empty columns of order_payments; checked on a filled base |
 | c4d8a1b36e27 | b7c2e9f04d15 | payment_links, gateway_refunds; only new tables, checked on a filled base |
 | b4e8d2a61f35 | c4d8a1b36e27 | shipments; only a new table, checked on a filled base from b812cee |
