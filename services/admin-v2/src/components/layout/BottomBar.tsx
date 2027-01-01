@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import { logout } from '@/features/auth/api'
 import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
-import { bottomNavFor, HELP_ITEM, type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
+import { bottomNavFor, HELP_ITEM, menuKeyForPath, type NavItem, navGroupsFor } from '@/lib/permissions'
 import { TrainingButton } from '@/features/training/TrainingButton'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ export function BottomBar() {
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const { data: counters } = useNavCounters()
-  const activeKey = navItemForPath(pathname)?.key
+  const activeKey = menuKeyForPath(pathname)
   const main = bottomNavFor(role)
   const newVersion = useNewVersion()
   const elsewhere = !main.some((i) => i.key === activeKey)

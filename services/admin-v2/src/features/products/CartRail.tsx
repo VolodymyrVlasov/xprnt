@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 
 import { StateBlock } from '@/components/shared/StateBlock'
-import { RailStack } from '@/components/shared/RightRail'
+import { RailStack, type RailTab } from '@/components/shared/RightRail'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { useCurrentUser } from '@/features/auth/authStore'
@@ -16,7 +16,7 @@ import { cartTotal, useCart, useCartItems } from './cart'
 import { copyForClient } from './copy'
 
 /** «Кошик»: the tab at the right edge and its panel (Products-Cart) */
-export function CartRail() {
+export function CartRail({ tabs = [] }: { tabs?: RailTab[] }) {
   const navigate = useNavigate()
   const user = useCurrentUser()
   const items = useCartItems(user.id)
@@ -31,7 +31,7 @@ export function CartRail() {
   }
   return (
     <>
-      <RailStack tabs={[{ label: 'Кошик', badge: items.length || undefined, onClick: () => setOpen(true) }]} />
+      <RailStack tabs={[{ label: 'Кошик', icon: ShoppingCart, badge: items.length || undefined, onClick: () => setOpen(true) }, ...tabs]} />
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" showCloseButton={false} className="w-[480px] gap-0 p-0 sm:max-w-[480px]">
           <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">

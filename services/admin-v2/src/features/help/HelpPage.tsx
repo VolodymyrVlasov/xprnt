@@ -15,8 +15,8 @@ import { usePageTitle } from '@/lib/usePageTitle'
 import { cn } from '@/lib/utils'
 
 import { useOpenQuestions, useProcesses } from './api'
-import { useAsk, useAskOn } from './ask'
-import { AnswerCard, AskField } from './AskParts'
+import { useAskOn } from './ask'
+import { ChatPanel } from './ChatPanel'
 import { HELP } from './topics'
 import { ProcessCard, ProcessForm } from './ProcessCard'
 import { QuestionsCard } from './QuestionsCard'
@@ -28,7 +28,8 @@ const row = 'flex min-h-9 items-center gap-2 px-4 py-1.5 text-sm text-foreground
 
 /**
  * «Довідка» (/help/:topic, About, Help-All): the version with its changes and the help of
- * every section in one place, the processes of the shop and the answers of the AI. On a phone the list and the opened topic are two screens: /help is the list.
+ * every section in one place and the processes of the shop, with the chat with the AI on the right.
+ * On a phone the list, the opened topic and the chat are separate screens: /help is the list.
  */
 export function HelpPage() {
   usePageTitle('Довідка')
@@ -41,7 +42,6 @@ export function HelpPage() {
   const hits = useMemo(() => searchHelp(q, list), [q, list])
   const admin = useRole() === 'admin'
   const askOn = useAskOn()
-  const { items, busy, ask, again } = useAsk()
   const questions = useOpenQuestions(admin && askOn)
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -49,7 +49,8 @@ export function HelpPage() {
   const process = list?.find((p) => processKey(p.id) === topic)
   const special = topic === 'ask' || topic === 'new' || topic === 'questions'
   const known = topic && (special || topic.startsWith('p-') || (topic !== 'about' && HELP[topic]))
-  const key = known ? topic : null
+  // the chat stands beside the page on a desktop, so its address there shows the start of the section
+  const key = known && (phone || topic !== 'ask') ? topic : null
   // a phone opens «Про програму» by its own address, because /help there is the list
   const about = phone ? '/help/about' : '/help'
   const item = (to: string, on: boolean, children: React.ReactNode) => (
@@ -60,7 +61,7 @@ export function HelpPage() {
   const home = <Navigate to={about} replace />
   const right = () => {
     if (!key) return <AboutPanel />
-    if (key === 'ask') return askOn && items.length ? items.map((x) => <AnswerCard key={x.id} x={x} again={again} />) : home
+    if (key === 'ask') return askOn ? <ChatPanel page="About" className="flex-1 phone:min-h-[calc(100dvh-210px)] phone:flex-none" /> : home
     if (key === 'questions') return admin && askOn ? <QuestionsCard /> : home
     if (key === 'new') {
       const from = params.get('question')
@@ -86,10 +87,12 @@ export function HelpPage() {
   const askPage = key && !special ? key : 'About'
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 phone:flex-none">
-      {askOn && (!phone || !topic || topic === 'ask') && (
-        <AskField className="max-w-[1216px] flex-none" busy={busy} onAsk={(text) => (ask(text, askPage), topic !== 'ask' && void navigate('/help/ask'))} />
-      )}
-      <div className="grid min-h-0 flex-1 grid-cols-[320px_minmax(0,880px)] gap-4 phone:flex phone:flex-none phone:flex-col">
+      <div
+        className={cn(
+          'grid min-h-0 flex-1 gap-4 phone:flex phone:flex-none phone:flex-col',
+          askOn ? 'grid-cols-[minmax(220px,280px)_minmax(0,1fr)_minmax(300px,380px)]' : 'grid-cols-[320px_minmax(0,880px)]',
+        )}
+      >
         {(!phone || !topic) && (
           <nav aria-label="Розділи довідки" className="flex min-h-0 flex-col rounded-lg border bg-card">
             <div className="flex-none border-b p-3">
@@ -130,7 +133,7 @@ export function HelpPage() {
                         <span className={cn('num text-xs font-normal text-muted-foreground', !newVersion && 'ml-auto')}>{VERSION}</span>
                       </>,
                     )}
-                    {askOn && items.length > 0 && item('/help/ask', key === 'ask', 'Відповіді')}
+                    {phone && askOn && item('/help/ask', false, 'Чат з ШІ')}
                     {admin &&
                       askOn &&
                       item(
@@ -191,6 +194,7 @@ export function HelpPage() {
             {right()}
           </div>
         )}
+        {!phone && askOn && <ChatPanel page={askPage} />}
       </div>
     </div>
   )

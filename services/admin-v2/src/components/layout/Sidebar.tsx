@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useNewVersion } from '@/features/about/useNewVersion'
 import { useRole } from '@/features/auth/authStore'
-import { HELP_ITEM, type NavItem, navGroupsFor, navItemForPath } from '@/lib/permissions'
+import { HELP_ITEM, menuKeyForPath, type NavItem, navGroupsFor } from '@/lib/permissions'
 import { useUiStore } from '@/lib/uiStore'
 import { cn } from '@/lib/utils'
 
@@ -20,7 +20,7 @@ export function Sidebar() {
   const collapsed = useUiStore((s) => s.sidebarCollapsed)
   const toggle = useUiStore((s) => s.toggleSidebar)
   const { pathname } = useLocation()
-  const activeKey = navItemForPath(pathname)?.key
+  const activeKey = menuKeyForPath(pathname)
   const { data: counters } = useNavCounters()
   const groups = navGroupsFor(role)
   const newVersion = useNewVersion()

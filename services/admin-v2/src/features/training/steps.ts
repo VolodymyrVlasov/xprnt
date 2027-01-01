@@ -17,7 +17,7 @@ export interface Step {
 const section = (path: string | undefined, steps: Array<[title: string, text: string, target?: string]>): Step[] => steps.map(([title, text, target]) => ({ path, title, text, target }))
 
 export const SECTIONS = {
-  dashboard: section('/dashboard', [['Дашборд', 'Перше, що видно зранку: замовлення й завдання на сьогодні. Склад віджетів залежить від вашої ролі.', 'main']]),
+  dashboard: section('/dashboard', [['Дашборд', 'Пошук по всьому, нове замовлення, вироби для швидкого розрахунку й те, що потребує уваги.', 'main']]),
   chats: section('/chats', [
     ['Розмови з клієнтами', 'Тут усі, хто написав у месенджер чи на пошту. «Без відповіді» — ті, хто чекає на вас.', 'input[placeholder="Пошук"]'],
     ['Написати першим', 'Почати розмову з клієнтом, якого знаєте.', 'text=Написати клієнту'],
