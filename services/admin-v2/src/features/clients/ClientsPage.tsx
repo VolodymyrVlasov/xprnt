@@ -72,7 +72,7 @@ function Suppliers() {
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center gap-2 phone:[&>button]:flex-1">
-        <Button onClick={() => navigate('/clients/new?kind=contact&role=supplier')}>
+        <Button size="main" onClick={() => navigate('/clients/new?kind=contact&role=supplier')}>
           <Plus />
           Новий контакт
         </Button>
@@ -134,7 +134,7 @@ function Journal() {
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={() => navigate(`/clients/new?kind=${kind === 'companies' ? 'company' : 'contact'}`)}>
+        <Button size="main" onClick={() => navigate(`/clients/new?kind=${kind === 'companies' ? 'company' : 'contact'}`)}>
           <Plus />
           {kind === 'companies' ? 'Нова компанія' : 'Новий контакт'}
         </Button>

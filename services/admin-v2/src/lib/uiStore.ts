@@ -9,6 +9,9 @@ interface UiState {
   helpOpen: boolean
   /** header title set by a page (e.g. «Конструктор · Наліпки круглі»); null = from the route */
   pageTitle: string | null
+  /** «Закрити» of the header, when the page does it itself; null = by the route */
+  closeHandler: (() => void) | null
+  setCloseHandler: (f: (() => void) | null) => void
   /** user id → the version whose «Про програму» this user has opened */
   seenVersion: Record<string, string>
   /** user id → «Навчання» is taken off the top bar (switch of «Профіль») */
@@ -29,6 +32,8 @@ export const useUiStore = create<UiState>()(
       sidebarCollapsed: false,
       helpOpen: false,
       pageTitle: null,
+      closeHandler: null,
+      setCloseHandler: (closeHandler) => set({ closeHandler }),
       seenVersion: {},
       trainingHidden: {},
       setTrainingHidden: (userId, hidden) => set((s) => ({ trainingHidden: { ...s.trainingHidden, [userId]: hidden } })),

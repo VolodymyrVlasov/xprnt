@@ -97,7 +97,7 @@ function Fill({ doc, onReview }: { doc: CountView; onReview: (() => void) | null
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
         {open && onReview && (
-          <Button disabled={!counted} onClick={onReview}>
+          <Button size="main" disabled={!counted} onClick={onReview}>
             <ListChecks />
             Перевірити різницю
           </Button>

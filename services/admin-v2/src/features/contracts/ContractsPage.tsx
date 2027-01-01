@@ -84,7 +84,7 @@ export function ContractsPage() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button onClick={() => setCreating(true)}>
+        <Button size="main" onClick={() => setCreating(true)}>
           <Plus />
           Новий договір
         </Button>

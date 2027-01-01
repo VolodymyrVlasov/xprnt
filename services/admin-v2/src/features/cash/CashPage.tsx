@@ -99,7 +99,7 @@ export function CashPage() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button onClick={() => setIssuing(true)}>
+        <Button size="main" onClick={() => setIssuing(true)}>
           <Plus />
           {fiscal ? 'Фіскалізувати чек' : 'Внести чек'}
         </Button>

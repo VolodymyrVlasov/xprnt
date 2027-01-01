@@ -29,7 +29,7 @@ export function GarmentListPage() {
   return (
     <>
       <div className="flex min-h-9 flex-wrap items-center gap-2">
-        <Button onClick={() => open('new')}>
+        <Button size="main" onClick={() => open('new')}>
           <Plus />
           Нове лекало
         </Button>

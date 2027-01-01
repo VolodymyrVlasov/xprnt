@@ -174,6 +174,13 @@ npm run lint · npx tsc -b · npm test · npm run build
 
 Кожен хендлер обгорнуто в `handle()` (mocks/handlers/utils.ts): затримка 300–700 мс, перевірка Bearer, демо-режим «помилка сервера» (`{failable: false}` — вимкнути для ендпоінта; так зроблено для preview). Щоб переключити ендпоінт на справжній API — видалити хендлер (MSW `onUnhandledFrame: 'bypass'`), Vite proxy перешле на VITE_API_TARGET. Моки не фільтрують дані за роллю — приховування фінансів зроблено в UI.
 
+## Рядок дій і «Закрити» (01.01.2027)
+
+- `components/shared/DocActions.tsx`: «Зберегти і закрити» · «Зберегти» · «Скасувати» на всіх документах і сторінках із формою (налаштування теж, через `SaveBar`). Доменні дії («Провести», «Відправити», «Опублікувати», «Надіслати на підпис») ідуть після них, `variant="outline"`.
+- Головна кнопка рядка дій: `size="main"` (`components/ui/button.tsx`), 200 px на кожному екрані. Довгі назви скорочуються.
+- «Закрити» (×) у шапці: `components/layout/CloseButton.tsx`, куди веде — `lib/closeTarget.ts` (документ → журнал, решта → дашборд, `returnTo` зі стану має перевагу). Новий маршрут документа додавай у `closeTarget.ts`. Свій спосіб закриття: `lib/useCloseHandler.ts` (нове замовлення).
+- Незбережені зміни: «Скасувати» й × переходять, а `LeaveGuard` сторінки перепитує.
+
 ## Phone view (29.12.2026)
 Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45-mobile.md`.
 - **Condition**: `(width < 768px) or ((height < 500px) and (pointer: coarse))`. Twice: `@custom-variant phone` in `styles/globals.css` and `PHONE_QUERY` in `lib/usePhone.ts`; keep them equal. Write `or`, not a comma: Tailwind splits a custom variant at commas and drops the second half.

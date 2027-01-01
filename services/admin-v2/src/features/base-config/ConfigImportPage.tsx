@@ -100,7 +100,7 @@ function Screen() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <SettingsTabs value="config" />
       <div className="flex flex-none flex-wrap items-center gap-2">
-        <Button disabled={busy !== null || done || !added} onClick={() => opened && void pass(opened, false)}>
+        <Button size="main" disabled={busy !== null || done || !added} onClick={() => opened && void pass(opened, false)}>
           {busy !== null ? <LoaderCircle className="animate-spin" /> : <Upload />}
           {busy !== null ? `Рядків: ${busy}` : added && !done ? `Імпортувати ${added}` : 'Імпортувати'}
         </Button>
