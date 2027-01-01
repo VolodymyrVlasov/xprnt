@@ -440,7 +440,7 @@ function Limits({ d, up, canEdit, errors }: { d: EquipmentDraft; up: (p: Partial
             )}
           </div>
           {d.lengthUnits.length > 0 && (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3.5 phone:grid-cols-1">
               {d.lengthUnits.map((r) => (
                 <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_96px_32px] items-start gap-2">
                   <Field label="Довжина до" error={errors[`len:${r.key}:len`]}>

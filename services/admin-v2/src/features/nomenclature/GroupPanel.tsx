@@ -70,7 +70,7 @@ type GuardRef = React.RefObject<Guard>
 
 // ---------------------------------------------------------------- panel chrome
 
-function PanelHead({ title, onEdit, onClose }: { title: string; onEdit?: () => void; onClose: () => void }) {
+export function PanelHead({ title, onEdit, onClose }: { title: string; onEdit?: () => void; onClose: () => void }) {
   return (
     <div className="flex h-14 flex-none items-center gap-2 border-b pr-3 pl-5">
       <SheetTitle className="min-w-0 flex-1 truncate text-[15px] leading-5">{title}</SheetTitle>
@@ -89,7 +89,7 @@ function PanelHead({ title, onEdit, onClose }: { title: string; onEdit?: () => v
   )
 }
 
-function PanelFoot({ onCancel, onApply, busy }: { onCancel: () => void; onApply: () => void; busy: boolean }) {
+export function PanelFoot({ onCancel, onApply, busy }: { onCancel: () => void; onApply: () => void; busy: boolean }) {
   return (
     <div className="flex flex-none items-center justify-end gap-2 border-t px-6 py-4">
       <Button variant="ghost" onClick={onCancel}>
@@ -103,7 +103,7 @@ function PanelFoot({ onCancel, onApply, busy }: { onCancel: () => void; onApply:
 }
 
 /** Accordion section: title (+ inline actions) · chevron; collapsed shows a one-line summary. */
-function Section({
+export function Section({
   id,
   open,
   onToggle,
@@ -147,7 +147,7 @@ function Section({
   )
 }
 
-function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () => void; onDiscard: () => void }) {
+export function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () => void; onDiscard: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onKeep()}>
       <DialogContent role="alertdialog" className="w-[420px] sm:max-w-[420px]" showCloseButton={false}>
