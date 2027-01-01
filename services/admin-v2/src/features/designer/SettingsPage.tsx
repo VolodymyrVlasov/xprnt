@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, LoaderCircle, Plus, Trash2, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { toast } from 'sonner'
 
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { Button } from '@/components/ui/button'
@@ -11,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { DragHandle } from '@/features/constructor/editor/panels/chrome'
+import { SaveBar } from '@/features/settings/SettingsShell'
 import { SettingsTabs } from '@/features/system/SettingsTabs'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { moveItem, useSortableList } from '@/lib/useSortableList'
@@ -41,36 +41,16 @@ function Settings() {
   const qc = useQueryClient()
   const saved = useDesignSettings()
   const [draft, setDraft] = useState<DesignSettings | null>(null)
-  const [busy, setBusy] = useState(false)
   const s = draft ?? saved.data
   const set = (p: Partial<DesignSettings>) => s && setDraft({ ...s, ...p })
   const save = async () => {
     if (!draft) return
-    setBusy(true)
-    try {
-      qc.setQueryData(designKeys.settings, await saveDesignSettings(draft))
-      await qc.invalidateQueries({ queryKey: ['designs', 'fonts'] })
-      setDraft(null)
-      toast.success('Налаштування редактора збережено')
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    qc.setQueryData(designKeys.settings, await saveDesignSettings(draft))
+    await qc.invalidateQueries({ queryKey: ['designs', 'fonts'] })
   }
   return (
     <div className="flex flex-col gap-5 pb-6">
-      <div className="flex gap-2">
-        <Button disabled={!draft || busy} onClick={() => void save()}>
-          {busy && <LoaderCircle className="animate-spin" />}
-          Зберегти зміни
-        </Button>
-        {draft && (
-          <Button variant="ghost" disabled={busy} onClick={() => setDraft(null)}>
-            Скасувати
-          </Button>
-        )}
-      </div>
+      <SaveBar name="Редактор дизайну" dirty={Boolean(draft)} save={save} reset={() => setDraft(null)} />
       <SettingsTabs value="designer" />
       {saved.isError ? (
         <div className="flex items-center gap-3">

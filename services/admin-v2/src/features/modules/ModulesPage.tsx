@@ -73,7 +73,7 @@ function Modules() {
           </Button>
         )}
         <div ref={setSlot} className={cn('contents', !id && 'phone:hidden')} />
-        <Button variant="outline" className={cn(id && 'phone:hidden')} onClick={() => setAdding(true)}>
+        <Button size="main" variant="outline" className={cn(id && 'phone:hidden')} onClick={() => setAdding(true)}>
           <Plus />
           Підключити модуль
         </Button>

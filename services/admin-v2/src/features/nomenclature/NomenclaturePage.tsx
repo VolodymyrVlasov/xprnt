@@ -114,7 +114,7 @@ export function NomenclaturePage() {
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {canEdit && (
           <>
-            <Button disabled={!nodes.some((x) => x.kind === 'group')} onClick={() => navigate(`/catalog/nomenclature/new${selNode?.kind === 'group' ? `?groupId=${selNode.id}` : ''}`)}>
+            <Button size="main" disabled={!nodes.some((x) => x.kind === 'group')} onClick={() => navigate(`/catalog/nomenclature/new${selNode?.kind === 'group' ? `?groupId=${selNode.id}` : ''}`)}>
               <Plus />
               Нова позиція
             </Button>

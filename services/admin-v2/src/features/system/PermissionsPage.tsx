@@ -10,7 +10,8 @@ import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
 import { seesAllByDefault, useBranchScope } from '@/features/branches/scope'
 import { WIDGETS, WIDGET_ORDER } from '@/features/dashboard/widgetRegistry'
-import { api, ApiError } from '@/lib/api'
+import { SaveBar } from '@/features/settings/SettingsShell'
+import { api } from '@/lib/api'
 import { DEFAULT_ACCESS, DEFAULT_CAPABILITIES, NAV_ITEMS, type NavKey } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
 import type { Role, WidgetId } from '@/types'
@@ -112,19 +113,13 @@ function Permissions() {
     return `«${groups.flatMap((g) => g.rows).find((x) => x.key === key)?.label}» для ${GEN[r] ?? r}`
   }
   const save = async () => {
-    try {
-      await api.put('/system/permissions', { ...(saved.data ?? {}), ...draft })
-    } catch (e) {
-      toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
-      return
-    }
+    await api.put('/system/permissions', { ...(saved.data ?? {}), ...draft })
     await qc.invalidateQueries({ queryKey: ['permissions'] })
-    setDraft({})
-    toast.success('Права доступу збережено', { description: 'Зміни застосуються при наступному вході користувачів' })
+    toast.info('Права застосуються при наступному вході користувачів')
   }
-
   return (
     <div className="flex flex-col gap-5 pb-6">
+      <SaveBar name="Права доступу" dirty={changes.length > 0} save={save} reset={() => setDraft({})} />
       <div className="flex items-center gap-3">
         <span className="text-[13px] text-muted-foreground">Що бачить кожна роль: розділи меню, віджети дашборду й фінансові дані</span>
         <div className="ml-auto flex gap-2">
@@ -140,9 +135,6 @@ function Permissions() {
             <RotateCcw />
             Скинути до стандартних
           </Button>
-          <Button disabled={!changes.length} onClick={() => void save()}>
-            Зберегти зміни
-          </Button>
         </div>
       </div>
       <SettingsTabs value="access" />
@@ -155,12 +147,6 @@ function Permissions() {
             </b>{' '}
             {changes.map(([k]) => label(k)).join(', ')}.
           </span>
-          <Button variant="ghost" size="sm" onClick={() => setDraft({})}>
-            Скасувати зміни
-          </Button>
-          <Button size="sm" onClick={() => void save()}>
-            Зберегти зміни
-          </Button>
         </div>
       )}
       <section className="overflow-hidden rounded-lg border bg-card">

@@ -273,7 +273,7 @@ export function OrdersPage() {
       {/* ---- actions row: main action · filter chips · selection · icon group ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {caps.canCreateOrder && (
-          <Button onClick={() => navigate('/orders/new')}>
+          <Button size="main" onClick={() => navigate('/orders/new')}>
             <Plus />
             Нове замовлення
           </Button>

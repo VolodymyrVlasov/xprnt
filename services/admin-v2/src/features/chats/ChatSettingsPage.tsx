@@ -1,6 +1,5 @@
-import { CircleAlert, LoaderCircle, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { CircleAlert, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 
 import { ForbiddenPage } from '@/components/shared/ForbiddenPage'
 import { Segmented } from '@/components/shared/Segmented'
@@ -13,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { SaveBar } from '@/features/settings/SettingsShell'
 import { SettingsTabs } from '@/features/system/SettingsTabs'
 import { ROLE_LABEL, ROLES } from '@/lib/permissions'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -44,7 +44,6 @@ const EVENTS: [ChatEvent, string][] = [
   ['module', 'Модуль не відповідає'],
   ['new_order', 'Нове замовлення з сайту'],
 ]
-const failed = (e: unknown) => toast.error((e as Error).message)
 const card = 'overflow-hidden rounded-lg border bg-card'
 const th = 'h-10 border-b bg-muted px-4 text-left text-[13px] font-medium text-muted-foreground'
 
@@ -66,26 +65,7 @@ function Settings() {
   const change = (p: Partial<ChatSettings>) => setDraft((d) => ({ ...d, ...p }))
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <div className="flex gap-2">
-          <Button
-            disabled={!dirty || save.isPending}
-            onClick={() =>
-              save.mutate(draft, {
-                onSuccess: () => {
-                  setDraft({})
-                  toast.success('Налаштування чатів збережено')
-                },
-                onError: failed,
-              })
-            }
-          >
-            {save.isPending && <LoaderCircle className="animate-spin" />}
-            Зберегти
-          </Button>
-          <Button variant="outline" disabled={!dirty || save.isPending} onClick={() => setDraft({})}>
-            Скасувати
-          </Button>
-        </div>
+      <SaveBar name="Налаштування чатів" dirty={dirty} save={() => save.mutateAsync(draft)} reset={() => setDraft({})} />
       <SettingsTabs value="chats" />
       <Segmented<Tab> ariaLabel="Чати" value={tab} onChange={setTab} options={TABS} className="w-full" />
       {saved.isError ? (

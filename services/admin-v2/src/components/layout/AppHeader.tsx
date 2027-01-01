@@ -10,6 +10,7 @@ import { NotificationsBell } from '@/features/notifications/NotificationsBell'
 import { TrainingButton } from '@/features/training/TrainingButton'
 
 import { BranchSwitch } from './BranchSwitch'
+import { CloseButton } from './CloseButton'
 import { GlobalSearch } from './GlobalSearch'
 import { ProfileMenu } from './ProfileMenu'
 
@@ -24,6 +25,7 @@ export function AppHeader({ title }: { title: string }) {
 
   return (
     <header aria-label="Шапка застосунку" className="flex h-14 flex-none items-center gap-3 border-b bg-background px-6 phone:gap-0.5 phone:pr-1.5 phone:pl-3">
+      <CloseButton />
       <h1 className="m-0 min-w-0 truncate text-xl leading-7 font-semibold tracking-[-0.01em] phone:text-[17px]">{titleOverride ?? title}</h1>
       {/* pages put a badge next to the title here (e.g. «Передрук» on the order document) */}
       <div id="header-title-extra" className="flex items-center gap-2 phone:flex-none phone:px-1 phone:empty:hidden" />

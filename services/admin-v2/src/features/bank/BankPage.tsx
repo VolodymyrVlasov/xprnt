@@ -137,7 +137,7 @@ export function BankPage() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button onClick={() => setEntering(true)}>
+        <Button size="main" onClick={() => setEntering(true)}>
           <Plus />
           Внести надходження
         </Button>
