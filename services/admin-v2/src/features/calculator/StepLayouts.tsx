@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, CircleAlert, FileSpreadsheet, Image, LoaderCircle, Lock, Trash2, Upload } from 'lucide-react'
+import { Check, ChevronLeft, CircleAlert, FileSpreadsheet, FileText, LoaderCircle, Lock, Trash2, Upload } from 'lucide-react'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -34,6 +34,8 @@ export function StepLayouts({
   vdpFile,
   setVdpFile,
   locked,
+  viewNote,
+  onReplaceLayout,
   onDowngrade,
   onDesign,
   onPlace,
@@ -47,6 +49,10 @@ export function StepLayouts({
   vdpFile: VdpFile | null
   setVdpFile: (f: VdpFile | null) => void
   locked?: boolean
+  /** not in production, yet only to look at */
+  viewNote?: string
+  /** order in work that is not printing yet */
+  onReplaceLayout?: () => void
   onDowngrade?: () => void
   /** goods and canvases: the files belong to the design, a new file changes the size of the print */
   onDesign: (p: Pick<CalcValues, 'places' | 'design'>) => void
@@ -55,6 +61,9 @@ export function StepLayouts({
 }) {
   const input = useRef<HTMLInputElement>(null)
   const vdpInput = useRef<HTMLInputElement>(null)
+  const replaceInput = useRef<HTMLInputElement>(null)
+  /** the file that «Замінити» has been pressed on */
+  const replaced = useRef<LayoutFile | null>(null)
   const [over, setOver] = useState(false)
   const lines = useMemo(() => requirementLines(product, values, ix), [product, values, ix])
   const expected = expectedFiles(product, values, ix)
@@ -64,17 +73,19 @@ export function StepLayouts({
   const cut = cutTypeOf(product, values, ix)
   const book = product.templateKey === 'booklet'
 
-  const add = (list: FileList | null) => {
+  /** `old` — the file whose place the new one takes */
+  const add = (list: FileList | null, old: LayoutFile | null = null) => {
     if (!list?.length) return
-    const picked = Array.from(list).slice(0, Math.max(1, expected - files.length) || 1)
+    const picked = Array.from(list).slice(0, old ? 1 : Math.max(1, expected - files.length))
     const fresh = picked.map((f) => ({ name: f.name, size: f.size, preflight: null as PreflightResult | null }))
-    setFiles((prev) => [...prev, ...fresh].slice(-Math.max(expected, 1)))
+    setFiles((prev) => (old ? prev.map((x) => (x === old ? fresh[0] : x)) : [...prev, ...fresh].slice(-Math.max(expected, 1))))
     if (REAL_ORDERS) {
       picked.forEach((f, i) => {
         void uploadOrderFile(f)
           .then((r) => setFiles((prev) => prev.map((x) => (x === fresh[i] ? { ...r, preflight: STORED } : x))))
           .catch((e: unknown) => {
-            setFiles((prev) => prev.filter((x) => x !== fresh[i]))
+            // a replacement that has failed leaves the old file
+            setFiles((prev) => prev.flatMap((x) => (x !== fresh[i] ? [x] : old ? [old] : [])))
             toast.error(`Не вдалося завантажити «${f.name}»`, { description: e instanceof ApiError ? e.detail : undefined })
           })
       })
@@ -86,6 +97,7 @@ export function StepLayouts({
         .then((r) => setFiles((prev) => prev.map((x) => (x.name === f.name && !x.preflight ? { ...x, preflight: r } : x))))
         .catch(() => toast.error(`Префлайт «${f.name}» не виконано`))
   }
+  const full = files.length >= Math.max(expected, 1)
 
   return (
     <div className="grid grid-cols-[minmax(0,690fr)_minmax(0,372fr)] phone:grid-cols-1 gap-6">
@@ -93,8 +105,20 @@ export function StepLayouts({
         {locked && (
           <div className="flex items-start gap-3 rounded-md bg-warning-soft px-4 py-3 text-[13px] text-warning">
             <Lock className="mt-0.5 size-4 flex-none" />
-            <span className="flex-1">Замовлення в роботі — заміна файлів недоступна. Заміна макета можлива після пониження стану замовлення.</span>
-            {onDowngrade && (
+            <span className="flex-1">
+              {viewNote
+                ? viewNote
+                : onReplaceLayout
+                  ? 'Замовлення в роботі: макет можна замінити, доки воно не друкується.'
+                  : 'Замовлення в роботі — заміна файлів недоступна. Заміна макета можлива після пониження стану замовлення.'}
+            </span>
+            {onReplaceLayout && (
+              <Button variant="outline" size="sm" className="bg-background text-foreground" onClick={onReplaceLayout}>
+                <Upload />
+                Замінити макет
+              </Button>
+            )}
+            {onDowngrade && !viewNote && (
               <Button variant="outline" size="sm" className="bg-background text-foreground" onClick={onDowngrade}>
                 <ChevronLeft />
                 Понизити стан…
@@ -112,6 +136,7 @@ export function StepLayouts({
               Макет · {book ? `${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}` : `${expected} ${plural(expected, ['комплект', 'комплекти', 'комплектів'])}`}
               {!book && expected > 1 && ` · очікуємо ${expected} ${plural(expected, ['файл', 'файли', 'файлів'])}`}
             </span>
+            {!locked && !full && (
             <div
               role="button"
               tabIndex={0}
@@ -127,8 +152,7 @@ export function StepLayouts({
                 setOver(false)
                 add(e.dataTransfer.files)
               }}
-              aria-disabled={locked || undefined}
-              className={cn('flex min-h-[84px] cursor-pointer items-center justify-center gap-3 rounded-md border-[1.5px] border-dashed border-input bg-background px-4 py-3', over && 'border-primary bg-primary/6', locked && 'pointer-events-none opacity-50')}
+              className={cn('flex min-h-[84px] cursor-pointer items-center justify-center gap-3 rounded-md border-[1.5px] border-dashed border-input bg-background px-4 py-3', over && 'border-primary bg-primary/6')}
             >
               <Upload className="size-5 text-muted-foreground" />
               <span className="flex flex-col">
@@ -139,11 +163,11 @@ export function StepLayouts({
               </span>
               <input ref={input} type="file" hidden multiple={expected > 1} accept={accept || undefined} onChange={(e) => (add(e.target.files), (e.target.value = ''))} aria-label="Файл макета" />
             </div>
+            )}
+            <input ref={replaceInput} type="file" hidden accept={accept || undefined} onChange={(e) => (add(e.target.files, replaced.current), (e.target.value = ''))} aria-label="Новий файл макета" />
             {files.map((f) => (
               <div key={f.name} className="flex items-center gap-3 rounded-md border p-3">
-                <div className="grid size-11 flex-none place-items-center rounded-md border bg-muted text-muted-foreground">
-                  <Image className="size-4" />
-                </div>
+                <Preview file={f} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <a {...(f.url ? { href: f.url, target: '_blank', rel: 'noreferrer' } : { href: '#', onClick: (e: React.MouseEvent) => e.preventDefault() })} className="truncate">
                     {f.name}
@@ -187,6 +211,21 @@ export function StepLayouts({
                     </span>
                   )}
                 </div>
+                {!locked && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Замінити файл"
+                    title="Замінити файл"
+                    disabled={!f.preflight}
+                    onClick={() => {
+                      replaced.current = f
+                      replaceInput.current?.click()
+                    }}
+                  >
+                    <Upload />
+                  </Button>
+                )}
                 {!locked && (
                   <Button variant="ghost" size="icon-sm" aria-label="Видалити файл" onClick={() => setFiles((prev) => prev.filter((x) => x !== f))}>
                     <Trash2 />
@@ -239,5 +278,26 @@ export function StepLayouts({
       </div>
       <Requirements lines={lines} />
     </div>
+  )
+}
+
+/** the picture of an uploaded file; a click opens the file itself */
+function Preview({ file }: { file: LayoutFile }) {
+  const image = file.url && /\.(png|jpe?g|webp|gif)$/i.test(file.name)
+  const body = image ? (
+    <img src={file.url} alt={`Макет ${file.name}`} className="size-full object-contain" />
+  ) : (
+    <span className="flex flex-col items-center gap-0.5 text-[10px] font-medium uppercase">
+      <FileText className="size-5" />
+      {file.name.split('.').pop()}
+    </span>
+  )
+  const cls = 'grid size-[72px] flex-none place-items-center overflow-hidden rounded-md border bg-muted text-muted-foreground no-underline'
+  return file.url ? (
+    <a href={file.url} target="_blank" rel="noreferrer" title={`Відкрити ${file.name}`} className={cls}>
+      {body}
+    </a>
+  ) : (
+    <div className={cls}>{body}</div>
   )
 }

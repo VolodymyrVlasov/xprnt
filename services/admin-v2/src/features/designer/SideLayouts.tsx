@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, CircleAlert, LoaderCircle, Ruler, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import { Check, CircleAlert, LoaderCircle, Pencil, Ruler, TriangleAlert, Upload } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -13,7 +13,6 @@ import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { getDesign, preflightFile, uploadDesignFile, useDesignSettings } from './api'
-import { IconButton } from './fields'
 import { finishDesign } from './finish'
 import { loadFonts } from './fonts'
 import { type SideGeometry, sidesOf } from './model/garment'
@@ -124,6 +123,7 @@ export default function SideLayouts({ product, ix, values, locked, onChange, onP
             // one change at a time: each of them saves the whole design
             frozen={busy !== null || !fonts.data || !geometry}
             onFile={(f) => void setFile(p, f)}
+            onOpen={onPlace}
           />
         )
       })}
@@ -131,7 +131,7 @@ export default function SideLayouts({ product, ix, values, locked, onChange, onP
   )
 }
 
-function SideRow({ name, place, layout, thumb, goodDpi, accept, locked, busy, frozen, onFile }: { name: string; place: PlaceValue; layout?: DesignLayout; thumb: React.ReactNode; goodDpi: number; accept?: string; locked?: boolean; busy: boolean; frozen: boolean; onFile: (f: File | null) => void }) {
+function SideRow({ name, place, layout, thumb, goodDpi, accept, locked, busy, frozen, onFile, onOpen }: { name: string; place: PlaceValue; layout?: DesignLayout; thumb: React.ReactNode; goodDpi: number; accept?: string; locked?: boolean; busy: boolean; frozen: boolean; onFile: (f: File | null) => void; onOpen?: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const size = `${place.width} × ${place.height} мм`
@@ -140,7 +140,13 @@ function SideRow({ name, place, layout, thumb, goodDpi, accept, locked, busy, fr
   const open = !locked && !frozen
   return (
     <div role="group" aria-label={name} className="flex items-center gap-3 rounded-md border px-3 py-2.5">
-      <div className="grid size-[72px] flex-none place-items-center rounded-md border bg-muted">{thumb}</div>
+      {ready && !locked && onOpen ? (
+        <button type="button" aria-label={`Відкрити в редакторі: ${name}`} title="Відкрити в редакторі" onClick={onOpen} className="grid size-[72px] flex-none cursor-pointer place-items-center rounded-md border bg-muted p-0 hover:border-ring">
+          {thumb}
+        </button>
+      ) : (
+        <div className="grid size-[72px] flex-none place-items-center rounded-md border bg-muted">{thumb}</div>
+      )}
       <div className={cn('flex min-w-0 flex-col gap-0.5', ready ? 'flex-1' : 'w-[150px] flex-none')}>
         <span className={cn(!ready && 'flex flex-col gap-0.5')}>
           <b className="font-semibold">{name}</b> <span className="num text-xs text-muted-foreground">{size}</span>
@@ -182,17 +188,13 @@ function SideRow({ name, place, layout, thumb, goodDpi, accept, locked, busy, fr
         {Boolean(layout?.extras.length) && <span className="truncate text-xs text-muted-foreground">+ {layout!.extras.join(', ')}</span>}
       </div>
       {ready ? (
-        // a design made of several objects is changed in the editor
+        // a ready print is changed in the editor
         !locked &&
-        !layout!.composed && (
-          <>
-            <IconButton label="Замінити файл" className="size-9" disabled={!open} onClick={pick}>
-              {busy ? <LoaderCircle className="animate-spin" /> : <Upload />}
-            </IconButton>
-            <IconButton label="Видалити файл" className="size-9" disabled={!open} onClick={() => onFile(null)}>
-              <Trash2 />
-            </IconButton>
-          </>
+        onOpen && (
+          <Button variant="ghost" size="sm" onClick={onOpen}>
+            <Pencil />
+            Замінити макет
+          </Button>
         )
       ) : locked ? (
         <span className="text-muted-foreground">Макет не додано</span>
