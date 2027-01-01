@@ -28,8 +28,8 @@ import { usePageTitle } from '@/lib/usePageTitle'
 
 import { useCompanies, useSaveCompany } from './api'
 import { IncomeBar } from './IncomeBar'
-import { canPayVat, cleanIban, codeLabel, companyErrors, FORM_LABEL, formatIban, incomeLimit, normalize, otherIncome, shortName, TAX_LABEL, taxOptions } from './model'
-import type { CompanyAccount, CompanyForm, OwnCompany, TaxSystem } from './types'
+import { canPayVat, cleanIban, codeLabel, companyErrors, FORM_LABEL, formatIban, incomeLimit, normalize, otherIncome, shortName, TAX_LABEL, taxOptions, CURRENCIES, CURRENCY_SIGN, currencyOf, withMains } from './model'
+import type { CompanyAccount, CompanyForm, OwnCompany, TaxSystem, Currency } from './types'
 
 const BLANK: OwnCompany = { id: '', form: 'fop', name: '', code: '', vatCode: '', address: '', director: '', tax: 'single2', vat: false, retail: false, otherIncome: { year: 0, amount: 0 }, isDefault: false, accounts: [] }
 
@@ -177,43 +177,57 @@ function Form({ company, first, income }: { company: OwnCompany | null; first: b
 
 function Accounts({ value, errors, left, onLeave, onChange }: { value: CompanyAccount[]; errors: Record<string, string>; left: Set<string>; onLeave: (key: string) => () => void; onChange: (a: CompanyAccount[]) => void }) {
   const remove = (id: string) => {
-    const rest = value.filter((a) => a.id !== id)
-    onChange(rest.some((a) => a.isMain) ? rest : rest.map((a, i) => ({ ...a, isMain: i === 0 })))
+    onChange(withMains(value.filter((a) => a.id !== id)))
   }
+  const change = (id: string, p: Partial<CompanyAccount>) => onChange(withMains(value.map((a) => (a.id === id ? { ...a, ...p } : a))))
   return (
     <NomCard
       title="Рахунки"
       actions={
-        <Button variant="ghost" size="sm" onClick={() => onChange([...value, { id: crypto.randomUUID(), iban: '', isMain: !value.length }])}>
+        <Button variant="ghost" size="sm" onClick={() => onChange(withMains([...value, { id: crypto.randomUUID(), iban: '', currency: 'UAH', isMain: false }]))}>
           <Plus />
           Додати
         </Button>
       }
     >
       {!value.length && <span className="text-[13px] text-muted-foreground">Немає</span>}
-      <RadioGroup className="gap-2.5" value={value.find((a) => a.isMain)?.id ?? ''} onValueChange={(id) => onChange(value.map((a) => ({ ...a, isMain: a.id === id })))}>
+      <div className="flex flex-col gap-2.5 phone:gap-4">
         {value.map((a) => {
           const error = left.has(a.id) ? errors[a.id] : undefined
           const bank = bankOf(cleanIban(a.iban))
           return (
-            <div key={a.id} className="flex items-start gap-2">
-              <Field label="IBAN" error={error} className="flex-1">
-                <div className="relative">
-                  <Input className="mono pr-32" value={formatIban(a.iban)} placeholder="UA…" aria-label="IBAN" aria-invalid={error ? true : undefined} onBlur={onLeave(a.id)} onChange={(x) => onChange(value.map((y) => (y.id === a.id ? { ...y, iban: cleanIban(x.target.value).slice(0, 29) } : y)))} />
-                  {bank && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">{bank}</span>}
-                </div>
+            <div key={a.id} className="flex items-start gap-2 phone:flex-wrap">
+              <Field label={bank ? `IBAN · ${bank}` : 'IBAN'} error={error} className="min-w-0 flex-1 phone:basis-full">
+                <Input className="mono" value={formatIban(a.iban)} placeholder="UA…" aria-label="IBAN" aria-invalid={error ? true : undefined} onBlur={onLeave(a.id)} onChange={(x) => change(a.id, { iban: cleanIban(x.target.value).slice(0, 29) })} />
               </Field>
-              <label className="mt-2 flex h-10 cursor-pointer items-center gap-2 px-2 text-[13px]">
-                <RadioGroupItem value={a.id} />
-                Основний
-              </label>
-              <Button variant="ghost" size="icon-lg" className="mt-2" aria-label="Видалити рахунок" onClick={() => remove(a.id)}>
+              <Field label="Валюта" className="w-20 flex-none">
+                <Select value={currencyOf(a)} onValueChange={(v) => change(a.id, { currency: v as Currency, isMain: false })}>
+                  <SelectTrigger className="w-full" aria-label="Валюта">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CURRENCIES.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {CURRENCY_SIGN[c]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+              {/* a group of its own: every currency has a main account */}
+              <RadioGroup className="flex-none" value={a.isMain ? a.id : ''} onValueChange={() => onChange(value.map((x) => (currencyOf(x) === currencyOf(a) ? { ...x, isMain: x.id === a.id } : x)))}>
+                <label className="mt-2 flex h-10 cursor-pointer items-center gap-2 px-2 text-[13px]">
+                  <RadioGroupItem value={a.id} />
+                  Основний
+                </label>
+              </RadioGroup>
+              <Button variant="ghost" size="icon-lg" className="mt-2 phone:ml-auto" aria-label="Видалити рахунок" onClick={() => remove(a.id)}>
                 <Trash2 />
               </Button>
             </div>
           )
         })}
-      </RadioGroup>
+      </div>
     </NomCard>
   )
 }

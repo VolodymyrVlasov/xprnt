@@ -17,6 +17,7 @@ from src.models.order import IssuedForms, OrderPayments, Orders
 from src.models.staff import Branches, OwnCompanies
 from src.models.user import Users
 from src.schemas.order import DocRow, IssuedInput
+from src.services.own_companies import by_preference
 from src.services import queue, terms
 from src.services.access import aware, full_name, utcnow
 from src.services.clients import phone_of
@@ -137,7 +138,12 @@ def seller_out(c: OwnCompanies, phone: str, offer: set[str]) -> dict[str, Any]:
         "signerPost": "ФОП" if fop else "Директор",
         "signer": " ".join(reversed(c.name.split()[:2])) if fop else c.director,
         "offer": str(c.id) in offer,
-        "accounts": [a["iban"] for a in sorted(c.accounts, key=lambda a: not a["isMain"])],
+        "accounts": list(dict.fromkeys(a["iban"] for a in by_preference(c.accounts))),
+        # only those that are not hryvnia alone
+        "currencies": {
+            a["iban"]: [x.get("currency") or "UAH" for x in by_preference(c.accounts) if x["iban"] == a["iban"]]
+            for a in c.accounts if (a.get("currency") or "UAH") != "UAH"
+        },
         "missing": missing_of(c),
     }
 
