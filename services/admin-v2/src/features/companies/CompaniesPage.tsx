@@ -40,7 +40,7 @@ export function CompaniesPage() {
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button onClick={() => navigate('/system/companies/new')}>
+        <Button size="main" onClick={() => navigate('/system/companies/new')}>
           <Plus />
           Додати компанію
         </Button>

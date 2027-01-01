@@ -3,9 +3,10 @@ import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
-import { Button } from '@/components/ui/button'
+
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -43,14 +44,15 @@ function NewEmployee({ data }: { data: EmployeesState }) {
   const [e, setE] = useState(initial)
   const leaving = useRef(false)
   const up = (p: Partial<typeof e>) => setE((x) => ({ ...x, ...p }))
-  const submit = () =>
+  const close = () => void navigate('/system/employees')
+  const submit = (stop: boolean) =>
     save.mutate(
       { id: 'new', body: e },
       {
         onSuccess: (saved) => {
           toast.success(`${fullName(saved)}: збережено`)
           leaving.current = true
-          navigate(`/system/employees/${saved.id}`, { replace: true })
+          navigate(stop ? '/system/employees' : `/system/employees/${saved.id}`, { replace: !stop })
         },
         onError: (x) => toast.error('Не вдалося зберегти', { description: x instanceof ApiError ? x.detail : undefined }),
       },
@@ -63,12 +65,7 @@ function NewEmployee({ data }: { data: EmployeesState }) {
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button disabled={e === initial || missingIn(e, multi) !== null || save.isPending} onClick={submit}>
-          Додати
-        </Button>
-        <Button variant="outline" onClick={() => navigate('/system/employees')}>
-          Скасувати
-        </Button>
+        <DocActions dirty={e !== initial} create canSave={missingIn(e, multi) === null} busy={save.isPending} onSave={submit} onClose={close} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto phone:flex-none">
         <div className="max-w-[560px]">

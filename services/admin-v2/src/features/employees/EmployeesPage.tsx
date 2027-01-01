@@ -65,7 +65,7 @@ function People({ data, tabs }: { data: EmployeesState; tabs: React.ReactNode })
   return (
     <>
       <div className="flex min-h-9 items-center gap-2 phone:flex-wrap">
-        <Button onClick={() => navigate('/system/employees/new')}>
+        <Button size="main" onClick={() => navigate('/system/employees/new')}>
           <Plus />
           Додати працівника
         </Button>

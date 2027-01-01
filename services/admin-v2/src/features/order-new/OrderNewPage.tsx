@@ -39,6 +39,7 @@ import type { OrderBranches } from '@/features/production/types'
 import { now } from '@/lib/clock'
 import { formatMoney } from '@/lib/format'
 import { CAPABILITIES } from '@/lib/permissions'
+import { useCloseHandler } from '@/lib/useCloseHandler'
 import { cn } from '@/lib/utils'
 import type { Order, SalesChannel } from '@/types'
 
@@ -148,7 +149,8 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
     if (!ownDeadline) form.setValue('deadline', nearest)
   }, [form, nearest, ownDeadline])
 
-  const cancel = () => (dirty ? setConfirmClose(true) : navigate(-1))
+  const cancel = () => (dirty ? setConfirmClose(true) : navigate('/orders'))
+  useCloseHandler(cancel)
 
   // Esc on the form = «Скасувати» (mega-menus and dialogs handle their own Esc first)
   useEffect(() => {
@@ -323,11 +325,11 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
 
   return (
     <>
-      {/* actions row: «Оформити замовлення» is the leftmost primary button */}
+      {/* actions row: «Оформити» is the leftmost primary button */}
       <div className="flex min-h-9 flex-none items-center gap-2 phone:flex-wrap">
-        <Button onClick={() => void submit(false)} disabled={busy !== null || !canPlace} title={canPlace ? undefined : `Заповніть: ${checklist.filter((c) => !c.ok).map((c) => c.label).join(', ')}`} aria-busy={busy === 'place' || undefined}>
+        <Button size="main" onClick={() => void submit(false)} disabled={busy !== null || !canPlace} title={canPlace ? undefined : `Заповніть: ${checklist.filter((c) => !c.ok).map((c) => c.label).join(', ')}`} aria-busy={busy === 'place' || undefined}>
           {busy === 'place' ? <LoaderCircle className="animate-spin" /> : <Check />}
-          {busy === 'place' ? 'Оформлюємо…' : 'Оформити замовлення'}
+          {busy === 'place' ? 'Оформлюємо…' : 'Оформити'}
         </Button>
         <Button variant="outline" onClick={saveQuote} disabled={busy !== null || left.length > 0}>
           {busy === 'quote' ? <LoaderCircle className="animate-spin" /> : <CalculatorIcon />}
@@ -457,7 +459,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
               onClick={() => {
                 setConfirmClose(false)
                 form.reset(DEFAULTS)
-                navigate(-1)
+                navigate('/orders')
               }}
             >
               Закрити

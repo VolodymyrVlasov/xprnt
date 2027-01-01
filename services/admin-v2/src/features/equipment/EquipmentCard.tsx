@@ -1,8 +1,9 @@
-import { Check, CircleAlert, Copy, History, LayoutGrid, Plus, Upload, X } from 'lucide-react'
+import { CircleAlert, Copy, History, LayoutGrid, Plus, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
@@ -79,6 +80,8 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
   const [errors, setErrors] = useState<DraftErrors>({})
   const [history, setHistory] = useState(false)
   const leaving = useRef(false)
+  /** «Зберегти і закрити»: also after the question about moving to another branch */
+  const closing = useRef(false)
   const up = (p: Partial<EquipmentDraft>) => setD((x) => ({ ...x, ...p }))
   usePageTitle(d.name.trim() || (isNew ? 'Нове обладнання' : null))
 
@@ -100,21 +103,21 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
     const e = validateDraft(d)
     setErrors(e)
     if (Object.keys(e).length) return toast.error('Перевірте поля картки')
-    save.mutate(
-      { id: detail?.id ?? null, body: fromDraft(d), move },
-      {
-        onSuccess: (res) => {
-          setMoving(null)
-          toast.success(isNew ? `«${res.name}» додано` : `«${res.name}» збережено`)
-          if (isNew) {
-            leaving.current = true
-            navigate(`/workshop/equipment/${res.id}`, { replace: true })
-          }
-        },
-        onError: (err) => {
-          if (err instanceof ApiError && err.status === 409 && !move) return setMoving(err.detail)
-          toast.error('Не вдалося зберегти', { description: err instanceof ApiError ? err.detail : undefined })
-        },
+    save.mutateAsync({ id: detail?.id ?? null, body: fromDraft(d), move }).then(
+      (res) => {
+        setMoving(null)
+        toast.success(isNew ? `«${res.name}» додано` : `«${res.name}» збережено`)
+        if (closing.current) {
+          leaving.current = true
+          close()
+        } else if (isNew) {
+          leaving.current = true
+          navigate(`/workshop/equipment/${res.id}`, { replace: true })
+        }
+      },
+      (err) => {
+        if (err instanceof ApiError && err.status === 409 && !move) return setMoving(err.detail)
+        toast.error('Не вдалося зберегти', { description: err instanceof ApiError ? err.detail : undefined })
       },
     )
   }
@@ -130,26 +133,24 @@ function CardForm({ detail, folderId }: { detail: EquipmentDetail | null; folder
       },
     )
 
-  const cancel = () => {
-    if (isNew) return navigate('/workshop/equipment')
-    setD(initial)
-    setErrors({})
-  }
+  const close = () => void navigate('/workshop/equipment')
 
   return (
     <>
       {/* ---- action row ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {access.canEdit && (
-          <>
-            <Button onClick={() => submit()} disabled={!canSave || save.isPending}>
-              <Check />
-              Зберегти
-            </Button>
-            <Button variant="ghost" onClick={cancel}>
-              Скасувати
-            </Button>
-          </>
+          <DocActions
+            dirty={dirty}
+            create={isNew}
+            canSave={canSave}
+            busy={save.isPending}
+            onClose={close}
+            onSave={(stop) => {
+              closing.current = stop
+              submit()
+            }}
+          />
         )}
         <div className="ml-auto flex items-center gap-1">
           <IconAction

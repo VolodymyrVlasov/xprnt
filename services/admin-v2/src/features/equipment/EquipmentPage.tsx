@@ -143,7 +143,7 @@ export function EquipmentPage() {
       {/* ---- action row ---- */}
       <div className="flex min-h-9 flex-wrap items-center gap-2">
         {access.canEdit && (
-          <Button onClick={() => navigate(`/workshop/equipment/new${folderId ? `?folderId=${folderId}` : ''}`)}>
+          <Button size="main" onClick={() => navigate(`/workshop/equipment/new${folderId ? `?folderId=${folderId}` : ''}`)}>
             <Plus />
             Нове обладнання
           </Button>

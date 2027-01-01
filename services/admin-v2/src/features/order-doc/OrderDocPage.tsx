@@ -288,9 +288,9 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
       {/* ---- action row: state buttons · stepper · icons ---- */}
       <div className="flex min-h-9 flex-none items-center gap-4 phone:flex-wrap phone:gap-x-2 phone:gap-y-3">
         {!accepted && caps.canEditOrder ? (
-          <Button onClick={accept} disabled={busy} className="w-[200px]">
+          <Button size="main" onClick={accept} disabled={busy}>
             <UserCheck />
-            Прийняти замовлення
+            Прийняти
           </Button>
         ) : doc.view_only ? (
           <span className="inline-flex h-9 flex-none items-center gap-2 rounded-md bg-muted px-3 text-[13px] text-muted-foreground">

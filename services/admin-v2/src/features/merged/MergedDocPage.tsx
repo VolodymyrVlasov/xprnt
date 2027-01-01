@@ -100,7 +100,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
         <div className="flex flex-none items-center gap-2">
           {isOpen && (
             <>
-              <Button disabled={doc.due <= 0} onClick={() => setDialog('invoice')}>
+              <Button size="main" disabled={doc.due <= 0} onClick={() => setDialog('invoice')}>
                 <ReceiptText />
                 Виставити рахунок
               </Button>
@@ -112,7 +112,7 @@ function MergedDocument({ doc }: { doc: MergedView }) {
           )}
           {(doc.state === 'invoiced' || doc.state === 'partial') && (
             <>
-              <Button onClick={() => setDialog('pay')}>
+              <Button size="main" onClick={() => setDialog('pay')}>
                 <Landmark />
                 Внести оплату
               </Button>
