@@ -1,9 +1,10 @@
-import { ArrowLeft, Ban, Check, CircleAlert, Download, FileText, Pencil, Printer, RotateCcw, Save, Send, Trash2, Undo2, Upload } from 'lucide-react'
+import { ArrowLeft, Ban, Check, CircleAlert, Download, FileText, Pencil, Printer, RotateCcw, Send, Trash2, Undo2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
+import { DocActions } from '@/components/shared/DocActions'
 import { HistorySheet } from '@/components/shared/HistorySheet'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -82,9 +83,15 @@ function ContractDocument({ c }: { c: ContractView }) {
   const draft = c.state === 'draft'
   const value = form.value!
   const wrong = termsError(value.terms, value.date) ?? (/^\d+\/\d{4}$/.test(value.number) ? null : 'Номер договору: 22/2026')
-  const save = () => {
+  const save = (stop: boolean) => {
     const { buyerName: _, ...patch } = value
-    return act('Не збережено', writes.patch(c.id, patch satisfies ContractPatch), () => (form.reset(), toast.success('Збережено')))
+    return act('Не збережено', writes.patch(c.id, patch satisfies ContractPatch), () => {
+      form.reset()
+      toast.success('Збережено')
+      if (!stop) return
+      passing.current = true
+      void go('/clients/contracts')
+    })
   }
   const fill = (p: Problem) =>
     void go({ seller: `/system/companies/${c.sellerId}`, buyer: `/clients/${c.buyerKind}/${c.buyerId}`, office: '/system/settings/contracts', places: `/clients/contracts/${c.id}/text`, words: `/clients/contracts/${c.id}/text` }[p.kind])
@@ -101,21 +108,16 @@ function ContractDocument({ c }: { c: ContractView }) {
     <>
       <div className="flex min-h-9 flex-none items-center gap-4">
         <div className="flex flex-none items-center gap-2">
+          {!a && draft && <DocActions dirty={form.dirty} canSave={!wrong} busy={busy} onSave={(stop) => void save(stop)} onClose={() => void go('/clients/contracts')} />}
           {doc.state === 'draft' && (
-            <Button disabled={form.dirty || doc.problems.length > 0} title={form.dirty ? 'Спершу збережіть зміни' : doc.problems[0]?.text} onClick={() => setDialog('send')}>
+            <Button variant={!a && draft ? 'outline' : 'default'} size={!a && draft ? 'default' : 'main'} disabled={form.dirty || doc.problems.length > 0} title={form.dirty ? 'Спершу збережіть зміни' : doc.problems[0]?.text} onClick={() => setDialog('send')}>
               <Send />
               Надіслати на підпис
             </Button>
           )}
-          {!a && draft && (
-            <Button variant="outline" disabled={!form.dirty || Boolean(wrong) || busy} onClick={() => void save()}>
-              <Save />
-              Зберегти
-            </Button>
-          )}
           {doc.state === 'sent' && (
             <>
-              <Button onClick={() => setDialog('sign')}>
+              <Button size="main" onClick={() => setDialog('sign')}>
                 <Check />
                 Підписано
               </Button>

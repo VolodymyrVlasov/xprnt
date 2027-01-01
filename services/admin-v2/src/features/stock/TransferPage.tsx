@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
@@ -60,7 +61,7 @@ function Draft({ doc }: { doc: TransferView | null }) {
   const navigate = useNavigate()
   const scope = useBranchScope()
   const { saveTransfer, deleteDraft } = useStockWrites()
-  const [init] = useState(() => ({
+  const [init, setInit] = useState(() => ({
     from: doc?.branchId ?? scope.branchId ?? '',
     to: doc?.toBranchId ?? '',
     comment: doc?.comment ?? '',
@@ -87,23 +88,31 @@ function Draft({ doc }: { doc: TransferView | null }) {
     })
     setBusy(false)
   }
-  const save = (send: boolean) => {
-    let number = ''
-    void run(send ? 'Не відправлено' : 'Чернетку не збережено', saveTransfer(doc?.id ?? null, { fromBranchId: form.from, toBranchId: form.to, comment: form.comment, lines, send }).then((r) => (number = r.number)), () => (send ? `${number} відправлено` : `Чернетку ${number} збережено`))
+  /** `stay` — «Зберегти»: the draft is written and stays open */
+  const save = async (send: boolean, stay = false) => {
+    const body = { fromBranchId: form.from, toBranchId: form.to, comment: form.comment, lines, send }
+    if (!stay) {
+      let number = ''
+      return run(send ? 'Не відправлено' : 'Чернетку не збережено', saveTransfer(doc?.id ?? null, body).then((r) => (number = r.number)), () => (send ? `${number} відправлено` : `Чернетку ${number} збережено`))
+    }
+    setBusy(true)
+    await attempt('Чернетку не збережено')(saveTransfer(doc?.id ?? null, body), (r) => {
+      toast.success(`Чернетку ${r.number} збережено`)
+      setInit(form)
+      if (doc) return
+      passing.current = true
+      void navigate(`/stock/transfers/${encodeURIComponent(r.id)}`, { replace: true })
+    })
+    setBusy(false)
   }
   return (
     <>
       <LeaveGuard dirty={form !== init} passing={passing} name={doc ? `Переміщення ${doc.number}` : 'Нове переміщення'} />
       <div className="flex min-h-9 flex-none items-center gap-2">
-        <Button disabled={busy || !good} onClick={() => save(true)}>
+        <DocActions dirty={form !== init} create={!doc} canSave={Boolean(form.from && form.to) && lines.length > 0} busy={busy} onSave={(stop) => void save(false, !stop)} onClose={() => void navigate('/stock')} />
+        <Button variant="outline" disabled={busy || !good} onClick={() => void save(true)}>
           <Send />
           Відправити
-        </Button>
-        <Button variant="outline" disabled={busy || !form.from || !form.to || !lines.length} onClick={() => save(false)}>
-          Зберегти чернетку
-        </Button>
-        <Button variant="ghost" onClick={() => void navigate('/stock')}>
-          Скасувати
         </Button>
         <DocBadge state="draft" />
         {doc && (

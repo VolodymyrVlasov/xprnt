@@ -3,10 +3,11 @@ import { useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { TimeInput } from '@/components/shared/TimeInput'
-import { Button } from '@/components/ui/button'
+
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -55,15 +56,16 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
   const dirty = JSON.stringify(b) !== JSON.stringify(initial)
   const wrongHours = hoursError(b.hours)
   const ready = b.name.trim() !== '' && b.address.trim() !== '' && !wrongHours && [b.phone, b.messengerPhone].every((p) => !p || phoneValid(p))
-  const submit = () =>
+  const close = () => void navigate('/system/branches')
+  const submit = (stop: boolean) =>
     save.mutate(
       { id: branch?.id ?? 'new', body: b },
       {
         onSuccess: (saved) => {
           toast.success(`Філія «${saved.name}»: збережено`)
-          if (branch) return
+          if (branch && !stop) return
           passing.current = true
-          navigate(`/system/branches/${saved.id}`, { replace: true })
+          navigate(stop ? '/system/branches' : `/system/branches/${saved.id}`, { replace: !stop })
         },
         onError: (x) => toast.error('Не вдалося зберегти', { description: x instanceof ApiError ? x.detail : undefined }),
       },
@@ -84,12 +86,7 @@ function Form({ branch, others }: { branch: Branch | null; others: Branch[] }) {
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button disabled={!dirty || !ready || save.isPending} onClick={submit}>
-          {branch ? 'Зберегти' : 'Додати'}
-        </Button>
-        <Button variant="outline" disabled={!dirty && Boolean(branch)} onClick={() => (branch ? setB(initial) : navigate('/system/branches'))}>
-          Скасувати
-        </Button>
+        <DocActions dirty={dirty} create={!branch} canSave={ready} busy={save.isPending} onSave={submit} onClose={close} />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] phone:grid-cols-1 items-start gap-[14px]">

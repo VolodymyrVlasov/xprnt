@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { Segmented } from '@/components/shared/Segmented'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
@@ -152,7 +153,7 @@ function Editor({ id, initial, side, ix }: { id: string | null; side: ShirtSide 
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 
-  const save = async () => {
+  const save = async (stop: boolean) => {
     setBusy(true)
     try {
       const t = id ? await saveGarment(id, draft) : await createGarment(draft)
@@ -160,9 +161,9 @@ function Editor({ id, initial, side, ix }: { id: string | null; side: ShirtSide 
       setDraft(toInput(t))
       qc.setQueryData<GarmentTemplate[]>(garmentKeys.all, (all) => all && (id ? all.map((x) => (x.id === t.id ? t : x)) : [...all, t]))
       toast.success('Лекало збережено')
-      if (!id) {
+      if (stop || !id) {
         leaving.current = true
-        navigate(`${LIST}/${t.id}`, { replace: true })
+        navigate(stop ? LIST : `${LIST}/${t.id}`, { replace: !stop })
       }
     } catch (e) {
       toast.error('Не вдалося зберегти', { description: e instanceof ApiError ? e.detail : undefined })
@@ -189,13 +190,8 @@ function Editor({ id, initial, side, ix }: { id: string | null; side: ShirtSide 
   return (
     <>
       <div className="flex min-h-9 flex-none items-center gap-2">
-        <Button onClick={() => void save()} disabled={busy || Boolean(wrong) || (Boolean(id) && !dirty)} title={wrong ?? undefined}>
-          {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
-          Зберегти
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => (id && dirty ? setDraft(base) : navigate(LIST))}>
-          Скасувати
-        </Button>
+        <DocActions dirty={dirty} create={!id} canSave={!wrong} busy={busy} onSave={(stop) => void save(stop)} onClose={() => void navigate(LIST)} />
+        {wrong && <span className="text-[13px] text-destructive">{wrong}</span>}
         {id && (
           <div className="ml-auto flex items-center gap-1">
             <Button variant="ghost" size="icon" aria-label="Дублювати лекало" title="Дублювати лекало" disabled={busy} onClick={() => navigate(`${LIST}/new?from=${id}`)}>

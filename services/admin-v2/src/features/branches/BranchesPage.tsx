@@ -50,7 +50,7 @@ export function BranchesPage() {
   return (
     <>
       <div className="flex min-h-9 items-center gap-2">
-        <Button onClick={() => navigate('/system/branches/new')}>
+        <Button size="main" onClick={() => navigate('/system/branches/new')}>
           <Plus />
           Додати філію
         </Button>

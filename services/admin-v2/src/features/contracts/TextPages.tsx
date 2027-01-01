@@ -1,9 +1,10 @@
-import { ArrowLeft, CircleAlert, Download, GitCompare, GripVertical, Plus, Printer, Save, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, CircleAlert, Download, GitCompare, GripVertical, Plus, Printer, Trash2, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
+import { DocActions } from '@/components/shared/DocActions'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -92,7 +93,7 @@ function useLater<T>(value: T, ms: number): T {
 }
 
 /** sections · clauses · how it looks (Offer-Edit) */
-function Editor({ saved, url, kind, title, back, backLabel, offerVersion }: Props & { saved: TextView }) {
+function Editor({ saved, url, kind, title, back, offerVersion }: Props & { saved: TextView }) {
   const go = useNavigate()
   const writes = useContractWrites()
   const [list, setList] = useState(() => toEdited(saved.sections))
@@ -146,29 +147,28 @@ function Editor({ saved, url, kind, title, back, backLabel, offerVersion }: Prop
     setList((l) => l.filter((s) => s.id !== id))
     setId((list[index + 1] ?? list[index - 1]).id)
   }
-  const save = async () => {
+  const save = async (stop: boolean) => {
     setBusy(true)
-    await attempt('Не збережено')(writes.saveText(url, sections), () => toast.success('Збережено'))
+    await attempt('Не збережено')(writes.saveText(url, sections), () => {
+      toast.success('Збережено')
+      if (!stop) return
+      passing.current = true
+      void go(back)
+    })
     setBusy(false)
   }
 
   return (
     <>
       <div className="flex min-h-9 flex-none items-center gap-2">
+        <DocActions dirty={dirty} canSave={!nameless} busy={busy} onSave={(stop) => void save(stop)} onClose={() => void go(back)} />
+        {nameless && <span className="text-[13px] text-destructive">Є розділ без назви або тексту</span>}
         {offerVersion !== undefined && (
-          <Button disabled={dirty || saved.problems.length > 0} title={dirty ? 'Спершу збережіть зміни' : saved.problems[0]?.text} onClick={() => setDialog('publish')}>
+          <Button variant="outline" disabled={dirty || saved.problems.length > 0} title={dirty ? 'Спершу збережіть зміни' : saved.problems[0]?.text} onClick={() => setDialog('publish')}>
             <Upload />
             Опублікувати
           </Button>
         )}
-        <Button variant={offerVersion === undefined ? 'default' : 'outline'} disabled={!dirty || nameless || busy} title={nameless ? 'Є розділ без назви або тексту' : undefined} aria-busy={busy || undefined} onClick={() => void save()}>
-          <Save />
-          Зберегти
-        </Button>
-        <Button variant="ghost" onClick={() => void go(back)}>
-          <ArrowLeft />
-          {backLabel}
-        </Button>
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="icon" aria-label="Друкувати" title="Друкувати" onClick={() => print()}>
             <Printer />

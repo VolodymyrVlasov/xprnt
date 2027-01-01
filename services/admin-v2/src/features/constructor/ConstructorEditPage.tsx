@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Check, CircleAlert, Columns3, Copy, History, LoaderCircle, Plus, Smartphone, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react'
+import { Check, CircleAlert, Columns3, Copy, History, Plus, Smartphone, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { DocActions } from '@/components/shared/DocActions'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
@@ -203,7 +204,9 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
 
   const refresh = () => qc.invalidateQueries({ queryKey: productKeys.all })
 
-  const save = async () => {
+  const close = () => void navigate('/catalog/constructor')
+
+  const save = async (stop: boolean) => {
     setBusy(true)
     const { imageUrl, ...product } = draft
     try {
@@ -212,7 +215,8 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
         toast.success(`«${r.product.name}» створено`, { description: 'Виріб збережено як чернетку' })
         void refresh()
         leaving.current = true
-        navigate(`/catalog/constructor/${r.product.id}?tab=${tab}`, { replace: true })
+        if (stop && !r.validation?.errors.length) close()
+        else navigate(`/catalog/constructor/${r.product.id}?tab=${tab}`, { replace: true })
         return
       }
       const r = await saveProduct(product)
@@ -228,6 +232,10 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
       } else {
         setValidation(v?.warnings.length ? v : null)
         toast.success('Виріб збережено', { description: 'Зміни не впливають на вже створені замовлення' })
+        if (stop) {
+          leaving.current = true
+          close()
+        }
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
@@ -238,12 +246,6 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
     } finally {
       setBusy(false)
     }
-  }
-
-  const cancel = () => {
-    if (isNew || !dirty) return navigate('/catalog/constructor')
-    setDraft(structuredClone(base))
-    setNameError(null)
   }
 
   const duplicate = async () => {
@@ -276,13 +278,7 @@ function Editor({ initial, ix, templates, categories }: { initial: ProductDetail
     <>
       {/* ---- action row: only the status badge, the status itself is changed in «Основне» */}
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button onClick={save} disabled={!canSave}>
-          {busy ? <LoaderCircle className="animate-spin" /> : <Check />}
-          {busy ? 'Зберігаємо…' : 'Зберегти'}
-        </Button>
-        <Button variant="ghost" disabled={busy} onClick={cancel}>
-          Скасувати
-        </Button>
+        <DocActions dirty={dirty} create={isNew} canSave={canSave} busy={busy} onSave={(stop) => void save(stop)} onClose={close} />
         <div role="radiogroup" aria-label="Режим редактора" className="ml-2 inline-flex h-9 items-center gap-0.5 rounded-lg bg-muted p-[3px]">
           <ModeButton on={mode === 'constructor'} icon={SlidersHorizontal} label="Конструктор" onClick={() => setParam('mode', null)} />
           <ModeButton on={mode === 'desktop'} icon={Columns3} label="Десктоп" disabled={!hasTemplate} onClick={() => setParam('mode', 'desktop')} />
