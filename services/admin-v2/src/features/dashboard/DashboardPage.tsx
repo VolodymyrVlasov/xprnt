@@ -1,4 +1,4 @@
-import { CircleAlert, LayoutDashboard, PanelRight, Settings } from 'lucide-react'
+import { CircleAlert, PanelRight, Settings } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -8,34 +8,39 @@ import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCurrentUser } from '@/features/auth/authStore'
+import { CartRail } from '@/features/products/CartRail'
 import { ApiError } from '@/lib/api'
 import { now } from '@/lib/clock'
 import { formatLongDate } from '@/lib/format'
-import { CAPABILITIES, ROLE_LABEL } from '@/lib/permissions'
+import { notImplemented } from '@/lib/notImplemented'
+import { canAccessPath, CAPABILITIES, ROLE_LABEL } from '@/lib/permissions'
 import type { DashboardWidget, WidgetId, WidgetWidth } from '@/types'
 
 import { useDashboardLayout, useResetDashboardLayout, useSaveDashboardLayout } from './api'
 import { CustomizePanel } from './CustomizePanel'
+import { Home } from './Home'
 import { presetPeriod, usePeriodStore } from './period'
-import { AttentionWidget } from './widgets/AttentionWidget'
 import { ChannelsWidget } from './widgets/ChannelsWidget'
 import { FinanceWidget } from './widgets/FinanceWidget'
-import { OrdersWidget } from './widgets/OrdersWidget'
 import { RevenueWidget } from './widgets/RevenueWidget'
 import { ScheduleWidget } from './widgets/ScheduleWidget'
 import { TopWidget } from './widgets/TopWidget'
 import type { WidgetProps } from './widgets/types'
 import { normalizeLayout, sectionOf, type WidgetCategory, WIDGETS } from './widgetRegistry'
 
-const RENDER: Record<WidgetId, (p: WidgetProps) => React.ReactNode> = {
+/** the panel of the dashboard is a later stage; it stands beside «Кошик» */
+const FILTERS = { label: 'Фільтри й налаштування', onClick: () => notImplemented('Права панель «Фільтри й налаштування»') }
+
+/** these two are the top of the page now (`Home`): they are not placed, hidden or resized */
+const FIXED: WidgetId[] = ['attention', 'orders']
+
+const RENDER: Partial<Record<WidgetId, (p: WidgetProps) => React.ReactNode>> = {
   finance: (p) => <FinanceWidget {...p} />,
   revenue: (p) => <RevenueWidget {...p} />,
   top: (p) => <TopWidget {...p} />,
   channels: (p) => <ChannelsWidget {...p} />,
   schedule: (p) => <ScheduleWidget {...p} initialScope="day" />,
   schedule_week: (p) => <ScheduleWidget {...p} initialScope="week" />,
-  attention: (p) => <AttentionWidget {...p} />,
-  orders: (p) => <OrdersWidget {...p} />,
 }
 
 const SECTION_LABEL: Record<WidgetCategory, string> = { analytics: 'Аналітика', aux: 'Допоміжні' }
@@ -66,7 +71,8 @@ export function DashboardPage() {
   const period = storedPeriod ?? presetPeriod('week')
 
   const widgets = normalizeLayout(role, draft ?? layout.data?.widgets ?? [])
-  const visible = widgets.filter((w) => !w.hidden)
+  const configurable = widgets.filter((w) => !FIXED.includes(w.id))
+  const visible = configurable.filter((w) => !w.hidden)
   const hasAnalytics = visible.some((w) => WIDGETS[w.id].category === 'analytics')
 
   const patch = (id: WidgetId, p: Partial<DashboardWidget>) => setDraft(widgets.map((w) => (w.id === id ? { ...w, ...p } : w)))
@@ -171,6 +177,8 @@ export function DashboardPage() {
         />
       )}
 
+      {!editing && <Home />}
+
       {/* Full-page error only without any layout; a failed refetch keeps the widgets (each shows its own error). */}
       {layout.isError && !layout.data ? (
         <section className="rounded-lg border bg-card">
@@ -187,33 +195,30 @@ export function DashboardPage() {
           </StateBlock>
         </section>
       ) : !layout.data ? (
-        <div className="grid grid-cols-3 gap-4 phone:grid-cols-1 phone:gap-3" aria-busy="true">
-          <Skeleton className="col-span-3 phone:col-span-1 h-[260px]" />
-          <Skeleton className="col-span-2 phone:col-span-1 h-[420px]" />
-          <Skeleton className="h-[420px]" />
-        </div>
-      ) : sections.length === 0 ? (
-        <section className="rounded-lg border bg-card">
-          <StateBlock className="min-h-[360px]" icon={<LayoutDashboard />} title="Усі віджети сховано" text="Увімкніть потрібні віджети в режимі налаштування." />
-        </section>
+        <Skeleton className="h-[260px]" />
       ) : (
         sections.map((s) => (
           <Fragment key={s.id}>
             <SectionLabel>{SECTION_LABEL[s.id]}</SectionLabel>
             <div className="grid grid-cols-3 gap-4 phone:grid-cols-1 phone:gap-3">
               {s.items.map((w) => (
-                <Fragment key={w.id}>{RENDER[w.id](widgetProps(w))}</Fragment>
+                <Fragment key={w.id}>{RENDER[w.id]?.(widgetProps(w))}</Fragment>
               ))}
             </div>
           </Fragment>
         ))
       )}
 
-      {!editing && <RightRail />}
+      {!editing &&
+        (canAccessPath(role, '/catalog/products') && caps.canSeePrices ? (
+          <CartRail tabs={[FILTERS]} />
+        ) : (
+          <RightRail />
+        ))}
       {editing && panelOpen && (
         <CustomizePanel
           role={role}
-          widgets={widgets}
+          widgets={configurable}
           onChange={patch}
           onMove={move}
           onClose={() => setPanelOpen(false)}

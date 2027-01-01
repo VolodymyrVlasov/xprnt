@@ -90,6 +90,8 @@ export interface NavItem {
   path: string
   icon: LucideIcon
   counter?: CounterKey
+  /** a section with rights of its own that has no line in the menu: it is a part of the dashboard */
+  hidden?: boolean
 }
 
 export interface NavGroup {
@@ -121,7 +123,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Каталоги',
     items: [
-      { key: 'products', label: 'Вироби', path: '/catalog/products', icon: Package },
+      { key: 'products', label: 'Вироби', path: '/catalog/products', icon: Package, hidden: true },
       { key: 'constructor', label: 'Конструктор виробів', path: '/catalog/constructor', icon: SlidersHorizontal },
       { key: 'nomenclature', label: 'Номенклатура', path: '/catalog/nomenclature', icon: List },
       { key: 'clients', label: 'Клієнти', path: '/clients', icon: Users },
@@ -162,8 +164,8 @@ const ALL = NAV_ITEMS.map((i) => i.key)
 export const DEFAULT_ACCESS: Record<Role, NavKey[]> = {
   admin: ALL,
   manager: ['dashboard', 'chats', 'orders', 'super_orders', 'cash', 'bank', 'products', 'clients', 'schedule', 'equipment', 'stock', 'profile', 'help'],
-  prepress: ['dashboard', 'chats', 'orders', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile', 'help'],
-  postpress: ['dashboard', 'chats', 'orders', 'schedule', 'equipment', 'stock', 'profile', 'help'],
+  prepress: ['dashboard', 'chats', 'orders', 'products', 'preflight', 'imposition', 'schedule', 'equipment', 'stock', 'profile', 'help'],
+  postpress: ['dashboard', 'chats', 'orders', 'products', 'schedule', 'equipment', 'stock', 'profile', 'help'],
 }
 
 /** what the signed-in person may do: the defaults with «Права доступу» of all the roles, see `applyRights` */
@@ -171,7 +173,7 @@ export const NAV_ACCESS: Record<Role, NavKey[]> = { ...DEFAULT_ACCESS }
 
 export function navGroupsFor(role: Role): NavGroup[] {
   const allowed = new Set(NAV_ACCESS[role])
-  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed.has(i.key)) })).filter(
+  return NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => allowed.has(i.key) && !i.hidden) })).filter(
     (g) => g.items.length > 0,
   )
 }
@@ -189,6 +191,12 @@ export function navItemForPath(pathname: string): NavItem | undefined {
   return NAV_ITEMS.filter((i) => pathname === i.path || pathname.startsWith(i.path + '/')).sort(
     (a, b) => b.path.length - a.path.length,
   )[0]
+}
+
+/** the line of the menu to light up on a page */
+export function menuKeyForPath(pathname: string): NavKey | undefined {
+  const item = navItemForPath(pathname)
+  return item?.hidden ? 'dashboard' : item?.key
 }
 
 export function canAccessPath(role: Role, pathname: string): boolean {

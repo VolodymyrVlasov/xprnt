@@ -13,7 +13,7 @@ import { WidgetCard, WidgetError, WidgetSkeleton } from './WidgetCard'
 const SHOWN = 8
 
 /** «Потребують уваги»: overdue in paid/execution/printing, preflight errors, unknown payments, unpaid. */
-export function AttentionWidget({ w, edit }: WidgetProps) {
+export function AttentionWidget({ w, edit }: Pick<WidgetProps, 'w' | 'edit'>) {
   const q = useAttention()
   const navigate = useNavigate()
 
@@ -48,7 +48,7 @@ export function AttentionWidget({ w, edit }: WidgetProps) {
                 const Icon = a.severity === 'error' ? CircleAlert : TriangleAlert
                 return (
                   <tr key={a.link ?? a.order_id}>
-                    <td className="m-l1">
+                    <td className="m-l1 whitespace-nowrap">
                       <Link to={a.order_number ? `/orders/${a.order_number}` : a.link!} className="mono no-underline hover:underline">
                         {a.order_number || 'Банк'}
                       </Link>

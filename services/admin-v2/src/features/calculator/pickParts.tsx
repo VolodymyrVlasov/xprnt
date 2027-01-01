@@ -28,7 +28,7 @@ export function CategoryButton({ icon: Icon, name, count, active, onClick }: { i
 
 export function RecentChip({ name, active, onClick }: { name: string; active?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-pressed={active} onClick={onClick} className={cn('inline-flex h-8 cursor-pointer items-center rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium hover:bg-accent', active && 'border-solid border-primary text-primary')}>
+    <button type="button" aria-pressed={active} onClick={onClick} className={cn('inline-flex h-8 flex-none cursor-pointer items-center whitespace-nowrap rounded-md border border-dashed border-input bg-background px-2.5 text-[13px] font-medium hover:bg-accent', active && 'border-solid border-primary text-primary')}>
       {name}
     </button>
   )
