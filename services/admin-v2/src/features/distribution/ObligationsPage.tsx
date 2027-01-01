@@ -14,7 +14,6 @@ import { type Column, JournalTable, Two } from '@/features/money/parts'
 import { Pick } from '@/features/settings/Pick'
 import { now } from '@/lib/clock'
 import { formatDate, plural } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 import { useFinanceWrites, useObligations, useSetup } from './api'
 import { CATEGORY_LABEL, dueAfter, options, PERIOD_LABEL, standing, sumText, ymd } from './model'
@@ -44,7 +43,7 @@ const columns = (setup: FinanceSetup | undefined): Column<Obligation, Col>[] => 
   { id: 'amount', label: 'Платіж', m: 'm-r1', width: 120, right: true, cell: (o) => sumText(o.amount) },
   { id: 'period', label: 'Періодичність', m: 'm-l2', width: 140, cell: (o) => PERIOD_LABEL[o.period] },
   { id: 'next', label: 'Наступний', m: 'm-r2', width: 120, cell: next },
-  { id: 'left', label: 'Борг або ціль', m: 'm-w3', width: 260, cell: (o) => <span className={cn('block truncate', progress(o) === '—' && 'phone:hidden')} title={progress(o)}>{progress(o)}</span> },
+  { id: 'left', label: 'Борг або ціль', m: 'm-w3', width: 260, cell: (o) => (progress(o) === '—' ? <span className="phone:hidden">—</span> : <Two a={progress(o).split(' · ')[0]} b={progress(o).split(' · ')[1]} />) },
   { id: 'payer', label: 'Хто платить', width: 140, cell: (o) => <span className="block truncate">{setup?.partners.find((p) => p.id === o.payerId)?.name ?? '—'}</span> },
   { id: 'rules', label: 'Коли бракує коштів', width: 160, cell: (o) => (o.canSkip ? 'можна пропустити' : o.canReduce ? 'можна зменшити' : '—') },
 ]

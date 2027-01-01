@@ -1,7 +1,7 @@
 """«Розподіл коштів»: distributions of the weeks and obligations; only new tables
 
 Revision ID: b2f6c81d4a97
-Revises: a7d4c9e15b32
+Revises: b5f1d27a94c3
 Create Date: 2027-01-02 00:40:00.000000
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'b2f6c81d4a97'
-down_revision: Union[str, None] = 'a7d4c9e15b32'
+down_revision: Union[str, None] = 'b5f1d27a94c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

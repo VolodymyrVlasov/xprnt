@@ -22,7 +22,7 @@ const week = (date: string) => {
   return formatRange(monday, addDays(monday, 6))
 }
 const COLS: Column<DistributionRow, Col>[] = [
-  { id: 'week', label: 'Тиждень', m: 'm-l1', width: 120, cell: (d) => <Two a={week(d.date)} b={formatDate(`${d.date}T00:00:00`)} /> },
+  { id: 'week', label: 'Тиждень', m: 'm-l1', width: 200, cell: (d) => <Two a={week(d.date)} b={formatDate(`${d.date}T00:00:00`)} /> },
   { id: 'total', label: 'Загалом', m: 'm-r1', width: 110, right: true, cell: (d) => <b className="font-semibold">{sumText(d.total)}</b> },
   { id: 'payments', label: 'Платежі', m: 'm-l2 m-lab', width: 110, right: true, cell: (d) => sumText(d.payments) },
   { id: 'payouts', label: 'Виплати партнерам', m: 'm-r2 m-lab', width: 150, right: true, cell: (d) => sumText(d.payouts) },

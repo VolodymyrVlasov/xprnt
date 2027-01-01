@@ -627,7 +627,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 |
 | c3f8a5d16e42 | a6122537576c | baf_* tables; empty columns of orders and receipts; checked on a filled base |
 | d4b9e2a7c513 | c3f8a5d16e42 | nom_items.description (head) |
-| b2f6c81d4a97 | a7d4c9e15b32 | fund_distributions, fund_obligations; new tables only |
+| b2f6c81d4a97 | b5f1d27a94c3 | fund_distributions, fund_obligations; new tables only |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0
