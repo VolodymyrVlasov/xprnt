@@ -6,7 +6,7 @@
 import { addDays, format, parseISO } from 'date-fns'
 
 import { fullAddress } from '@/features/branches/model'
-import { codeLabel, missing, shortName } from '@/features/companies/model'
+import { byPreference, codeLabel, missing, shortName } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { bareNumber, buildSheet, dayOf, END_REASON, nextNumber, parseNumber, payText, places, ruleOf, serviceWords, type SheetSource, stateOn, termsError, termsOn, termValues, unknownVars, type Values, VARS_OF } from '@/features/contracts/model'
 import type { Addendum, Contract, ContractBuyer, ContractDraft, ContractFile, ContractPatch, ContractRow, ContractSettings, ContractState, ContractTemplate, ContractTemplateRow, ContractView, EndReason, OfferAcceptance, OfferDraft, OfferRow, OfferState, OfferVersion, Problem, SendChannel, Settlement, Signable, Terms, TextSection, TextView } from '@/features/contracts/types'
@@ -74,7 +74,7 @@ function officeValues(db: ContractDb): Values {
 }
 const fullName = (c: OwnCompany) => (c.form === 'fop' ? `Фізична особа-підприємець ${c.name}` : `ТОВ «${c.name}», від імені якого діє директор ${c.director || '[директор]'}`)
 const details = (c: OwnCompany) => {
-  const iban = (c.accounts.find((a) => a.isMain) ?? c.accounts[0])?.iban
+  const iban = byPreference(c.accounts)[0]?.iban
   return [shortName(c), `${codeLabel(c.form)} ${c.code || '[код]'}`, c.vat && `ІПН ${c.vatCode || '[ІПН]'}`, c.address || '[адреса]', `IBAN ${iban || '[рахунок]'}`].filter(Boolean).join(', ')
 }
 const buyerDetails = (b: Buyer) => {

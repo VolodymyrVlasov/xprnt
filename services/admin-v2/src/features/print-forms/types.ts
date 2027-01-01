@@ -1,3 +1,4 @@
+import type { Currency } from '@/features/companies/types'
 /**
  * «Друковані форми» (docs/admin-design/specs/34-print-forms.md): sheets for orders, super-orders, clients and
  * receipts. Mock contract, camelCase, ours until order-service has one.
@@ -29,6 +30,8 @@ export interface PrintSeller {
   offer: boolean
   /** the main one first */
   accounts: string[]
+  /** currencies of the accounts that are not hryvnia alone, by IBAN */
+  currencies?: Record<string, Currency[]>
   /** requisites that are not filled in */
   missing: string[]
 }

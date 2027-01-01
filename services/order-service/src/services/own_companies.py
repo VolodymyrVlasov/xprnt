@@ -50,14 +50,19 @@ def company_error(c) -> str | None:
         return f"Перевірте {'РНОКПП' if fop else 'ЄДРПОУ'}"
     if c.vat and c.vat_code and not re.fullmatch(r"\d{10}|\d{12}" if fop else r"\d{12}", c.vat_code):
         return f"ІПН: {'10 або 12 цифр' if fop else '12 цифр'}"
-    ibans = [a.iban for a in c.accounts]
-    if not all(iban_valid(i) for i in ibans):
+    if not all(iban_valid(a.iban) for a in c.accounts):
         return "Перевірте IBAN"
-    if len(set(ibans)) != len(ibans):
+    if len({(a.iban, a.currency) for a in c.accounts}) != len(c.accounts):
         return "Такий рахунок уже є"
-    if ibans and sum(a.is_main for a in c.accounts) != 1:
-        return "Виберіть основний рахунок"
+    if any(sum(a.is_main for a in c.accounts if a.currency == cur) != 1 for cur in {a.currency for a in c.accounts}):
+        return "Виберіть основний рахунок у кожній валюті"
     return None
+
+
+def by_preference(accounts: list[dict]) -> list[dict]:
+    """The accounts as the documents offer them: the hryvnia ones first, in a currency the main one first."""
+    order = ("UAH", "EUR", "USD")
+    return sorted(accounts, key=lambda a: (order.index(a.get("currency") or "UAH"), not a["isMain"]))
 
 
 def normalize(c) -> None:

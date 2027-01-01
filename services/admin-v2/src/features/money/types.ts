@@ -2,6 +2,7 @@
  * «Каса і Банк» (docs/admin-design/specs/33-cash-bank.md): payments, fiscal receipts, bank statements and the
  * connections of every own company. Mock contract, camelCase, ours until order-service has one.
  */
+import type { Currency } from '@/features/companies/types'
 import type { CursorPage, PaymentMethod } from '@/types'
 
 /** how the money came: `card` — the terminal, an app of monobank on a phone; `bank` — a transfer to the account (needs no receipt) */
@@ -150,6 +151,9 @@ export interface BankOperation {
   bank: BankId
   /** last digits of the account */
   account: string
+  /** an account in a currency: `amount` is the hryvnia equivalent, `foreignAmount` is what has come */
+  currency?: Currency
+  foreignAmount?: number | null
   documentNo: string
   at: string
   party: string
@@ -175,7 +179,7 @@ export interface BankAccount {
   /** last digits */
   account: string
   /** only the admin gets the sums, the server does not send them to anyone else */
-  sums?: { in: number; out: number; balance: number }
+  sums?: { in: number; out: number; /** hryvnia accounts */ balance: number; foreign?: Array<{ currency: Currency; balance: number }> }
 }
 
 /** a service pays for a day in one sum; its fee is what the statement says */
@@ -312,10 +316,21 @@ export interface Connection {
   /** yyyy-MM-dd, statements: operations from this day */
   from: string | null
   error: ServiceError | null
+  /** statements: the connected accounts */
+  accounts?: BankLink[]
+}
+/** an account the token of a bank opens */
+export interface BankLink {
+  /** «IBAN:currency» */
+  id: string
+  iban: string
+  currency: Currency
 }
 /** form of a connection; an empty key leaves the saved one */
 export interface NewConnection extends Pick<Connection, 'name' | 'test' | 'from' | 'account'> {
   key: string
+  /** statements: ids of the chosen accounts */
+  accounts?: string[]
 }
 export interface MoneyRules {
   receiptAfterLiqpay: boolean
