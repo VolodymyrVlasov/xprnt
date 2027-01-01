@@ -151,11 +151,19 @@ export function AdminDesigner({ d, settings, target, size, onSize, onClose, onDo
                       </IconButton>
                     </li>
                   ))}
+                  {frame?.file && (
+                    <li>
+                      <Button variant="ghost" size="sm" className="text-primary hover:text-primary" disabled={uploading} onClick={() => pickFile(frame.id)}>
+                        {uploading ? <LoaderCircle className="animate-spin" /> : <Upload />}
+                        Замінити макет
+                      </Button>
+                    </li>
+                  )}
                   {canAdd && (
                     <li>
                       <Button variant="ghost" size="sm" className="text-primary hover:text-primary" disabled={uploading} onClick={() => pickFile(null)}>
                         {uploading ? <LoaderCircle className="animate-spin" /> : <Plus />}
-                        Додати макет
+                        {objects.some((x) => x.type !== 'frame' || x.file) ? 'Ще нанесення' : 'Додати макет'}
                       </Button>
                     </li>
                   )}

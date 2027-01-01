@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { ArrowLeft, Banknote, Check, CircleAlert, Clock3, Eye, FilePlus2, Flag, Landmark, Link2, MessageSquare, Printer, ReceiptText, RefreshCw, Repeat, RotateCcw, Send, UserCheck } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
-import { ItemsCard } from '@/components/order/ItemsCard'
+import { ItemsCard, type ItemsCardHandle } from '@/components/order/ItemsCard'
 import { getContact, useBranches } from '@/components/order/requisites/api'
 import { BranchMega } from '@/components/order/requisites/BranchMega'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
@@ -36,6 +36,8 @@ import { MergedMega } from '@/features/merged/MergedMega'
 import { useMoneyWrites, useOrderMoney } from '@/features/money/api'
 import { attempt } from '@/features/money/form'
 import { PayDialog } from '@/features/money/PayDialog'
+import { ReplaceDialog } from '@/features/prepress/dialogs'
+import { canPrepress } from '@/features/prepress/model'
 import { ReceiptDialog } from '@/features/money/ReceiptDialog'
 import { ReturnDialog } from '@/features/money/ReturnDialog'
 import { BasisItems, type MoneyAction, PrintItems } from '@/features/orders/ActionMenus'
@@ -96,7 +98,7 @@ export function OrderDocPage() {
         <Skeleton className="w-full flex-1" />
       </div>
     )
-  return <OrderDocument doc={q.data} />
+  return <OrderDocument key={q.data.number} doc={q.data} />
 }
 
 function OrderDocument({ doc }: { doc: OrderDoc }) {
@@ -119,7 +121,13 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
   const [cancel, setCancel] = useState(false)
   const [notify, setNotify] = useState<{ event: MessageEvent; message: OrderMessage } | null>(null)
   const [reprint, setReprint] = useState(() => Boolean((location.state as { reprint?: boolean } | null)?.reprint) && stageIndex(doc.status) >= stageIndex('printed'))
-  const [chat, setChat] = useState(false)
+  // an order with messages opens with them on top, so nothing is missed
+  const [chat, setChat] = useState(() => {
+    const s = location.state as { reprint?: boolean; money?: MoneyAction } | null
+    return !s?.reprint && !s?.money && doc.comments.some((c) => !c.system)
+  })
+  const itemsRef = useRef<ItemsCardHandle>(null)
+  const [replacing, setReplacing] = useState<number | null>(null)
   const [quote, setQuote] = useState(false)
   const [basisOpen, setBasisOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -355,6 +363,7 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
           cells={cells}
           open={open}
           onOpenChange={setOpen}
+          onAdd={canEdit && !(inWork && !executor) ? () => itemsRef.current?.add() : undefined}
           right={
             !executor && (
               <Tooltip>
@@ -483,12 +492,19 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
         </MegaMenu>
 
         <ItemsCard
+          ref={itemsRef}
           items={doc.items}
           onChange={(xs) => void writes.items(xs as DocItem[]).catch((e: unknown) => toast.error('Вироби не збережено', { description: e instanceof ApiError ? e.detail : undefined }))}
           showPrices={caps.canSeePrices}
           editable={canEdit}
           locked={inWork && !executor}
           reportLinks={(i) => ({ preflight: `/preflight/${doc.number}-${i + 1}`, imposition: `/imposition/${doc.number}-${i + 1}` })}
+          replaceLayout={(it, i) =>
+            // the file may be changed until the printing starts; a design of the editor only before the work
+            canPrepress(rolesOf(user)) && !doc.view_only && stageIndex(doc.status) >= 0 && stageIndex(doc.status) < stageIndex('printing') && it.files.layout && !it.files.layouts
+              ? () => setReplacing(i)
+              : undefined
+          }
           renderRowExtra={(it) =>
             executor && stageIndex(doc.status) >= stageIndex('execution') ? (
               <button
@@ -593,6 +609,12 @@ function OrderDocument({ doc }: { doc: OrderDoc }) {
               toast.error('Передрук не створено', { description: e instanceof ApiError ? e.detail : undefined })
             }
           }}
+        />
+      )}
+      {replacing !== null && doc.items[replacing] && (
+        <ReplaceDialog
+          r={{ id: `${doc.number}-${replacing + 1}`, order: doc.number, client: doc.customer_name, item: doc.items[replacing].name, qty: doc.items[replacing].qty, unit: doc.items[replacing].unit, file: doc.items[replacing].files.layout ?? '' }}
+          onClose={() => setReplacing(null)}
         />
       )}
       <OrderBreakdownDialog />
