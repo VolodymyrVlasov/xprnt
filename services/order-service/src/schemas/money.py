@@ -170,4 +170,6 @@ class ConnectionInput(Camel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = ""
     test: bool = False
     account: Optional[BankId] = None
+    # a bank: the chosen accounts, «IBAN:currency»; `name` stays for one hryvnia account typed by hand
+    accounts: list[Annotated[str, StringConstraints(max_length=40)]] = Field(default_factory=list, max_length=20)
     from_: Optional[date] = Field(default=None, alias="from")

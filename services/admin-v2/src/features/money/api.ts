@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { api } from '@/lib/api'
 import type { CursorPage } from '@/types'
 
-import type { BankAccount, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target, Till } from './types'
+import type { BankAccount, BankLink, BankOperation, CompanyShift, MoneyRules, MoneySettings, NewConnection, OperationRow, OperationState, OperationView, OrderMoney, OrderReturn, Payment, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptState, ReceiptView, ServiceId, ShiftView, Target, Till } from './types'
 
 // ---------------------------------------------------------------- journal state (session)
 
@@ -173,6 +173,7 @@ export function useMoneyWrites() {
     saveRules: (b: MoneyRules) => settings(api.put<MoneySettings>('/payment-settings', b)),
     connect: (t: Till, s: ServiceId, b: NewConnection) => settings(api.put<MoneySettings>(servicePath(t, s), b)),
     disconnect: (t: Till, s: ServiceId) => settings(api.delete<MoneySettings>(servicePath(t, s))),
+    listAccounts: (t: Till, s: ServiceId, b: NewConnection) => api.post<{ accounts: Array<BankLink & { balance: number }> }>(servicePath(t, s, '/accounts'), b),
     checkConnection: (t: Till, s: ServiceId, b: NewConnection) => api.post<{ ok: boolean; text: string }>(servicePath(t, s, '/check'), b),
   }
 }

@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 
 import { fullAddress } from '@/features/branches/model'
-import { codeLabel, missing, shortName } from '@/features/companies/model'
+import { byPreference, codeLabel, currencyOf, missing, shortName } from '@/features/companies/model'
 import type { OwnCompany } from '@/features/companies/types'
 import { bareNumber } from '@/features/contracts/model'
 import { cents } from '@/features/merged/model'
@@ -49,7 +49,8 @@ export function sellerOf(c: OwnCompany, offer: string[]): PrintSeller {
     signerPost: fop ? 'ФОП' : 'Директор',
     signer: fop ? c.name.split(/\s+/).slice(0, 2).reverse().join(' ') : c.director,
     offer: offer.includes(c.id),
-    accounts: [...c.accounts].sort((a, b) => Number(b.isMain) - Number(a.isMain)).map((a) => a.iban),
+    accounts: [...new Set(byPreference(c.accounts).map((a) => a.iban))],
+    currencies: Object.fromEntries(c.accounts.filter((a) => currencyOf(a) !== 'UAH').map((a) => [a.iban, byPreference(c.accounts).filter((x) => x.iban === a.iban).map(currencyOf)])),
     missing: missing(c),
   }
 }

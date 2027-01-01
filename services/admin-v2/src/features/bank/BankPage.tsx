@@ -13,6 +13,7 @@ import { useRole } from '@/features/auth/authStore'
 import { Columns, Period } from '@/features/cash/CashPage'
 import { parseAmount } from '@/features/merged/model'
 import { type BankCol, type BankTab, useAccounts, useBankStore, useMoneyWrites, useNewCount, useOperations } from '@/features/money/api'
+import { formatCurrency } from '@/features/companies/model'
 import { BANK_LABEL, OPERATION_LABEL } from '@/features/money/model'
 import { attempt, useOne } from '@/features/money/form'
 import { By, CheckList, type Column, JournalTable, OperationBadge, Tabs, Two } from '@/features/money/parts'
@@ -59,13 +60,17 @@ function Order({ o, onConfirm }: { o: OperationRow; onConfirm: (o: OperationRow)
   )
 }
 
+/** money in a currency: what has come, under it the hryvnia equivalent */
+const Sum = ({ o }: { o: OperationRow }) =>
+  o.currency && o.currency !== 'UAH' && o.foreignAmount != null ? <Two a={formatCurrency(o.foreignAmount, o.currency)} b={formatMoney(o.amount)} /> : formatMoney(o.amount)
+
 const columns = (onConfirm: (o: OperationRow) => void): Column<OperationRow, BankCol>[] => [
   { id: 'at', label: 'Дата', m: 'm-l2 m-one', width: 112, cell: (o) => <Two a={formatDate(o.at)} b={time(o.at)} /> },
   { id: 'company', label: 'Компанія · рахунок', width: 196, cell: (o) => <Two a={o.companyName} b={`${BANK_LABEL[o.bank]} ${o.account}`} /> },
   { id: 'party', label: 'Контрагент · призначення', m: 'm-l1', cell: (o) => <Two a={<span title={o.party}>{o.party}</span>} b={<span title={o.purpose}>{o.purpose}</span>} /> },
   { id: 'document', label: '№ документа', width: 120, cell: (o) => o.documentNo },
   { id: 'code', label: 'Код платника', width: 120, cell: (o) => o.partyCode ?? '—' },
-  { id: 'amount', label: 'Сума', m: 'm-r1', width: 128, right: true, cell: (o) => formatMoney(o.amount) },
+  { id: 'amount', label: 'Сума', m: 'm-r1', width: 128, right: true, cell: (o) => <Sum o={o} /> },
   { id: 'order', label: 'Замовлення', m: 'm-r2', width: 204, cell: (o) => <Order o={o} onConfirm={onConfirm} /> },
   {
     id: 'state',

@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw'
 
-import { limitLeft } from '@/features/companies/model'
+import { byPreference, currencyOf, limitLeft } from '@/features/companies/model'
+import type { CompanyAccount } from '@/features/companies/types'
 import { BANK_LABEL, isAcquiring, operationLeft, operationState, registerKey, SERVICE_LABEL, servicesOf, splitSum, WAY_LABEL } from '@/features/money/model'
 import type { BankId, BankOperation, CompanyShift, Connection, MoneyRules, NewConnection, OperationRow, OperationView, Payout, PayoutRow, PayWay, Receipt, ReceiptPage, ReceiptRow, ReceiptView, ServiceId, ShiftView, Till } from '@/features/money/types'
 import { cents } from '@/features/merged/model'
@@ -379,13 +380,24 @@ export const moneyHandlers = [
     await delay(500)
     return HttpResponse.json(probe(at.read(), (await c.request.json()) as NewConnection))
   }))),
+  http.post(`${API}/payment-settings/:companyId/:service/accounts`, admin(async (c) => onService(c, async ({ companyId, read }) => {
+    await delay(500)
+    const e = probe(read(), (await c.request.json()) as NewConnection)
+    if (!e.ok) return error(422, e.text)
+    const own = byPreference(db.ownCompanies.find((x) => x.id === companyId)!.accounts)
+    // MOCK: the bank knows the accounts of the card of the company
+    return HttpResponse.json({ accounts: own.map((a) => ({ id: linkId(a), iban: a.iban, currency: currencyOf(a), balance: 20_000 })) })
+  }))),
   http.put(`${API}/payment-settings/:companyId/:service`, admin(async (c) => onService(c, async ({ companyId, service, read, write }) => {
     const b = (await c.request.json()) as NewConnection
     const was = read()
     const e = probe(was, b)
     if (!e.ok) return error(422, e.text)
     if (isAcquiring(service) && (!b.account || store.connection(db, companyId, b.account).state === 'off')) return error(422, 'Виберіть рахунок для виплат')
-    write({ state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name: b.name.trim(), test: b.test, account: isAcquiring(service) ? b.account : null, from: b.from, error: null })
+    const links = b.accounts ? byPreference(db.ownCompanies.find((x) => x.id === companyId)!.accounts).filter((a) => b.accounts!.includes(linkId(a))).map((a) => ({ id: linkId(a), iban: a.iban, currency: currencyOf(a) })) : undefined
+    if (links && !links.length) return error(422, 'Вкажіть рахунок')
+    const name = links ? [...new Set(links.map((a) => a.iban.slice(-4)))].join(', ') : b.name.trim()
+    write({ accounts: links, state: 'on', keyEnd: b.key ? b.key.slice(-4) : was.keyEnd, name, test: b.test, account: isAcquiring(service) ? b.account : null, from: b.from, error: null })
     saveDb()
     return HttpResponse.json(db.money.settings)
   }))),
@@ -398,6 +410,8 @@ export const moneyHandlers = [
     return HttpResponse.json(db.money.settings)
   }))),
 ]
+
+const linkId = (a: CompanyAccount) => `${a.iban}:${currencyOf(a)}`
 
 interface ServiceAt {
   companyId: string

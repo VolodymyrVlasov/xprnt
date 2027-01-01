@@ -6,11 +6,13 @@ import { useOrganizations } from '@/components/order/requisites/api'
 import { DateInput } from '@/components/shared/DateInput'
 import { TimeInput } from '@/components/shared/TimeInput'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, InputWithUnit } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { CURRENCY_SIGN, formatIban } from '@/features/companies/model'
 import type { Organization } from '@/features/companies/types'
 import { useBranchScope } from '@/features/branches/scope'
 import { attempt } from '@/features/money/form'
@@ -18,7 +20,7 @@ import { useMoneySettings, useMoneyWrites } from '@/features/money/api'
 import { BANK_LABEL, CONNECTION_LABEL, isAcquiring, registerKey, SERVICE_LABEL, servicesOf } from '@/features/money/model'
 import { Card, ConnectionBadge, Note } from '@/features/money/parts'
 import { Toggle } from '@/features/money/PayDialog'
-import type { BankId, CompanyService, Connection, MoneyRules, ServiceId, Till } from '@/features/money/types'
+import type { BankId, BankLink, CompanyService, Connection, MoneyRules, ServiceId, Till } from '@/features/money/types'
 import { useDraft } from '@/features/settings/useDraft'
 
 import { ModuleBar } from './ModuleBar'
@@ -140,6 +142,27 @@ export function StatementRules({ bank }: { bank: BankId }) {
   )
 }
 
+/** the accounts of the bank: each on its own or all of them */
+function AccountsChoice({ list, value, onChange }: { list: BankLink[]; value: string[]; onChange: (v: string[]) => void }) {
+  const all = list.every((a) => value.includes(a.id))
+  const row = 'flex min-h-10 cursor-pointer items-center gap-3 border-t px-3 py-1.5 text-sm first:border-t-0'
+  return (
+    <div role="group" aria-label="Рахунки" className="max-h-60 overflow-auto rounded-lg border">
+      <label className={row}>
+        <Checkbox checked={all ? true : value.length ? 'indeterminate' : false} onCheckedChange={() => onChange(all ? [] : list.map((a) => a.id))} />
+        Усі рахунки
+      </label>
+      {list.map((a) => (
+        <label key={a.id} className={row}>
+          <Checkbox checked={value.includes(a.id)} onCheckedChange={(v) => onChange(v === true ? [...value, a.id] : value.filter((x) => x !== a.id))} />
+          <span className="mono min-w-0 flex-1 break-all">{formatIban(a.iban)}</span>
+          <span className="flex-none text-muted-foreground">{CURRENCY_SIGN[a.currency]}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
+
 function ConnectionDialog({ till, title, service, saved, all, onClose }: { till: Till; title: string; service: ServiceId; saved: Connection; all: Connections | undefined; onClose: () => void }) {
   const writes = useMoneyWrites()
   const acquiring = isAcquiring(service)
@@ -148,13 +171,16 @@ function ConnectionDialog({ till, title, service, saved, all, onClose }: { till:
   const on = saved.state !== 'off'
   const [key, setKey] = useState('')
   const [name, setName] = useState(saved.name)
+  /** a bank: what the token opens and what is chosen of it */
+  const [listed, setListed] = useState<BankLink[]>(saved.accounts ?? [])
+  const [chosen, setChosen] = useState<string[]>(() => (saved.accounts ?? []).map((a) => a.id))
   const [test, setTest] = useState(saved.test)
   const [from, setFrom] = useState(saved.from)
   const [account, setAccount] = useState(saved.account)
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState<{ ok: boolean; text: string } | null>(saved.error ? { ok: false, text: `${saved.error.text}${saved.error.code ? `. Код ${saved.error.code}` : ''}` } : null)
-  const body = { key: key.trim(), name, test, from: bank ? from : null, account: acquiring ? account : null }
-  const ready = (on || body.key) && (acquiring ? account : name.trim()) && (!bank || from)
+  const body = { key: key.trim(), name, test, from: bank ? from : null, account: acquiring ? account : null, ...(bank && { accounts: chosen }) }
+  const ready = (on || body.key) && (acquiring ? account : bank ? chosen.length : name.trim()) && (!bank || from)
   const act = async <T,>(title: string, p: Promise<T>, done: (r: T) => void) => {
     setBusy(true)
     await attempt(title)(p, done)
@@ -162,7 +188,7 @@ function ConnectionDialog({ till, title, service, saved, all, onClose }: { till:
   }
   return (
     <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent style={{ maxWidth: 520 }} aria-describedby="">
+      <DialogContent style={{ maxWidth: 520 }} className="max-h-[calc(100dvh-2rem)] overflow-auto" aria-describedby="">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -170,10 +196,31 @@ function ConnectionDialog({ till, title, service, saved, all, onClose }: { till:
         <Field label={KEY_LABEL[service]}>
           <Input type="password" autoComplete="off" aria-label={KEY_LABEL[service]} placeholder={saved.keyEnd ? `••••••••••••${saved.keyEnd}` : undefined} value={key} onChange={(e) => (setKey(e.target.value), setChecked(null))} />
         </Field>
-        {service !== 'monopay' && (
-          <Field label={NAME_LABEL[service]}>
-            <Input aria-label={NAME_LABEL[service]} value={name} onChange={(e) => (setName(e.target.value), setChecked(null))} />
-          </Field>
+        {bank ? (
+          <>
+            <Button
+              variant="outline"
+              disabled={busy || !(on || body.key)}
+              onClick={() =>
+                void act('Рахунки не отримано', writes.listAccounts(till, service, body), (r) => {
+                  setListed(r.accounts)
+                  // the first time everything is chosen
+                  setChosen((c) => (c.length ? c.filter((id) => r.accounts.some((a) => a.id === id)) : r.accounts.map((a) => a.id)))
+                  setChecked(null)
+                })
+              }
+            >
+              <RefreshCw />
+              {listed.length ? 'Оновити список рахунків' : 'Отримати рахунки з банку'}
+            </Button>
+            {listed.length > 0 && <AccountsChoice list={listed} value={chosen} onChange={(v) => (setChosen(v), setChecked(null))} />}
+          </>
+        ) : (
+          service !== 'monopay' && (
+            <Field label={NAME_LABEL[service]}>
+              <Input aria-label={NAME_LABEL[service]} value={name} onChange={(e) => (setName(e.target.value), setChecked(null))} />
+            </Field>
+          )
         )}
         {acquiring &&
           (accounts.length ? (

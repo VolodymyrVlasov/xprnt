@@ -28,6 +28,8 @@ MONO_ROWS = 500
 # monobank gives 31 days and an hour at once
 WINDOW = timedelta(days=30)
 HRYVNIA = 980
+# the accounts of ПриватБанк that are read; monobank gives no hryvnia equivalent, so only its hryvnia accounts
+CURRENCIES = ("UAH", "EUR", "USD")
 
 
 class BankError(Exception):
@@ -47,6 +49,12 @@ class Account:
     balance: Decimal
     # a card of a person, not the account of a business
     personal: bool = False
+    currency: str = "UAH"
+
+    @property
+    def key(self) -> str:
+        """One IBAN may hold several currencies."""
+        return f"{self.iban}:{self.currency}"
 
 
 @dataclass
@@ -58,7 +66,11 @@ class Item:
     party_code: Optional[str]
     party_iban: Optional[str]
     purpose: str
+    # hryvnia; for an account in a currency — the equivalent the bank gives
     amount: Decimal
+    currency: str = "UAH"
+    # what has come in the currency of the account
+    foreign: Optional[Decimal] = None
 
 
 @dataclass
@@ -121,36 +133,39 @@ def _day(text: Any) -> datetime:
 
 
 async def _privat_accounts(key: str, iban: str = "") -> list[Account]:
-    """The hryvnia accounts, each once: `interim` covers the last closed day and today, an account has a row for each."""
+    """The accounts, each once: `interim` covers the last closed day and today, an account has a row for each."""
     rows = await _privat_pages(key, "balance/interim", "balances", {"acc": iban} if iban else {})
-    latest: dict[str, dict[str, Any]] = {}
+    latest: dict[tuple[str, str], dict[str, Any]] = {}
     # `dpd` is the day of the last movement: the row with the later one has the newer balance, whatever their order
-    for x in sorted((x for x in rows if x.get("currency") == "UAH" and x.get("acc")), key=lambda x: _day(x.get("dpd"))):
-        latest[str(x["acc"])] = x
-    return [Account(acc, acc, cents(x.get("balanceOut") or 0)) for acc, x in latest.items()]
+    for x in sorted((x for x in rows if x.get("currency") in CURRENCIES and x.get("acc")), key=lambda x: _day(x.get("dpd"))):
+        latest[str(x["acc"]), str(x["currency"])] = x
+    return [Account(acc, acc, cents(x.get("balanceOut") or 0), currency=cur) for (acc, cur), x in latest.items()]
 
 
-def _privat_item(x: dict[str, Any]) -> Optional[Item]:
+def _privat_item(x: dict[str, Any], currency: str = "UAH") -> Optional[Item]:
     """Only what has been carried out."""
-    if x.get("PR_PR") != "r" or x.get("FL_REAL", "r") != "r" or x.get("CCY") != "UAH" or x.get("TRANTYPE") not in ("C", "D"):
+    if x.get("PR_PR") != "r" or x.get("FL_REAL", "r") != "r" or x.get("CCY") != currency or x.get("TRANTYPE") not in ("C", "D"):
         return None
     at = datetime.strptime(x["DATE_TIME_DAT_OD_TIM_P"], "%d.%m.%Y %H:%M:%S").replace(tzinfo=KYIV)
-    amount = cents(x["SUM"])
+    sign = 1 if x["TRANTYPE"] == "C" else -1
+    foreign = None if currency == "UAH" else sign * cents(x["SUM"])
     return Item(
         external_id=f"{x['REF']}{x.get('REFN') or ''}", document_no=str(x.get("NUM_DOC") or ""), at=at.astimezone(timezone.utc),
         party=str(x.get("AUT_CNTR_NAM") or "—").strip(), party_code=x.get("AUT_CNTR_CRF") or None, party_iban=x.get("AUT_CNTR_ACC") or None,
-        purpose=str(x.get("OSND") or "").strip(), amount=amount if x["TRANTYPE"] == "C" else -amount,
+        purpose=str(x.get("OSND") or "").strip(), amount=sign * cents(x["SUM" if currency == "UAH" else "SUM_E"]),
+        currency=currency, foreign=foreign,
     )
 
 
 async def _privat(key: str, account: dict[str, Any], since: datetime, till: datetime) -> Statement:
     await _privat_ready(key)
+    currency = account.get("currency") or "UAH"
     now = await _privat_accounts(key, account["iban"])
     await asyncio.sleep(PAUSE)
     day = lambda at: at.astimezone(KYIV).strftime("%d-%m-%Y")  # noqa: E731
     rows = await _privat_pages(key, "transactions", "transactions", {"acc": account["iban"], "startDate": day(since), "endDate": day(till)})
-    items = [i for x in rows if (i := _privat_item(x))]
-    return Statement(items, next((a.balance for a in now if a.iban == account["iban"]), None))
+    items = [i for x in rows if (i := _privat_item(x, currency))]
+    return Statement(items, next((a.balance for a in now if a.iban == account["iban"] and a.currency == currency), None))
 
 
 # ---------------------------------------------------------------- monobank
@@ -193,13 +208,22 @@ async def _mono(key: str, account: dict[str, Any], since: datetime, till: dateti
 
 # ---------------------------------------------------------------- both
 
+async def business_accounts(bank: str, key: str) -> list[Account]:
+    """Every account of the business the token opens, the hryvnia ones first."""
+    try:
+        found = await (_privat_accounts(key) if bank == "privat" else _mono_accounts(key))
+    except (ArithmeticError, KeyError, TypeError, AttributeError):
+        raise BankError(f"{NAME[bank]} відповів не так, як очікувалося")
+    return sorted((a for a in found if not a.personal), key=lambda a: (CURRENCIES.index(a.currency), a.iban))
+
+
 async def account_of(bank: str, key: str, digits: str) -> Account:
-    """The account of the business that ends with these digits."""
+    """The hryvnia account of the business that ends with these digits."""
     tail = re.sub(r"[\s….]", "", digits).upper()
     if not re.fullmatch(r"(UA)?\d{4,29}", tail):
         raise BankError("Вкажіть IBAN або останні 4 цифри рахунку")
     try:
-        found = [a for a in await (_privat_accounts(key) if bank == "privat" else _mono_accounts(key)) if a.iban.endswith(tail)]
+        found = [a for a in await (_privat_accounts(key) if bank == "privat" else _mono_accounts(key)) if a.iban.endswith(tail) and a.currency == "UAH"]
     except (ArithmeticError, KeyError, TypeError, AttributeError):
         raise BankError(f"{NAME[bank]} відповів не так, як очікувалося")
     business = [a for a in found if not a.personal]
@@ -210,6 +234,16 @@ async def account_of(bank: str, key: str, digits: str) -> Account:
     if len(business) > 1:
         raise BankError("Таких рахунків кілька: вкажіть IBAN повністю")
     return business[0]
+
+
+def accounts_of(info: dict[str, Any]) -> list[dict[str, Any]]:
+    """The connected accounts of a connection: {id, iban, currency, balance, till, part, askedAt}.
+
+    A connection made before several accounts keeps its one account right in `info`."""
+    if "accounts" in info:
+        return info["accounts"]
+    one = {k: info[k] for k in ("id", "iban", "balance", "till", "part") if k in info}
+    return [{**one, "currency": "UAH"}] if one.get("iban") else []
 
 
 async def statement(bank: str, key: str, account: dict[str, Any], since: datetime, till: datetime) -> Statement:

@@ -24,6 +24,7 @@ from tests.test_orders import IBAN, Shop, calculator, line, shop  # noqa: F401
 
 P_KEY, M_KEY = "privat-token-1234", "mono-token-5678"
 P_IBAN, M_IBAN = "UA943052990000026100050001037", "UA213223130000026007233566001"
+P_SECOND, P_EURO = "UA943052990000026100050002044", "UA943052990000026100050003051"
 
 
 class Banks:
@@ -31,7 +32,7 @@ class Banks:
         self.privat: list[dict] = []
         self.mono: list[dict] = []
         self.asked: list[str] = []
-        self.phase, self.fail = "WRK", None
+        self.phase, self.fail, self.several = "WRK", None, False
         self.n = 0
 
     def income(self, amount, purpose, bank="privat", party="ТОВ «Платник»", at=None, doc=None, iban="UA1", **x) -> dict:
@@ -75,11 +76,13 @@ class Banks:
         if path == "balance/interim":
             # the last closed day and today: two rows for an account
             row = {"acc": P_IBAN, "currency": "UAH", "balanceOut": "5000.50", "dpd": "02.01.2026 00:00:00"}
-            euro = {"acc": "UA94305299000002600", "currency": "EUR", "balanceOut": "1"}
-            return {"exist_next_page": False, "balances": [row, {**row, "balanceOut": "10", "dpd": "01.01.2026 00:00:00"}, euro, euro]}
-        assert path == "transactions" and q["acc"] == P_IBAN
+            rows = [row, {**row, "balanceOut": "10", "dpd": "01.01.2026 00:00:00"}]
+            if self.several:
+                rows += [{**row, "acc": P_SECOND, "balanceOut": "30"}, {**row, "acc": P_EURO, "currency": "EUR", "balanceOut": "120"}]
+            return {"exist_next_page": False, "balances": [x for x in rows if q.get("acc") in (None, x["acc"])]}
+        assert path == "transactions" and q["acc"] in (P_IBAN, P_SECOND, P_EURO)
         day = lambda s: datetime.strptime(s, "%d-%m-%Y").date()  # noqa: E731
-        rows = [x for x in self.privat if day(q["startDate"]) <= datetime.strptime(x["DATE_TIME_DAT_OD_TIM_P"][:10], "%d.%m.%Y").date() <= day(q["endDate"])]
+        rows = [x for x in self.privat if x.get("acc", P_IBAN) == q["acc"] and day(q["startDate"]) <= datetime.strptime(x["DATE_TIME_DAT_OD_TIM_P"][:10], "%d.%m.%Y").date() <= day(q["endDate"])]
         n = int(q.get("followId", 0))
         return {"exist_next_page": n + 2 < len(rows), "next_page_id": str(n + 2), "transactions": rows[n:n + 2]}
 
@@ -100,7 +103,8 @@ async def feed(shop, both):  # noqa: F811
     day = (today() - timedelta(days=5)).isoformat()
     s = await shop("PUT", f"{shop.settings}/privat", {"key": P_KEY, "name": P_IBAN, "from": day})
     assert s["connections"][shop.company]["privat"] == {
-        "state": "on", "keyEnd": "1234", "name": "1037", "test": False, "account": None, "from": day, "error": None}
+        "state": "on", "keyEnd": "1234", "name": "1037", "test": False, "account": None, "from": day, "error": None,
+        "accounts": [{"id": f"{P_IBAN}:UAH", "iban": P_IBAN, "currency": "UAH"}]}
     await shop("PUT", f"{shop.settings}/mono", {"key": M_KEY, "name": "6001", "from": day})
 
     async def sync():
@@ -286,6 +290,33 @@ async def test_privat_rows_of_two_days_are_one_account(both):
     for name in (P_IBAN, "UA94 305299 00000 26100050001037", "1037"):
         a = await banks.account_of("privat", P_KEY, name)
         assert (a.iban, a.balance) == (P_IBAN, Decimal("5000.50"))
+
+
+async def test_several_accounts_and_a_currency(feed, both):
+    both.several, url, day = True, f"{feed.settings}/privat", (today() - timedelta(days=5)).isoformat()
+    listed = (await feed("POST", f"{url}/accounts", {}))["accounts"]
+    assert [(a["currency"], a["iban"], a["balance"]) for a in listed] == [("UAH", P_IBAN, 5000.5), ("UAH", P_SECOND, 30), ("EUR", P_EURO, 120)]
+    assert (await feed.no("PUT", url, {"accounts": ["UA1:UAH"], "from": day}))[0] == 422
+
+    s = await feed("PUT", url, {"accounts": [a["id"] for a in listed], "from": day})
+    mine = s["connections"][feed.company]["privat"]
+    assert (mine["name"], [a["currency"] for a in mine["accounts"]]) == ("1037, 2044, 3051", ["UAH", "UAH", "EUR"])
+
+    # a transfer between two own accounts has one id of the bank on both sides
+    both.income(-700, "Між своїми", acc=P_IBAN, REF="OWN")
+    both.income(700, "Між своїми", acc=P_SECOND, REF="OWN", REFN="1")
+    both.privat[-2]["REFN"] = "1"
+    both.income(100, "Оплата О-0001", acc=P_EURO, CCY="EUR", SUM_E="4500.00")
+    await feed.sync()
+    got = {(x["account"], x["currency"], x["amount"], x["foreignAmount"]) for x in await feed.rows()}
+    assert got == {("1037", "UAH", -700, None), ("2044", "UAH", 700, None), ("3051", "EUR", 4500, 100)}
+    euro = next(x for x in await feed.rows() if x["currency"] == "EUR")
+    # the number of the order is in the purpose, but money in a currency waits for a person
+    assert (euro["state"], euro["hint"], euro["allocations"]) == ("new", None, [])
+    mine = next(x for x in await feed("GET", "/bank/accounts") if x["bank"] == "privat")
+    assert mine["sums"] == {"in": 5200, "out": -700, "balance": 5030.5, "foreign": [{"currency": "EUR", "balance": 120}]}
+    # asked again: nothing is loaded twice
+    assert await feed.sync() == (0, 0, 0)
 
 
 async def test_connections(feed, both):

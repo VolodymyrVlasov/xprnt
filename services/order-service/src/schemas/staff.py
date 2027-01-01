@@ -239,6 +239,8 @@ class LinkAccept(LinkInput):
 class CompanyAccount(Camel):
     id: Text
     iban: Text
+    currency: Literal["UAH", "EUR", "USD"] = "UAH"
+    # the main one of its currency
     is_main: bool
 
 
