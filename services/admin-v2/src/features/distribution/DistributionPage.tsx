@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { DateInput } from '@/components/shared/DateInput'
+import { DocActions } from '@/components/shared/DocActions'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { LeaveGuard } from '@/components/shared/LeaveGuard'
 import { Segmented } from '@/components/shared/Segmented'
@@ -127,15 +128,7 @@ function Editor({ saved, start, setup, obligations, notes }: { saved: Distributi
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button className="w-[176px]" disabled={busy || errors.length > 0 || (!dirty && Boolean(saved))} title={errors[0]} onClick={() => void save(true)}>
-          Зберегти і закрити
-        </Button>
-        <Button variant="outline" disabled={busy || errors.length > 0 || !dirty} title={errors[0]} onClick={() => void save(false)}>
-          Зберегти
-        </Button>
-        <Button variant="outline" onClick={() => void go(PATH.distribution)}>
-          Скасувати
-        </Button>
+        <DocActions dirty={changed} create={!saved} canSave={errors.length === 0} busy={busy} onSave={(close) => void save(close)} onClose={() => void go(PATH.distribution)} />
         <div className="w-[150px]">
           <DateInput ariaLabel="Дата розрахунку" value={d.date} onChange={(date) => date && up({ date })} />
         </div>
@@ -162,7 +155,7 @@ function Editor({ saved, start, setup, obligations, notes }: { saved: Distributi
             <div className="grid grid-cols-2 phone:grid-cols-1">
               {partners.map((p) => (
                 <div key={p.id} className="flex min-w-0 flex-col gap-2 p-4 odd:border-r phone:border-b phone:odd:border-r-0 phone:last:border-b-0">
-                  <div className="num grid grid-cols-[minmax(0,1fr)_112px_84px] items-baseline gap-2 text-xs text-muted-foreground">
+                  <div className="num grid grid-cols-[minmax(0,1fr)_112px_84px] items-baseline gap-2 phone:grid-cols-[minmax(0,1fr)_124px_80px] text-xs text-muted-foreground">
                     <b className="truncate text-sm font-semibold text-foreground">{p.name}</b>
                     <span className="text-right">Баланс</span>
                     <span className="text-right">Після оплат</span>
@@ -172,7 +165,7 @@ function Editor({ saved, start, setup, obligations, notes }: { saved: Distributi
                     .map((a) => {
                       const minus = counted && r.minus.includes(a.id)
                       return (
-                        <div key={a.id} className={cn('num grid grid-cols-[minmax(0,1fr)_112px_84px] items-center gap-2 rounded-md text-[13px]', minus && 'bg-destructive-soft text-destructive')}>
+                        <div key={a.id} className={cn('num grid grid-cols-[minmax(0,1fr)_112px_84px] items-center gap-2 phone:grid-cols-[minmax(0,1fr)_124px_80px] rounded-md text-[13px]', minus && 'bg-destructive-soft text-destructive')}>
                           <span className="min-w-0">
                             <span className="block truncate" title={a.name}>
                               {a.name}

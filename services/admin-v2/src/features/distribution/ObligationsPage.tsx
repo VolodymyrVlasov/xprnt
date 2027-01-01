@@ -67,7 +67,7 @@ function List() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button disabled={!setup} onClick={() => setForm('new')}>
+        <Button size="main" disabled={!setup} onClick={() => setForm('new')}>
           <Plus />
           Нове зобовʼязання
         </Button>

@@ -51,7 +51,7 @@ function Journal() {
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button disabled={noPartners} onClick={() => void go(`${PATH.distribution}/new`)}>
+        <Button size="main" disabled={noPartners} onClick={() => void go(`${PATH.distribution}/new`)}>
           <Plus />
           Новий розрахунок
         </Button>

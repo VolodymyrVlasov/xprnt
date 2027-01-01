@@ -1,17 +1,13 @@
-import { CircleAlert, Plus, Save, Trash2 } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { toast } from 'sonner'
-
-import { LeaveGuard } from '@/components/shared/LeaveGuard'
+import { CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { StateBlock } from '@/components/shared/StateBlock'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { attempt } from '@/features/money/form'
 import { Note } from '@/features/money/parts'
 import { NomCard } from '@/features/nomenclature/parts'
 import { Pick } from '@/features/settings/Pick'
+import { SaveBar } from '@/features/settings/SettingsShell'
 import { useDraft } from '@/features/settings/useDraft'
 
 import { useFinanceChats, useFinanceWrites, useSetup } from './api'
@@ -39,8 +35,6 @@ function Setup() {
   const chats = useFinanceChats().data
   const writes = useFinanceWrites()
   const form = useDraft<FinanceSetup>(q.data)
-  const [busy, setBusy] = useState(false)
-  const passing = useRef(false)
   const s = form.value
   if (q.isError)
     return (
@@ -52,22 +46,11 @@ function Setup() {
   const up = (p: Partial<FinanceSetup>) => form.up((v) => ({ ...v, ...p }))
   const partner = (id: string, p: Partial<Partner>) => form.up((v) => ({ ...v, partners: v.partners.map((x) => (x.id === id ? { ...x, ...p } : x)) }))
   const error = wrong(s)
-  const save = async () => {
-    setBusy(true)
-    await attempt('Не збережено')(writes.setup(s), () => (form.reset(), toast.success('Збережено')))
-    setBusy(false)
-  }
   const names = s.partners.map((p) => ({ value: p.id, label: p.name || '—' }))
   return (
     <>
       <div className="flex min-h-9 flex-none flex-wrap items-center gap-2">
-        <Button disabled={!form.dirty || Boolean(error) || busy} onClick={() => void save()}>
-          <Save />
-          Зберегти
-        </Button>
-        <Button variant="outline" disabled={!form.dirty} onClick={form.reset}>
-          Скасувати
-        </Button>
+        <SaveBar name="Партнери й рахунки" dirty={form.dirty} error={Boolean(error)} save={() => writes.setup(s)} reset={form.reset} />
         <FinanceTabs value="partners" />
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
@@ -158,7 +141,6 @@ function Setup() {
           </div>
         </div>
       </div>
-      <LeaveGuard dirty={form.dirty} passing={passing} name="Партнери й рахунки" />
     </>
   )
 }
