@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronRight, Copy, FileText, Folder, Image, Layers, LayoutGrid, Lock, Map as MapIcon, Pencil, Plus, Scissors, Trash2, X } from 'lucide-react'
-import { Fragment, lazy, Suspense, useState } from 'react'
+import { Fragment, lazy, Suspense, useImperativeHandle, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
@@ -26,6 +26,12 @@ export interface AddPanelContext {
   quantity?: number
   /** order in production: the calculator opens read-only on «Макети» (Calc-Locked) */
   locked?: boolean
+  /** opened by «Макет» of the row: straight to the layout (the editor or ③ «Макети») */
+  atLayout?: boolean
+  /** why the calculator is opened only to look at, when the order is not in work */
+  viewNote?: string
+  /** «Замінити макет» of an order in work that is not printing yet */
+  replaceLayout?: () => void
 }
 
 /** a line that still has to become an item: text of an old order */
@@ -36,7 +42,13 @@ export interface PendingLine {
   unit: string
 }
 
+/** «Додати» lives in the row of the requisites, outside of the card */
+export interface ItemsCardHandle {
+  add: () => void
+}
+
 export interface ItemsCardProps {
+  ref?: React.Ref<ItemsCardHandle>
   items: OrderItem[]
   onChange: (items: OrderItem[]) => void
   /** body of the full-width panel over the items list opened by «+ Додати» / «Редагувати» */
@@ -59,15 +71,25 @@ export interface ItemsCardProps {
   renderNote?: (id: string) => React.ReactNode
   /** report pages behind «✓ Префлайт» / «✓ Спуск» (order document) */
   reportLinks?: (index: number) => { preflight?: string; imposition?: string }
+  /** the replacement of the layout of a line in work; nothing when the state or the role do not allow it */
+  replaceLayout?: (item: OrderItem, index: number) => (() => void) | undefined
 }
 
 /**
  * Items card of an order (Order-New, Order-New-Layout): rows with chevron · № · preview · name, params,
  * ✓/✗ state line · price and run · actions; an expanded row shows «Матеріали й операції» and «Файли».
  */
-export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, pending = [], onPickPending, onDropPending, renderNote, reportLinks }: ItemsCardProps) {
+export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, editable = true, locked = false, focusId, renderRowExtra, pending = [], onPickPending, onDropPending, renderNote, reportLinks, replaceLayout, ref }: ItemsCardProps) {
   const [open, setOpen] = useState<string[]>([])
-  const [panel, setPanel] = useState<{ editing: OrderItem | null; pending?: PendingLine; locked?: boolean } | null>(null)
+  const [panel, setPanel] = useState<{ editing: OrderItem | null; pending?: PendingLine; locked?: boolean; atLayout?: boolean } | null>(null)
+  useImperativeHandle(ref, () => ({ add: () => setPanel({ editing: null }) }), [])
+
+  /** a line the calculator has not made, or one that may not be changed, is only looked at */
+  const openLayout = (it: OrderItem) => {
+    const look = locked || !editable || !it.config || !('values' in it.config)
+    if (look && !it.productId && it.files.layoutUrl) return void window.open(it.files.layoutUrl, '_blank', 'noreferrer')
+    setPanel({ editing: it, atLayout: true, locked: look })
+  }
 
   const toggle = (id: string) => setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
   const submit = (item: OrderItem) => {
@@ -78,21 +100,12 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
 
   return (
     <>
-      {editable && !locked && (
-        <div className={cn('flex flex-none items-center gap-3', panel && 'relative z-[15]')}>
-          <Button variant="outline" onClick={() => setPanel({ editing: null })} aria-expanded={Boolean(panel)}>
-            <Plus />
-            Додати
-          </Button>
-        </div>
-      )}
-
       <section aria-label="Вироби" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card phone:flex-none">
         <div className="min-h-0 flex-1 overflow-auto">
           {items.length === 0 && pending.length === 0 && (
             <div className="flex h-full min-h-[160px] flex-col items-center justify-center gap-2 text-center text-muted-foreground">
               <Image className="size-6" />
-              <span>Додайте виріб — кнопка «Додати» над списком</span>
+              <span>{editable && !locked ? 'Додайте виріб — кнопка «Додати» в рядку над списком' : 'Виробів немає'}</span>
             </div>
           )}
           {items.map((it, idx) => {
@@ -110,7 +123,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                   <span className="truncate font-medium">{it.name}</span>
                   <span className="truncate text-xs leading-4 text-muted-foreground">{it.params}</span>
                   <span className="flex items-center gap-1.5 text-[13px] leading-[18px]">
-                    <StateLink ok={it.layoutOk} label="Макет" title="Відкрити файл макета" />
+                    <StateLink ok={it.layoutOk} label="Макет" title="Відкрити макет" onClick={() => openLayout(it)} />
                     {/* with real orders these wait for the word `layouts` */}
                     {(!REAL_ORDERS || REAL_LAYOUTS) && (
                       <>
@@ -119,7 +132,7 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
                         {it.onSheets !== false && (
                           <>
                             <span className="text-muted-foreground">·</span>
-                            <StateLink ok={it.imposeOk} label="Спуск" title="Відкрити звіт імпозингу" href={reportLinks?.(idx).imposition} />
+                            <StateLink ok={it.imposeOk} label="Спуск" title={it.imposeOk ? 'Відкрити звіт імпозингу' : 'Відкрити імпозинг'} href={reportLinks && (it.imposeOk ? reportLinks(idx).imposition : '/production/imposition')} />
                           </>
                         )}
                       </>
@@ -203,7 +216,16 @@ export function ItemsCard({ items, onChange, renderAddPanel, showPrices = true, 
         {panel && (
           // drop-down panel over the items list (Calc-*): the body draws its own card (height by the step)
           <div className="pointer-events-none absolute -inset-x-px -top-2 bottom-0 z-10 flex flex-col phone:pointer-events-auto phone:fixed phone:inset-0 phone:z-50 phone:bg-background" role="dialog" aria-label={panel.editing ? 'Редагування виробу' : 'Додати виріб'}>
-            {renderAddPanel({ onSubmit: submit, onClose: () => setPanel(null), editing: panel.editing, quantity: panel.pending?.qty, locked: panel.locked })}
+            {renderAddPanel({
+              onSubmit: submit,
+              onClose: () => setPanel(null),
+              editing: panel.editing,
+              quantity: panel.pending?.qty,
+              locked: panel.locked,
+              atLayout: panel.atLayout,
+              viewNote: panel.locked && !locked ? (editable ? 'Лише перегляд. Щоб змінити виріб, натисніть «Редагувати» в його рядку.' : 'Лише перегляд.') : undefined,
+              replaceLayout: panel.locked && panel.editing ? replaceLayout?.(panel.editing, items.findIndex((x) => x.id === panel.editing!.id)) : undefined,
+            })}
           </div>
         )}
       </section>
@@ -223,18 +245,25 @@ function ItemPicture({ item }: { item: OrderItem }) {
   )
 }
 
-function StateLink({ ok, label, title, href }: { ok: boolean; label: string; title: string; href?: string }) {
-  if (!ok)
-    return (
-      <span className="inline-flex items-center gap-[3px] text-destructive">
-        <X className="size-3.5" />
-        {label}
-      </span>
-    )
-  return (
-    <Link to={href ?? '#'} title={title} onClick={(e) => !href && e.preventDefault()} className="inline-flex items-center gap-[3px] text-success no-underline hover:underline">
-      <Check className="size-3.5" />
+/** ✓ / ✗ of a line: leads to the layout or to the report, plain text where there is nothing to open yet */
+function StateLink({ ok, label, title, href, onClick }: { ok: boolean; label: string; title: string; href?: string; onClick?: () => void }) {
+  const cls = cn('inline-flex items-center gap-[3px] no-underline', ok ? 'text-success' : 'text-destructive', (href || onClick) && 'cursor-pointer hover:underline')
+  const body = (
+    <>
+      {ok ? <Check className="size-3.5" /> : <X className="size-3.5" />}
       {label}
+    </>
+  )
+  if (onClick)
+    return (
+      <button type="button" title={title} onClick={onClick} className={cn(cls, 'border-none bg-transparent p-0 text-[13px] leading-[18px]')}>
+        {body}
+      </button>
+    )
+  if (!href) return <span className={cls}>{body}</span>
+  return (
+    <Link to={href} title={title} state={{ fromOrder: true }} className={cls}>
+      {body}
     </Link>
   )
 }

@@ -9,6 +9,7 @@ import { chatStore } from '../chatStore'
 import { inBranches, scopeOf } from '../branchScope'
 import { db, findUser, resetDb, saveDb, userByRole } from '../db'
 import { addDemoBranch, DEMO_MANAGER_ID, hasDemoBranch, removeDemoBranch } from '../demoBranch'
+import { fundStore } from '../fundStore'
 import { officeStore } from '../officeStore'
 import { openErrors, preflightRows } from '../prepressStore'
 import { helpStore } from '../helpStore'
@@ -87,6 +88,7 @@ export const systemHandlers = [
         settingsStore.reset()
         helpStore.reset()
         officeStore.reset()
+        fundStore.reset()
         chatStore.reset()
         return new HttpResponse(null, { status: 204 })
       },

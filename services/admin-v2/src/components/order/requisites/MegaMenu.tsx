@@ -1,4 +1,4 @@
-import { X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
 import { cn } from '@/lib/utils'
@@ -21,17 +21,21 @@ export interface ReqCell {
  * Requisites row + mega-menu (logic/09): a click (Enter / ↓) on a field opens, under the row, a panel
  * across the whole card, on top of the items. Only the clicked field's content; the field is highlighted.
  * Closes on Esc, a click outside the card, a second click on the field. Shared with the order document.
+ * The fields look like tabs on the edge of a sheet: grey strip, white on hover, the open one joins the panel.
  */
 export function MegaMenu({
   cells,
   open,
   onOpenChange,
+  onAdd,
   right,
   children,
 }: {
   cells: ReqCell[]
   open: ReqKey | null
   onOpenChange: (k: ReqKey | null) => void
+  /** «Додати» виріб — the first item of the row; absent when the items may not be changed */
+  onAdd?: () => void
   right?: React.ReactNode
   /** content of the open panel */
   children?: React.ReactNode
@@ -64,10 +68,23 @@ export function MegaMenu({
     <section
       ref={ref}
       aria-label="Реквізити замовлення"
-      className={cn('relative z-20 flex-none rounded-lg border bg-card', open && 'rounded-b-none shadow-md phone:z-50')}
+      className={cn('relative z-20 flex-none rounded-lg border bg-muted', open && 'rounded-b-none shadow-md phone:z-50')}
     >
-      <div className="flex items-center gap-3 px-4 py-2 phone:flex-col phone:items-stretch phone:gap-0 phone:px-0 phone:py-0">
-        <div className="flex min-w-0 flex-1 phone:grid phone:grid-cols-2">
+      <div className="flex items-stretch gap-3 px-1.5 pt-1.5 phone:flex-col phone:gap-0 phone:px-0 phone:pt-0">
+        <div className="flex min-w-0 flex-1 items-stretch gap-0.5 phone:grid phone:grid-cols-2 phone:gap-0">
+          {onAdd && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenChange(null)
+                onAdd()
+              }}
+              className="mb-1.5 flex flex-none cursor-pointer items-center gap-1.5 rounded-md border border-transparent bg-transparent px-4 text-[13px] font-medium text-primary outline-none hover:bg-card focus-visible:bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 phone:col-span-2 phone:mb-0 phone:h-11 phone:rounded-none phone:border-b-border phone:px-3"
+            >
+              <Plus className="size-4" />
+              Додати
+            </button>
+          )}
           {cells.map((c, i) => {
             const isOpen = open === c.key
             return (
@@ -87,11 +104,11 @@ export function MegaMenu({
                 }}
                 style={{ flex: `${c.flex} 1 0` }}
                 className={cn(
-                  'flex min-w-0 cursor-pointer flex-col items-start rounded-none border-0 border-l bg-transparent px-4 py-1 text-left hover:bg-accent disabled:cursor-default disabled:hover:bg-transparent',
-                  i === 0 && 'border-l-0 pl-1',
-                  'phone:border-b phone:px-3 phone:py-2 phone:even:border-l-0',
-                  i === 0 && 'phone:col-span-2',
-                  isOpen && 'rounded-md border border-ring bg-background px-3 shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_25%,transparent)]',
+                  'flex min-w-0 cursor-pointer flex-col items-start rounded-t-md border border-b-0 border-transparent bg-transparent px-3.5 pt-1 pb-2 text-left outline-none hover:bg-card focus-visible:bg-card disabled:cursor-default disabled:hover:bg-transparent',
+                  'phone:rounded-none phone:border-0 phone:border-b phone:border-border phone:px-3 phone:py-2 phone:odd:border-r',
+                  i === 0 && 'phone:col-span-2 phone:border-r-0!',
+                  // the open tab lies over the edge of the panel, as one sheet with it
+                  isOpen && 'relative z-30 -mb-px border-border bg-card pb-[9px] phone:mb-0 phone:pb-2',
                 )}
               >
                 <span className={cn('text-xs leading-4 whitespace-nowrap text-muted-foreground', (c.value === null || c.danger) && 'text-destructive')}>{c.label}</span>
@@ -104,8 +121,8 @@ export function MegaMenu({
         </div>
         {right && (
           <>
-            <span className="w-px self-stretch bg-border phone:hidden" />
-            <div className="phone:flex phone:min-h-11 phone:items-center phone:px-3 phone:*:w-full phone:[&_button]:ml-auto">{right}</div>
+            <span className="mb-1.5 w-px self-stretch bg-border phone:hidden" />
+            <div className="flex items-center pr-2.5 pb-1.5 phone:pb-0 phone:flex phone:min-h-11 phone:items-center phone:px-3 phone:*:w-full phone:[&_button]:ml-auto">{right}</div>
           </>
         )}
       </div>

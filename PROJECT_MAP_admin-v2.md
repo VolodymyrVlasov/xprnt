@@ -42,8 +42,9 @@ npm run lint · npx tsc -b · npm test · npm run build
 | components/layout/ | AppLayout (fit-маршрути без прокрутки сторінки), Sidebar, AppHeader, GlobalSearch (⌘K), HelpSheet (F1), ProfileMenu |
 | components/shared/, components/order/ | Logo, StatusBadge, Segmented, StateBlock, JournalFooter, FilterPanel / FilterSection, RightRail…; спільні частини замовлення |
 | features/auth | Вхід email / SMS / Google, `SetPasswordPage` (/set-password#код, перший пароль за посиланням), `AuthCard`, sessionStore, useIdleTimer, guards (auth + ролі) |
-| features/dashboard | Віджети, режим налаштування, період і період для порівняння (`period.ts`), панель «План доходу» (`PlanSheet.tsx`, `plan.ts`) |
+| features/dashboard | Верх сторінки `Home.tsx` (пошук, «Створити замовлення», готові до видачі, «Вироби» й «Потребують уваги», не налаштовується); віджети, режим налаштування, період і період для порівняння (`period.ts`), панель «План доходу» (`PlanSheet.tsx`, `plan.ts`) |
 | features/analytics | Повні звіти (фінанси, дохід, категорії, канали); `ExportRail` (права панель, «Завантажити для Excel»), `exportData.ts` (аркуші кожного звіту) |
+| features/distribution | «Фінанси» → «Розподіл коштів», «Зобовʼязання», «Партнери й рахунки», лише адміністратор; див. «Fund distribution module» |
 | features/production | «Графік робіт», планувальник і час готовності — див. «Production module» |
 | features/employees | «Працівники»: люди, вкладка «Робота» картки (`WorkForm`, `AccessCard` — «Вхід у систему», `SkillsCard` — «Уміння»), зміни, графіки роботи, норми — див. «Production module». `EmployeeCard`: наявна людина відкриває `ClientCard` на «Роботі», «new» — `NewEmployee` |
 | features/companies | «Компанії» — від кого продаємо: реквізити, податок, ПДВ, рахунки — див. «Companies and branches module» |
@@ -75,12 +76,12 @@ npm run lint · npx tsc -b · npm test · npm run build
 | features/search | Сторінка результатів глобального пошуку `/search?q=`; поле — `components/layout/GlobalSearch.tsx` |
 | features/baf | Імпорт з BAF і перегляд старого замовлення — див. «BAF import» |
 | features/garments | Лекала футболок: мірки за розмірами, плоский малюнок (SVG) і 3D (WebGL) — див. «Garments module» |
-| features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб (частини вибору — `pickParts.tsx`, спільні з «Виробами») → ② `CalcView` конструктора → `StepLayouts` ③ макети; `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
+| features/calculator | Калькулятор у «+ Додати» (`Calculator.tsx`): `StepPick` ① виріб (частини вибору — `pickParts.tsx`, спільні з «Виробами») → ② `CalcView` конструктора → `StepLayouts` ③ макети; «Кілька тиражів» тут немає (лише «Вироби»); `orderItem.ts` — розрахунок → рядок замовлення (чисті функції), `DiscountEdit`, `recent.ts`. `OrderItem.config` = `ItemCalcConfig` {values, discount, files, vdpFile, calc} |
 | features/nomenclature | Номенклатура: дерево папка → група → позиція (dnd-kit), GroupPanel, GroupGarments (лекала групи), GroupAttributes (характеристики й кольори, `attributes.ts`), ItemPage, рулони й рух залишку, BulkAssign; `pricing.ts`, `rollLayout.ts`, `drying.ts` |
 | features/equipment | Обладнання: журнал з папками, картка (список опцій OptionsCard, права панель опції OptionPanel із вкладками між опціями, `optionFormat.ts`, навчання, `draft.ts`), події (EventDialogs, HistorySheet), поломка із замовлення (`orderMachines.ts`), іконки, `pricing.ts` |
 | features/system | Ціни виробу (`/catalog/products/:sku/price`), права доступу, очищення даних |
 | features/training | «Навчання»: кроки й маршрути ролей `steps.ts`, поповер `Tour`, кнопка `TrainingButton` (шапка; на телефоні меню), стан `store.ts`; вимикач — `uiStore.trainingHidden`, рядок у «Профілі» |
-| features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts`; налаштування модулів — `guides.ts` (тексти руками), усі теми разом — `topics.ts`; знімки `public/help/*.webp` перезнімає `scripts/help-shots.mjs`; «Запитати» — `ask.ts`, `AskParts`; «Процеси» — `ProcessCard`; «Без відповіді» — `QuestionsCard`; запити — `api.ts`, `types.ts`. Моки: `helpStore`, `helpModel` (пошук за словами замість моделі), `data/helpProcesses` (перші тексти), `handlers/help`. Справжній сервер: `VITE_REAL_API=people,modules,help`; копії текстів для бота в order-service оновлює `UPDATE_HELP=1 npx vitest run serverHelp` |
+| features/help | Довідка: тексти з бордів Help-* (`content.ts`), тема за маршрутом і порядок тем `HELP_GROUPS` (`topic.ts`), розділ `/help` (`HelpPage`), спільне з панеллю «?» — `TopicBody`, `search.ts`; налаштування модулів — `guides.ts` (тексти руками), усі теми разом — `topics.ts`; знімки `public/help/*.webp` перезнімає `scripts/help-shots.mjs`; «Запитати» — `ask.ts`, `AskParts`; «Процеси» — `ProcessCard`; чат з ШІ праворуч у розділі — `ChatPanel` (на телефоні `/help/ask`); «Без відповіді» — `QuestionsCard`; запити — `api.ts`, `types.ts`. Моки: `helpStore`, `helpModel` (пошук за словами замість моделі), `data/helpProcesses` (перші тексти), `handlers/help`. Справжній сервер: `VITE_REAL_API=people,modules,help`; копії текстів для бота в order-service оновлює `UPDATE_HELP=1 npx vitest run serverHelp` |
 | lib/ | xlsx.ts (`buildXlsx(sheets)`: запис .xlsx без залежностей), api.ts (fetch + ApiError; `post` приймає AbortSignal), queryClient, format, permissions (ролі × розділи, CAPABILITIES), status (стани замовлення за роллю), clock (бізнес-«зараз» = 25.11.2026 14:20), useVirtualRows, useSortableList… |
 | lib/calculation/ | Рушій коду розрахунку конструктора: `interpreter.ts` (acorn → статична перевірка → інтерпретатор підмножини JS з лімітами кроків, глибини, довжини рядка й масиву, розміру result; значення рядків), `methods.ts` (itemsPerSheet, gridPerSheet, clicksPerSheet, rollLength, contour…), `pricing.ts` (поріг за кількістю × ціна, рядки результату), `run.ts` (`calculate()`), `templates.ts` (код 7 шаблонів з 16-cnst-formulas.md) |
 | features/stock | «Склад»: залишки, документи, надходження, списання, переоблік, переміщення між філіями; `model.ts` — чисті правила, `parts.tsx` — спільні частини, `scan.tsx` — «Розпізнати документ» і перегляд файлу |
@@ -94,7 +95,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | Route | Screen |
 |---|---|
 | /login, /forbidden | Вхід; немає доступу |
-| /dashboard | Дашборд за роллю |
+| /dashboard | Пошук, нове замовлення, «Вироби», «Потребують уваги»; нижче віджети за роллю |
 | /orders, /orders/new, /orders/:id, /orders/:id/history, /orders/:id/documents | Журнал, нове, документ, історія, повʼязані |
 | /preflight/:id, /imposition/:id | Звіти перевірки макета й спуску |
 | /super-orders, /super-orders/:id | Зведені замовлення: журнал і документ (`:id` = номер ЗВ-; admin, manager) |
@@ -116,10 +117,11 @@ npm run lint · npx tsc -b · npm test · npm run build
 | /catalog/constructor/garments, /garments/:id, /garments/new `?from=`, `?group=&Модель=&Стать=` | Лекала: перелік і редактор мірок (лише admin) |
 | /catalog/nomenclature, /catalog/nomenclature/:id | Номенклатура (admin) |
 | /workshop/equipment, /workshop/equipment/:id (`new`, `?folderId=`) | Обладнання: усі ролі; редагує admin, решта — перегляд, події й матеріали для навчання |
-| /catalog/products `?q=`, `?category=` | Вироби: калькулятори для швидкого розрахунку |
+| /catalog/products `?q=`, `?category=` | Усі вироби: калькулятори для швидкого розрахунку. У меню рядка немає (`hidden`), вхід з дашборду |
 | /catalog/products/:id `?line=` | Розрахунок виробу; `line` — рядок кошика, який змінюють |
 | /catalog/products/:sku/price | Ціни виробу |
 | /analytics/finance, /analytics/revenue, /analytics/categories, /analytics/channels | Звіти |
+| /analytics/finance/distribution(/:id \| /new?from=), /obligations, /partners | Розподіл коштів, зобовʼязання, партнери й рахунки |
 | /stock · /stock/receipts/:id · /stock/counts/:id · /stock/transfers/:id | Склад: журнал із вкладками, документи (:id — номер або `new`); усі ролі, вартість — лише admin |
 | /production/schedule | Графік робіт (admin, prepress, postpress) |
 | /system/companies, /system/companies/:id (`new`) | Компанії (admin) |
@@ -158,6 +160,7 @@ npm run lint · npx tsc -b · npm test · npm run build
 | equipment.ts | GET /equipment (для номенклатури: options → modes) · GET/POST /equipment/items (folderId, status, states, carrier, q, sort, cursor) · GET/PUT /equipment/items/:id · POST /equipment/items/:id/duplicate · PUT /equipment/items/:id/folder · GET/POST /equipment/folders · PUT/DELETE /equipment/folders/:id · GET/POST /equipment/items/:id/events · GET /equipment/usage?equipmentId&optionId · POST /equipment/files (multipart) | новий equipment / calculator-service |
 | finance.ts | GET/POST /prices/:sku · GET/PUT /system/permissions | order-service |
 | analytics.ts | GET /analytics/finance, /finance/monthly, /revenue/daily, /plan, /categories/top, /categories/:id/products/top, /channels, /channels/weekly; PUT /plan | order-service, вмикається з `orders` |
+| fund.ts (дані `mocks/fundStore.ts`) | /finance/setup, /chats, /obligations, /distributions (latest, /:id, /:id/send) | order-service, вмикається з `orders` |
 | production.ts | GET /production/plan, /production/settings · POST /production/ready · PUT /production/tasks/:id, /production/settings | новий |
 | chats.ts | GET /chats, /chats/:id, /chats/context, /chats/unread, /chats/incoming, /chats/contacts, /chats/reach, /chats/internal, /chats/internal/:id/messages · POST /chats, /chats/:id/{messages, read, link, unlink}, /chats/internal, /chats/internal/:id/{messages, read}, /chats/channels/:channel/{connect, disconnect, check} · PATCH /chats/:id · GET/PUT /chats/settings | новий (WebSocket) |
 | office.ts | GET/PUT /print-settings (?branchId) · GET/PUT /message-settings · GET/PUT /discount-settings · GET/PUT /exchange-rates · POST /exchange-rates/preview · GET/PUT /dictionaries · PUT /users/me · GET /users/me/access · POST /users/me/password · DELETE /users/me/sessions/:id; GET /orders/:ref/message (в orderDoc.ts) | order-service, auth; погодити |
@@ -299,7 +302,7 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 ## Chats module (28.12.2026)
 - Одна розмова = один клієнт у всіх каналах. `SentPanel.tsx` — медіа, файли й посилання розмови з переходом до повідомлення (`attachments`); «Написати клієнту» пропонує канал останнього звʼязку (`offeredChannel`). Стрічка спільна для всіх каналів, над нею вибір одного каналу (`feedChannel`). `features/chats/rules.ts` — правила каналів (вікно відповіді, шаблони, робочі хвилини), `view.ts` — тексти станів, `parts.tsx` — спільні частини.
 - Справжній сервер (`VITE_REAL_API=people,clients,catalog,products,orders,modules,settings,chats`): `/chats`, `/notifications`, лічильник у меню (`orderBridge`) і канали в «Модулях» відповідає order-service; працюють Telegram і пошта, решта каналів — `supported: false`. `/outbox` (автоматичні повідомлення) справжній уже з `orders`. Файли спершу йдуть у POST /chats/files (`uploadChatFile`). ШІ в чатах на сервері порожній.
-- Файли у внутрішніх розмовах: `RoomMessage.file`, `OrderComment.file`; кнопка й плитка `AttachButton`, `PickedFile` у `chats/parts.tsx`, спільні з клієнтськими чатами й `order-doc/CommentsSheet.tsx`. Моки зберігають лише назву й розмір.
+- Файли у внутрішніх розмовах: `RoomMessage.file`, `OrderComment.file`; кнопка й плитка `AttachButton`, `PickedFile` у `chats/parts.tsx`, спільні з клієнтськими чатами й `order-doc/CommentsSheet.tsx` (відкривається сам, якщо в замовленні є повідомлення). «Додати» виріб — у `MegaMenu` (`onAdd`), панель відкриває `ItemsCard` через `ref.add()`. Моки зберігають лише назву й розмір.
 - Моки: `mocks/chatModel.ts` (доступ, збіги, привʼязка, злиття, вхідне повідомлення), `mocks/chatStore.ts` — окремий ключ localStorage `xprnt-mock-chats`, `db` VERSION не чіпає; `mocks/data/chats.ts` — початкові дані.
 - Повідомлення обговорення замовлення = коментар замовлення (`order:<номер>`). Згадка `@Імʼя` → дзвіночок (`notifyMentions`).
 - ШІ: `features/chats/aiTypes.ts` (контракт), `ai.ts` (`topicOf`, `compareForm`), `AiParts.tsx` (пропозиція, підсумок, діалоги). Моки: `mocks/data/chatAi.ts` — приклади відповідей моделі, `mocks/aiModel.ts` — автовідповідь після тиші, перевірка форми замовлення, ціна з калькулятора. Модель змінна (`settings.ai.model`), справжньої немає; ціну й строк модель не вигадує.
@@ -406,6 +409,13 @@ Same routes and data; only the layout differs. Spec: `docs/admin-design/specs/45
 - `pricing.ts`: ціна опції = ceil((собівартість × множник + амортизація) / крок) × крок; маржа = (ціна − собівартість − амортизація) / ціна. Кандидат на перенесення в calculator-service.
 - Стан = тип останньої події (Поломка → Ремонт, Повернення в роботу → Працює); 409 на повтор. Поломку можна створити із замовлення: подія в хронології машини й замовлення, сповіщення адміну й менеджерам.
 - `mocks/equipmentStore.ts` — єдине джерело машин; видалена опція чиститься з привʼязок груп і позицій (`removeOptionEverywhere`) і з виробів конструктора (`productsRemoveOption`).
+
+## Fund distribution module (02.01.2027)
+- `calc.ts`: pure `calculate(input)`, whole kopecks, no UI. The same function is `services/distribution.py` in order-service; both are tested on `order-service/tests/data/distribution_vectors.json`. Change both and the file together. The server counts again on save.
+- `model.ts`: the new draft (`makeDraft`: copy of the last one, empty balances, loans +1, obligations due within 7 days), progress of an obligation (`standing`), ways out of a deficit (`waysOut`), text for the chat (`chatText`).
+- A distribution keeps its own copy of partners, shares and accounts: changes in «Партнери й рахунки» do not touch the saved ones.
+- `parts.tsx`: `FinanceTabs` (admin only, also on the report), `SumInput`, `PickOrNone`, `PayFields`.
+- Until the first balance is typed the page shows no deficit, only «Введіть баланси рахунків».
 
 ## Known issues
 | Location | Note |

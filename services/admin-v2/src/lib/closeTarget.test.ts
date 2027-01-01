@@ -15,6 +15,7 @@ describe('closeTarget', () => {
     ['/stock/receipts/new', '/stock'],
     ['/clients/companies/5', '/clients'],
     ['/clients/contracts/5/text', '/clients/contracts/5'],
+    ['/analytics/finance/distribution/new', '/analytics/finance/distribution'],
     ['/system/employees/4', '/system/employees'],
   ])('a document %s closes to %s', (from, to) => expect(closeTarget(from)).toBe(to))
 

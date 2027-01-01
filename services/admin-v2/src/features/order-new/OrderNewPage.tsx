@@ -7,7 +7,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
-import { ItemsCard } from '@/components/order/ItemsCard'
+import { ItemsCard, type ItemsCardHandle } from '@/components/order/ItemsCard'
 import { BranchMega } from '@/components/order/requisites/BranchMega'
 import { ChannelMega } from '@/components/order/requisites/ChannelMega'
 import { ClientMega } from '@/components/order/requisites/ClientMega'
@@ -120,6 +120,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [focusItem, setFocusItem] = useState<string | null>(null)
   const [busy, setBusy] = useState<'place' | 'quote' | null>(null)
+  const itemsRef = useRef<ItemsCardHandle>(null)
 
   // who sells: chosen by hand, else the default one that takes this way of payment
   const orgs = useOrganizations().data ?? []
@@ -346,6 +347,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
           cells={cells}
           open={open}
           onOpenChange={(k) => (k === 'delivery' ? openDelivery() : setOpen(k))}
+          onAdd={() => itemsRef.current?.add()}
           right={
             <label className="flex items-center gap-2 text-[13px] whitespace-nowrap">
               <Flag className={cn('size-4', v.urgent ? 'text-destructive' : 'text-muted-foreground')} />
@@ -375,6 +377,7 @@ function OrderNewForm({ canSeePrices }: { canSeePrices: boolean }) {
         </MegaMenu>
 
         <ItemsCard
+          ref={itemsRef}
           items={items}
           onChange={(xs) => {
             set('items', xs)

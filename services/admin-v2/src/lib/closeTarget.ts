@@ -13,6 +13,7 @@ const DOCUMENTS: [RegExp, string | ((m: RegExpMatchArray) => string)][] = [
   [/^\/system\/(companies|branches|employees|modules)\/[^/]+$/, (m) => `/system/${m[1]}`],
   [/^\/system\/settings\/contracts\/.+$/, '/system/settings/contracts'],
   [/^\/workshop\/equipment\/[^/]+$/, '/workshop/equipment'],
+  [/^\/analytics\/finance\/distribution\/[^/]+$/, '/analytics/finance/distribution'],
   [/^\/stock\/(receipts|transfers|counts)\/[^/]+$/, '/stock'],
   [/^\/super-orders\/[^/]+$/, '/super-orders'],
   [/^\/clients\/contracts\/([^/]+)\/text$/, (m) => `/clients/contracts/${m[1]}`],

@@ -9,6 +9,7 @@ import { designHandlers } from './designs'
 import { employeeHandlers } from './employees'
 import { equipmentHandlers } from './equipment'
 import { financeHandlers } from './finance'
+import { fundHandlers } from './fund'
 import { helpHandlers } from './help'
 import { garmentHandlers } from './garments'
 import { moduleHandlers } from './modules'
@@ -72,4 +73,5 @@ export const handlers = [
   ...chatHandlers,
   ...purgeHandlers,
   ...financeHandlers,
+  ...fundHandlers,
 ]

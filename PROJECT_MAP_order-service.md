@@ -1,5 +1,5 @@
 # PROJECT MAP — order-service
-_Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
+_Last updated: 2027-01-02 («Розподіл коштів»; «Склад»; ТТН of Nova Poshta; online payment; «Банк»; «Каса»; schedule of the workshop; orders; products of the constructor)_
 
 ## Service overview
 | Item | Value |
@@ -84,6 +84,9 @@ _Last updated: 2026-12-30 («Склад»; ТТН of Nova Poshta; online payment
 | src/services/analytics.py, src/routes/analytics.py | Reports and widgets counted from orders, payments, refunds, chats; revenue plan |
 | src/services/dashboard.py | Layout of the dashboard of an employee |
 | tests/test_analytics.py | Every report against an independent count over 400 random orders; rights. Also run it with `TEST_DB_URL` |
+| src/services/distribution.py | «Розподіл коштів»: pure calculation in kopecks, twin of admin-v2 `features/distribution/calc.ts` |
+| src/services/finance.py, src/routes/finance.py, src/models/distribution.py, src/schemas/distribution.py | Setup, obligations, journal of distributions, sending to Telegram |
+| tests/test_distribution.py, tests/data/distribution_vectors.json | The cases of the spec and random ones, shared with the TS twin; routes and rights |
 | src/services/order_docs.py, src/services/order_messages.py | Which forms an order has; the text for the client |
 | src/models,schemas,routes/production.py | Norms, rules of the plan, moves by hand, the saved plan; /production/*, /work-ops |
 | src/services/plan.py | The planner without a database: port of admin-v2 `production/model/plan.ts`; `settle` keeps what has begun |
@@ -224,7 +227,7 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 | modules | what the admin has changed in a service: `enabled`, `settings` JSON (sms, google: `name`; ai: AiSettings), `checkedAt`, `error` |
 | module_keys | PK (`moduleId`, `scope`); scope "" \| company id \| `company:branch`; `secret` encrypted, `keyEnd` |
 | file_programs | built-in and connected programs: place, params, values, source, `answers`, `secret` |
-| panel_settings | key → JSON: `messages`, `discounts`, `print:{branchId}` |
+| panel_settings | key → JSON: `messages`, `discounts`, `print:{branchId}`, `finance` (partners, accounts, payees, step, chat) |
 
 ### Orders (`src/models/order.py`)
 | Table | What is in it |
@@ -275,6 +278,12 @@ A row with `mergedIntoId` is hidden everywhere and stays for the history.
 |---|---|
 | revenue_plans | plan of a month for a branch or for all, spread, history |
 | dashboard_views | layout of widgets of an employee |
+
+### Fund distribution (`src/models/distribution.py`)
+| Table | Notes |
+|---|---|
+| fund_distributions | date, version, input JSON (own copy of partners and accounts), result JSON as counted on save, author, sentAt |
+| fund_obligations | what is paid regularly; progress is counted from the saved distributions, not stored |
 
 ### Stock (`src/models/stock.py`)
 | Table | What is in it |
@@ -442,6 +451,17 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | GET | /analytics/channels, /channels/weekly | offline, new clients, conversion of enquiries |
 | GET · PUT · DELETE | /users/me/dashboard | layout; no right to finance needed |
 
+### Fund distribution (02.01.2027, camelCase, admin only)
+| Method | Path | Notes |
+|---|---|---|
+| GET · PUT | /finance/setup | partners with shares (100 % together) and accounts, payees, step, chat |
+| GET | /finance/chats | Telegram groups the bot has seen; a group appears after the bot is added or a message it can read |
+| GET | /finance/obligations | with the last payment of each |
+| PUT · DELETE | /finance/obligations/{id} | id is made by the client |
+| GET | /finance/distributions, /latest, /{id} | the journal is paged by cursor |
+| PUT · DELETE | /finance/distributions/{id} | {version, input}; 409 another version, 422 deficit or a failed check |
+| POST | /finance/distributions/{id}/send | {text} to the chosen group; 502 if nobody knows whether it has gone |
+
 ### Stock (30.12.2026, camelCase, right `stock`; `branchId` as in GET /branches)
 | Method | Path | Who | Notes |
 |---|---|---|---|
@@ -608,6 +628,7 @@ Reads need the right of the section; writes are the admin's. Costs, multipliers 
 | a6122537576c | 616405452556 | order_item_checks, order_item_layouts; only new tables; checked on a filled base of 7409ed7 |
 | c3f8a5d16e42 | a6122537576c | baf_* tables; empty columns of orders and receipts; checked on a filled base |
 | d4b9e2a7c513 | c3f8a5d16e42 | nom_items.description (head) |
+| b2f6c81d4a97 | b5f1d27a94c3 | fund_distributions, fund_obligations; new tables only |
 
 ## Requirements (pinned)
 fastapi 0.115.6 · uvicorn[standard] 0.32.1 · pydantic 2.10.3 · pydantic-settings 2.7.0 · email-validator ≥2.1 · sqlalchemy 2.0.36 · asyncpg 0.30.0 · alembic 1.14.0 · redis 5.2.1 · python-jose[cryptography] 3.3.0 · passlib[bcrypt] 1.7.4 · bcrypt 4.0.1 · python-multipart ≥0.0.9 · httpx 0.28.1 · anthropic 2.25.0 · pypdf 7.4.2 · fpdf2 2.9.0 · authlib 1.3.1 (unused) · itsdangerous 2.2.0 · pytest 8.3.4 · pytest-asyncio 0.24.0

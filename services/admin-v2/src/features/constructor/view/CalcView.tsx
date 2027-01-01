@@ -49,6 +49,8 @@ export interface CalcViewProps {
   /** site, a product with a ready design: «Додати в кошик» */
   cart?: React.ReactNode
   onMultiRun?: () => void
+  /** the layouts are uploaded files: the editor cannot open them, so its button is not shown */
+  filesUploaded?: boolean
   /** starts with the design editor open */
   startDesigning?: boolean
   /** discount of an order position, ₴: taken off the price */
@@ -74,7 +76,7 @@ interface Scope {
  * The calculator of a product: the approved look of 26.12.2026. The same component is used in the constructor («Десктоп»)
  * and in an order. What is drawn and in which order comes from `product.view`; every number comes from the backend.
  */
-export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, cart, onMultiRun, startDesigning = false, discount = 0, extraRow }: CalcViewProps) {
+export function CalcView({ product, ix, values, onChange, calc, pending, error, audience, showPrices = true, locked, before, actions, cart, onMultiRun, filesUploaded = false, startDesigning = false, discount = 0, extraRow }: CalcViewProps) {
   const site = audience === 'site'
   const view = product.view[audience]
   const [ownSheet, setOwnSheet] = useState<Record<string, boolean>>({})
@@ -888,13 +890,13 @@ export function CalcView({ product, ix, values, onChange, calc, pending, error, 
           )}
           <div className="flex items-center gap-2 phone:flex-wrap">
             {before}
-            {designable && !shirtParam && !locked && (
+            {designable && !shirtParam && !locked && !(filesUploaded && !values.design) && (
               <Button type="button" variant="outline" className="bg-background" disabled={!scene} onClick={() => setDesigning(true)}>
                 <Pencil />
-                {values.design ? 'Змінити дизайн' : 'Додати дизайн'}
+                {values.design ? 'Замінити макет' : 'Додати дизайн'}
               </Button>
             )}
-            {footer.has('multiRun') && runs && showPrices && !locked && (
+            {footer.has('multiRun') && runs && showPrices && !locked && onMultiRun && (
               <Button type="button" variant="outline" className="bg-background" onClick={onMultiRun}>
                 <Layers />
                 Кілька тиражів

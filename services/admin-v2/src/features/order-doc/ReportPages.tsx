@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 import { Check, ChevronLeft, CircleAlert, CircleCheckBig, CircleX, Download, FileText, Printer, RefreshCw, SlidersHorizontal, TriangleAlert, Upload, Wrench } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { StateBlock } from '@/components/shared/StateBlock'
@@ -23,11 +23,12 @@ import { useImposition, usePreflight } from './api'
 
 function ReportHead({ order, children }: { order: string; children?: React.ReactNode }) {
   const navigate = useNavigate()
+  const fromOrder = Boolean((useLocation().state as { fromOrder?: boolean } | null)?.fromOrder)
   return (
     <div className="flex min-h-9 flex-none items-center gap-2">
-      <Button variant="ghost" onClick={() => navigate(`/orders/${order}/history`)}>
+      <Button variant="ghost" onClick={() => navigate(fromOrder ? `/orders/${order}` : `/orders/${order}/history`)}>
         <ChevronLeft />
-        Хронологія {order}
+        {fromOrder ? 'Замовлення' : 'Хронологія'} {order}
       </Button>
       <div className="ml-auto flex gap-2">
         {children}

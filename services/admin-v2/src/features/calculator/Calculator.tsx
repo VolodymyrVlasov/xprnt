@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { isSampleProduct, useCalculation, useProduct, useSources } from '@/features/constructor/api'
 import { defaultValues } from '@/features/constructor/model/inputs'
 import type { CalcValues } from '@/features/constructor/types'
+import { designScene, isDesignable } from '@/features/constructor/model/places'
 import { CalcView } from '@/features/constructor/view/CalcView'
 import { layoutOk, layoutReady } from '@/features/designer/model/layouts'
 import { ApiError } from '@/lib/api'
@@ -18,7 +19,6 @@ import { cn } from '@/lib/utils'
 
 import { useCalcProducts } from './api'
 import { DiscountEdit } from './DiscountEdit'
-import { MultiRunDialog } from './MultiRunDialog'
 import { designLayouts, expectedFiles, itemParams, itemQty, makeItem, storedConfig } from './orderItem'
 import { rememberRecent } from './recent'
 import { StepBtn } from './StepBtn'
@@ -38,7 +38,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const stored = storedConfig(ctx.editing)
   const locked = Boolean(ctx.locked)
   const editing = Boolean(ctx.editing && (stored || locked))
-  const [step, setStep] = useState<Step>(locked ? 3 : editing ? 2 : 1)
+  const [step, setStep] = useState<Step>(locked || (ctx.atLayout && editing) ? 3 : editing ? 2 : 1)
   const [pickedId, setPickedId] = useState<string | null>(ctx.editing?.productId ?? null)
   // locked order line without a stored config: the product is matched by name (Calc-Locked)
   const all = useCalcProducts()
@@ -59,7 +59,6 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   const [vdpFile, setVdpFile] = useState<VdpFile | null>(stored?.vdpFile ?? null)
   /** step ② was opened by «Змінити розміщення» */
   const [placing, setPlacing] = useState(false)
-  const [runsOpen, setRunsOpen] = useState(false)
   const [replaceAsk, setReplaceAsk] = useState(false)
   const [replacing, setReplacing] = useState(false)
 
@@ -79,6 +78,17 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
   // the files of goods and canvases are part of their design
   const sides = product && ix && values && !files.length ? designLayouts(product, values, ix) : null
   const ready = Boolean(product && ix && values && calc.data?.total != null && !calc.pending && !failed)
+  const editor = Boolean(product && ix && values && isDesignable(product) && designScene(product, values, ix))
+  // «Макет» of the row: a design opens right in the editor, uploaded files stay on ③
+  const [opened, setOpened] = useState(!ctx.atLayout || locked)
+  // once, when the product has come
+  if (!opened && product && ix && values) {
+    setOpened(true)
+    if (editor && (values.design || values.places?.length)) {
+      setPlacing(true)
+      setStep(2)
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -180,6 +190,7 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                   ix={ix}
                   values={values}
                   onChange={setEdited}
+                  filesUploaded={files.length > 0}
                   calc={calc.data}
                   pending={calc.pending}
                   error={failed}
@@ -188,9 +199,13 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                   locked={locked}
                   discount={discount.value}
                   startDesigning={placing}
-                  onMultiRun={() => setRunsOpen(true)}
                   before={
-                    locked || editing ? (
+                    !locked && files.length ? (
+                      <Button variant="outline" onClick={() => setStep(3)} disabled={!ready}>
+                        <Upload />
+                        Замінити макет
+                      </Button>
+                    ) : locked || editing ? (
                       toLayouts
                     ) : hasLayouts ? null : (
                       <Button variant="ghost" onClick={() => submit(false)} disabled={!ready}>
@@ -235,6 +250,14 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
                     vdpFile={vdpFile}
                     setVdpFile={setVdpFile}
                     locked={locked}
+                    viewNote={ctx.viewNote}
+                    onReplaceLayout={
+                      ctx.replaceLayout &&
+                      (() => {
+                        ctx.replaceLayout!()
+                        ctx.onClose()
+                      })
+                    }
                     onDesign={(p) => setEdited({ ...values, ...p })}
                     onPlace={() => {
                       setPlacing(true)
@@ -262,7 +285,6 @@ export function Calculator({ ctx, showPrices, canDiscount, onDowngrade }: { ctx:
         </div>
       </div>
 
-      {product && ix && values && <MultiRunDialog key={product.id} open={runsOpen} onOpenChange={setRunsOpen} product={product} ix={ix} values={values} onPick={setEdited} />}
       <Dialog open={replaceAsk} onOpenChange={setReplaceAsk}>
         <DialogContent className="w-[440px] sm:max-w-[440px]" showCloseButton={false}>
           <DialogTitle className="text-xl leading-7">Замінити виріб?</DialogTitle>
