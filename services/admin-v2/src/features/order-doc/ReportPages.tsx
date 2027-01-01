@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { Check, ChevronLeft, CircleAlert, CircleCheckBig, CircleX, Download, FileText, Image, Printer, RefreshCw, SlidersHorizontal, TriangleAlert, Upload } from 'lucide-react'
+import { Check, ChevronLeft, CircleAlert, CircleCheckBig, CircleX, Download, FileText, Printer, RefreshCw, SlidersHorizontal, TriangleAlert, Upload, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -13,8 +13,10 @@ import { downloadFiles, usePrepressWrites } from '@/features/prepress/api'
 import { checkedToast } from '@/features/prepress/checkedToast'
 import { ApproveDialog, ParamsDialog, ReplaceDialog } from '@/features/prepress/dialogs'
 import { canPrepress, percent } from '@/features/prepress/model'
+import { PagePreview } from '@/features/prepress/PagePreview'
 import { SheetPicture } from '@/features/prepress/parts'
 import { formatDateTime, formatInt, plural } from '@/lib/format'
+import { notImplemented } from '@/lib/notImplemented'
 import { cn } from '@/lib/utils'
 
 import { useImposition, usePreflight } from './api'
@@ -59,7 +61,7 @@ function Missing({ text }: { text: string }) {
   )
 }
 
-/** «Звіт префлайту» (/preflight/:id, Report-Preflight): summary, page preview, checks table, collapsed log. */
+/** «Звіт префлайту» (/preflight/:id): the pages of the layout on the left; summary, checks and log on the right. */
 export function PreflightPage() {
   const { id = '' } = useParams()
   const q = usePreflight(decodeURIComponent(id))
@@ -71,6 +73,7 @@ export function PreflightPage() {
   const r = q.data
   const failed = r?.checks.filter((c) => c.status === 'error') ?? []
   const warned = r?.checks.filter((c) => c.status === 'warn').length ?? 0
+  const mayChange = Boolean(canPrepress(roles) && r?.open)
   // the windows of the journal work with its row
   const row = r && { id: r.id, order: r.order, client: r.client, item: r.item, qty: r.qty, unit: r.unit, file: r.file, profile: r.profile, checkedAt: r.started_at, state: r.result, issues: [...failed, ...r.checks.filter((c) => c.status === 'warn')], approved: r.approved, open: r.open }
   const again = async () => {
@@ -81,13 +84,13 @@ export function PreflightPage() {
   return (
     <>
       <ReportHead order={r?.order ?? id.replace(/-\d+$/, '')}>
-        {canPrepress(roles) && r?.open && (
+        {mayChange && (
           <>
             <Button variant="outline" onClick={() => setAction('replace')}>
               <Upload />
               Замінити макет
             </Button>
-            {r.result === 'error' && (
+            {r!.result === 'error' && (
               <Button variant="outline" onClick={() => setAction('approve')}>
                 <CircleCheckBig />
                 Погодити попри помилку
@@ -103,75 +106,97 @@ export function PreflightPage() {
       {action === 'approve' && row && <ApproveDialog r={row} onClose={() => setAction(null)} />}
       {action === 'replace' && row && <ReplaceDialog r={row} onClose={() => setAction(null)} />}
       {r ? (
-        <Summary
-          cells={[
-            ['Файл', <span key="file" className="mono font-normal">{r.file}</span>],
-            [
-              'Результат',
-              r.result === 'error' ? (
-                <span key="error" className="flex items-center gap-1 text-destructive">
-                  <CircleX className="size-4" />
-                  {failed.length} {plural(failed.length, ['помилка', 'помилки', 'помилок'])}
-                </span>
-              ) : r.result === 'warn' ? (
-                <span key="warn" className="flex items-center gap-1 text-warning">
-                  <TriangleAlert className="size-4" />
-                  {warned} {plural(warned, ['попередження', 'попередження', 'попереджень'])}
-                </span>
-              ) : (
-                <span key="ok" className="flex items-center gap-1 text-success" title={r.approved ? `${r.approved.by} · ${formatDateTime(r.approved.at)}` : undefined}>
-                  <Check className="size-4 flex-none" />
-                  {r.approved ? `Погоджено · ${r.approved.reason}` : 'Без помилок'}
-                </span>
-              ),
-            ],
-            ['Профіль', r.profile],
-            ['Виконано', `${format(new Date(r.started_at), 'dd.MM.yyyy HH:mm')} · ${(r.duration_ms / 1000).toFixed(1).replace('.', ',')} с`],
-            ['Запуск', r.started_by],
-          ]}
-        />
-      ) : (
-        <Skeleton className="h-[76px] w-full" />
-      )}
-      <section className="grid min-h-0 flex-1 grid-cols-[316px_minmax(0,1fr)] phone:grid-cols-1 phone:flex-none overflow-hidden rounded-lg border bg-card">
-        <div className="border-r p-4">
-          <div className="flex h-full flex-col items-center gap-1 rounded-md border bg-muted pt-3 text-xs text-muted-foreground">
-            <Image className="size-4" />
-            Превʼю сторінки 1 з 1
-          </div>
-        </div>
-        <div className="flex min-h-0 flex-col">
-          <div className="min-h-0 flex-1 overflow-auto">
-            <table className="tbl w-full border-collapse text-sm">
-              <thead>
-                <tr className="[&>th]:sticky [&>th]:top-0 [&>th]:h-10 [&>th]:border-b [&>th]:bg-muted [&>th]:px-3 [&>th]:text-left [&>th]:text-[13px] [&>th]:font-medium [&>th]:text-muted-foreground">
-                  <th>Перевірка</th>
-                  <th>Очікується</th>
-                  <th>Фактично</th>
-                  <th>Результат</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(r?.checks ?? []).map((c) => (
-                  <tr key={c.name} className="[&>td]:h-[52px] [&>td]:border-b [&>td]:px-3">
-                    <td className="font-medium">{c.name}</td>
-                    <td className="text-muted-foreground">{c.expected}</td>
-                    <td className="num">{c.actual}</td>
-                    <td>
-                      <span className={cn('flex items-center gap-1', c.status === 'ok' ? 'text-success' : c.status === 'warn' ? 'text-warning' : 'text-destructive')}>
-                        {c.status === 'ok' ? <Check className="size-4" /> : c.status === 'warn' ? <TriangleAlert className="size-4" /> : <CircleX className="size-4" />}
-                        {c.status === 'ok' ? 'Гаразд' : c.status === 'warn' ? 'Попередження' : 'Помилка'}
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1.5fr)_minmax(340px,1fr)] gap-3 phone:flex-none phone:grid-cols-1">
+          <PagePreview key={`${r.id} ${r.started_at}`} pages={r.pages} frame={r.frame} />
+          <div className="flex min-h-0 flex-col gap-3 overflow-auto phone:overflow-visible">
+            <Card title="Підсумок" className="flex-none">
+              <dl className="m-0 px-4 pb-1 text-[13px]">
+                <Line label="Профіль префлайту">{r.profile}</Line>
+                <Line label={r.files.length > 1 ? 'Файли' : 'Назва файлу'}>
+                  {r.files.map((f) =>
+                    f.url ? (
+                      <a key={f.url} href={f.url} target="_blank" rel="noreferrer" className="mono block break-all text-primary underline-offset-2 hover:underline">
+                        {f.name}
+                      </a>
+                    ) : (
+                      <button key={f.name} type="button" className="mono block cursor-pointer break-all text-right text-primary underline-offset-2 hover:underline" onClick={() => notImplemented('Це зразкові дані: файлу немає')}>
+                        {f.name}
+                      </button>
+                    ),
+                  )}
+                </Line>
+                <Line label="Результат">
+                  {r.result === 'error' ? (
+                    <span className="flex items-center gap-1 text-destructive">
+                      <CircleX className="size-4" />
+                      {failed.length} {plural(failed.length, ['помилка', 'помилки', 'помилок'])}
+                    </span>
+                  ) : r.result === 'warn' ? (
+                    <span className="flex items-center gap-1 text-warning">
+                      <TriangleAlert className="size-4" />
+                      {warned} {plural(warned, ['попередження', 'попередження', 'попереджень'])}
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-success" title={r.approved ? `${r.approved.by} · ${formatDateTime(r.approved.at)}` : undefined}>
+                      <Check className="size-4 flex-none" />
+                      {r.approved ? `Погоджено · ${r.approved.reason}` : 'Без помилок'}
+                    </span>
+                  )}
+                </Line>
+                <Line label="Запуск">{r.started_by}</Line>
+                <Line label="Виконано">
+                  {format(new Date(r.started_at), 'dd.MM.yyyy HH:mm')} · {(r.duration_ms / 1000).toFixed(1).replace('.', ',')} с
+                </Line>
+              </dl>
+            </Card>
+            <Card title="Перевірка" className="min-h-48 flex-1 phone:min-h-0">
+              <ul className="m-0 min-h-0 flex-1 list-none overflow-auto p-0 phone:overflow-visible">
+                {r.checks.map((c) => (
+                  <li key={c.name} className="flex items-center gap-2.5 border-t px-4 py-2 text-[13px]">
+                    {c.status === 'ok' ? <Check className="size-4 flex-none text-success" aria-label="Гаразд" /> : c.status === 'warn' ? <TriangleAlert className="size-4 flex-none text-warning" aria-label="Попередження" /> : <CircleX className="size-4 flex-none text-destructive" aria-label="Помилка" />}
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="font-medium">{c.name}</span>
+                      <span className="num text-xs text-muted-foreground">
+                        <span className={cn(c.status === 'error' && 'text-destructive', c.status === 'warn' && 'text-warning')}>{c.actual}</span> · очікується {c.expected}
                       </span>
-                    </td>
-                  </tr>
+                    </span>
+                    {c.status === 'error' && mayChange && (
+                      <Button variant="outline" size="sm" onClick={() => notImplemented('Автоматичне виправлення ще не готове')}>
+                        <Wrench />
+                        Виправити
+                      </Button>
+                    )}
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            </Card>
+            <Card title="Лог виконання" className="flex-none">
+              <pre className="mono m-0 h-24 overflow-auto border-t bg-muted px-4 py-2.5 text-xs leading-5 whitespace-pre-wrap">{r.log.join('\n')}</pre>
+            </Card>
           </div>
-          {r && <Log lines={r.log} />}
         </div>
-      </section>
+      ) : (
+        <Skeleton className="min-h-96 w-full flex-1" />
+      )}
     </>
+  )
+}
+
+function Card({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title} className={cn('flex flex-col overflow-hidden rounded-lg border bg-card', className)}>
+      <h2 className="m-0 flex-none px-4 py-2.5 text-sm font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-t py-1.5">
+      <dt className="flex-none text-muted-foreground">{label}</dt>
+      <dd className="num m-0 flex min-w-0 flex-col items-end text-right font-medium">{children}</dd>
+    </div>
   )
 }
 

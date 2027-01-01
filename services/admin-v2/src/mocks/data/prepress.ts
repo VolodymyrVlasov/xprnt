@@ -61,8 +61,9 @@ export function sizeOf(item: Pick<DocItem, 'name' | 'params'>): ItemSize {
   const text = `${item.params} ${item.name}`.replace(/A(?=\d)/g, 'А')
   const d = text.match(/Ø\s*(\d+)/)
   if (d) return { w: Number(d[1]), h: Number(d[1]), round: true, parts: 1 }
-  const m = text.match(/(\d+)\s*×\s*(\d+)\s*(см)?/)
-  if (m) return { w: Number(m[1]) * (m[3] ? 10 : 1), h: Number(m[2]) * (m[3] ? 10 : 1), round: false, parts: 1 }
+  const m = text.match(/(\d+)\s*×\s*(\d+)\s*(мм|см|м)?/)
+  const unit = m?.[3] === 'м' ? 1000 : m?.[3] === 'см' ? 10 : 1
+  if (m) return { w: Number(m[1]) * unit, h: Number(m[2]) * unit, round: false, parts: 1 }
   const f = FORMAT[text.match(/А[1-6]/)?.[0] ?? '']
   if (/^каталог/i.test(item.name) && f) return { w: f[0] * 2, h: f[1], round: false, parts: Math.ceil(Number(text.match(/(\d+)\s*с\./)?.[1] ?? 16) / 4) }
   if (f) return { w: f[0], h: f[1], round: false, parts: 1 }
@@ -96,6 +97,14 @@ export const fitFinding = (found: Finding, t: Tech): Finding => ((found === 'noC
 
 /** the mock reads the quality from the name of a new file, as the calculator does (handlers/catalog.ts) */
 export const findingOfFile = (name: string): Finding => (/low|150/i.test(name) ? 'dpiLow' : null)
+
+/** a page of a sample file: the size in millimetres, a background to the edges and a few blocks of text */
+export function samplePage(w: number, h: number, side: string): string {
+  const m = Math.min(w, h)
+  const line = (y: number, len: number) => `<rect x="${w * 0.16}" y="${h * y}" width="${w * len}" height="${m * 0.045}" rx="${m * 0.02}" fill="#64748b"/>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 8}" height="${h * 8}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#e2e8f0"/><circle cx="${w * 0.78}" cy="${h * 0.28}" r="${m * 0.2}" fill="#94a3b8"/><text x="${w * 0.16}" y="${h * 0.34}" font-family="sans-serif" font-size="${m * 0.13}" font-weight="700" fill="#1e293b">${side}</text>${line(0.55, 0.5)}${line(0.65, 0.36)}</svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
 
 // ---------------------------------------------------------------- imposition
 

@@ -8,7 +8,7 @@ import type { Order } from '@/types'
 import type { DocItem, ImpositionReport, PreflightCheck, PreflightReport } from '@/types/orderDoc'
 
 import { generateItems } from './data/orderDoc'
-import { checksOf, defaultParams, type Finding, fitFinding, layoutOf, productNameOf, seedFailed, seedFinding, seedHash, SHEETS, sheetMachine } from './data/prepress'
+import { checksOf, defaultParams, type Finding, fitFinding, layoutOf, productNameOf, samplePage, seedFailed, seedFinding, seedHash, sizeOf, SHEETS, sheetMachine } from './data/prepress'
 import { db } from './db'
 import { equipmentState } from './equipmentStore'
 import { settingsStore } from './settingsStore'
@@ -108,6 +108,7 @@ export function preflightReport(l: Line): PreflightReport {
     qty: row.qty,
     unit: row.unit,
     file: row.file,
+    ...sampleFiles(l, checks),
     profile: row.profile,
     started_by: rec.by,
     started_at: rec.at,
@@ -117,6 +118,22 @@ export function preflightReport(l: Line): PreflightReport {
     open: row.open,
     checks,
     log: [`${t(0)} Відкрито файл`, `${t(1)} Профіль: ${row.profile}`, ...checks.map((c, i) => `${t(i + 2)} ${c.status === 'ok' ? '' : '! '}${c.name}: ${c.actual}`), `${t(checks.length + 2)} Готово`],
+  }
+}
+
+/** the samples have no files: a drawn page of the right size stands for each side */
+function sampleFiles(l: Line, checks: PreflightCheck[]): Pick<PreflightReport, 'files' | 'pages' | 'frame'> {
+  const { w, h } = sizeOf(l.item)
+  const { tech } = profileOf(l.item)
+  const duplex = l.item.work?.steps.some((s) => s.op.endsWith('44')) ?? false
+  const problems = checks.filter((c) => c.status !== 'ok')
+  const noBleed = problems.some((c) => c.name === 'Розмір сторінки')
+  const out = noBleed ? 0 : 2 * tech.bleedMm
+  const sides = duplex ? ['Лице', 'Зворот'] : ['Лице']
+  return {
+    files: [{ name: l.item.files.layout ?? '', url: null }],
+    pages: sides.map((side, i) => ({ label: duplex ? `${side}, с. ${i + 1}` : (l.item.files.layout ?? side), preview: samplePage(w + out, h + out, side), mm: { w: w + out, h: h + out }, problems: i === 0 ? problems : [] })),
+    frame: { w, h, bleed: tech.bleedMm, safe: tech.safeMm },
   }
 }
 

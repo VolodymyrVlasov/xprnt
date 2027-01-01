@@ -257,3 +257,33 @@ async def test_a_module_switched_off_checks_nothing(api, boss, shop):
     async with api.sessions() as db:
         assert (await db.execute(ItemLayouts.__table__.select())).all() == []
     assert await shop.no("POST", "/preflight/O-0001-1/check") == (409, "Модуль перевірки файлів вимкнено")
+
+
+async def test_the_report_shows_the_pages_of_the_files(api, boss, shop):
+    good, low = await stored(api, boss), await stored(api, boss, "back.jpg", picture("JPEG", size=LOW))
+    await shop.order(items=[sold(good, low)])
+    await work(api)
+    report = await shop("GET", "/preflight/O-0001-1")
+    assert report["frame"] == {"w": 90, "h": 50, "bleed": 2, "safe": 2}
+    assert [(f["name"], f["url"]) for f in report["files"]] == [("visit.jpg", good["url"]), ("back.jpg", low["url"])]
+    front, back = report["pages"]
+    assert (front["label"], front["preview"], front["mm"], front["problems"]) == ("visit.jpg", f"{good['url']}/pages/1", None, [])
+    assert [(c["name"], c["status"]) for c in back["problems"]] == [("Якість зображень", "error")]
+    # opened by the address alone, as a picture in a page is
+    r = await api.get(front["preview"].removeprefix("/api/v1"))
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert (await api.get(f"{good['url'].removeprefix('/api/v1')}/pages/2")).status_code == 404
+
+
+async def test_each_page_of_a_pdf_has_its_preview(api, boss, shop):
+    one, two = Image.new("RGB", (94, 54), "white"), Image.new("RGB", (94, 54), "red")
+    out = io.BytesIO()
+    one.save(out, "PDF", resolution=25.4, save_all=True, append_images=[two])
+    file = await stored(api, boss, "visit.pdf", out.getvalue())
+    await shop.order(items=[sold(file)])
+    await work(api)
+    pages = (await shop("GET", "/preflight/O-0001-1"))["pages"]
+    assert [(p["label"], p["mm"]) for p in pages] == [("visit.pdf, с. 1", {"w": 94.0, "h": 54.0}), ("visit.pdf, с. 2", {"w": 94.0, "h": 54.0})]
+    r = await api.get(pages[1]["preview"].removeprefix("/api/v1"))
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert (await api.get(f"{file['url'].removeprefix('/api/v1')}/pages/3")).status_code == 404

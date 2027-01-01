@@ -113,6 +113,17 @@ export interface PreflightCheck {
   status: 'ok' | 'warn' | 'error'
 }
 
+/** one page of an uploaded file, as the preview shows it */
+export interface PreflightPageView {
+  label: string
+  /** a picture of the page; null — the format cannot be shown */
+  preview: string | null
+  /** the size of a PDF page; null — a picture has none of its own */
+  mm: { w: number; h: number } | null
+  /** the checks of this page that did not pass */
+  problems: PreflightCheck[]
+}
+
 export interface PreflightReport {
   id: string
   order: string
@@ -121,6 +132,11 @@ export interface PreflightReport {
   qty: number
   unit: string
   file: string
+  /** url — the uploaded file; null — there is no file behind the name */
+  files: Array<{ name: string; url: string | null }>
+  pages: PreflightPageView[]
+  /** the item without bleed, the bleed and the safe zone, mm; null — no lines are drawn over the preview */
+  frame: { w: number; h: number; bleed: number; safe: number } | null
   profile: string
   started_by: string
   started_at: string

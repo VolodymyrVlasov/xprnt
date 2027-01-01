@@ -1,15 +1,16 @@
 """«Курси валют», «Довідники» and the uploaded files."""
 import uuid
 
-from fastapi import APIRouter, Depends
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, Path
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from src.dependencies import get_db, require_role
 from src.models.equipment import StoredFiles
 from src.models.user import Users
 from src.schemas.office import Dictionaries, Rates, RatesInput, RatesPreview, RatesState
-from src.services import files, office
+from src.services import files, office, pictures
 from src.services.access import STAFF_ROLES
 from src.services.staff import missing
 
@@ -57,6 +58,25 @@ async def get_dictionaries(db: AsyncSession = Depends(get_db), _: Users = Depend
 async def put_dictionaries(body: Dictionaries, db: AsyncSession = Depends(get_db), user: Users = Depends(admin_only)):
     await office.save_dictionaries(db, user, body)
     return await office.dictionaries(db)
+
+
+@router.get("/files/{file_id}/pages/{n}")
+async def get_page(file_id: uuid.UUID, n: int = Path(ge=1, le=2000), db: AsyncSession = Depends(get_db)):
+    """A page of an uploaded file as a picture, for a preview. Opened by the address alone, like the file itself."""
+    row = await db.get(StoredFiles, file_id)
+    if not row or not files.path_of(file_id).is_file():
+        raise missing("Файл не знайдено")
+    ext = row.name.rpartition(".")[2].lower()
+    if ext not in pictures.FORMATS or (ext != "pdf" and n > 1):
+        raise missing("Превʼю немає")
+    try:
+        if ext == "pdf":
+            data = await run_in_threadpool(pictures.pdf_page, files.path_of(file_id), n)
+        else:
+            data = (await run_in_threadpool(pictures.read_picture, files.path_of(file_id), ext)).preview
+    except pictures.Unreadable:
+        raise missing("Превʼю немає")
+    return Response(data, media_type="image/webp", headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @router.get("/files/{file_id}")
