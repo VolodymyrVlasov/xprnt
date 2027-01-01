@@ -58,6 +58,8 @@ async def view(db: AsyncSession) -> dict[str, Any]:
             "state": "error" if c.error else "on", "keyEnd": ends.get((modules.MONEY[c.service], own), ""), "name": c.name,
             "test": c.test, "account": c.account, "from": c.since, "error": c.error,
         }
+        if c.service in BANKS:
+            out["accounts"] = [{"id": f"{a['iban']}:{a['currency']}", "iban": a["iban"], "currency": a["currency"]} for a in banks.accounts_of(c.info)]
         if c.service == "prro":
             registers[own] = out
         else:
@@ -96,14 +98,42 @@ async def _register(db: AsyncSession, company: OwnCompanies, branch: str, key: s
 
 async def _bank(db: AsyncSession, company: OwnCompanies, bank: str, key: str, b: ConnectionInput) -> Found:
     saved = await connection(db, company.id, bank)
-    tail = re.sub(r"\s", "", b.name).upper()
-    known = saved.info["iban"] if saved else ""
     try:
-        # the last digits are shown after the first time, the whole number is known
-        a = await banks.account_of(bank, key, known if tail and known.endswith(tail) else b.name)
+        if b.accounts:
+            found = {a.key: a for a in await banks.business_accounts(bank, key)}
+            if not set(b.accounts) <= set(found):
+                return f"{banks.NAME[bank]} не знає такого рахунку: отримайте список ще раз", {}
+            chosen = [a for k, a in found.items() if k in b.accounts]
+        else:
+            tail = re.sub(r"\s", "", b.name).upper()
+            # the last digits are shown after the first time, the whole number is known
+            known = next((a["iban"] for a in banks.accounts_of(saved.info) if tail and a["iban"].endswith(tail)), "") if saved else ""
+            chosen = [await banks.account_of(bank, key, known or b.name)]
     except banks.BankError as e:
         return e.text, {}
-    return None, {"id": a.id, "iban": a.iban, "balance": float(a.balance)}
+    return None, {"accounts": [{"id": a.id, "iban": a.iban, "currency": a.currency, "balance": float(a.balance)} for a in chosen]}
+
+
+def _names(accounts: list[dict[str, Any]]) -> str:
+    """As the connection is shown: the last digits of its accounts."""
+    ends = list(dict.fromkeys(a["iban"][-4:] for a in accounts))
+    return ", ".join(ends) if len(ends) <= 4 else f"{', '.join(ends[:3])} та ще {len(ends) - 3}"
+
+
+async def bank_accounts(db: AsyncSession, company_id: str, service: str, b: ConnectionInput) -> dict[str, Any]:
+    """What the token opens, to choose from."""
+    company, _ = await _target(db, company_id, service, None)
+    if service not in BANKS:
+        raise missing(NO_CONNECTION)
+    saved = await connection(db, company.id, service)
+    key = b.key or (await key_of(db, saved) if saved else "")
+    if not key or not re.fullmatch(r"[\x21-\x7e]{8,}", key):
+        raise bad("Вкажіть ключ" if not key else "Ключ закороткий" if len(key) < 8 else "У ключі зайві знаки")
+    try:
+        found = await banks.business_accounts(service, key)
+    except banks.BankError as e:
+        raise bad(e.text)
+    return {"accounts": [{"id": a.key, "iban": a.iban, "currency": a.currency, "balance": float(a.balance)} for a in found]}
 
 
 async def _seller(service: str, key: str, b: ConnectionInput) -> Found:
@@ -178,7 +208,7 @@ async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Op
     pays = service in acquiring.SERVICES
     if pays and not (b.account and await connection(db, company.id, b.account)):
         raise bad("Виберіть рахунок для виплат")
-    if not b.name and not pays:
+    if not b.name and not pays and not (service in BANKS and b.accounts):
         raise bad("Вкажіть рахунок" if service in BANKS else "Вкажіть назву")
     if service in BANKS and (not b.from_ or b.from_ > today()):
         raise bad("Вкажіть, з якого дня завантажувати виписку")
@@ -198,9 +228,10 @@ async def connect(db: AsyncSession, company_id: str, service: str, branch_id: Op
         c.drawer = drawer
     if service in BANKS:
         # the same account goes on from where it was, unless an earlier day is asked for
-        if c.since and c.info["iban"] == info["iban"] and b.from_ >= c.since:
-            info = {**c.info, **info}
-        b.name = info["iban"][-4:]
+        if c.since and b.from_ >= c.since:
+            old = {(a["iban"], a["currency"]): a for a in banks.accounts_of(c.info)}
+            info["accounts"] = [{**old.get((a["iban"], a["currency"]), {}), **a} for a in info["accounts"]]
+        b.name = _names(info["accounts"])
     c.name, c.test, c.info, c.error, c.asked_at = b.name, b.test, info, None, utcnow()
     c.account, c.since = b.account if pays else None, b.from_ if service in BANKS else None
     if b.key:
@@ -234,7 +265,8 @@ async def check_module(db: AsyncSession, module_id: str) -> Optional[str]:
         if modules.MONEY[c.service] != module_id:
             continue
         company = await db.get(OwnCompanies, c.company_id)
-        problem, _, _ = await _probe(db, company, c.service, c.branch, ConnectionInput(name=c.name, test=c.test, account=c.account))
+        chosen = [f"{a['iban']}:{a['currency']}" for a in banks.accounts_of(c.info)] if c.service in BANKS else []
+        problem, _, _ = await _probe(db, company, c.service, c.branch, ConnectionInput(name=c.name, test=c.test, account=c.account, accounts=chosen))
         c.error, c.asked_at = {"code": None, "text": problem} if problem else None, utcnow()
         if problem and not first:
             first = f"{short_name(company)}: {problem}"

@@ -115,16 +115,19 @@ function Modules() {
           <div className={cn('flex min-h-0 flex-col gap-4 overflow-auto', !id && 'phone:hidden')}>
             <Head m={open} toggle={toggleOf(open)} />
             <Settings key={open.id} m={open} onConnect={() => setAdding(true)} onRemoved={() => void navigate('/system/modules', { replace: true })} />
-            <Card title="Де працює">
-              <dl className="m-0 text-sm">
-                {open.places.map((p) => (
-                  <div key={p.section} className="flex min-h-10 items-center justify-between gap-4 border-t px-4 py-1.5 first:border-t-0">
-                    <dt className="text-muted-foreground">{p.section}</dt>
-                    <dd className="m-0 text-right">{p.adds}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Card>
+            {/* only information: plain text, nothing here is set up */}
+            {open.places.length > 0 && (
+              <section aria-labelledby="module-places" className="flex-none px-1 text-[13px] leading-5 text-muted-foreground">
+                <h3 id="module-places" className="m-0 text-[13px] font-medium">Де працює</h3>
+                <ul className="m-0 mt-1 list-disc pl-5">
+                  {open.places.map((p) => (
+                    <li key={p.section}>
+                      {p.section}: {p.adds}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {open.type === 'ai' && <AiLog />}
           </div>
         </div>

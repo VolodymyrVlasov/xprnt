@@ -94,6 +94,7 @@ exports[`sections of VITE_REAL_API give way to the server, the rest stays > mone
   "POST /fiscal/shifts/:companyId/:branchId/close",
   "POST /orders/:ref/pay-link",
   "POST /orders/:ref/return",
+  "POST /payment-settings/:companyId/:service/accounts",
   "POST /payment-settings/:companyId/:service/check",
   "PUT /payment-settings",
   "PUT /payment-settings/:companyId/:service",
