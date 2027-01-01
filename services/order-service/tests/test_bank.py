@@ -73,8 +73,10 @@ class Banks:
             return {"settings": {"phase": self.phase, "work_balance": "N"}}
         assert int(q["limit"]) <= 100
         if path == "balance/interim":
-            return {"exist_next_page": False, "balances": [{"acc": P_IBAN, "currency": "UAH", "balanceOut": "5000.50"},
-                                                           {"acc": "UA94305299000002600", "currency": "EUR", "balanceOut": "1"}]}
+            # the last closed day and today: two rows for an account
+            row = {"acc": P_IBAN, "currency": "UAH", "balanceOut": "5000.50", "dpd": "02.01.2026 00:00:00"}
+            euro = {"acc": "UA94305299000002600", "currency": "EUR", "balanceOut": "1"}
+            return {"exist_next_page": False, "balances": [row, {**row, "balanceOut": "10", "dpd": "01.01.2026 00:00:00"}, euro, euro]}
         assert path == "transactions" and q["acc"] == P_IBAN
         day = lambda s: datetime.strptime(s, "%d-%m-%Y").date()  # noqa: E731
         rows = [x for x in self.privat if day(q["startDate"]) <= datetime.strptime(x["DATE_TIME_DAT_OD_TIM_P"][:10], "%d.%m.%Y").date() <= day(q["endDate"])]
@@ -278,6 +280,12 @@ async def test_journal_and_accounts(feed, both, api, boss):
     assert all("sums" not in x for x in await m("GET", "/bank/accounts")) and len(await m("GET", "/bank/targets")) == 0
     _, printer = await staff_of(api, boss, "postpress")
     assert (await Shop(api, printer).no("GET", "/bank/operations"))[0] == 403
+
+
+async def test_privat_rows_of_two_days_are_one_account(both):
+    for name in (P_IBAN, "UA94 305299 00000 26100050001037", "1037"):
+        a = await banks.account_of("privat", P_KEY, name)
+        assert (a.iban, a.balance) == (P_IBAN, Decimal("5000.50"))
 
 
 async def test_connections(feed, both):
