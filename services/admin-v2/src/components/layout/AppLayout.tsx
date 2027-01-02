@@ -72,7 +72,7 @@ export function AppLayout() {
   return (
     <div className={cn('flex phone:h-dvh phone:overflow-hidden', fit ? 'h-dvh overflow-hidden' : 'min-h-screen')}>
       <Sidebar />
-      <div className={cn('relative flex min-w-0 flex-1 flex-col', 'phone:min-h-0', fit && 'min-h-0')}>
+      <div className={cn('relative flex min-w-0 flex-1 flex-col bg-page', 'phone:min-h-0', fit && 'min-h-0')}>
         <AppHeader title={title} />
         <main ref={main} className={cn('flex flex-col gap-6 pt-6 pr-12 pl-8 phone:min-h-0 phone:flex-1 phone:gap-3 phone:overflow-x-hidden phone:overflow-y-auto phone:p-3', fit ? 'min-h-0 flex-1 pb-6' : 'pb-8')}>
           <Suspense fallback={<PageFallback />}>
