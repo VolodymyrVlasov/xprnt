@@ -138,9 +138,13 @@
 :root {
   --scrim: rgba(9, 9, 11, 0.24);
   --radius: 0.5rem;
+  /* the work zone under the header: gray, so white cards stand apart */
+  --page: oklch(0.955 0.003 286);
 }
 .dark {
   --scrim: rgba(0, 0, 0, 0.45);
+  /* cards are already lighter than the page in the dark theme */
+  --page: var(--background);
 }
 
 @theme inline {
@@ -158,6 +162,7 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-page: var(--page);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -686,4 +691,16 @@
   [data-slot$='-menu-shortcut'] {
     display: none;
   }
+}
+
+/* Bordered blocks of the work zone are cards: white on the gray page. A bg-* class on the block still wins. */
+@layer components {
+  main :where(.border.rounded-lg, .border.rounded-xl) {
+    background-color: var(--card);
+  }
+}
+
+/* Tabs and segmented switches: their gray track is a step darker, so it still reads on the gray page. */
+main :where([role='tablist'], [role='radiogroup']).bg-muted {
+  background-color: var(--border);
 }

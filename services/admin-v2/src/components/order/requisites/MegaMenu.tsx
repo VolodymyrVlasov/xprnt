@@ -68,7 +68,7 @@ export function MegaMenu({
     <section
       ref={ref}
       aria-label="Реквізити замовлення"
-      className={cn('relative z-20 flex-none rounded-lg border bg-muted', open && 'rounded-b-none shadow-md phone:z-50')}
+      className={cn('relative z-20 flex-none rounded-lg border bg-card', open && 'rounded-b-none shadow-md phone:z-50')}
     >
       <div className="flex items-stretch gap-3 px-1.5 pt-1.5 phone:flex-col phone:gap-0 phone:px-0 phone:pt-0">
         <div className="flex min-w-0 flex-1 items-stretch gap-0.5 phone:grid phone:grid-cols-2 phone:gap-0">

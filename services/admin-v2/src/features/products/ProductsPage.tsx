@@ -68,7 +68,7 @@ export function ProductsPage() {
             onKeyDown={(e) => e.key === 'Enter' && s && shown[0] && open(shown[0].items[0].id)}
             placeholder="Пошук виробу"
             aria-label="Пошук виробу"
-            className="pl-8"
+            className="bg-card pl-8"
           />
         </div>
         {known.length > 0 && <span className="ml-2 text-xs text-muted-foreground">Недавні:</span>}
